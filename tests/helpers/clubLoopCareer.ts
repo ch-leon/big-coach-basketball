@@ -1,5 +1,5 @@
 // A League career in the bottom division for the club loop's tests (#963, #965).
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { getState, type GameState } from '../../src/core/state';
 import { advanceWeek, failedIntervalProblem, weekHeld } from '../../src/core/time';
@@ -9,8 +9,22 @@ import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { drawEvent } from '../../src/systems/events';
+import * as rivalRound from '../../src/systems/rivalRound';
 import { makeRng } from '../../src/utils/rng';
 import { EMPTY_MATCH } from './result';
+
+const playRivalJob = rivalRound.playRivalJob;
+const played = new Map<string, string>();
+/** Tests replay the same careers many times over. A rival match depends only on its job, so play each one once. */
+function rememberRivalMatches(): void {
+  if (vi.isMockFunction(rivalRound.playRivalJob)) return;
+  vi.spyOn(rivalRound, 'playRivalJob').mockImplementation(job => {
+    const key = JSON.stringify(job);
+    let result = played.get(key);
+    if (!result) played.set(key, result = JSON.stringify(playRivalJob(job)));
+    return JSON.parse(result) as ReturnType<typeof playRivalJob>;
+  });
+}
 
 /** Sample both dice for deck coverage. A fixed career and week replay the same
  * mission preference, even when the ordinary event die changes (#1359).
@@ -22,6 +36,7 @@ export function sampleLeagueDraw(s: GameState, now: number, seed: number) {
 }
 
 export async function leagueCareer(seed = 42): Promise<void> {
+  rememberRivalMatches();
   const started = await startLeagueCareer({ clubName: 'Loop FC', seed });
   if (!started.ok) throw Error(started.message);
   const s = getState();

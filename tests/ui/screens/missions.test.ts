@@ -37,6 +37,7 @@ import { openPlayerPage, playerPageModel } from '../../../src/ui/screens/player'
 import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
+import { parkedMatch } from '../../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
@@ -275,7 +276,7 @@ describe('mission refreshes during an advance', () => {
     const original = offerCard('roundabout');
     bus.emit('state:changed', state);
     expect(offerCard('roundabout')).toBe(original);
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     bus.emit('league:fixtures-settled', { before: state, after: state });
     expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(true);
     bytes.delete(liveMatchKey(1));
@@ -336,7 +337,7 @@ describe('the screen lists', () => {
 
   it('a week that is settling (a parked match) holds every offer, and says so', () => {
     install();
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     open();
     expect(offerCard('roundabout').querySelector('[data-mission-why]')!.textContent).toBe('Finish the current match and week before sending anyone away.');
     expect(select('roundabout').disabled).toBe(true);
@@ -531,7 +532,7 @@ describe('sending one', () => {
     open();
     send('roundabout');
     pick(ace().id);
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     const before = getState();
     confirm()!.querySelector('[data-mission-confirm]')!.click();
     expect(confirm()).toBeNull();

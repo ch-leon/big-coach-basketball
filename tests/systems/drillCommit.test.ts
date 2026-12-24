@@ -8,6 +8,7 @@ import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, weekHeld 
 import { captureDrillPreview, confirmDrill } from '../../src/systems/drillCommit';
 import { drillCandidates, drillClub, type DrillPreview } from '../../src/systems/drills';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 
@@ -158,7 +159,7 @@ it('refuses confirm while a slot is settling', () => {
 it('refuses confirm while a parked match owns the career', () => {
   const { bytes, ids } = setup();
   const preview = capture(ids);
-  bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+  bytes.set(liveMatchKey(1), parkedMatch());
   expect(parkedLeagueFixture(getState())).toBe(true);
   const saved = bytes.get(slotKey(1));
   expect(confirmDrill(preview)).toMatchObject({ ok: false, reason: 'held' });

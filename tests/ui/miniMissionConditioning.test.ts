@@ -11,7 +11,7 @@ import { openPlayerPage } from '../../src/ui/screens/player';
 import { initWeekSummary, type WeekStart } from '../../src/ui/weekSummary';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { playSlot } from '../helpers/clubLoopCareer';
-import { acceptConditioning, active, bench, drawConditioning, game, start, toby } from '../helpers/miniMissionConditioning';
+import { acceptConditioning, active, bench, drawConditioning, game, start, dane } from '../helpers/miniMissionConditioning';
 import { limitMissionDraws } from '../helpers/miniMissionDraw';
 import { finisherSquad, reload } from '../helpers/miniMissionMentoring';
 import { installCupTestHooks } from '../helpers/openCupCareer';
@@ -56,11 +56,11 @@ it('guides both swaps, shows the final bench warning and separates Stamina from 
   acceptConditioning();
   const key = active().run.terms.runKey;
   const home = () => (miniMissionHome(active()) as unknown as StubNode).words();
-  expect(home()).toMatch(/0\/2.*Toby.*starting/i);
+  expect(home()).toMatch(/0\/2.*Dane.*starting/i);
   openMiniMissionDetail(key);
   expect(q('[data-mini-conditioning-xp]')?.words()).toContain('36 less');
   tap('[data-mini-swap]');
-  tap(`[data-mini-bench="${toby().id}"]`);
+  tap(`[data-mini-bench="${dane().id}"]`);
   closeScreen();
   const first = game();
   expect(miniMissionWeekUpdate(first,8)?.text).toMatch(/1\/2.*bench/i);
@@ -69,19 +69,19 @@ it('guides both swaps, shows the final bench warning and separates Stamina from 
   expect(miniMissionWeekUpdate(missed,10)?.text).toMatch(/1\/2.*started.*bench next game/i);
   openMiniMissionDetail(key);
   tap('[data-mini-swap]');
-  tap(`[data-mini-bench="${toby().id}"]`);
+  tap(`[data-mini-bench="${dane().id}"]`);
   closeScreen();
   const completed = game();
   openMiniMissionDetail(key);
-  expect(q('[data-mini-stamina]')?.words()).toMatch(/Stamina.*42 → 48.*68/);
+  expect(q('[data-mini-stamina]')?.words()).toMatch(/Stamina.*28 → 34.*47/);
   expect(q('[data-conditioning-training]')?.words()).toMatch(/Workhorse II.*×1.32.*19.8 XP/);
   closeScreen();
   playSlot();
   const trained = reload();
-  expect(miniMissionWeekUpdate(trained,completed.week-1)?.text).toMatch(/Toby.*×1.32.*19.8 XP/);
-  openPlayerPage(toby(),{kind:'squad'});
+  expect(miniMissionWeekUpdate(trained,completed.week-1)?.text).toMatch(/Dane.*×1.32.*19.8 XP/);
+  openPlayerPage(dane(),{kind:'squad'});
   tap('[data-player-tab="record"]');
-  expect(q('[data-conditioning-history]')?.words()).toMatch(/Stamina 42 → 48/);
+  expect(q('[data-conditioning-history]')?.words()).toMatch(/Stamina 28 → 34/);
   expect(q('[data-conditioning-training]')?.words()).toMatch(/Week 13.*Workhorse II.*×1.32.*19.8 XP/);
 });
 
@@ -105,7 +105,7 @@ it('includes the first training award in a club receipt covering the second benc
     playSlot();
     const trained = getState();
     const update = miniMissionWeekUpdate(trained,since);
-    expect(update?.text).toMatch(/2\/2 bench games.*Toby.*Stamina.*Week 12 training.*×1.32.*19.8 XP/);
+    expect(update?.text).toMatch(/2\/2 bench games.*Dane.*Stamina.*Week 12 training.*×1.32.*19.8 XP/);
     await vi.waitFor(() => expect(onClubWeek).toHaveBeenCalledTimes(1));
     expect(onClubWeek.mock.calls[0][0].miniMission).toEqual(update);
     expect(miniMissionWeekLine(update)).toHaveLength(1);
@@ -120,12 +120,12 @@ it('links a new lesson and the returning trainee’s first award separately, jus
   game();
   const end = game();
   const receipt = end.miniMissions.conditioning![0];
-  // A one-week job delays Toby’s training until another player’s lesson.
+  // A one-week job delays Dane’s training until another player’s lesson.
   limitMissionDraws(end.week,['veteranMentor']);
   setState({squad:finisherSquad(end),eventDeck:{...end.eventDeck,rng:7,lastDrawn:0,pending:[],cooldowns:{}},
     miniMissions:{...end.miniMissions,eligibleDrawsPassed:2},
-    clubLoop:{...end.clubLoop,missions:{...end.clubLoop.missions,out:{
-      missionId:'roundabout',playerId:toby().id,playerName:toby().name,season:end.season,
+    clubLoop:{...end.clubLoop,missions:{...end.clubLoop.missions,offers:[],out:{
+      missionId:'roundabout',playerId:dane().id,playerName:dane().name,season:end.season,
       leftAt:end.competitions!.calendar!.elapsedIntervals,weeksToGo:1,ask:null,smartsPaid:0,
     }}}});
   playSlot();
@@ -142,7 +142,7 @@ it('links a new lesson and the returning trainee’s first award separately, jus
   const update = miniMissionWeekUpdate(trained,offered.competitions!.calendar!.elapsedIntervals);
   const links = miniMissionWeekLine(update);
   expect(links.map(link => link.textContent)).toEqual([
-    expect.stringMatching(/1\/2 sessions.*gives up 15 XP for this lesson/),expect.stringMatching(/Toby.*Week 13 training.*×1.32.*19.8 XP/),
+    expect.stringMatching(/1\/2 sessions.*gives up 15 XP for this lesson/),expect.stringMatching(/Dane.*Week 13 training.*×1.32.*19.8 XP/),
   ]);
   document.body.append(...links);
   for (const [i,key] of [terms.runKey,receipt.runKey].entries()) {
@@ -159,16 +159,16 @@ it('links a new lesson and the returning trainee’s first award separately, jus
 it('asks before the first point and the fractional drill that reduce the remaining gain', async () => {
   await drawConditioning();
   const s = acceptConditioning();
-  const id = toby().id;
-  setState({squad:s.squad.map(p => p.id === id ? {...p,unspentPoints:2,stats:{...p.stats,stamina:61}} : p),
+  const id = dane().id;
+  setState({squad:s.squad.map(p => p.id === id ? {...p,unspentPoints:2,stats:{...p.stats,stamina:40}} : p),
     clubLoop:{...s.clubLoop,electrolytes:50},facilities:[{id:'test-gym',defId:'teamGym',level:1,x:0,y:0}]});
-  openPlayerPage(toby(),{kind:'squad'},{spend:true});
+  openPlayerPage(dane(),{kind:'squad'},{spend:true});
   tap('[data-spend-stat="stamina"]');
-  expect(toby().stats.stamina).toBe(62);
+  expect(dane().stats.stamina).toBe(41);
   tap('[data-spend-stat="stamina"]');
   expect(q('[data-mini-spend-warning]')?.words()).toMatch(/Stamina.*\+6 → \+5/);
   tap('[data-mini-spend-cancel]');
-  expect(toby().stats.stamina).toBe(62);
+  expect(dane().stats.stamina).toBe(41);
   tap('[data-spend-stat="stamina"]');
   tap('[data-mini-spend-confirm]');
   expect(active().reward).toContain('+5 Stamina');
@@ -179,7 +179,7 @@ it('asks before the first point and the fractional drill that reduce the remaini
   tap('[data-drills-run]');
   expect(q('.nrl-confirm-line')?.words()).toContain('+5 → +4.');
   tap('[data-confirm="no"]');
-  expect(toby().stats.stamina).toBe(63);
+  expect(dane().stats.stamina).toBe(42);
   expect(getState().clubLoop.electrolytes).toBe(50);
   tap('[data-drills-run]');
   tap('[data-confirm="yes"]');
@@ -189,6 +189,6 @@ it('asks before the first point and the fractional drill that reduce the remaini
   bench();
   game();
   const end = game();
-  expect(toby(end).stats.stamina).toBe(68);
+  expect(dane(end).stats.stamina).toBe(47);
   expect(end.miniMissions.results[0].reason).toMatch(/\+4\.\d+ Stamina/);
 });

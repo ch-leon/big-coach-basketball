@@ -20,6 +20,7 @@ import {
   addSponsorSteps, payingSponsors, previewSignDown, sponsorDrillPrices, sponsorOptions, sponsorOutreachSupporters, sponsorPerkOn,
   sponsorReadyForLunch, sponsorSignDownText, sponsorSigned, sponsorSteps, sponsorUnlocked, sponsorWeekly, type SignDownPreview,
 } from '../../src/systems/sponsors';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'sign-down-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
@@ -296,7 +297,7 @@ describe('confirming', () => {
   it('refuses while a parked match owns the career', () => {
     const { bytes } = setup({ sponsors: { signed: ['shedsFm'] } });
     const preview = capture('shedsFm');
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     expect(parkedLeagueFixture(getState())).toBe(true);
     expect(confirmSignDown(preview)).toMatchObject({ ok: false, reason: 'held', message: 'Finish the current match and week before taking a sign down.' });
     expect(sponsorsNow().signed).toEqual(['shedsFm']);

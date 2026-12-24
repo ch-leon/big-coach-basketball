@@ -18,6 +18,7 @@ import { CLUB_PAGES, guidePageForCareer } from '../../src/ui/guide/pages';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../src/ui/screens/build';
 import { openRecruitScreen, scoutsBackText, scoutsCountText } from '../../src/ui/screens/recruit';
 import { StubNode, stubDocument } from './stubDom';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
@@ -124,7 +125,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     openRecruitScreen();
     scouts().click();
     expect(dialog()).not.toBeNull();
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     const saved = bytes.get(slotKey(1));
     dialog()!.querySelector('[data-scouts-confirm]')!.click();
     expect(dialog()).toBeNull();

@@ -24,14 +24,14 @@ describe('Pass it on (#1359)', () => {
     const offered = await drawLesson();
     const preview = previewLesson();
     expect(preview.terms).toMatchObject({
-      eventId,kind:'veteranMentor',cost:3000,skill:'playmaker',teacherLevel:2,
+      eventId,kind:'veteranMentor',cost:3000,skill:'playmaker',teacherLevel:1,
       people:[{id:teacher().id},{id:pupil().id}],
     });
     expect(preview.lesson).toEqual({weeklyXp:15,totalXp:30,level:1,ordinaryLevel:2});
     expect(preview.dates.map(d => d.week)).toEqual([2,3]);
     expect(getState()).toBe(offered);
     const accepted = startLesson();
-    expect(accepted.money).toBe(32000);
+    expect(accepted.money).toBe(59000);
     expect(accepted.squad).toEqual(offered.squad);
     expect(playSlot()).toBe(false);
     const one = reload();
@@ -42,14 +42,14 @@ describe('Pass it on (#1359)', () => {
     expect(playSlot()).toBe(false);
     const saved = reload();
     expect(saved.miniMissions.active).toBeNull();
-    expect(saved.miniMissions.results[0]).toMatchObject({phase:'complete',won:2,reason:expect.stringContaining('Offload King I')});
+    expect(saved.miniMissions.results[0]).toMatchObject({phase:'complete',won:2,reason:expect.stringContaining('Playmaker I')});
     expect(saved.miniMissions.lessons).toEqual([{
       runKey:preview.terms.runKey,season:1,week:3,skill:'playmaker',teacher:preview.terms.people[0],
       pupil:preview.terms.people[1],xp:30,
     }]);
     expect(pupil()).toMatchObject({xp:75,level:1,unspentPoints:0});
     expect(traitLevel(pupil().traits,'playmaker')).toBe(1);
-    expect(traitLevel(teacher().traits,'playmaker')).toBe(2);
+    expect(traitLevel(teacher().traits,'playmaker')).toBe(1);
     expect(migrateState(clone(saved)).ok).toBe(true);
     for (const change of [
       (v: typeof saved) => { v.miniMissions.lessons!.push(v.miniMissions.lessons![0]); },
@@ -171,7 +171,7 @@ describe('Pass it on (#1359)', () => {
     await drawLesson();
     const accepted = startLesson();
     const mentor = teacher();
-    setState({squad:accepted.squad.map(p => p === mentor ? {...p, age:RETIRE_HARD_AGE - 1} : p === pupil() ? {...p,age:21} : p)});
+    setState({squad:accepted.squad.map(p => p === mentor ? {...p, age:RETIRE_HARD_AGE - 1} : p === pupil() ? {...p,age:21,deal:{...p.deal!,endSeason:2}} : p)});
     while (getState().competitions!.leagueCareer!.phase === 'active') playSlot();
     const closed = reload();
     const pick = previewLeagueEntry(closed,closed.competitions!.leagueCareer!.accepted!.leagueId);
@@ -211,7 +211,7 @@ describe('Pass it on (#1359)', () => {
     playSlot();
     const one = reload();
     expect(one.miniMissions.active?.log[0].xp).toBeCloseTo(19.8);
-    const move = transferBetweenClubs(one,one.clubId,'rival-larrikins',pupil().id,0);
+    const move = transferBetweenClubs(one,one.clubId,one.league.clubs.find(c => c.id !== one.clubId && c.squad!.length < 12)!.id,pupil().id,0);
     if (!move.ok) throw Error(move.message);
     expect(move.state.miniMissions.results[0]).toMatchObject({won:1,phase:'ended',reason:expect.stringContaining(pupil().name)});
     expect(move.state.money).toBe(one.money);
@@ -244,27 +244,26 @@ describe('Pass it on (#1359)', () => {
     const current = getState();
     expect(current.miniMissions).toMatchObject({invitation:null,active:null,offered:['veteranMentor']});
     expect(current.miniMissions.lessons).toBeUndefined();
-    expect(teacher().morale).toBe(Math.min(100,before + (choice === 0 ? 5 : 4)));
+    expect(teacher().morale).toBe(Math.min(100,before + (choice === 0 ? 5 : choice === 1 ? 4 : 2)));
     if (choice === 0) expect(pupil()).toMatchObject({xp:5,level:2});
   });
 
-  it.each([[42,'jets'],[133,'jets'],[6,'playmaker']] as const)('offers only suitable pairs and skills in career %i', async (seed,skill) => {
+  it.each([[33,'brickWall'],[103,'brickWall'],[125,'playmaker']] as const)('offers only suitable pairs and skills in career %i', async (seed,skill) => {
     await leagueCareer(seed);
     const s = getState();
     const options = miniMissionVariant('veteranMentor')?.options(s,{eventId,runKey:'test',ruleVersion:1,season:1,clubId:s.clubId});
     expect(options?.some(t => t.kind === 'veteranMentor' && t.skill === skill)).toBe(true);
-    if (seed === 42) expect(options?.map(t => t.people[1]!.name.split(' ')[0]).sort()).toEqual(['Bailey','Jaxon','Rafe']);
-    if (seed === 6) {
+    if (seed === 33) expect(options?.map(t => t.people[1]!.name.split(' ')[0]).sort()).toEqual(['Darcy','Rafe']);
+    if (seed === 125) {
       playSlot();
-      playSlot();
-      expect(reload().miniMissions.invitation?.terms.people.map(p => p.name)).toEqual(['Tyrese Addison','Rhys Bootle']);
+      expect(reload().miniMissions.invitation?.terms.people.map(p => p.name)).toEqual(['Brayden Fastbrook','Tane Binnington']);
     }
   });
 });
 
 describe('choosing the teacher', () => {
   it('binds the chosen veteran to the card, ordinary replies and frozen pupil combinations across reload', async () => {
-    await leagueCareer(294);
+    await leagueCareer(243);
     const s = getState();
     setState({eventDeck:{...s.eventDeck,rng:7},miniMissions:{...s.miniMissions,eligibleDrawsPassed:2}});
     playSlot();

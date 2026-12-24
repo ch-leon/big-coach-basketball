@@ -24,7 +24,7 @@ beforeEach(() => {
 
 /** Ezra's unhappy talk on the go before the Week 8 game. */
 async function tracking() {
-  const s = await draw(151, 8);
+  const s = await draw(188, 8);
   const { season, clubId, week } = s;
   const eventId = `unhappyTalk-s${season}w${week - 1}`;
   const [terms] = discovery.options(s, { ruleVersion: 1, season, clubId, eventId, runKey: miniMissionRunKey(season, clubId, eventId) });

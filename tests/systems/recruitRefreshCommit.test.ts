@@ -12,6 +12,7 @@ import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import type { RefreshPreview } from '../../src/systems/recruitRefresh';
 import { captureRefreshPreview, confirmRefresh } from '../../src/systems/recruitRefreshCommit';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 
@@ -230,7 +231,7 @@ it('refuses confirm while a slot is settling', () => {
 it('refuses confirm while a parked match owns the career', () => {
   const { bytes } = setup(1, 40);
   const preview = capture();
-  bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+  bytes.set(liveMatchKey(1), parkedMatch());
   expect(parkedLeagueFixture(getState())).toBe(true);
   const saved = bytes.get(slotKey(1));
   expect(confirmRefresh(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('scouts') });

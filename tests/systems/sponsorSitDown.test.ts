@@ -19,6 +19,7 @@ import {
   addSponsorSteps, sitDownUsed, sponsorBlockText, sponsorOptions, sponsorPerkOn, sponsorReadyForLunch,
   sponsorSigned, sponsorSteps, type SitDownPreview,
 } from '../../src/systems/sponsors';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'sit-down-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
@@ -349,7 +350,7 @@ describe('confirming', () => {
   it('refuses confirm while a parked match owns the career', () => {
     const { bytes } = setup({ snags: 40 });
     const preview = capture('dazzasUtes');
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     expect(parkedLeagueFixture(getState())).toBe(true);
     const saved = bytes.get(slotKey(1));
     expect(confirmSitDown(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('sit-down') });

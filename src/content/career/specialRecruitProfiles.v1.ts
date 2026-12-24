@@ -85,7 +85,7 @@ export function selectSpecialRecruitV1(sample: Player, source: SpecialRecruitSou
   const exactEntry = source === 'emergency';
   const stockAge = exactEntry ? age : (CARD_STOCK_AGES[age - 17] ?? age);
   const stockRating = exactEntry ? rating : Math.round(rating);
-  const stockId = `v1-${source}-stock-${position}-${stockAge}-${encode(stockRating)}-${traitCode}`;
+  const stockId = `v1-${source}-stock-${position.toLowerCase()}-${stockAge}-${encode(stockRating)}-${traitCode}`;
   if (Number.isInteger(stockRating * 4) && stockRating > floor && !unavailable.has(stockId)
     && starsForOverall(stockRating) === starsForOverall(rating)) {
     const candidate = materialise(sample, source, stockId, { rating: stockRating, target: stockRating, spread: 3, age: stockAge });
@@ -105,14 +105,14 @@ export function selectSpecialRecruitV1(sample: Player, source: SpecialRecruitSou
   const high = bound(fixedTarget + AROUND_SPREAD);
   // Absorb minute floating-point noise in fallback-position ratings.
   const rated = Math.max(low, Math.min(high, Math.round(rating * PRECISION) / PRECISION));
-  const key = `v1-${source}-${position}-${age}-${encode(target)}-${encode(rating)}-${encode(ceiling)}-${encode(iq)}-${traitCode}`;
+  const key = `v1-${source}-${position.toLowerCase()}-${age}-${encode(target)}-${encode(rating)}-${encode(ceiling)}-${encode(iq)}-${traitCode}`;
   const first = seedFor(`${careerSeed}:${sample.id}`) % STARTING_VARIANTS;
   for (let offset = 0; ; offset++) {
     const index = offset < STARTING_VARIANTS ? (first + offset) % STARTING_VARIANTS : offset;
     const variant = index.toString(36);
     const verboseId = `${key}-${variant}`;
     const id = validCatalogueId(verboseId) ? verboseId
-      : `${key.replace(`-${position}-`, `-p${POSITIONS.indexOf(position)}-`)}-${variant}`;
+      : `${key.replace(`-${position.toLowerCase()}-`, `-p${POSITIONS.indexOf(position)}-`)}-${variant}`;
     if (unavailable.has(id)) continue;
     const player = materialise(sample, source, id, { target: fixedTarget, rating: rated, iq,
       ceiling: Math.round(ceiling * PRECISION) / PRECISION, spread: AROUND_SPREAD });

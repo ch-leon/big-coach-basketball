@@ -10,8 +10,8 @@ import { potentialStars } from '../../src/systems/potential';
 import { leagueCareer, playSlot } from './clubLoopCareer';
 import { initialStories, limitMissionDraws } from './miniMissionDraw';
 
-export const ezra = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-037')!;
-export const cash = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-075')!;
+export const ezra = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-032')!;
+export const cash = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-019')!;
 export const event = 'unhappyTalk-s1w8';
 export function reload() {
   const saved = loadSlot(1);
@@ -20,22 +20,22 @@ export function reload() {
   return saved.state;
 }
 
-export async function draw(seed = 151, week = 9) {
+export async function draw(seed = 188, week = 9) {
   await leagueCareer(seed);
-  // The Showground tests start before the first two sheets. Entering Ezra
-  // instead of Kane pushes the invitation back to the Week 13 draw.
+  // The Showground tests start before the first two sheets. Buying the youngster
+  // pushes the invitation back to the Week 13 draw.
   limitMissionDraws(week === 4 ? 13 : 8, initialStories);
   const s = getState();
-  const seller = s.league.clubs.find(c => c.squad?.some(p => p.catalogueId === 'v1-local-037'))!;
-  const kid = seller.squad!.find(p => p.catalogueId === 'v1-local-037')!;
+  const seller = s.league.clubs.find(c => c.squad?.some(p => p.catalogueId === 'v1-local-032'))!;
+  const kid = seller.squad!.find(p => p.catalogueId === 'v1-local-032')!;
   const fee = signingFee(s,kid);
   const move = transferBetweenClubs(s, seller.id, s.clubId, kid.id, fee);
   if (!move.ok) throw Error(move.message);
   setState(move.state);
   if (!getState().lineup.bench.includes(kid.id)) commitLineup(placeAt(getState().lineup, {kind:'bench',index:0}, kid.id));
-  if (seed === 151) {
-    expect([seller.id, fee]).toEqual(['rival-scorpions',14100]);
-    expect([effectiveRating(kid,'PF'), effectiveRating(cash(),'PF'), potentialStars(kid)]).toEqual([35,43,3.5]);
+  if (seed === 188) {
+    expect([seller.id, fee]).toEqual(['rival-brollys',12300]);
+    expect([effectiveRating(kid,'PF'), effectiveRating(cash(),'PF'), potentialStars(kid)]).toEqual([33,41,3]);
   }
   while (getState().week < week) playSlot();
   return reload();
@@ -56,7 +56,7 @@ export function accept() {
   return s;
 }
 
-export function start(id: string, slot = 8) {
+export function start(id: string, slot = 3) {
   commitLineup(placeAt(getState().lineup,{kind:'starter',slot},id));
 }
 export function active(s = getState()) {

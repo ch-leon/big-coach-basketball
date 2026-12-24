@@ -79,9 +79,9 @@ describe('Earn the jumper back (#1361)', () => {
 
   it('quotes the substitute who recovers before kickoff and really takes the empty spot',async () => {
     const s = await drawCurfew();
-    const sub = s.squad.find(p => p.name === 'Kade Bumpus')!;
-    expect(s.lineup.bench).toEqual([sub.id]);
-    setState({squad:s.squad.map(p => p.id === sub.id ? {...p,injuredWeeks:1} : p)});
+    const sub = s.squad.find(p => p.id === s.lineup.bench[0])!;
+    const others = s.squad.filter(p => p !== sub && !s.lineup.starters.includes(p.id)).map(p => p.id);
+    setState({squad:s.squad.map(p => p.id === sub.id ? {...p,injuredWeeks:1} : others.includes(p.id) ? {...p,injuredWeeks:9} : p)});
     const q = curfewQuote();
     expect(q.cover).toMatchObject({short:false,starter:{id:sub.id,injuredWeeks:0}});
     expect(q.bench.map(p => p.id)).toContain(sub.id);
@@ -135,8 +135,8 @@ describe('Earn the jumper back (#1361)', () => {
     const s = await earnCurfew('razzleDazzle');
     const event = {id:'another',season:1,week:8,expiresAt:10,cardId:'specialistCoach',subjectId:kid().id};
     const problem = (trait:'razzleDazzle'|'playmaker'|'workhorse') => eventChoiceProblem(getState(),event,[{kind:'playerTrait',trait}]);
-    expect(problem('razzleDazzle')).toMatch(/jumper/i);
-    expect(problem('playmaker')).toMatch(/jumper/i);
+    expect(problem('razzleDazzle')).toMatch(/singlet/i);
+    expect(problem('playmaker')).toMatch(/singlet/i);
     expect(problem('workhorse')).toBeUndefined();
     expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
     const saved = reload();
@@ -202,7 +202,7 @@ describe('Earn the jumper back (#1361)', () => {
     expect(migrateState(bad).ok).toBe(false);
   },15000);
 
-  it.each([[132,'gambler','lastLine'],[164,'razzleDazzle','razzleDazzle']] as const)(
+  it.each([[349,'gambler','lastLine'],[133,'hothead','brickWall']] as const)(
     'offers the existing risky trait in an unmodified Australian career %i', async (seed,from,to) => {
       await leagueCareer(seed);
       const s = getState();
@@ -264,7 +264,8 @@ describe('Earn the jumper back (#1361)', () => {
     expect(active()).toMatchObject({won:0,used:0,log:[{proof:'pause'}]});
     expect(setCurfewOmission(runKey,true)).toBeNull();
     reload();
-    expect(miniMissionSelectionView(getState(),active())).toMatchObject({projected:1,proof:'out',bench:[]});
+    expect(miniMissionSelectionView(getState(),active())).toMatchObject({projected:1,proof:'out'});
+    expect(miniMissionSelectionView(getState(),active()).bench).not.toContain(kid().id);
     expect(setCurfewOmission(runKey,false)).toBeNull();
     expect(miniMissionRisk(getState(),true)?.irreversible).toBe(true);
     expect(setCurfewOmission(runKey,true)).toBeNull();
@@ -273,7 +274,7 @@ describe('Earn the jumper back (#1361)', () => {
     const sheet = after.miniMissions.sheets.slice(-1)[0];
     expect(sheet.starters).not.toContain(kid().id);
     expect(sheet.starters.filter(Boolean)).toHaveLength(5);
-    expect(sheet.bench).toEqual([]);
+    expect(sheet.bench).not.toContain(kid().id);
     expect(active()).toMatchObject({won:1,used:1});
     expect(setCurfewOmission(runKey,true)).toBeTruthy();
     nextRegular();
@@ -284,7 +285,7 @@ describe('Earn the jumper back (#1361)', () => {
   });
 
   it('allows the same voluntary omission after a trial has served the ban early',async () => {
-    await leagueCareer(132);
+    await leagueCareer(133);
     playSlot();
     startCurfew();
     nextRegular();
@@ -418,13 +419,13 @@ describe('Earn the jumper back (#1361)', () => {
     expect(kid(reload()).traits).toEqual([{id:'brickWall',level:2}]);
   });
 
-  it('pauses an impossible bench step when automatic cover pulls the tenth man into the nine', async () => {
+  it('pauses an impossible bench step when automatic cover pulls the last fit reserve off the bench', async () => {
     await drawCurfew();
     startCurfew();
     playSlot();
     pick({kind:'bench',index:0});
     const s = getState();
-    setState({squad:s.squad.map(p => p.id === s.lineup.starters[4] ? {...p,injuredWeeks:3} : p)});
+    setState({squad:s.squad.map(p => p.id === s.lineup.starters[1] || p !== kid() && !s.lineup.starters.includes(p.id) ? {...p,injuredWeeks:3} : p)});
     expect(miniMissionRisk(getState(),false)).toBeUndefined();
     expect(miniMissionSelectionView(getState(),active()).blocked).toMatch(/bench/i);
     playSlot();

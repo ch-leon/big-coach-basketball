@@ -1,18 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { migrateState } from '../../src/core/save';
-import { SAVE_VERSION } from '../../src/core/state';
 import { validateInput } from '../../src/core/saveValidation';
 import { currentSkillsCamp, changeCampBooking, departForCamp } from '../../src/systems/playerAssignments';
 
 function raw() {
   return JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/week-4.json', import.meta.url), 'utf8'));
 }
-it('upgrades a genuine v33 booked-free League save and refuses assignment injection before the marked-save migration', () => {
-  const s = raw();
-  expect(migrateState(s)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, squad: s.squad } });
-  expect(migrateState({ ...s, competitions: { ...s.competitions, assignments: [] } })).toMatchObject({ ok: false });
-});
 it('rejects unknown record keys, invalid revisions, late reservations, absent owners and half-ticked Away imports', () => {
   const result = migrateState(raw());
   if (!result.ok) throw Error(result.message);

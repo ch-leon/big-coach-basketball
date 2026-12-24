@@ -104,7 +104,7 @@ function track(terms: MiniMissionTerms) {
 async function benchStory() {
   // Weeks 5 and 6 supply the two real bench sheets. Start the tracker before
   // consecutive League games in Weeks 8 and 9, followed by the Week 10 bye.
-  const s = await draw(151, 8);
+  const s = await draw(188, 8);
   const [terms] = discovery.options(s, header('unhappyTalk'));
   if (terms?.kind !== 'unhappyTalk') throw Error('Expected a qualified reserve');
   silenceGrounds();
@@ -178,7 +178,7 @@ describe('mini mission on the grounds', () => {
     setState({lineup:placeAt(s.lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf('PG')},player.id),
       eventDeck:{...s.eventDeck,pending:[{id:'other',cardId:'fanDay',week:s.week,season:s.season,expiresAt:now()+1}]}});
     startHud();
-    expect(home()!.textContent).toContain('to prop or second row');
+    expect(home()!.textContent).toContain('to small forward or power forward');
     // #1378: no chips; a decision due on this advance turns PLAY WEEK red instead.
     expect(q('[data-decisions-chip]')).toBeNull();
     expect(q('[data-home-career-path]')).toBeNull();
@@ -270,6 +270,7 @@ describe('mini mission on the grounds', () => {
     playSlot();
     expect(getState().miniMissions.active?.used).toBe(1);
     expect(home()?.words()).toContain('3 games left');
+    silenceGrounds();
     expect(q('[data-hud="next"]')?.textContent).toContain('Mission ends');
     playSlot();
     const result = reload().miniMissions.results[0];
@@ -431,11 +432,11 @@ describe('selection forecast uses the same rules as settlement', () => {
     await untilOpen();
     tap('[data-mini-swap]');
     const row = `[data-player="${player.id}"]`;
-    expect(q(row)?.textContent).toContain('Fit by kickoff');
+    expect(q(row)?.textContent).toContain('Fit by tip-off');
     tap(row);
     expect(getState().lineup.starters[slot]).toBe(player.id);
     expect(q('[data-mini-comparison]')?.textContent).toContain('Projected 3/3');
-    expect(q('[data-mini-comparison]')?.textContent).toContain('Fit by kickoff');
+    expect(q('[data-mini-comparison]')?.textContent).toContain('Fit by tip-off');
     closeScreen();
     const saved = reload();
     expect(saved.lineup.starters[slot]).toBe(player.id);
@@ -458,12 +459,12 @@ describe('selection forecast uses the same rules as settlement', () => {
     tap('[data-mini-swap]');
     const row = `[data-player="${player.id}"]`;
     const roster = (injuredWeeks: number,suspendedWeeks=0) => s.squad.map(p =>
-      p.id === player.id ? {...p,injuredWeeks,suspendedWeeks} : p.id === other.id ? {...p,injuredWeeks:6} : p); // Main now treats anyone one recovery step from fit as Fit by kickoff, so the unrelated player stays out for longer than that.
+      p.id === player.id ? {...p,injuredWeeks,suspendedWeeks} : p.id === other.id ? {...p,injuredWeeks:6} : p); // Main now treats anyone one recovery step from fit as Fit by tip-off, so the unrelated player stays out for longer than that.
     setState({squad:roster(6)});
     expect(q(row)?.hasAttribute('data-injured')).toBe(true);
     tap(row);
     setState({squad:roster(1,1)});
-    expect(q(row)?.textContent).not.toContain('Fit by kickoff');
+    expect(q(row)?.textContent).not.toContain('Fit by tip-off');
     tap(row);
     setState({squad:roster(1),clubLoop:{...s.clubLoop,missions:{...s.clubLoop.missions,out:{
       missionId:'roundabout',playerId:player.id,playerName:player.name,season:s.season,leftAt:now(),weeksToGo:1,ask:null,smartsPaid:0,

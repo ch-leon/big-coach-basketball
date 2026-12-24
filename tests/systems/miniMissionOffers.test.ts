@@ -54,9 +54,9 @@ function stories(...kinds: MiniMissionKind[]) {
     options(s, base): MiniMissionTerms[] {
       const [a,b,c] = s.squad;
       switch (kind) {
-        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
+        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(s.squad.find(p => p.id === s.lineup.starters[0])!)], profile: 'guards', slot: 0 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
-        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'playmaker' }));
+        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'jets' }));
         case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'C',
           prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
         default: return [];
@@ -66,24 +66,25 @@ function stories(...kinds: MiniMissionKind[]) {
   });
 }
 
-// Seed 51 gives Rhys Bootle the real discovery flag and room for all three
+// Seed 51 gives Zeke Pembrook the real discovery flag and room for all three
 // gains. Keep the test subject second in the squad for the shared draw checks.
 async function discoveryCareer() {
   await leagueCareer(51);
   const squad = [...getState().squad];
-  const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
-  [squad[1], squad[rhys]] = [squad[rhys], squad[1]];
+  const zeke = squad.findIndex(p => p.catalogueId === 'v1-local-062');
+  [squad[1], squad[zeke]] = [squad[zeke], squad[1]];
   setState({ squad, lineup: placeAt(getState().lineup, {kind:'bench', index:0}, squad[1].id) });
 }
 
 async function ready(kind?: MiniMissionKind, week = 1) {
   if (kind === 'unhappyTalk') await discoveryCareer();
   else if (kind === 'specialistCoach') {
-    await leagueCareer(1);
+    // Dane Whitbread is a young centre, so his Stamina bar is one of the four shown.
+    await leagueCareer(195);
     const squad = [...getState().squad];
-    const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
-    [squad[1],squad[rhys]] = [squad[rhys],squad[1]];
-    setState({squad});
+    const dane = squad.findIndex(p => p.catalogueId === 'v1-local-166');
+    [squad[1],squad[dane]] = [squad[dane],squad[1]];
+    setState({squad,lineup:placeAt(getState().lineup,{kind:'starter',slot:4},squad[1].id)});
     stories();
   } else await leagueCareer();
   while (getState().week < week) playSlot();
@@ -495,7 +496,10 @@ describe('one candidate snapshot', () => {
   });
 
   it('still requires the player for an immediate Workhorse session on a bye', async () => {
-    const s = await offered('specialistCoach', 6);
+    const weak = await offered('specialistCoach', 6);
+    // The visit asks for a first-grader, so make him one.
+    setState({squad:weak.squad.map((p,i) => i === 1 ? {...p,stats:{...p.stats,strength:60,hoopsIQ:60},ceilings:{...p.ceilings,strength:70,hoopsIQ:70}} : p)});
+    const s = getState();
     const job = { missionId:'roundabout' as const, offeredAt:now(s), lapsesAfter:now(s)+1, why:'random' as const };
     setState({clubLoop:{...s.clubLoop,missions:{...s.clubLoop.missions,offers:[job],
       lastOffered:{roundabout:{season:s.season,elapsedIntervals:now(s)}}}}});
@@ -556,10 +560,10 @@ describe('one candidate snapshot', () => {
 
     expect(confirmMiniMission(before).ok).toBe(true);
     const active = getState();
-    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the jumper back.*Week [56]/)};
+    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the singlet back.*Week [56]/)};
     expect(book(active,participantId)).toMatchObject(refusal);
     {
-      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Earn the jumper back/);
+      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Earn the singlet back/);
       expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
     }
     expect(book(active,other).ok).toBe(true);
@@ -627,8 +631,8 @@ describe('one candidate snapshot', () => {
     expect(confirmMiniMission(preview).ok).toBe(true);
     const [student, teacher] = preview.terms.people;
     const starters = s.lineup.starters.map(id => id === teacher!.id ? null : id);
-    starters[7] = teacher!.id;
-    starters[8] = student!.id;
+    starters[4] = teacher!.id;
+    starters[3] = student!.id;
     setState({ lineup: { ...s.lineup, starters } });
     playSlot();
     expect(getState().miniMissions.active?.won).toBe(1);

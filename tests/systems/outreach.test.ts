@@ -17,6 +17,7 @@ import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outre
 import { bookCheapestOutreach } from '../../src/qa/personas/policy';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { supporterCount } from '../../src/systems/supporters';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const building = (defId: PlacedFacility['defId'], i = 0): PlacedFacility => ({ id: `outreach-${defId}-${i}`, defId, level: 1, x: i * 4, y: 14 });
@@ -323,7 +324,7 @@ describe('confirming', () => {
   it('refuses confirm while a parked match owns the career', () => {
     const { bytes } = setup(40);
     const preview = capture('chaosHour');
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     expect(parkedLeagueFixture(getState())).toBe(true);
     const saved = bytes.get(slotKey(1));
     expect(confirmOutreach(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('outreach') });

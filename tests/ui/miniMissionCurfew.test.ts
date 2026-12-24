@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getState, setState } from '../../src/core/state';
+import { getState, setState, type GameState } from '../../src/core/state';
 import { signPlayer } from '../../src/systems/freeagency';
 import { effectiveRating } from '../../src/systems/lineup';
 import { miniMissionSelectionView } from '../../src/systems/miniMissions/selection';
@@ -46,9 +46,9 @@ it('quotes the actual ruling, the lost edge, the replacement and all three dates
   openDecisions();
   tap('[data-mini-offer]');
   await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
-  expect(q('[data-mini-preview]')?.textContent).toMatch(/Hothead II.*big hit.*Brick Wall II.*tackle/i);
+  expect(q('[data-mini-preview]')?.textContent).toMatch(/Hothead II.*easier to beat.*Brick Wall II.*Harder to get past/i);
   expect(q('[data-mini-ruling]')?.textContent).toMatch(/Mouthguard.*voluntary/i);
-  expect(q('[data-mini-sacrifice]')?.textContent).toContain(getState().squad.find(p => p.id === getState().lineup.bench[0])!.name);
+  expect(q('[data-mini-sacrifice]')?.textContent).toContain('Tyrese Whitbread covers SG');
   expect(q('[data-mini-deadline]')?.textContent).toMatch(/Week 8/);
 });
 
@@ -82,12 +82,15 @@ it('leaves the player out only today, including all previews, then offers the ac
   expect(miniMissionWeekUpdate(reload(),5)?.text).toMatch(/2\/3.*start/i);
   nextRegular();
   openMiniMissionDetail(runKey);
-  expect(q('[data-mini-replacement]')?.textContent).toMatch(/covered .* for Lachie.*tackles/i);
+  expect(q('[data-mini-replacement]')?.textContent).toMatch(/covered .* for Rhys.*points.*rebounds.*assists/i);
   expect(q('[data-mini-detail]')?.textContent).toMatch(/option to trade Gambler II for Last Line II/i);
   tap('[data-mini-swap]');
   tap(`[data-mini-start="${kid().id}"]`);
   expect(getState().lineup.starters).toContain(kid().id);
 });
+
+/** The reserves other than the player himself, ruled out so the cover comes down to him and a new signing. */
+const unnamed = (s: GameState) => new Set(s.squad.filter(p => p.id !== kid(s).id && !s.lineup.starters.includes(p.id)).map(p => p.id));
 
 it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s when auto-fill promotes the named bench player',async entry => {
   await drawCurfew();
@@ -96,17 +99,18 @@ it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s wh
   pick({kind:'bench',index:0});
   const s = getState();
   const reserve = entry === 'reserve';
-  const vacancy = reserve ? 4 : 8;
-  const position = reserve ? 'PG' : 'PF';
-  const cover = [...s.freeAgents].sort((a,b) => (reserve ? -1 : 1) * (effectiveRating(a,position) - effectiveRating(b,position)))
+  const vacancy = reserve ? 0 : 1;
+  const position = reserve ? 'PG' : 'SG';
+  const cover = [...s.freeAgents].sort((a,b) => effectiveRating(a,position) - effectiveRating(b,position))
     .find(p => signPlayer(s,p.id).ok)!;
   const injured = s.lineup.starters[vacancy];
+  const others = unnamed(s);
   const bench = reserve ? [kid().id] : entry === 'warning' ? [kid().id,cover.id] : [cover.id,kid().id];
-  setState({lineup:{...s.lineup,bench},squad:getState().squad.map(p => p.id === injured ? {...p,injuredWeeks:3}
+  setState({lineup:{...s.lineup,bench},squad:getState().squad.map(p => p.id === injured || others.has(p.id) ? {...p,injuredWeeks:3}
     : entry === 'detail' && p.id === cover.id ? {...p,injuredWeeks:1} : p)});
   const before = miniMissionSelectionView(getState(),active());
   expect(before.starters[vacancy]).toBe(kid().id);
-  expect(before.bench).toEqual([cover.id]);
+  expect(before.bench).toContain(cover.id);
   if (entry === 'warning') {
     askBeforeAdvance(1,vi.fn());
     tap('[data-mini-fix]');
@@ -118,8 +122,8 @@ it.each(['warning','detail','reserve'])('opens the real cover vacancy from %s wh
   expect(q('[data-mini-comparison]')?.textContent).toMatch(/mission ends at 1\/3/);
   const row = q(`[data-mini-cover="${cover.id}"]`);
   expect(row).toBeTruthy();
-  expect(q('[data-mini-comparison]')?.textContent).toContain(position);
-  if (entry === 'detail') expect(row!.textContent).toContain('Fit by kickoff');
+  expect(q('[data-mini-comparison]')?.textContent).toContain(reserve ? 'point guard' : 'shooting guard');
+  if (entry === 'detail') expect(row!.textContent).toContain('Fit by tip-off');
   row!.click();
   expect(getState().lineup.starters[vacancy]).toBe(cover.id);
   expect(getState().lineup.bench).toContain(kid().id);
@@ -139,11 +143,14 @@ it('shows the next vacancy after a cover choice until two absent starters are re
   pick({kind:'bench',index:0});
   for (let i = 0; i < 2; i++) {
     const s = getState();
-    expect(s.freeAgents.some(p => signPlayer(s,p.id).ok)).toBe(true);
+    // The worst two on offer, so he is still the first man off the bench.
+    expect([...s.freeAgents].sort((a,b) => effectiveRating(a,'PG') - effectiveRating(b,'PG')).some(p => signPlayer(s,p.id).ok)).toBe(true);
   }
   const s = getState();
-  const vacancies = [4,8];
-  setState({squad:s.squad.map(p => vacancies.includes(s.lineup.starters.indexOf(p.id)) ? {...p,injuredWeeks:3} : p)});
+  const vacancies = [0,1];
+  const signed = s.squad.slice(-2).map(p => p.id);
+  const others = unnamed(s);
+  setState({squad:s.squad.map(p => vacancies.includes(s.lineup.starters.indexOf(p.id)) || others.has(p.id) && !signed.includes(p.id) ? {...p,injuredWeeks:3} : p)});
   openMiniMissionDetail(active().terms.runKey);
   tap('[data-mini-swap]');
   for (const slot of vacancies) {

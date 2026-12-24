@@ -210,7 +210,7 @@ describe('LocalSaveStore', () => {
   });
 
   it('round-trips every corpus save byte for byte', () => {
-    const files = import.meta.glob('../fixtures/saves/*.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+    const files = import.meta.glob('../fixtures/saves/league-career/*.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
     expect(Object.keys(files).length).toBeGreaterThan(0);
     const store = new LocalSaveStore(makeFakeStorage(), SLOT_COUNT);
     for (const raw of Object.values(files)) {

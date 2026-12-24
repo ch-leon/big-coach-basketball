@@ -27,10 +27,10 @@ function installRaw(input: string, slot = 1): void {
   loadState(installed.state);
 }
 
-const install = (name = 'au-week-6') => installRaw(fixtureBytes(name));
+const install = (name = 'week-6') => installRaw(fixtureBytes(name));
 
 function installLegacyCup(entrants: number): void {
-  const source = JSON.parse(fixtureBytes('au-week-7')) as GameState;
+  const source = JSON.parse(fixtureBytes('week-7')) as GameState;
   const prototype = JSON.parse(fixtureBytes('dev-open-cup')) as GameState;
   // Use the saved inert rules and the production draw to derive a v32 example.
   const definition = prototype.competitions!.instances.find(isOpenCupInstance)!.definition;
@@ -173,7 +173,7 @@ describe('Open Cup entry', () => {
   });
 
   it('shows why a migrated late save missed the window and omits entry controls', () => {
-    install('au-week-7');
+    install('week-7');
     const d = dialog();
     expect(d.words()).toMatch(/window had already closed.*next season/i);
     expect(d.querySelector('[data-open-cup-terms]')).toBeNull();

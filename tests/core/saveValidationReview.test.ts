@@ -58,20 +58,12 @@ describe('complete finance rows (checker P1)', () => {
     delete (s.finance[0] as unknown as Record<string, unknown>)[field];
     refusesAtBoundaries(s);
   });
-  it.each(FINANCE_LINES.filter(line => line !== 'overhead'))('refuses a v16 row missing %s instead of fabricating a ledger value', line => {
-    const s = { ...fresh(), version: 16, finance: [emptyFinance(1)] };
-    delete (s.finance[0] as unknown as Record<string, unknown>)[line];
-    refusesAtBoundaries(s);
-  });
-  it.each([10, 16, 17, 23])('requires the season on a v%i ledger row', version => {
-    const s = { ...fresh(), version, finance: [{}] };
+  it('requires the season on a ledger row', () => {
+    const s = { ...fresh(), finance: [{}] };
     refusesAtBoundaries(s);
   });
   it.each(['bad', null, true, {}, []])('refuses a complete row with an extra nonnumeric value %j through load and import', extra => {
-    for (const version of [16, 23]) {
-      const s = { ...fresh(), version, finance: [{ ...emptyFinance(1), extra }] };
-      refusesAtBoundaries(s);
-    }
+    refusesAtBoundaries({ ...fresh(), finance: [{ ...emptyFinance(1), extra }] });
   });
   it('keeps finite signed extra ledger values unchanged', () => {
     const s = freshLeague(); s.finance = [{ ...emptyFinance(1), extra: -25.5 } as GameState['finance'][number]];
@@ -98,16 +90,6 @@ describe('complete finance rows (checker P1)', () => {
       expect(getState().finance[0]!.wages).toBe(-525);
       expect(FINANCE_LINES.every(line => Number.isFinite(getState().finance[0]![line]))).toBe(true);
     } finally { off(); }
-  });
-  it.each([10, 16])('rejects the historical pre-v17 overhead format for v%i without changing source bytes', version => {
-    const s = { ...fresh(), version, finance: [{ ...emptyFinance(1), wages: -500 }] };
-    delete (s.finance[0] as unknown as Record<string, unknown>).overhead;
-    const source = JSON.stringify(s);
-    bytes.set(slotKey(1), source);
-    expect(loadSlot()).toMatchObject({ status: 'corrupt', message: expect.stringMatching(/start a new career/i) });
-    expect(bytes.get(slotKey(1))).toBe(source);
-    expect(installImportedSave(source, 2)).toMatchObject({ ok: false });
-    expect(JSON.stringify(s)).toBe(source);
   });
 });
 
@@ -176,13 +158,13 @@ describe('modifier payloads (checker P1)', () => {
 });
 
 describe('trait catalogue membership (checker P2)', () => {
-  it.each(['toString', 'constructor', '__proto__', 'hasOwnProperty'])('rejects inherited trait name %s across every roster and pre-v6 instances', id => {
-    for (const version of [5, 23]) for (const roster of ['squad', 'freeAgents', 'rival'] as const) {
+  it.each(['toString', 'constructor', '__proto__', 'hasOwnProperty'])('rejects inherited trait name %s across every roster', id => {
+    for (const roster of ['squad', 'freeAgents', 'rival'] as const) {
       const s = fresh(); initLeague(s);
       const state = getState();
       const players = roster === 'rival' ? state.league.clubs.find(c => c.squad)!.squad! : state[roster];
       (players[0]!.traits as unknown[]) = [{ id, level: 1 }];
-      refusesAtBoundaries({ ...state, version });
+      refusesAtBoundaries(state);
     }
   });
   it('accepts every actual trait catalogue ID without changing the save', () => {

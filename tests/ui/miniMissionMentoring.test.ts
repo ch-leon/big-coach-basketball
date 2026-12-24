@@ -35,12 +35,9 @@ it('shows the real pupil cost, progress and signed trait on each surface', async
   openDecisions();
   tap('[data-mini-offer]');
   await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
-  const toby = body().querySelectorAll('[data-mini-option]').find(el => el.textContent.includes('Toby Wexbury'));
-  expect(toby).toBeDefined();
-  toby!.click();
   expect(q('[data-mini-lesson-xp]')?.textContent).toMatch(/15 XP.*30 XP.*level 2/i);
   expect(q('[data-mini-preview]')?.textContent).toMatch(/20 base XP.*5 morale/);
-  expect(q('[data-mini-preview]')?.textContent).toContain('Offload King II');
+  expect(q('[data-mini-preview]')?.textContent).toContain('Playmaker I');
   tap('[data-mini-confirm]');
   const s = reload();
   expect(s.miniMissions.active?.terms.people[1]?.id).toBe(pupil().id);
@@ -53,18 +50,18 @@ it('shows the real pupil cost, progress and signed trait on each surface', async
   setState(renamePlayersPatch(one,new Map([[teacher().id,'Alex Coach']]))!);
   playSlot();
   const saved = reload();
-  expect(miniMissionWeekUpdate(saved,2)?.text).toContain('Offload King I from Sully Muddock');
+  expect(miniMissionWeekUpdate(saved,2)?.text).toContain('Playmaker I from Brayden Fastbrook');
   openPlayerPage(pupil(),{kind:'squad'});
   tap('[data-player-tab="traits"]');
-  expect(q('[data-taught-by]')?.textContent).toContain('Offload King I · Taught by Sully Muddock');
+  expect(q('[data-taught-by]')?.textContent).toContain('Playmaker I · Taught by Brayden Fastbrook');
   expect(q('[data-player-panel="traits"]')?.childNodes[0]).toBe(q('[data-taught-by]'));
   tap('[data-player-tab="record"]');
-  expect(q('[data-lesson-history]')?.textContent).toContain('Sully Muddock');
+  expect(q('[data-lesson-history]')?.textContent).toContain('Brayden Fastbrook');
   expect(q('[data-lesson-history]')?.textContent).not.toContain('First use');
 });
 
 it('changes the named subject before reviewing a different mentor’s offer', async () => {
-  await leagueCareer(294);
+  await leagueCareer(243);
   const s = getState();
   setState({eventDeck:{...s.eventDeck,rng:7},miniMissions:{...s.miniMissions,eligibleDrawsPassed:2}});
   playSlot();

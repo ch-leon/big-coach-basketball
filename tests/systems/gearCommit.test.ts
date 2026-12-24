@@ -20,6 +20,7 @@ import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { confirmPlayerSale, quotePlayerSale } from '../../src/systems/playerTransfers';
 import { leagueCareer, finishMatch, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -174,7 +175,7 @@ describe('changing gear', () => {
 
   it('refuses a change while a parked match holds the career', () => {
     const preview = capture('whiteBoots', signed()[0]!.id);
-    bytes.set(liveMatchKey(1), fixture('live-matches/week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     expect(parkedLeagueFixture(getState())).toBe(true);
     expect(confirmGear(preview)).toMatchObject({ ok: false, reason: 'held' });
   });

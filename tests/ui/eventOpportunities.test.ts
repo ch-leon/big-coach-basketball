@@ -84,7 +84,7 @@ it('the grounds show no Events card; SEASON\'s dot names the entries open (#1378
 function migratedCup(status: 'scheduled' | 'active' | 'completed'): GameState {
   const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(
     `../fixtures/saves/league-career/${name}.json`, import.meta.url), 'utf8'));
-  const source = fixture(status === 'scheduled' ? 'au-week-7' : 'au-week-19');
+  const source = fixture(status === 'scheduled' ? 'week-7' : 'week-19');
   const definition = fixture('dev-open-cup').competitions!.instances.find(isOpenCupInstance)!.definition;
   let cup = drawOpenCup({ definition, season: source.season, seed: 2, currentSlot: 1,
     clubIds: source.league.clubs.slice(0, 4).map(club => club.id) }).instance;
@@ -165,7 +165,7 @@ it('ignores a prior-season active Cup when this season’s migrated Cup is decli
 it('still opens ordinary Cup registration only in Week 6 and keeps a confirmed entry visible', () => {
   for (const week of [5, 6, 7]) {
     const source = JSON.parse(readFileSync(new URL(
-      `../fixtures/saves/${week === 5 ? 'league-career/week-5' : `league-career/week-${week}`}.json`, import.meta.url), 'utf8'));
+      `../fixtures/saves/league-career/week-${week}.json`, import.meta.url), 'utf8'));
     const migrated = migrateState(source);
     if (!migrated.ok) throw Error(migrated.message);
     const preview = previewOpenCupEntry(migrated.state);

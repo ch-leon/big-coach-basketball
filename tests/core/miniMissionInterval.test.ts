@@ -17,7 +17,7 @@ import { endMiniMission, miniMissionLastChance, stepMiniMission } from '../../sr
 import { miniMissionFixtureFact, miniMissionKickoff, regularMiniMissionGames, type MiniMissionMatch } from '../../src/systems/miniMissions/facts';
 import { miniMissionOpportunities, settleMiniMissions } from '../../src/systems/miniMissions/settle';
 import { enterOpenCup, finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
-import { acceptConditioning, bench, drawConditioning, toby } from '../helpers/miniMissionConditioning';
+import { acceptConditioning, bench, drawConditioning, dane } from '../helpers/miniMissionConditioning';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { bytes, clone, installCupTestHooks } from '../helpers/openCupCareer';
 import { EMPTY_MATCH } from '../helpers/result';
@@ -238,7 +238,7 @@ describe('weekly costs and close', () => {
     const squad = finisherSquad(s);
     const [teacher,pupil] = squad;
     setState({squad:squad.map(p => p === pupil ? {...p,injuredWeeks:1,unspentPoints:3,xp:0} : p)});
-    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'playmaker',teacherLevel:2,cost:3000 });
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'jets',teacherLevel:2,cost:3000 });
     const match = kickoff();
     expect(own(match).roster!.map(p => p.id)).toContain(pupil.id);
     finishMatch(match);
@@ -257,13 +257,13 @@ describe('weekly costs and close', () => {
     while (getState().week < getState().competitions!.calendar!.slots.length - 1) playSlot();
     setState({squad:finisherSquad(getState())});
     const [teacher, pupil] = getState().squad;
-    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'playmaker',teacherLevel:2,cost:3000 });
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'jets',teacherLevel:2,cost:3000 });
     playSlot();
     playSlot();
     const closed = reload();
     expect(closed.miniMissions.results).toMatchObject([{phase: 'complete', won: 2, closedAt: now(closed)}]);
-    expect(closed.miniMissions.lessons).toMatchObject([{skill:'playmaker',teacher:person(teacher),pupil:person(pupil)}]);
-    expect(closed.squad.find(p => p.id === pupil.id)!.traits).toContainEqual({id:'playmaker',level:1});
+    expect(closed.miniMissions.lessons).toMatchObject([{skill:'jets',teacher:person(teacher),pupil:person(pupil)}]);
+    expect(closed.squad.find(p => p.id === pupil.id)!.traits).toContainEqual({id:'jets',level:1});
     expect(closed.miniMissions.active).toBeNull();
     const pick = previewLeagueEntry(closed, closed.competitions!.leagueCareer!.accepted!.leagueId);
     if (!pick.ok) throw Error(pick.message);
@@ -277,7 +277,7 @@ describe('weekly costs and close', () => {
 describe('remaining opportunities', () => {
   it('ends early when a bye leaves only one eligible bench date after a one-game ban', async () => {
     await benchCommitment();
-    const subject = toby();
+    const subject = dane();
     const state = clone(getState());
     const run = state.miniMissions.active!;
     const games = regularMiniMissionGames(state).filter(f => f.status === 'scheduled').sort((a,b) => a.slot! - b.slot!);
@@ -309,7 +309,7 @@ describe('remaining opportunities', () => {
     const s = await regular();
     setState({squad:finisherSquad(s)});
     const [teacher,pupil] = getState().squad;
-    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'playmaker',teacherLevel:2,cost:3000 });
+    activate({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'jets',teacherLevel:2,cost:3000 });
     const state = clone(getState());
     const run = state.miniMissions.active!;
     state.squad[0].suspendedWeeks = 1;
@@ -327,7 +327,7 @@ describe('remaining opportunities', () => {
 
   it('moves the warning for a forced absence and closes when the calendar cannot cover the missing steps', async () => {
     await benchCommitment();
-    const subject = toby();
+    const subject = dane();
     const state = clone(getState());
     const run = state.miniMissions.active!;
     const games = regularMiniMissionGames(state).filter(f => f.status === 'scheduled').sort((a,b) => a.slot! - b.slot!);
@@ -389,7 +389,7 @@ describe('remaining opportunities', () => {
 const paths: Record<MiniMissionKind, [string, string]> = {
   unhappyTalk: ['start miss start start', 'start miss miss'],
   veteranMentor: ['lesson pause lesson', 'lesson close'],
-  rivalUnsettled: ['beside prop miss prop', 'prop prop'],
+  rivalUnsettled: ['beside centre miss centre', 'centre centre'],
   missedCurfew: ['out bench start', 'out start'],
   preseasonCamp: ['pair miss pair', 'miss miss'],
   specialistCoach: ['bench miss bench', 'miss bench miss'],
@@ -402,17 +402,17 @@ const paths: Record<MiniMissionKind, [string, string]> = {
 
 const a = { id: 'a', name: 'Ezra' }, b = { id: 'b', name: 'Mick' };
 function run(kind: MiniMissionKind): MiniMissionRun {
-  const vote = {reserveId: a.id, starterId: b.id, slot: 8};
+  const vote = {reserveId: a.id, starterId: b.id, slot: 3};
   const h = header(kind, {season:1, clubId:'player', week:2});
   const terms: Record<MiniMissionKind, MiniMissionTerms> = {
-    unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards', slot:8},
-    veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'playmaker',teacherLevel:2,cost:3000},
+    unhappyTalk: {...h, kind:'unhappyTalk', people:[a,b], profile:'forwards', slot:3},
+    veteranMentor: {...h, kind:'veteranMentor', people:[a,b], skill:'jets',teacherLevel:2,cost:3000},
     rivalUnsettled: {...h, kind:'rivalUnsettled', people:[a,b], rivalId:'rival', position:'PF', cost:15200,
       deal:{salary:15200,startSeason:1,endSeason:1}},
     missedCurfew: {...h, kind:'missedCurfew', people:[a], from:'hothead', to:'brickWall', level:1},
-    preseasonCamp: {...h, kind:'preseasonCamp', people:[a,b], slots:[8,7]},
+    preseasonCamp: {...h, kind:'preseasonCamp', people:[a,b], slots:[3,4]},
     specialistCoach: {...h, kind:'specialistCoach', cost:8000, stamina:42, ceiling:68, people:[a]},
-    tvFeature: {...h, kind:'tvFeature', people:[a,b], votes:[vote, {...vote, slot:7}, vote]},
+    tvFeature: {...h, kind:'tvFeature', people:[a,b], votes:[vote, {...vote, slot:4}, vote]},
     homesick: {...h, kind:'homesick', people:[a,b]},
     stormDamage: {...h, kind:'stormDamage', people:[a,b]},
     captainFuming: {...h, kind:'captainFuming', people:[a]},
@@ -458,28 +458,28 @@ describe('ordered progress', () => {
 describe('proofs from a frozen match', () => {
   const match: MiniMissionMatch = {
     season: 1, clubId: 'player', home: true, unavailable: [],
-    sheet: { slot: 3, competitionId: 'division', fixtureId: 'fixture', starters: [null,null,null,null,null,null,null,b.id,a.id], bench: [], captain: a.id }
+    sheet: { slot: 3, competitionId: 'division', fixtureId: 'fixture', starters: [null,null,null,a.id,b.id], bench: [], captain: a.id }
   };
   function proof(kind: MiniMissionKind, won = 0, change: Partial<MiniMissionMatch> = {}, used = won) {
     return miniMissionFixtureFact({...run(kind), won, used}, {...match, ...change})?.proof;
   }
-  const prop = { ...match.sheet, starters: [null,null,null,null,null,null,null,a.id,null] };
-  const out = { ...match.sheet, starters: [null,null,null,null,null,null,null,b.id,null], captain: b.id };
+  const centre = { ...match.sheet, starters: [null,null,null,null,a.id] };
+  const out = { ...match.sheet, starters: [null,null,null,null,b.id], captain: b.id };
   it('distinguishes position, appointment, bench, absence, a miss and a forced pause', () => {
     expect(proof('unhappyTalk')).toBe('start');
-    expect(proof('unhappyTalk', 0, {sheet:{...prop, starters:[a.id]}})).toBe('miss');
+    expect(proof('unhappyTalk', 0, {sheet:{...centre, starters:[a.id]}})).toBe('miss');
     expect(proof('rivalUnsettled')).toBe('beside');
-    expect(proof('rivalUnsettled', 0, {sheet:prop})).toBe('miss');
-    expect(proof('rivalUnsettled', 1, {sheet:prop, unavailable:[b.id]})).toBe('C');
+    expect(proof('rivalUnsettled', 0, {sheet:centre})).toBe('miss');
+    expect(proof('rivalUnsettled', 1, {sheet:centre, unavailable:[b.id]})).toBe('centre');
     expect(proof('preseasonCamp')).toBe('pair');
-    expect(proof('preseasonCamp', 0, {sheet:prop, unavailable:[b.id]})).toBe('pause');
+    expect(proof('preseasonCamp', 0, {sheet:centre, unavailable:[b.id]})).toBe('pause');
     expect(proof('missedCurfew', 0, {sheet:out})).toBe('out');
     expect(proof('missedCurfew', 1, {sheet:{...out,bench:[a.id]}})).toBe('bench');
     expect(proof('missedCurfew', 2)).toBe('start');
     expect(proof('specialistCoach', 0, {sheet:out})).toBe('miss');
     expect(proof('specialistCoach', 0, {sheet:out, unavailable:[a.id]})).toBe('pause');
-    expect(proof('tvFeature', 0, {sheet:prop}, 0)).toBe('miss');
-    expect(proof('tvFeature', 0, {sheet:prop}, 1)).toBe('vote');
+    expect(proof('tvFeature', 0, {sheet:centre}, 0)).toBe('miss');
+    expect(proof('tvFeature', 0, {sheet:centre}, 1)).toBe('vote');
     expect(proof('homesick', 2, {home:false})).toBe('pause');
     expect(proof('homesick', 2)).toBe('homeStart');
   });

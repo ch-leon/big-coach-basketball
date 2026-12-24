@@ -21,7 +21,8 @@ export function centreUpgrade(p: Pick<Player,'stats' | 'ceilings' | 'position'>)
   const strength = availableGain(p,'strength',CENTRE_GAINS.strength);
   const hoopsIQ = availableGain(p,'hoopsIQ',CENTRE_GAINS.hoopsIQ);
   const stats = {...p.stats,strength:p.stats.strength + strength,hoopsIQ:p.stats.hoopsIQ + hoopsIQ};
-  const rating = effectiveRating({position:'C',stats},'C');
+  // What the Squad shows once centre is a full fit: his own rating, with nothing taken off.
+  const rating = effectiveRating({position:p.position,stats},p.position);
   return {stats,strength,hoopsIQ,rating};
 }
 
