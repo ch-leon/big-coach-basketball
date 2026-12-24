@@ -49,6 +49,16 @@ describe('the price of a role', () => {
     expect(next.recentMinutes).toBeUndefined();
   });
 
+  it('a renewal that replaces a finished deal prices the old promise, then starts clean', () => {
+    const s = getState();
+    const man = promised({ ...s.squad[0]!, deal: { salary: 1000, startSeason: s.season, endSeason: s.season } }, 'starter', [26, 26, 26]);
+    setState({ season: s.season + 1, squad: [man, ...s.squad.slice(1)] });
+    expect(renewEarly(getState(), man.id, 'rotation')).toMatchObject({ ok: true });
+    const next = getState().squad[0]!;
+    expect(next.deal).toMatchObject({ promise: 'rotation', salary: renewalAsk(man, false, 'rotation').salary });
+    expect(next.recentMinutes).toBeUndefined();
+  });
+
   it('a broken promise makes the next deal 15% dearer', () => {
     const p = getState().squad[0]!;
     const plain = renewalAsk(p, false).salary;

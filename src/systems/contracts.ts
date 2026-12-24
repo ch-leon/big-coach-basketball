@@ -14,7 +14,7 @@ import { BOARD, CONTRACTS, MORALE, difficultyMultipliers } from '../config';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE, REP_MAX } from './league';
 import type { SignResult } from './freeagency';
-import { ROLE_NAMES, type Role } from '../data/promises';
+import { forgetMinutes, ROLE_NAMES, type Role } from '../data/promises';
 import { hasStaff, WELFARE_RENEWAL_CUT } from './staff';
 import { confirmPlayerSale, type SaleOffer } from './playerTransfers';
 
@@ -164,7 +164,9 @@ export function renewEarly(state: GameState, playerId: string, role?: Role): Sig
   const start = deal.renewal?.startSeason ?? deal.startSeason;
   const changed = p.deal !== undefined && ask.salary !== p.deal.salary;
   const clock = careerActionClock(state);
-  const squad = state.squad.map((x) => x.id === playerId ? normaliseContractForAction({ ...view, deal }, clock) : x);
+  // Between seasons the old deal is over: the new one starts now, with a clean record.
+  const renewed = deal.renewal ? view : forgetMinutes(view);
+  const squad = state.squad.map((x) => x.id === playerId ? normaliseContractForAction({ ...renewed, deal }, clock) : x);
   setState({ squad, ...(clock.structural ? { capAccount: reconcileProtection(squad, state.capAccount, clock.season) } : {}) });
   const text = `Renewal queued for ${p.name} from season ${start}${role ? ` as a ${ROLE_NAMES[role]}` : ''} at ${fmtMoney(ask.salary)} a season. No fee.${changed ? ` ${ask.why}.` : ''}`;
   bus.emit('ui:notify', { text, kind: 'success' });

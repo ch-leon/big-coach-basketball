@@ -105,12 +105,20 @@ export function doItForMe(s: GameState): Lineup {
   return { ...best, minutes: rows.map((r) => keepingPromises(autoMinutes(r.starter, r.backup, tactics), r.starter?.player, r.backup?.player)) };
 }
 
-/** The promises `next` would break that the lineup as it stands keeps. Worst first. */
+/** The promises `next` breaks that the lineup as it stands keeps, or breaks by less. Worst first. */
 export function newlyBroken(s: GameState, next: Lineup): BrokenPlan[] {
   const squad = selectionSquad(s), away = lineupAbsences(s);
-  const breaks = (lineup: Lineup): BrokenPlan[] => plannedBreaks(s.squad, plannedShares(lineup, resolveLineup(lineup, squad, away)), away);
-  const already = new Set(breaks(s.lineup).map((b) => b.player.id));
-  return breaks(next).filter((b) => !already.has(b.player.id));
+  const breaks = (lineup: Lineup): BrokenPlan[] => plannedBreaks(squad, plannedShares(lineup, resolveLineup(lineup, squad, away)), away);
+  const now = new Map(breaks(s.lineup).map((b) => [b.player.id, b.planned]));
+  return breaks(next).filter((b) => b.planned < (now.get(b.player.id) ?? 100));
+}
+
+/** "Marsh was promised 20% of the match and is not in the side." Null when nobody promised is left out. */
+export function leftOutText(s: GameState, lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>): string | null {
+  const shares = plannedShares(lineup, today);
+  const [worst, ...others] = plannedBreaks(selectionSquad(s), shares, lineupAbsences(s)).filter((b) => !shares.has(b.player.id));
+  if (!worst) return null;
+  return `${shortName(worst.player.name)} was promised ${worst.promised}% of the match and is not in the side${others.length ? `, nor ${others.length === 1 ? 'is' : 'are'} ${others.length} more` : ''}.`;
 }
 
 /** "Marsh was promised 20%. This gives him 12%." */
@@ -129,7 +137,7 @@ export function openMinutesScreen(): HTMLElement {
   /** The bars being slid, by slot, and where each stands: saved when its finger lifts. */
   const sliding = new Map<number, number>();
   /** A plan that breaks a promise, shown but not saved until the coach says so. */
-  let held: { next: Lineup; breaks: BrokenPlan[]; saved?: string } | null = null;
+  let held: { from: Lineup; next: Lineup; breaks: BrokenPlan[]; saved?: string } | null = null;
   const toast = (text: string): void => bus.emit('ui:notify', { text, kind: 'info' });
 
   const refused = (): void => { toast('The side is locked in for now.'); render(); };
@@ -138,7 +146,7 @@ export function openMinutesScreen(): HTMLElement {
   const propose = (next: Lineup, saved?: string): void => {
     const breaks = newlyBroken(getState(), next);
     if (breaks.length) {
-      held = { next, breaks, ...(saved ? { saved } : {}) };
+      held = { from: getState().lineup, next, breaks, ...(saved ? { saved } : {}) };
       render();
       putBack.focus({ preventScroll: true });
     } else keep(next, saved);
@@ -254,6 +262,7 @@ export function openMinutesScreen(): HTMLElement {
   function render(): void {
     const s = getState();
     const away = lineupAbsences(s);
+    if (held && held.from !== s.lineup) held = null; // the side changed under it, or another career loaded
     const lineup = held?.next ?? s.lineup;
     const today = resolveLineup(lineup, selectionSquad(s), away);
     const minutes = starterMinutes(lineup);
@@ -293,9 +302,11 @@ export function openMinutesScreen(): HTMLElement {
     for (const part of [list, presets.el]) part.toggleAttribute('inert', !!held);
     auto.hidden = !!held;
     putBack.hidden = anyway.hidden = !held;
-    note.toggleAttribute('data-warn', !!held || !picked && spent.length > 0);
+    const out = leftOutText(s, lineup, today);
+    note.toggleAttribute('data-warn', !!held || !picked && (spent.length > 0 || !!out));
     note.textContent = held ? breakWarning(held.breaks)
       : picked ? 'Now tap the man to swap him with.'
+      : out ? `${out}${spent.length ? ` ${spent.join(' and ')} will run out of legs.` : ''}`
       : spent.length ? `${spent.join(' and ')} will run out of legs, and come off early for a breather.`
       : `Slide a bar to share a position's ${clockText(matchSeconds())}. Tap two men to swap them.`;
   }

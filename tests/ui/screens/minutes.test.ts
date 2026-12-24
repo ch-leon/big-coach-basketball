@@ -111,9 +111,10 @@ describe('MATCHDAY ▸ Minutes', () => {
       expect(at('[data-minutes-anyway]').hidden).toBe(true);
     });
 
-    it('says nothing again about one already broken, and Do it for me keeps it', () => {
+    it('says nothing again about one already broken as badly, and Do it for me keeps it', () => {
       const id = promise();
       key(at('[data-minutes-bar="0"]'), 'End');
+      expect(at('[data-minutes-anyway]').hidden).toBe(false);
       at('[data-minutes-anyway]').click();
       key(at('[data-minutes-bar="1"]'), 'ArrowRight');
       expect(getState().lineup.minutes).toEqual([480, 390, 360, 360, 360]);
@@ -121,6 +122,37 @@ describe('MATCHDAY ▸ Minutes', () => {
       const s = getState(), rows = boardRows(s, resolveLineup(s.lineup, s.squad), s.lineup);
       const slot = rows.findIndex((r) => r.backup?.player.id === id);
       if (slot >= 0) expect(480 - s.lineup.minutes![slot]!).toBeGreaterThanOrEqual(96);
+    });
+
+    it('asks again when a broken promise gets worse, and for a man due back this week', () => {
+      const id = promise();
+      setState({ squad: getState().squad.map((p) => (p.id === id ? { ...p, injuredWeeks: 1 } : p)) });
+      at('[data-rotation="tight"]').click();
+      expect(at('[data-minutes-anyway]').hidden).toBe(false);
+      at('[data-minutes-anyway]').click();
+      key(at('[data-minutes-bar="0"]'), 'End');
+      expect(at('[data-minutes-anyway]').hidden).toBe(false);
+    });
+
+    it('names a promised man left out of the side', () => {
+      openMinutesScreen();
+      const s = getState(), shownMen = boardRows(s, resolveLineup(s.lineup, s.squad), s.lineup).flatMap((r) => [r.starter?.player.id, r.backup?.player.id]);
+      const out = { ...s.squad[0]!, id: 'spare', name: 'Zed Spare', stats: { speed: 1, strength: 1, stamina: 1, handling: 1, shooting: 1, hoopsIQ: 1 } };
+      expect(shownMen).not.toContain('spare');
+      setState({ squad: [...s.squad, { ...out, deal: { ...out.deal!, promise: 'starter' as const } }] });
+      expect(body().textContent).toContain('Z. Spare was promised 55% of the match and is not in the side.');
+    });
+
+    it('drops a held plan when the side changes under it', () => {
+      promise();
+      at('[data-rotation="tight"]').click();
+      const { lineup } = getState();
+      setState({ lineup: { ...lineup, captain: lineup.starters[1]! } });
+      expect(at('[data-minutes-anyway]').hidden).toBe(true);
+      expect(shown(0)).toBe(MINUTES.preset.standard);
+      at('[data-minutes-anyway]').click();
+      expect(getState().lineup.captain).toBe(lineup.starters[1]);
+      expect(getState().lineup.rotation).toBe('standard');
     });
   });
 });

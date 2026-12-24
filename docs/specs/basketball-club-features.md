@@ -158,7 +158,8 @@ Leave out refusal, what he cares about, and renegotiating mid-deal.
 - The opening squad was promised nothing. Nor was a man bought from another club.
 - A league match he was fit and home for counts, picked or not. One he was hurt in does not. A renewal starts a clean record.
 - His page tells the promise and his mood. The rotation board shows each man's least share, red when the plan is short,
-  and holds a change that breaks a promise until the coach says "Do it anyway". Lineup does not ask.
+  names a promised man left out of the side, and holds a change that breaks a promise, or breaks it worse, until the
+  coach says "Do it anyway". Lineup does not ask.
 - Below 15 morale the word is Filthy. The good reasons (a promise kept, a winning run) come last.
 
 ## 4. Import spots
