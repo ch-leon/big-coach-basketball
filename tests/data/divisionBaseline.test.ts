@@ -15,10 +15,11 @@ afterEach(() => { setCareerNamespace(null); });
 // Re-captured on 24 Dec 2026 when the club game moved to basketball: positions, squads of 12, height, no uk pack.
 // Re-captured the same day when salaries went up for a squad of 12 (#102; au was bc64b97b…). At the old salary rate
 // the digest was unchanged, so only what players are paid moved.
+// And again on 25 Dec 2026 when new careers opened with $90,000 (#102; au was 30f5a965…). At $60,000 the digest was unchanged.
 // Includes people, fixture IDs/pairings, frozen tie orders, trials, cup and RNG.
 // Check the save format separately. New reward, club and mission records must start empty.
 const baseline = {
-  au: '30f5a9654495419c19e66b29918296b450da0d93d1f17450ca38679c246e8db3',
+  au: '69270256d7bb5245b919ba7f80dff00dfaf0e5043d7035c469faeee7921a9f84',
 };
 it.each(['au'] as const)('preserves the complete %s developer world during schedule extraction', pack => {
   setCareerNamespace(DEV_TEST_PREFIX);

@@ -59,8 +59,8 @@ promises or promised event rewards.
 | Premier | 600,000 | 18,000 | 9,000 |
 
 Player starting cash: Easy 120,000; Normal 90,000; Hard 70,000 (raised for basketball, #102, from
-90,000, 60,000 and 45,000). These retain the
-existing starting-cash multipliers against a new Normal base. Caps, salaries,
+90,000, 60,000 and 45,000). They no longer follow the old starting-cash
+multipliers. Caps, salaries,
 fees, payouts, income and cap-upgrade prices do not acquire hidden difficulty
 multipliers. Existing football difficulty rules remain owned by their current
 systems; this work does not retune the match engine.
