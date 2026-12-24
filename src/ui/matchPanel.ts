@@ -3,6 +3,7 @@
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type TeamTactics } from '../match/club/plans';
 import type { ManView } from '../match/hoops/snapshot';
 import type { HoopsLayout } from '../match/hoops/view/layout';
+import { slowMotion } from '../match/hoops/view/moment';
 import { button, el, mount } from './dom';
 
 export const CLUB_SPEEDS = [1, 2, 4, 8] as const;
@@ -47,6 +48,14 @@ export class MatchPanel {
     this.tactics = first;
     this.play = button('▶', () => hooks.toggle(), { class: 'nrl-mp-btn' });
     this.muteBtn = button('', () => hooks.mute(), { class: 'nrl-mp-btn' });
+    // Big moments slowed: a choice of this device, so the panel keeps it itself.
+    const slow = button('🎬', () => {
+      slowMotion.toggle();
+      slow.setAttribute('aria-pressed', String(slowMotion.on));
+    }, { class: 'nrl-mp-btn' });
+    slow.setAttribute('aria-label', 'Slow motion on big moments');
+    slow.setAttribute('aria-pressed', String(slowMotion.on));
+    slow.disabled = slowMotion.barred;
     this.speeds = CLUB_SPEEDS.map((s) => {
       const b = button(`×${s}`, () => hooks.speed(s), { class: 'nrl-mp-btn' });
       b.setAttribute('aria-label', `Speed ${s}`);
@@ -72,7 +81,7 @@ export class MatchPanel {
     const group = (label: string, row: readonly HTMLElement[]): HTMLElement =>
       el('div', { class: 'nrl-mp-group', attrs: { role: 'group', 'aria-label': label } }, el('span', { class: 'nrl-mp-label', text: label }), el('div', { class: 'nrl-mp-row' }, ...row));
     this.root = el('div', { class: 'nrl-mp', attrs: { 'data-match-panel': '' } },
-      el('div', { class: 'nrl-mp-row' }, this.play, ...this.speeds, this.muteBtn),
+      el('div', { class: 'nrl-mp-row' }, this.play, ...this.speeds, slow, this.muteBtn),
       group('Offence', this.offence), group('Defence', this.defence),
       el('div', { class: 'nrl-mp-group' }, el('span', { class: 'nrl-mp-label', text: 'On the floor' }), this.five),
       el('div', { class: 'nrl-mp-row nrl-mp-foot' }, skip, exit));

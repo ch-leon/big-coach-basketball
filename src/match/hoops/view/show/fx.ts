@@ -7,7 +7,7 @@
 // It is also the scene's camera director: `lean` (how far in) and `shake` (where it is
 // knocked to). Anything else that wants a zoom or a knock should ask here.
 import Phaser from 'phaser';
-import { focusOf, SHOW, type Show } from './choreo';
+import { SHOW, type Show } from './choreo';
 import { STYLES } from './styles';
 
 interface Bit {
@@ -25,6 +25,8 @@ interface Bit {
 
 export interface ShowSight {
   show: Show | null;
+  /** How far the camera should lean in, 0..1 (moment.ts). */
+  focus: number;
   /** The ball, and the dunker's feet and middle, world px. */
   ball: { x: number; y: number };
   man: { x: number; ground: number; up: number };
@@ -129,7 +131,7 @@ export class ShowFx {
   update(sight: ShowSight, dt: number, call: (show: Show) => readonly [word: string, who: string], textPx: { density: number; artPx: number }): boolean {
     const { show, rim, man } = sight;
     const big = show ? STYLES[show.style].big : 1;
-    const want = show && !this.calm ? focusOf(show) : 0;
+    const want = this.calm ? 0 : sight.focus;
     this.lean += (want - this.lean) * (1 - Math.exp(-dt * (want > this.lean ? FX.lean : FX.lean * 0.6)));
     if (want === 0 && this.lean < 0.004) this.lean = 0;
 
