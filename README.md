@@ -18,6 +18,7 @@ Use Node 22.12 or later in the 22.x series, matching the cloud setup and CI.
 npm install
 npm run dev      # http://localhost:5173 (add `-- --host` to open it on a phone on the same Wi-Fi)
 npm test         # vitest
+npm run e2e:club # plays the club in a browser, a new game into its second season (about two minutes)
 npm run build    # typecheck + production build into dist/
 npm run soak         # headless 5 seasons × 20 seeds through every club system, with invariant checks
 ```
@@ -108,9 +109,3 @@ at tick 574, about five seconds later.
 Reload to repeat from 470 or [open the wrap at 510](http://localhost:5173/#lab?seed=1&home=rival-reapers&away=rival-wolves&tick=510&knobs=runningLines.on%3A0%2Clive.fullbackEarlyPull%3A0.6)
 in a new tab. For an exact tick, pause and focus the scrub slider. **←** and **→**
 move one tick within the range already played. **⏭** can advance past that range.
-
-Run `npm run e2e:webkit -- --lab-replay-only` to compare all 105 ticks with their
-snapshots. The match shard saves `webkit/lab-replay/frames.json` under `e2e-output/`.
-It pairs field positions in metres with world pixels, facing, depth, sprite visibility,
-contact members, ownership and flight. The separate `views` list records who was in shot
-as the camera followed play.

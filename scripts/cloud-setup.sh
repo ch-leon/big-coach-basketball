@@ -4,8 +4,7 @@
 # Idempotent. Ensures Node 22.12+ on the 22.x line used by CI, runs `npm ci` when
 # node_modules is missing or package-lock.json has changed, and installs the
 # Chromium build that matches this repo's playwright-core, linked where the
-# e2e scripts look: /opt/pw-browsers/chromium (CHROMIUM_PATH overrides it).
-# WebKit (e2e:webkit) is left for the job that needs it.
+# browser check looks: /opt/pw-browsers/chromium (CHROMIUM_PATH overrides it).
 #
 #   bash scripts/cloud-setup.sh          Cursor install, or a person proving it.
 #                                        A failure exits non-zero.
@@ -84,9 +83,9 @@ else
   log "node_modules matches package-lock.json"
 fi
 
-# e2e-season.mjs and e2e-perf.mjs launch this path directly. Playwright's own
+# e2e-club.mjs launches this path directly. Playwright's own
 # tree is chromium-<revision>/ under the same directory; the name `chromium`
-# is the symlink those scripts exec.
+# is the symlink it execs.
 browser_root="/opt/pw-browsers"
 link="$browser_root/chromium"
 export PLAYWRIGHT_BROWSERS_PATH="$browser_root"

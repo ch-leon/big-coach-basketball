@@ -1,5 +1,3 @@
-import { gearDef, type GearId } from './data/gear';
-import { grantGear } from './systems/gear';
 import { handOverSignedSponsorGear } from './systems/sponsors';
 import Phaser from 'phaser';
 import './ui/fonts';
@@ -9,8 +7,8 @@ import { GroundsScene } from './scenes/GroundsScene';
 import { matchSimulationPending } from './systems/matchJobs';
 import { warmInitialGroundsArt } from './art/grounds/initialArt';
 import { ClubMatchScene } from './scenes/clubMatch';
-import { bus, type Events } from './core/events';
-import { getState, loadState, setState, stateInstallation, type GameState } from './core/state';
+import { bus } from './core/events';
+import { getState, loadState, stateInstallation, type GameState } from './core/state';
 import {
   captureSlot, classicSlots, enableAutosave, firstRunSlotSummaries, getActiveSlot, hasSave, loadCareer, save, setActiveSlot, slotHasLeagueData, writeSlot,
 } from './core/save';
@@ -41,7 +39,6 @@ import { registerGameSystems } from './systems/registerGameSystems';
 import { uiScreenLockReason } from './labs/screenOverride';
 import { playersWithSpendablePoints } from './systems/training';
 import { playerMatchPending } from './systems/matchday';
-import { plantPending } from './systems/events';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
 import { FEATURES } from './config';
@@ -75,7 +72,7 @@ import { wireHaptics } from './ui/haptics';
 import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
-import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone, STEPS as TUTORIAL_STEPS } from './ui/tutorial';
+import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone } from './ui/tutorial';
 import { afterGuidance } from './ui/whatsNew';
 import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
@@ -327,28 +324,12 @@ async function boot(): Promise<void> {
   }
   trackDensity(g);
   setMatchSceneProbe(() => g.scene.isActive('Match')); // Developer settings waits for the match (#519)
-  // `?e2e` exposes the game to the end-to-end playthrough (scripts/e2e-season.mjs),
-  // which checks what the grounds actually draw and dumps the live state for the
-  // save corpus (tests/fixtures/saves) before the first autosave. Nothing else reads these.
-  // Never in a release build (VITE_RELEASE).
+  // `?e2e` lets the browser check read the game (scripts/e2e-club.mjs). Nothing else reads
+  // these. Never in a release build (VITE_RELEASE).
   if (e2eHooksOn(location.search)) {
-    const w = window as unknown as {
-      __nrlGame?: Phaser.Game; __nrlState?: () => GameState; __nrlTutorialText?: string[];
-      __nrlShowCard?: (cardId: string) => boolean; __nrlNotify?: (n: Events['ui:notify']) => void;
-      __nrlGrantGear?: (id: GearId) => void;
-    };
+    const w = window as unknown as { __nrlGame?: Phaser.Game; __nrlState?: () => GameState };
     w.__nrlGame = g;
     w.__nrlState = () => getState();
-    w.__nrlShowCard = plantPending;
-    // Plant gear for the Kit bag journey until its rewards are wired (#1012).
-    w.__nrlGrantGear = (id) => {
-      const { state } = grantGear(getState(), id, gearDef(id).source);
-      setState({ clubLoop: state.clubLoop });
-    };
-    // scripts/e2e-webkit.mjs fires a burst of toasts at the lane (#339).
-    w.__nrlNotify = (n) => bus.emit('ui:notify', n);
-    // Every tutorial step's copy, for scripts/e2e-webkit.mjs's fit check (#208).
-    w.__nrlTutorialText = TUTORIAL_STEPS.map((st) => st.text);
   }
   // Opened upright, the rotate card is already up but the game did not exist
   // when it first asked for a pause. Sleep once the loop has actually started

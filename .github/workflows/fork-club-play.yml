@@ -1,0 +1,48 @@
+name: Fork club play
+
+# Plays the basketball club in a browser: a new club, a watched match, the season, and the start of
+# the next one (scripts/e2e-club.mjs). About four minutes on one runner.
+#
+# Every merge to main runs it, from fork-pages.yml, and the site is only published if it passes.
+# Pull requests do not, so their checks take no longer: only one that changes the check itself
+# runs it here. On any other branch: gh workflow run "Fork club play" --ref <branch>
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/e2e-club.mjs
+      - scripts/lib/previewServer.mjs
+      - .github/workflows/fork-club-play.yml
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: play the club
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: New club to the second season
+        run: npm run e2e:club
+        env:
+          # The runner's own Chrome, so there is no browser to download.
+          CHROMIUM_PATH: /usr/bin/google-chrome
+      - name: Keep the screenshots, the saves and the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: club-play
+          path: |
+            e2e-output/club
+            !e2e-output/club/dist
+          retention-days: 7
+          overwrite: true

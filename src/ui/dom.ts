@@ -111,7 +111,7 @@ export function mount(node: HTMLElement): HTMLElement {
 //
 // Safe areas (#347): env(safe-area-inset-*) is read once into --nrl-safe-t/r/b/l
 // and everything else uses those, so a check can simulate a notch where the
-// browser reports none (scripts/e2e-webkit.mjs, WebKit on Linux).
+// browser reports none.
 
 /** CSS custom property holding the HUD strip's current height. */
 export const HUD_INSET_VAR = '--nrl-hud-h';

@@ -1,7 +1,6 @@
 // #206: on an iPhone in Safari (landscape) the tutorial bubble was blown up 2.17×
-// and Skip / Next sat off the bottom, so a new game could not start. The layout
-// itself is checked in WebKit by scripts/e2e-webkit.mjs (npm run e2e:webkit);
-// these pin the CSS that makes it hold, since the vitest environment has no layout.
+// and Skip / Next sat off the bottom, so a new game could not start. These
+// pin the CSS that makes it hold, since the vitest environment has no layout.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { TUTORIAL_CSS } from '../../src/ui/tutorial';
 import { CSS } from '../../src/ui/dom';

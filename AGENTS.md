@@ -37,8 +37,9 @@ full version; `CLAUDE.md` only points here.
    model if known, confirmation of a separate session, reviewed commit SHA and
    verdict on the PR. Explain any same-provider fallback. Recheck new commits.
    If no independent session is available, leave review pending.
-4. **Prove.** CI must be green: `check`, the `webkit (<group>)` shards and the
-   `webkit` aggregate on the PR, plus the QA workflow (nightly, or run on demand).
+4. **Prove.** CI must be green: `fork check` and `full suite` on the PR. The club is then
+   played in a browser on the merge, before the site is published
+   ([details](.claude/rules/basketball-fork.md#issues-pull-requests-and-ci)).
    Nothing is done on an agent's say-so. Screenshots go in the PR or the CI artifact,
    never in a commit (`CLAUDE.md`, **Screenshots**).
 5. **Play-test.** Leon gets the live build link (https://ch-leon.github.io/nrl-sim/)
@@ -103,9 +104,4 @@ matches `playwright-core` at `/opt/pw-browsers/chromium`.
 - Claude Code on the web runs it from the SessionStart hook in `.claude/settings.json`,
   only when `CLAUDE_CODE_REMOTE=true`. A failure is logged and the session continues.
 
-`npm run e2e:season` and `npm run e2e:perf` launch that Chromium (`CHROMIUM_PATH`
-overrides the path). `npm run e2e:webkit` needs WebKit, which setup does not install:
-
-```bash
-npx playwright-core install --with-deps webkit
-```
+`npm run e2e:club` plays the club in that Chromium (`CHROMIUM_PATH` overrides the path).

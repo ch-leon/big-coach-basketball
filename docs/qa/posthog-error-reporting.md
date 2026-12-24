@@ -2,8 +2,8 @@
 
 How the game reports JavaScript errors and handled game failures to PostHog Error Tracking,
 which builds send them, and how to check that they arrive. The code is in `src/analytics/`
-(`index.ts`, `exceptions.ts`, `handledFailures.ts`) and `src/core/saveFailures.ts`; the
-offline browser check is `npm run e2e:analytics` (`scripts/e2e-analytics.mjs`).
+(`index.ts`, `exceptions.ts`, `handledFailures.ts`) and `src/core/saveFailures.ts`. The rugby
+league game's offline browser check (`e2e:analytics`) has no basketball version.
 
 ## Environments
 
@@ -79,7 +79,7 @@ Then in PostHog, Error Tracking, filter `app_env = dev` and check: the `probe_sy
 issue, its `app_build` matching the build in the title's corner, `platform = web`, and no other
 properties. Record the build and the date in the PR or issue, never the token.
 
-**Forced save and load failures** are covered offline by `npm run e2e:analytics` (step H): a
+**Forced save and load failures** have no browser check here. What to expect: a
 corrupt save on the title sends one `save_load_corrupt`, a full store while saving sends one
 `save_write_quota` however many saves fail, and the saved bytes are byte-for-byte unchanged.
 

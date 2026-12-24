@@ -164,12 +164,8 @@ src/
   utils/                   # rng, hash, money (fmtMoney, fmtMoneyShort; the only place a "$" is glued to a number, guarded by tests/moneyGuard.test.ts), ordinal (1st, 2nd, 11th; one copy, guarded by tests/ordinalGuard.test.ts), …
   vendor/phaser-slim.js    # the Phaser the production build ships (#400)
 scripts/
-  e2e-season.mjs           # Chromium playthrough of a season (dumps the save corpus)
-  e2e-perf.mjs             # phone performance budget (perf-budget.json); --native: the app build's match playback
-  android-device-perf.mjs  # live-match frame times of the test APK on a USB Android phone (npm run device:perf)
-  e2e-webkit.mjs           # WebKit layout/portrait checks; GROUPS maps sections to CI shards
-  e2e-webkit/              # the sections, by shard: match/, text/, screens/, portrait/
-                           #   (common.mjs: sizes, server, logging)
+  e2e-club.mjs             # plays the club in Chromium, a new game into season 2 (fork-club-play.yml)
+  fork-check-site.mjs      # opens the published site after a deploy (fork-pages.yml)
 tests/                     # Vitest specs mirroring src/; tests/qa/ (corpus, soak);
                            #   tests/fixtures/saves/ (the save corpus, §4)
 docs/specs/                # per-ticket technical specs
@@ -591,13 +587,12 @@ CI (`.github/workflows/`):
 
 | Job | When | What |
 |---|---|---|
-| `check` | every PR, `main` | verdict over `check (typecheck, build)` (tsc, build, bundle size) and `check (unit qa / edge race / 1/3 / 2/3 / 3/3)` (vitest, sharded) |
-| `webkit (<group>)`, `webkit` | every PR, `main` | `npm run e2e:webkit -- --group <group>` for match, text, screens, portrait; `webkit` is their verdict. Screenshots: the `e2e-webkit-<group>` artifact, 7 days |
-| `apk` | PRs touching the Android side only (`android/**`, `capacitor.config.ts`, the two Android workflows), `main` | Android test APK (`android-apk.yml`), plus an unsigned Play bundle check on PRs; publishes the release only from `main` or a manual run |
-| `aab` | manual run or a `vX.Y.Z` tag only | signed Play Store bundle (`android-aab.yml`), the `nrl-sim-play-aab` artifact |
-| [QA](../.github/workflows/qa.yml) `qa`, `career-agency`, `perf` | nightly and on demand | simulations and browser playthroughs, paired career checks and the [phone budget](../scripts/perf-budget.json) (the web build, then the native app build's match playback) |
+| `fork check` | every PR, `main` | both typechecks, the production build, the match tests (`fork-ci.yml`) |
+| `full suite` | every PR, `main` | every test file, in parallel parts (`fork-full-suite.yml`) |
+| `play the club` | every push to `main`, before the site is published; on demand | `npm run e2e:club` in Chrome (`fork-club-play.yml`). Screenshots, saves and the report: the `club-play` artifact, 7 days |
 
-`balance.yml` re-runs the standard balance plan on match-code changes to `main`;
+The rest are inherited from the rugby league game and switched off in this repository.
+`android-apk.yml` and `android-aab.yml` build the Android test APK and Play bundle;
 `pages.yml` deploys `main` to GitHub Pages; `deploy-dev.yml` deploys `main` to the
 Cloudflare Pages dev site and `deploy-prod.yml` deploys a `vX.Y.Z` tag to prod with
 Developer settings switched off (`docs/deployment.md`).
