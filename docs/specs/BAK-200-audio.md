@@ -1,5 +1,11 @@
 # BAK-200 — Add sound effects and music
 
+> **Recordings, not synthesis (23 Dec 2026, #635).** Every sound effect and the crowd bed is now a CC0
+> recording in `public/audio/sfx/`, cut by `scripts/sfx-cuts.sh`; sources and licences are in
+> [audio credits](../audio-credits.md). `SFX_PRESETS`, the oscillators and the noise buffers are gone.
+> What replaced them is in "Recorded sounds" at the end; where this spec describes a synthesised sound,
+> it is history. The [decision](../project/records/decision-log/sound-effects-are-cc0-recordings.md).
+>
 > **Scrum Call (23 Dec 2026).** A second track of Leon's plays over the [match intros](match-intros.md):
 > before kick-off, and as the sides run back on for the second half. The anthem's walk-out riff is now for
 > finals only. Each cue's `hit` in `MUSIC_CUES` is timed to the run-out.
@@ -127,7 +133,7 @@ Reported from reading the code; not reproduced on an iPhone. The re-arm logic is
 fakes; on-device confirmation (lock the phone or take a call, come back, tap) is still owed.
 
 ### Match sound (#635)
-All synthesised; nothing here has been listened to yet.
+*(Superseded by "Recorded sounds" below; the event map and the crowd's behaviour still stand.)*
 
 **Event to sound** (`soundsForMatchEvent`, from `match:event`): `kickoff` whistle; `kick` (every kind, 40/20
 included) boot; `conversion` / `penalty-goal` / `field-goal` boot then `goal` (ting) or `miss` 0.25 s later;
@@ -156,3 +162,31 @@ full-time card is dismissed" is approximated by that wait, not tied to the card.
 non-running context silence all of it; the crowd does not start unless the context is running.
 **The lab does not initialise audio** (`main.ts` boots it before `initAudio`), so none of this plays in `#lab`
 until `bootLab` creates a state and calls `initAudio()`.
+
+## Recorded sounds (#635, 23 Dec 2026)
+
+- **Table.** `SFX_SAMPLES` maps each `SfxName` to its files and level. The files are cut to one peak, so the
+  table is the mix. Sounds heard often have several takes and play them in turn.
+- **Loading.** All of them load when audio first wakes (about 830 KB, precached by the service worker), or
+  on unmuting if the game was muted. A sound whose file has not arrived is dropped, not played late; a file
+  that fails is asked for again after 2 s, then 4 s, doubling to a minute. Off under browser automation, like the music.
+- **The stands have one voice.** Roar, cheer, ooh, groan and applause fade each other out over 0.4 s, so a
+  skipped match is one reaction. They sit on the crowd's bus, so commentary ducks them.
+- **Kicks at goal.** The posts' "ting" is gone: the stands answer 0.6 s after the boot. Ours over is a cheer
+  and a miss an ooh; theirs over is a quieter groan and a miss a quieter cheer (`crowdForGoalKick`).
+- **Tries and full time.** Our try is the roar (no fanfare, and the separate `cheer` is gone). A draw is
+  applause and a loss the groan. A win is still the anthem, with the roar if the file will not play.
+- **Crowd bed.** `CROWD_LOOP`: a 20.01 s loop of two real matches, evened out so no single clap comes round.
+  The level still follows the ball and momentum; `CROWD_OUT` is 1.2, and `crowdCutoff` opens the low-pass
+  from about 3 kHz at rest to 11 kHz at full noise.
+- **Fixed on the way.** The bed used to start at full gain and drop over 0.7 s, a hiss at every kick-off.
+- **Checked** in Chromium by recording the engine through a scripted passage: crowd at rest about -32 dB,
+  a tackle -16, our try -12, and no clipping.
+- **Leon's listen (23 Dec 2026).** Happy with the sounds, bar one: a kick being caught sounded bad. Nothing played
+  at a catch. What he heard was the crowd: the ball's place is only read on events, so a long kick moved it 60 m
+  at the catch and the bed rose 5 dB (9 at most) in 0.8 s, with its low-pass jumping open at once, because its
+  ramp ran from the last event instead of from now. The steady level now takes `CROWD_EASE` (4 s) to follow the
+  ball and the filter ramps from now; swells are as fast as before.
+- **The catch.** A kick taken on the full (`match:kick-caught`, read by the view's `kickCaught`) is a ball into
+  hands: `catch`, three takes. A scoop off the ground is silent. Presentation only, not a contract event.
+  Leon listened to both changes the same day and is happy.

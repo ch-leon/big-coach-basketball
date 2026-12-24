@@ -134,6 +134,16 @@ export function predictFlight(path: readonly BallPoint[]): KickFlight | null {
   };
 }
 
+/**
+ * Whether this event is a kick taken on the full, by the receivers or a chaser: the holder's catch, on this
+ * tick, of a ball that had not bounced. The view's own reading, for the sound of it; a scoop is not a catch.
+ */
+export function kickCaught(e: Pick<SimEvent, 'kind'>, s: Snapshot): boolean {
+  const by = s.ball.holder;
+  if ((e.kind !== 'set-start' && e.kind !== 'regather') || !by) return false;
+  return s.players.some((p) => p.side === by.side && p.slot === by.slot && p.aerialCatchTick === s.tick);
+}
+
 /** The nearest man of each side to the ball's spot, within CONTEST_M; null unless both are there. */
 export function contestants(s: Snapshot, at: { x: number; y: number }, kicking: Side): [Contestant, Contestant] | null {
   const nearest = (side: Side): Contestant | null => {

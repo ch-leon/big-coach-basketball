@@ -113,6 +113,8 @@ export interface Events {
   'match:save-progress': void;
   /** The referee awards a penalty (the contract MatchEvent has no kind for one): presentation only, for the whistle. */
   'match:penalty': { tick: number };
+  /** A kick taken on the full, by either side: presentation only, for the sound of the catch. One off the bounce sends none. */
+  'match:kick-caught': { tick: number };
   /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
   'match:clean-break': { tick: number };
   /** The defending end celebrates a try-saving tackle or a hold over the line. */

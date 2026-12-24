@@ -23,7 +23,7 @@
    (see §5). Scenes/UI subscribe; systems publish. No direct scene→system calls
    other than through exported system functions. A returned system patch may be
    applied by the caller under the explicit ownership contract in §4.1.
-4. **Generated pixel art.** No binary assets in the repo. All textures are
+4. **Generated pixel art.** No image files for the game's art. All textures are
    painted pixel-by-pixel into a `PixelBuffer` (`src/art/pixel.ts`: palette
    sprite grids, hard-edged polygons, deterministic `noise2`/`bayer` dither) and
    uploaded once with `toTexture`. Generators are pure (unit-tested in node) and

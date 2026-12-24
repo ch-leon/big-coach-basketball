@@ -285,7 +285,7 @@ Presentation only; a call is still made by the player and nothing here makes or 
 - **A call that pays off** (the player's own side only, on screen, not in a skipped stretch):
   a pop-up over the man who made it count, **COACH'S CALL!** over the result wording the tag
   already uses (`callPaidPopup`, `src/match/view/popups.ts`; the man is the side's latest named
-  event, `LivePlayback.lastActor`), and a short rising tone (`callPaid` in `SFX_PRESETS`, played
+  event, `LivePlayback.lastActor`), and a short rising tone (`callPaid` in `SFX_SAMPLES`, played
   from the `match:call-paid` bus event). The 2-second tag on the COACH button stays.
 - **The badge pulses once** as a moment arrives that a held call suits (`callMoment`,
   `calls.ts`): a penalty won (Take the two / Tap and go can be made), a restart (a kick-off

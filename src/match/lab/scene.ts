@@ -20,6 +20,7 @@ import { SetPlayLayer } from '../view/setPlayLayer';
 import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor } from '../view/popups';
+import { kickCaught } from '../view/kickLayer';
 import { cardFactsFor, sheetPortrait, specialCardView, specialFired } from '../view/specialCard';
 import { impactTier, playImpact, reducedMotion, saveKind } from '../view/impact';
 import { shotHeld, tryShot, type TryShot } from '../view/tryShot';
@@ -206,6 +207,7 @@ export class LabScene extends MatchScene {
       const ev = toMatchEvent(sim, r.cur, this.ids);
       if (ev) bus.emit('match:event', ev);
       if (e.kind === 'penalty') bus.emit('match:penalty', { tick: e.tick });
+      if (kickCaught(sim, r.cur)) bus.emit('match:kick-caught', { tick: e.tick });
       if (e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.ids[e.side] });
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(r.cur.ball).fx });
