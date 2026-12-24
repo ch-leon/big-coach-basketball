@@ -2,7 +2,6 @@ import { profileAppearanceKey } from '../../data/playerAppearance';
 import { difficultyMultipliers, WEEKS_PER_SEASON, type Difficulty } from '../../config';
 import type { Player, Position } from '../../core/state';
 import { generateFreeAgent, marketWage, overallRating, POSITIONS } from '../../data/player';
-import { ACADEMY_SQUAD, type StartingClubId } from '../../data/roguelite';
 import { admitOpeningSquad, freshCapAccount, publishedCap, salaryDemand, tierCap, tierForRank } from '../../systems/cap';
 import { LINEUP_SLOTS } from '../../systems/lineup';
 import { hashString, RIVAL_DEPTH_GAP, RIVAL_SQUAD_SIZE } from '../../systems/rivals';
@@ -83,24 +82,6 @@ function localSlots(difficulty: Difficulty, rng: Rng): { fixed: RatedProfile[]; 
     slot('player', firstGrade, undefined, eligible)] };
 }
 
-function academySlots(difficulty: Difficulty): Slot[] {
-  const adjustment = difficultyMultipliers(difficulty).startRating;
-  const academy = stock.filter(p => p.profile.cohort === 'academy');
-  return [
-    ...LINEUP_SLOTS.map(position => {
-      const junior = ACADEMY_SQUAD.juniors.find(p => p.position === position);
-      const target = (junior?.target ?? ACADEMY_SQUAD.starters.target) + adjustment;
-      return slot('player', target, position, academy.filter(p => Math.abs(p.rating - target) <= 3.75
-        && (junior ? p.profile.age === junior.age : p.profile.age >= ACADEMY_SQUAD.starters.ages[0] && p.profile.age <= ACADEMY_SQUAD.starters.ages[1])));
-    }),
-    ...ACADEMY_SQUAD.reserves.positions.map(position => {
-      const target = ACADEMY_SQUAD.reserves.target + adjustment;
-      return slot('player', target, position, academy.filter(p => Math.abs(p.rating - target) <= 3.75
-        && p.profile.age >= ACADEMY_SQUAD.reserves.ages[0] && p.profile.age <= ACADEMY_SQUAD.reserves.ages[1]));
-    }),
-  ];
-}
-
 /** Find a complete deal. A later slot may move an earlier assignment along a chain of eligible alternatives. */
 function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): RatedProfile[] | undefined {
   const choices = slots.map((entry, index) => ({ index, options: entry.options.map(person => ({
@@ -170,10 +151,10 @@ function openingMarket(seed: number, desired: readonly Player[], occupied: Reado
 }
 
 /** Pure version-one draw. The setup caller supplies its existing market rolls to keep difficulty and Recruit balance. */
-export function dealOpeningPlayers(seed: number, difficulty: Difficulty, start: StartingClubId,
+export function dealOpeningPlayers(seed: number, difficulty: Difficulty, 
   desiredMarket?: readonly Player[]): OpeningAllocation {
   const rng = makeRng((seed ^ hashString('opening-roster:1')) >>> 0);
-  const local = start === 'local' ? localSlots(difficulty, rng) : { fixed: [], slots: academySlots(difficulty) };
+  const local = localSlots(difficulty, rng);
   const slots = [...rivalSlots, ...local.slots];
   for (let attempt = 0; attempt < 8; attempt++) {
     const dealt = assignSlots(slots, rng, attempt >= 4);
@@ -196,7 +177,7 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty, start: 
     const occupied = new Set([...teams.values()].flatMap(team => team.map(person => person.profile.id)));
     return { squad, rivals: Object.fromEntries(signed), freeAgents: openingMarket(seed, targets, occupied) };
   }
-  throw new Error(`Opening catalogue cannot supply a ${difficulty} ${start} career for seed ${seed}`);
+  throw new Error(`Opening catalogue cannot supply a ${difficulty} career for seed ${seed}`);
 }
 
 export function pinnedOpeningScenario(key: keyof typeof pinnedOpeningV1): { seed: number; version: 1 } {

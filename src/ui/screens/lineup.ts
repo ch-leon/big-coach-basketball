@@ -1,7 +1,6 @@
 import { playerChoices } from './playerChoices';
 import { fitByKickoff, kickoffSquad } from '../../systems/kickoffFitness';
 import { missionHeldProblem } from '../../systems/missionCommit';
-import { cardPairingLines } from '../../systems/cardPairings';
 import { activeMiniMission, curfewOmissionButton, markMiniMission, miniMissionComparison, type MiniMissionOrigin } from '../miniMission';
 import { weekHeld } from '../../core/time';
 import { leagueSeasonView, nextSeasonFixture } from '../../systems/leagueSeasonView';
@@ -58,11 +57,7 @@ import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
 import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
-import { lineupBoosterLabels } from '../../systems/matchBoosters';
-import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
-import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { LANES } from '../lanes';
-import { appendFatigueBar, cupFatigueText, FATIGUE_LEGEND, fatigueBonusMatchNote, fatigueLineupText, nextOpenCupTie } from '../weeklyFatigue';
 import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
 
 const STYLE_ID = 'nrl-lineup-styles';
@@ -484,9 +479,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
   let roles: { kicker?: string; captain?: string } = {};
   let mission: ReturnType<typeof activeMiniMission> = null;
   let pointsByPlayer = new Map<string, number>();
-  let fatigue: WeeklyFatiguePreview | undefined;
-  let cupFatigue: WeeklyFatiguePreview | undefined;
-  let boosters: ReadonlyMap<string, string>;
   // The spot the swap list was last drawn for (#614).
   let swapFor: Spot | null = null;
   // A long press that just opened a swap. It re-renders the field, so on touch the press's own
@@ -536,18 +528,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       c.querySelector('.nrl-pcard-name')?.prepend(gearIcon(gear.item.id, { label: true }));
       c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. Wearing ${gear.item.name}`);
     }
-    if (state.cardWeek) appendFatigueBar(c, p, weeklyFatigueOf(state, p.id), spot ? fatigueLineupText(fatigue, p.id) : '',
-      body);
-    if (cupFatigue) {
-      const cost = cupFatigueText(cupFatigue, p.id);
-      body.append(el('span', { class: 'nrl-cup-fatigue-cost', text: cost, attrs: { 'data-cup-fatigue': p.id } }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${cost}`);
-    }
-    const boost = boosters.get(p.id);
-    if (boost) {
-      body.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. ${boost}`);
-    }
     const roleTag = c.querySelector('.nrl-pcard-tag');
     const banked = pointsByPlayer.get(p.id);
     // Worn-in gear that lends a trait for the match (#1583): the trait, marked with the gear icon.
@@ -570,7 +550,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         badges.append(badge);
         c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
       }
-      if (state.cardWeek) badges.append(c.querySelector('.nrl-pcard-fit')!);
       body.append(badges);
     }
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
@@ -627,29 +606,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     pointsByPlayer = new Map(playersWithSpendablePoints(s).map(p => [p.id, p.unspentPoints ?? 0]));
     showSquadPoints(points, pointsByPlayer.size);
     const lineup = s.lineup;
-    fatigue = previewWeeklyFatigue(s, undefined, weekHeld());
-    const cup = nextOpenCupTie(s);
-    const event = fatigue?.event?.fixture;
-    cupFatigue = cup && event?.id === cup.fixture.id ? fatigue : undefined;
-    screen.toggleAttribute('data-cup-lineup', !!cupFatigue);
-    boosters = lineupBoosterLabels(s);
-    body.toggleAttribute('data-has-booster', boosters.size > 0);
-    if (fatigueHead) {
-      const note = fatigueBonusMatchNote(fatigue, s.squad);
-      const open = fatigueHead.querySelector<HTMLDetailsElement>('[data-fatigue-match-preview]')?.open;
-      if (note && open) (note as HTMLDetailsElement).open = true;
-      const nextLeague = el('div', { text: fatigue?.league
-        ? `Next League match · ${fatigue.league.label} · Week ${fatigue.league.week}`
-        : 'No League fixture scheduled.' });
-      const legend = el('div', { text: FATIGUE_LEGEND });
-      const cupHeading = cupFatigue && event ? el('div', {
-        text: `Open Cup lineup · ${event.label} · Week ${event.week}`,
-        attrs: { 'data-cup-lineup-heading': '' },
-      }) : null;
-      if (cupHeading && note) note.append(nextLeague, legend);
-      fatigueHead.replaceChildren(...(cupHeading ? [cupHeading] : []),
-        ...(cupHeading && note ? [] : [nextLeague, legend]), ...(note ? [note] : []));
-    }
     const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
     roles = kickerAndCaptain(nine, lineup);
     const byId = new Map(s.squad.map((p) => [p.id, p] as const));
@@ -670,22 +626,12 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       return card(p, { kind: 'starter', slot }, pos, p && away.has(p.id) ? today.starters[slot] ?? null : undefined, tileName);
     };
     // The pitch: the nine in four lanes (SuperCOOKED 30), in LINEUP_SLOTS order within each.
-    const pairingsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-pairings]')?.open ?? false;
     field.replaceChildren(...pitchLanes(coverCard));
     if (mission) {
       const omit = curfewOmissionButton(mission);
       field.prepend(miniMissionComparison(mission,
         missionEdit?.runKey === mission.run.terms.runKey ? missionEdit.from : { label:'Squad', back:() => openLineupScreen() }),
         ...(omit ? [omit] : []));
-    }
-    if (s.cardWeek) {
-      const lines = cardPairingLines({ ...s, squad });
-      if (lines.length) {
-        const details = el('details', { class: 'nrl-lineup-pairings', attrs: { 'data-lineup-pairings': '' } },
-          el('summary', { text: 'Player combinations' }), ...lines.map(text => el('p', { text })));
-        details.open = pairingsOpen;
-        field.append(details);
-      }
     }
     // Under the nine (#1584): the specials the match sheet carries, and the rival's when their squad is known.
     const specialsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-specials]')?.open ?? true;
@@ -746,7 +692,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         else if (banned) row.setAttribute('data-banned', '');
         if (trip) row.setAttribute(tripAttr(trip), p.id);
         row.title = reservationText(trips,p.id) ?? (slotPos ? `Rating at ${positionLabel(slotPos)}: ${effectiveRating(p, slotPos)} (overall ${Math.round(overallRating(p))})` : `Overall ${Math.round(overallRating(p))}`);
-        if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
         markMiniMission(row, p.id, mission, !!guided?.cover);
         if (intended === p.id && guided?.cover) row.setAttribute('data-mini-cover',p.id);
         else if (intended === p.id && (guided?.run.terms.kind === 'missedCurfew' || guided?.stage === 'bench'))
@@ -833,9 +778,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
   // Roles lives in the title block, not the controls row, which is full at 844×390 with the safe bands.
   const head = screenHead('', { lead: [matchdayTabs('lineup'), el('div', { class: 'nrl-lineup-extras' }, rolesBtn)], sub, controls: [swapBtn, autoBtn] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
-  const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
-  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
-    head, ...(fatigueHead ? [fatigueHead] : []), body);
+  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: {} },
+    head, body);
   if (missionEdit) screen.setAttribute('data-mini-edit','');
   openScreen(screen, onLineupClosed, 'lineup');
   unsub = bus.on('state:changed', render);

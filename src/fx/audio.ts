@@ -1,4 +1,3 @@
-import { inFinalsTrial } from '../prologue/finalsTrial';
 import { changesRow } from '../ui/whatsNew';
 import { clubLoopOn } from '../systems/clubLoop';
 // src/fx/audio.ts — the sound effects and the match crowd. See BAK-200 (WU-13)
@@ -1219,9 +1218,7 @@ export function initAudioUi(): () => void {
             const done = (installed: Awaited<ReturnType<typeof importIntoSlotForPlayer>>) => {
               if (installed && typeof location !== 'undefined') setTimeout(() => location.reload(), 600);
             };
-            const res = importIntoSlotForPlayer(text, getActiveSlot(), message => {
-              importNotice(message).scrollIntoView({ block: 'nearest' });
-            });
+            const res = importIntoSlotForPlayer(text, getActiveSlot());
             if (res instanceof Promise) void res.then(done);
             else done(res);
           });
@@ -1235,14 +1232,14 @@ export function initAudioUi(): () => void {
   const openAllRow = el('div', { class: 'nrl-audio-row nrl-unlocks-row' });
   const syncUnlocks = (): void => {
     openAllRow.replaceChildren();
-    const { cardWeek, unlocks } = getState();
-    const available = !!unlocks && (!cardWeek || unlocks.screens !== undefined);
+    const { unlocks } = getState();
+    const available = !!unlocks && (true);
     openAllRow.hidden = !available;
     openAllRow.style.display = available ? '' : 'none';
     if (!available) return;
-    openAllRow.append(button(cardWeek ? 'Open Club tiles now' : 'Open everything now', () => {
+    openAllRow.append(button('Open everything now', () => {
       openAllRow.replaceChildren(
-        el('span', { text: cardWeek ? 'Open every Club tile now? Locked facilities still need blueprints.' : 'Open every facility and Club tile now?' }),
+        el('span', { text: 'Open every facility and Club tile now?' }),
         button('Confirm', () => { openAllUnlocks(); syncUnlocks(); }),
         button('Cancel', syncUnlocks),
       );
@@ -1266,7 +1263,7 @@ export function initAudioUi(): () => void {
         textSizeRow,
         weekSummary.row,
         // The launch demo's club is not a career to take away or swap out (#1321).
-        ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
+        ...([label('Your save', 'nrl-settings-save-label'),
           el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
         installRow, openAllRow, changesRow(), privacyLink()),
     ),

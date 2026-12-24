@@ -1,4 +1,3 @@
-import { trialOver } from '../prologue/finalsTrial';
 import { inTrials, seasonWeekLabel } from '../core/season';
 // src/ui/hud.ts — the dock's status block (money, week) and PLAY WEEK. See
 // ARCHITECTURE §4 (store), §5 (events), §7 (DOM persists across scenes), BAK-163,
@@ -22,7 +21,6 @@ import { ordinal } from '../utils/ordinal';
 import { el, button, ensureStyles, dock, activeScreen, dialogOpen, onScreenChange } from './dom';
 import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
 import { eventAvailable } from '../systems/events';
-import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
 import { trackedMiniMissionView } from './miniMission';
 
 // The board chip's text and the finals line moved to SEASON with the chips (#1378); the week
@@ -164,7 +162,6 @@ export function advanceFromClub(onAdvanceWeek?: () => void, onChooseLeague?: () 
     return;
   }
   const state = getState();
-  if (trialOver(state)) { onChooseLeague?.(); return; }
   if (state.sacked) return;
   if (leagueChoiceRequired(state)) { onChooseLeague?.(); return; }
   onAdvanceWeek?.();
@@ -176,7 +173,6 @@ export function playWeekSub(s: DockMatchState): string {
 }
 
 function playWeekText(s: DockMatchState, next?: ReturnType<typeof nextDockMatch>): string {
-  if (trialOver(s as GameState)) return 'Season over';
   if (leagueChoiceRequired(s)) return 'Choose a league before playing';
   const { view, clubId, fixture: f, dated } = next ?? nextDockMatch(s);
   if (!f) return view ? view.currentLabel : '';
@@ -420,7 +416,7 @@ export function createHud(opts: HudOpts = {}): Hud {
     const installed = installation !== stateInstallation();
     installation = stateInstallation();
     if (installed || s.sacked || s.settings.weekSummary === false) pendingPayout = false;
-    resources.setMode(!!s.cardWeek);
+    resources.setMode(false);
     renderMoney(s.money, installed || lastMoney === null);
     if (installed || !deferBalances(s)) resources.syncCurrencies(s, installed);
     // "/total" is a separate span so a narrow dock can drop it.
@@ -441,7 +437,7 @@ export function createHud(opts: HudOpts = {}): Hud {
    * them (a run, a parked match, a held week, the league choice, a contest) and one falls due.
    */
   function answerFirst(s: GameState): { due: number; title: string } | null {
-    if (advanceInProgress() || s.sacked || trialOver(s) || playerMatchPending() || weekHeld() || leagueChoiceRequired(s) || challengeAdvanceProblem(s)) return null;
+    if (advanceInProgress() || s.sacked || playerMatchPending() || weekHeld() || leagueChoiceRequired(s)) return null;
     const due = opts.decisionDue?.(s) ?? null;
     return due && due.due > 0 ? due : null;
   }
@@ -463,11 +459,11 @@ export function createHud(opts: HudOpts = {}): Hud {
     actions.toggleAttribute('data-advancing', on);
     root.toggleAttribute('data-advancing', on);
     if (on) setMenuOpen(false);
-    const challenge = !weekHeld() && challengeAdvanceProblem(s);
+    const challenge = !weekHeld() && null;
     // Rule 2: a decision this advance would default turns PLAY WEEK red; RESUME MATCH, CHOOSE
     // LEAGUE and CONTEST keep their place ahead of it.
     const answer = answerFirst(s);
-    const over = !weekHeld() && !!trialOver(s);
+    const over = !weekHeld() && false;
     const label = (on ? (s.competitions?.leagueCareer ? `Week ${s.week} of ${s.competitions.calendar!.slots.length}…` : advanceProgressLabel(s.week)) : playerMatchPending() ? `${RESUME_MATCH_LABEL} ▸` : over ? 'Full time ▸' : leagueChoiceRequired(s) && !weekHeld() ? 'Choose league ▸' : challenge ? 'Contest ▸' : answer ? answerFirstLabel(answer.due) : PLAY_WEEK_LABEL).toUpperCase();
     advanceText.textContent = label.replace(/ ▸$/, '');
     advanceLabel.replaceChildren(advanceText, ...(label.endsWith(' ▸') ? [advanceArrow] : []));

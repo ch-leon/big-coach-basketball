@@ -10,7 +10,7 @@ import { miniMissionView } from './view';
 
 function activeRisk(s: GameState, bulk: boolean) {
   const run = s.miniMissions?.active;
-  if ((run?.terms.kind !== 'unhappyTalk' && run?.terms.kind !== 'rivalUnsettled' && run?.terms.kind !== 'missedCurfew' && run?.terms.kind !== 'specialistCoach') || s.cardWeek || s.sacked || s.competitions?.leagueCareer?.phase !== 'active') return;
+  if ((run?.terms.kind !== 'unhappyTalk' && run?.terms.kind !== 'rivalUnsettled' && run?.terms.kind !== 'missedCurfew' && run?.terms.kind !== 'specialistCoach') || s.sacked || s.competitions?.leagueCareer?.phase !== 'active') return;
   const selection = miniMissionSelectionView(s,run);
   const lineup = selection.irreversible || bulk && selection.spendsSpare;
   const spending = automaticSpendWarning(s,selection);

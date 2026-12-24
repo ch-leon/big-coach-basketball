@@ -4,7 +4,6 @@ import { bus } from '../core/events';
 import { emptyFinance, getState, setState, type Fixture, type GameState } from '../core/state';
 import { isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId } from '../data/competition';
 import { DEFERRED_TRIAL_PAY_WEEK, isChampionsSeries } from '../data/championsSeries';
-import { cardFor } from '../data/rogueliteDeck';
 import { FINANCE_TIERS, matchCashQuote, type FinanceLevel, type MatchCashInput, type MatchCashQuote } from '../data/financeRules';
 import { AI_OPENING_CASH } from './cap';
 import { clubLoopOn } from './clubLoopRules';
@@ -223,7 +222,7 @@ export function matchIncomePatch(state: GameState): Pick<GameState, 'money' | 'f
 }
 
 /** Bounded, plain-data persistence validation; malformed receipts cannot mint cash. */
-export function validMatchIncome(value: unknown, state?: { season: number; week?: number; league: GameState['league']; competitions?: GameState['competitions']; clubId?: string; cardWeek?: unknown }): boolean {
+export function validMatchIncome(value: unknown, state?: { season: number; week?: number; league: GameState['league']; competitions?: GameState['competitions']; clubId?: string; }): boolean {
   if (!Array.isArray(value)) return false;
   const ids = new Set<string>();
   const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -240,7 +239,7 @@ export function validMatchIncome(value: unknown, state?: { season: number; week?
     if (r.sponsors !== undefined && (!Array.isArray(r.sponsors) || r.sponsors.length < 1 || r.sponsors.length > SPONSOR_IDS.length
       || !r.sponsors.every(isCashSponsorId) || new Set(r.sponsors).size !== r.sponsors.length
       || r.kind !== 'played'
-      || (state && (!state.competitions?.leagueCareer || state.cardWeek
+      || (state && (!state.competitions?.leagueCareer
         || (state.clubId !== undefined && r.fixture.homeId !== state.clubId && r.fixture.awayId !== state.clubId))))) return false;
     const f = r.fixture;
     if ((!f.competitionId && (f.id !== undefined || f.stageId !== undefined || f.slot !== undefined))
@@ -255,7 +254,7 @@ export function validMatchIncome(value: unknown, state?: { season: number; week?
     if (r.receipt !== undefined) {
       if (!object(r.receipt) || Object.keys(r.receipt).some(k => !['home', 'away', 'sponsors', 'bootDeal'].includes(k))) return false;
       if (r.receipt.bootDeal !== undefined && (!integer(r.receipt.bootDeal, 1) || r.receipt.bootDeal !== Number(r.matchBase) * BOOT_DEAL_RATE
-        || r.kind !== 'played' || !f.competitionId || (state && (!state.competitions?.leagueCareer || state.cardWeek
+        || r.kind !== 'played' || !f.competitionId || (state && (!state.competitions?.leagueCareer
           || (state.clubId !== undefined && f.homeId !== state.clubId && f.awayId !== state.clubId))))) return false;
       const named = r.receipt.sponsors;
       if (named !== undefined && (!Array.isArray(named) || named.length < 1 || !Array.isArray(r.sponsors)
@@ -310,7 +309,6 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
   // receipts this commit delivers, so a receipt already installed never pays its feed again.
   const feed = next.matchIncome.reduce((n, r) => n + (r.receipt?.sponsors && !delivered.has(r.id) ? sponsorMatchElectrolytes(r.receipt.sponsors) : 0), 0);
   setState({ league: next.league, ...(next.competitions ? { competitions: next.competitions } : {}),
-    ...(next.cardWeek !== before.cardWeek ? { cardWeek: next.cardWeek } : {}),
     // Gear (#1012), the league-wins quest (#1018) and the pizza shop's feed (#1021) are saved with the result that earned them.
     // Only those parts move: a late commit never hands back Protein spent since the result.
     ...(next.clubLoop.sponsors !== before.clubLoop.sponsors || next.clubLoop.gear !== before.clubLoop.gear || feed ? { clubLoop: { ...before.clubLoop,
@@ -318,12 +316,6 @@ export function commitMatchState(next: GameState, extra: Partial<GameState> = {}
     ...matchIncomePatch(next), ...extra });
   // The league-wins quest is complete: the pizza shop will talk (#1023). A club toast, so it waits for the club while a match is up.
   for (const notice of sponsorUnlockNotices(before, getState())) bus.emit('ui:notify', notice);
-  const sponsor = next.cardWeek?.sponsorResult;
-  const sponsorDef = sponsor?.payout && sponsor !== before.cardWeek?.sponsorResult && cardFor(next, sponsor.cardId);
-  if (sponsorDef) {
-    bus.emit('money:changed', { reason: `card: ${sponsorDef.title}`, delta: sponsor.payout,
-      balance: next.money, booked: true, stamp: { season: sponsor.season, week: sponsor.week } });
-  }
   for (const r of next.matchIncome) {
     if (!r.receipt || delivered.has(r.id)) continue;
     const q = r.fixture.homeId === next.clubId ? r.receipt.home : r.fixture.awayId === next.clubId ? r.receipt.away : undefined;

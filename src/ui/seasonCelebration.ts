@@ -90,9 +90,7 @@ export function initCareerCelebration(): () => void {
         el('p', { text: `Honours +${result.honours} · ${difficulty} +${result.bonus}` }),
         el('div', { class: 'nrl-career-honours' },
           el('span', { text: `New league titles ${result.titles}` }),
-          el('span', { text: `Open Cup ${result.cups}` }),
-          el('span', { text: `Break the Line ${result.breakTheLine}` }),
-          el('span', { text: `Invitational ${result.invitational}` })),
+          el('span', { text: `Open Cup ${result.cups}` })),
         el('p', { text: 'Keep playing to win more trophies. Your score stays fixed.' }),
         el('div', { class: 'nrl-career-actions' }, keep, quit));
       openModal(card, { class: 'nrl-minor-modal', cut: true });

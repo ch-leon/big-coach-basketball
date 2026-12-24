@@ -1,18 +1,13 @@
 // State-derived discovery and deadline rules. Entry remains owned by each event's
 // existing preview/commit operations; this module never chooses or saves an entry.
 import type { GameState } from '../core/state';
-import { derbyBranch } from '../data/mickDerby';
-import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../data/individualChallengeRules';
-import { challengeFixture } from '../data/individualChallenges';
 import { MISSIONS, type MissionId } from '../data/missions';
-import { supportedCampCalendar } from '../data/playerAssignments';
 import { currentSkillsCamp } from './playerAssignments';
-import { closedDerbyCamp, challengeQualified, currentIndividualChallenge } from './individualChallenges';
 import { closingMissionOffers } from './missionOffers';
 import { openCupRegistrationOpen } from './openCupEntry';
 import { isOpenCupInstance } from './openCup';
 
-export type OpportunityId = ChallengeEditionId | 'skills-camp' | 'open-cup';
+export type OpportunityId = 'skills-camp' | 'open-cup';
 export type OpportunityStatus = 'available' | 'locked' | 'registered' | 'declined';
 export interface EventOpportunity {
   id: OpportunityId;
@@ -27,8 +22,6 @@ export interface EventOpportunity {
 export function eventOpportunities(state: GameState): EventOpportunity[] {
   const c = state.competitions;
   if (!c?.leagueCareer || c.leagueCareer.phase === 'initial-choice') return [];
-  const active = !state.sacked && c.leagueCareer.phase === 'active';
-  const supported = supportedCampCalendar(c, state.pack ?? 'au');
   const rows: EventOpportunity[] = [];
   const add = (id: OpportunityId, name: string, status: OpportunityStatus, detail: string, closesWeek: number): void => {
     rows.push({id, key: `${state.season}:${state.clubId}:${id}`, name, status, detail, closesWeek});
@@ -39,21 +32,6 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
     if (status === 'booked' || status === 'away') add('skills-camp', rules.title, 'registered', `${status === 'away' ? 'Away now' : `Registered · Away Week ${rules.departureWeek}`} · Back Week ${rules.returnWeek}`, rules.closesWeek);
     else if (status === 'available')
       add('skills-camp', rules.title, 'available', `Closes this week · Away Week ${rules.departureWeek}`, rules.closesWeek);
-  }
-  const campClosed = closedDerbyCamp(state);
-  for (const ed of Object.values(CHALLENGE_EDITIONS)) {
-    const record = currentIndividualChallenge(state, ed.id);
-    if (record?.status === 'booked' || record?.status === 'coaching' || record?.status === 'ready-for-interval') {
-      const detail = record.status === 'booked' ? `Registered · Away Week ${ed.eventWeek}`
-        : record.status === 'coaching' ? 'Contest in progress · Resume coaching' : `Contest complete · Back Week ${ed.returnWeek}`;
-      add(ed.id, ed.name, 'registered', detail, ed.bookingEndWeek);
-    } else if ((!record || record.status === 'cancelled') && active && supported && state.week === ed.bookingEndWeek
-      && challengeFixture(c, state.season, state.clubId, ed.id)?.fixture.status === 'scheduled') {
-      if (campClosed) add(ed.id, ed.name, 'locked', campClosed, ed.bookingEndWeek);
-      else if (ed.requiresFirstTitle && !challengeQualified(state))
-        add(ed.id, ed.name, 'locked', derbyBranch(state) ? 'Finn earns his invitation by completing derby camp' : 'Win Break the Line to unlock entry', ed.bookingEndWeek);
-      else add(ed.id, ed.name, 'available', `Closes this week · Away Week ${ed.eventWeek}`, ed.bookingEndWeek);
-    }
   }
   const offer = c.openCupEntry?.current;
   if (offer?.season === state.season) {

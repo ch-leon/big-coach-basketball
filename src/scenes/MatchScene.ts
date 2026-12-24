@@ -64,7 +64,6 @@ import { CALL_RESULT_MS, COACH_CALLS, callIsBench, callMoment, callIsKickoff, ca
 import { runMatch } from '../match/league/match';
 import { canUseWorker, playMatchesInWorker } from '../systems/matchJobs';
 
-import { showBiff, type BiffHandle } from '../match/biff/dialog';
 import { initAudio } from '../fx/audio';
 import { VoiceCommentary } from '../fx/voiceCommentary';
 import { attachMatchFx } from '../fx/particles';
@@ -806,7 +805,6 @@ export class MatchScene extends Phaser.Scene {
       this.refreshPlan();
     }
     this.refreshRestartKick();
-    this.refreshScuffle();
     this.refreshIntro();
 
     this.updateReadability(delta);
@@ -1905,23 +1903,6 @@ export class MatchScene extends Phaser.Scene {
   }
 
   // ── Restart kick selection ────────────────────────────────────────────────
-  private scuffleCard: BiffHandle | null = null;
-
-  private refreshScuffle(): void {
-    const pb = this.playback;
-    if (!this.live || this.scuffleCard || this.finished || !(pb instanceof LivePlayback) || this.sheet) return;
-    const prompt = pb.scufflePrompt;
-    if (!prompt) return;
-    pb.hold();
-    this.toggleTray(false);
-    this.scuffleCard = showBiff({
-      prompt, home:this.home, away:this.away, side:this.live?.coachSide ?? this.live?.planSide ?? 'home',
-      save:winner => pb.recordScuffle(winner),
-      club:getState(), sound:kind => initAudio().playSfx(kind),
-      resume:() => { this.scuffleCard = null; pb.release(); },
-    });
-  }
-
   private restartCard: PlanCardHandle | null = null;
 
   private refreshRestartKick(): void {
@@ -2155,8 +2136,6 @@ export class MatchScene extends Phaser.Scene {
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
-    this.scuffleCard?.close();
-    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     if (this.controlsEl) {
@@ -2241,8 +2220,6 @@ export class MatchScene extends Phaser.Scene {
     this.removeCoach();
     this.closePlan();
     this.closeRestartKick();
-    this.scuffleCard?.close();
-    this.scuffleCard = null;
     this.sheet?.close();
     this.disarmSkip();
     this.settingsWatch?.disconnect();

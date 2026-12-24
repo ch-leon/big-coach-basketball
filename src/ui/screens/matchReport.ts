@@ -11,8 +11,6 @@
 // summary in the ticker's voice (N15.2, match/view/commentary.ts), the plan
 // changes (#351 P0), and "The numbers": five rows, the rest a tap away. A match
 // finished with no match screen up (the soak) opens the report on its own.
-import { inFinalsTrial } from '../../prologue/finalsTrial';
-import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
 import { lessonReport } from '../../systems/miniMissions/evidence';
@@ -31,12 +29,10 @@ import { roundLabel } from '../../systems/matchday';
 import { recordMatchAward, playerOfTheMatch, type PlayerOfMatch } from '../../systems/stats';
 import { leagueFinalsRound, leagueFixtureView, type LeagueFixtureView } from '../../systems/leagueSeasonView';
 import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/competitionCalendar';
-import { preferredCardOffer } from '../../systems/cardWeek';
-import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
 import { CARD_MOTION } from '../tokens';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
-import { el, button, mount, openModal, closeModal, closeScreen, activeScreen, dialogOpen, getRoot } from '../dom';
+import { el, button, mount, openModal, closeModal, getRoot } from '../dom';
 import { fmtMoney, ordinal } from '../hud';
 import { MATCH_ACTIVE_CLASS, injectOverlayStyles, matchColours, statTable, teamCodes } from './matchOverlay';
 import { fmtPotmShort } from './potm';
@@ -104,7 +100,6 @@ export interface MatchReport {
   note: string;
   /** The commentary's summary (N15.2), first lines first: the card shows as many as fit. */
   summary: string[];
-  cardWeekPlays?: string[];
   /** Plan changes the restart actually played (N14.1): "Half-time: Larrikins went Expansive · Rush." */
   changes: string[];
   rows: ReportRow[];
@@ -270,7 +265,6 @@ export function buildMatchReport(
     away,
     note,
     summary: summaryLines(result, { id: home.id, name: home.name }, { id: away.id, name: away.name }, sheets),
-    cardWeekPlays: result.events.flatMap(e => e.cardWeekPlay && showCardWeekPlay(e.cardWeekPlay) ? [`${minute(e)} ${cardWeekPlayLine(e.cardWeekPlay)}`] : []),
     changes: planChangeLines(result.planChanges, { home: home.short, away: away.short }),
     rows,
     potm: potm ? { line: fmtPotmShort(potm), who: `${potm.name} (${names[potm.teamId] ?? potm.teamId})`, name: potm.name, teamId: potm.teamId, ...(potm.playerId === undefined ? {} : { playerId: potm.playerId }), short: potmShort } : null,
@@ -580,8 +574,6 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   for (const c of chips.querySelectorAll('[data-tone="neg"]')) c.classList.add('nrl-ft-chip-neg');
   chips.hidden = chips.childElementCount === 0;
 
-  let ladder: string | undefined;
-
   let potm: HTMLElement | null = null;
   if (r.potm) {
     const him = potmPlayer(r.potm);
@@ -598,21 +590,10 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
         el('span', { class: 'nrl-ft-potm-line', text: r.potm.line })));
   }
 
-  const exitLabel = (): string => r.finals?.endsSeason && !inFinalsTrial() ? 'Season review ▸'
-    : mine && preferredCardOffer(getState()) ? 'Pick cards ▸' : 'Back to club ▸';
-  const openImpact = (): void => {
-    openLastMatchImpact({ round: r.round, us: first.score, them: second.score, opponent: second.name, ladder }, () => {
-      openMatchReport(r, opts, readIncome, {
-        label: () => 'Back to last match ▸', run: closeModal,
-        returnToImpact: () => queueMicrotask(() => {
-          if (!dialogOpen() && !activeScreen() && (!r.miniMission || r.miniMission.owns())) openImpact();
-        }),
-      });
-    });
-  };
+  const exitLabel = (): string => r.finals?.endsSeason ? 'Season review ▸'
+    : 'Back to club ▸';
   const leaveFullTime = (): void => {
-    if (!r.finals?.endsSeason && mine && preferredCardOffer(getState())) backToClubThen(openImpact);
-    else backToClub();
+    backToClub();
   };
   const navigation = { label: exitLabel, run: leaveFullTime };
   const report = button('Report', () => {
@@ -631,10 +612,6 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   }, { class: 'nrl-btn-outline' });
   report.setAttribute('data-report', '');
   const back = button(exitLabel(), leaveFullTime, { class: 'nrl-btn-primary' });
-  // Some picks are granted by the week tick after the full-time card is drawn.
-  const offState = mine && getState().cardWeek
-    ? bus.on('state:changed', () => { back.textContent = exitLabel(); })
-    : undefined;
   back.setAttribute('data-back-to-club', '');
   const finals = r.finals ? finalsReceipt(r.finals, r.premiership) : undefined;
   const mission = miniMissionReport(r.miniMission, backToClubThen);
@@ -665,7 +642,6 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
       const after = readFullTimeLadder(getState());
       if (after.place <= 0) return;
       const l = ladderPill(ladderMove(ladderBefore.place, after.place));
-      ladder = l.text + (l.to ?? '');
       const names = clubNames();
       revealLadder = () => {
         ladderPlayback = showFullTimeLadder(wrap, ladderBefore.rows, after.rows, after.cut, fixture.round, names, () => {
@@ -699,7 +675,6 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     endBeat?.(true);
     mission?.off();
     offWeek?.();
-    offState?.();
     clearTimeout(scoreLeadTimer);
     ladderPlayback?.dispose();
   });
@@ -790,7 +765,6 @@ function paymentSections({ ordinary, bootDeal = 0, sponsors, cup }: MatchReportI
 interface ReportNavigation {
   label: () => string;
   run: () => void;
-  returnToImpact?: () => void;
 }
 
 export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
@@ -807,11 +781,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
       el('summary', { text: planChangesSummary(r.changes.length) }),
       ...r.changes.map((t) => el('p', { class: 'nrl-report-change', text: t })))] : [];
   const payments = readIncome?.() ?? r.payments;
-  const returnToImpact = navigation?.returnToImpact;
-  const mission = miniMissionReport(r.miniMission, returnToImpact
-    ? { label: 'Last match', back: () => { closeScreen(); returnToImpact(); },
-      afterEnd: owns => { if (r.miniMission) r.miniMission = { ...r.miniMission, owns }; } }
-    : backToClubThen);
+  const mission = miniMissionReport(r.miniMission, backToClubThen);
   const wonIt = whatWonItEl(r.whatWon);
   const scroll = el(
     'div',
@@ -827,9 +797,6 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(payments ? paymentSections(payments) : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
-    ...(r.cardWeekPlays?.length ? [el('details', { class: 'nrl-report-changes' },
-      el('summary', { text: `Card Week plays (${r.cardWeekPlays.length})` }),
-      ...r.cardWeekPlays.map(text => el('p', { class: 'nrl-report-change', text })))] : []),
     ...changes,
     // #368: on a loss, "Why did I lose?" folds under them, so the scorers stay above the fold.
     ...(r.reasons.length ? [whyLost(r.reasons, opts.onReason)] : []),
@@ -868,10 +835,9 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     numbers,
   );
   const backdrop = openModal(content, { class: 'nrl-report-modal', region: true,
-    onRemove: () => { mission?.off(); offState?.(); navigation?.returnToImpact?.(); },
+    onRemove: () => { mission?.off(); offState?.(); },
   });
   backdrop.classList.add('nrl-report-backdrop');
-  if (navigation?.returnToImpact) backdrop.classList.add('nrl-impact-report');
   // The summary drops its last line while the column would scroll with it (a phone held sideways): first lines first.
   const summary = content.querySelector('.nrl-report-summary');
   if (summary) {

@@ -70,7 +70,7 @@ export interface WornGearView {
 }
 
 /** What `wornGear` reads: whether the club loop is on, the squad and the kit bag. */
-export type GearReadState = Pick<GameState, 'competitions' | 'cardWeek' | 'squad' | 'clubLoop'>;
+export type GearReadState = Pick<GameState, 'competitions' | 'squad' | 'clubLoop'>;
 
 /** The saved assignment and whether a League slot has settled since it went on. */
 export function wornGear(state: GearReadState, playerId: string): WornGearView | null {

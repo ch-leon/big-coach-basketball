@@ -1,12 +1,10 @@
 import { validCatalogueId } from '../data/playerCareer';
-import { cardFor } from '../data/rogueliteDeck';
-import { isSpecialistProfile, specialistById, specialistByProfile } from '../data/rogueliteSpecialists';
 import { validAppearanceKey } from '../data/playerAppearance';
 import { generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
-import { emptyFinance, type GameState, type OfferedCard, type Player, type FinanceLine } from '../core/state';
+import { emptyFinance, type GameState, type Player, type FinanceLine } from '../core/state';
 import type { CatalogueAdmissions, CareerDate, ClubArrival, ClubDeparture, PlayerCareerHistory, PlayerPopulation, RetiredPlayerRecord } from '../data/playerCareer';
 import { makeRng, type Rng } from '../utils/rng';
 
@@ -225,11 +223,6 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     return 'Invalid player catalogue admissions';
   }
   const admitted = catalogue ? new Set(catalogue.admittedIds) : undefined;
-  for (const id of admitted ?? []) {
-    if (!isSpecialistProfile(id)) continue;
-    const specialist = specialistByProfile(id);
-    if (!specialist || !cardFor(state, specialist.id)) return 'Invalid specialist admission';
-  }
   const encountered = new Set<string>();
   function recordCatalogue(player: Pick<Player, 'catalogueId'>): boolean {
     const key = player.catalogueId;
@@ -257,32 +250,8 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     if (ids.has(player.id)) return 'Live/archive player collision';
     ids.add(player.id);
   }
-  const reservations = new Map<string, { cardId: string; snapshot: string }>();
-  for (const card of reservedCardRecruits(state)) {
-    const key = card.player.catalogueId;
-    if (key === undefined) continue;
-    // Upgrades point to an admitted player. A held recruit can also be shown
-    // again as the same pending card, so equal faces share one reservation.
-    if (card.player.clubHistory?.spells.some(spell => !spell.end)) {
-      if (!admitted?.has(key)) return 'Invalid admitted card recruit';
-      continue;
-    }
-    if (!validCatalogueId(key) || !key.startsWith('v1-card-week-offer-')
-      || card.player.id !== key || admitted?.has(key)) return 'Invalid card recruit reservation';
-    const prior = reservations.get(key);
-    const snapshot = stableJson(card.player);
-    if (prior && (prior.cardId !== card.cardId || prior.snapshot !== snapshot)) return 'Duplicate card recruit reservation';
-    reservations.set(key, { cardId: card.cardId, snapshot });
-  }
   const scholarshipReceipts = new Set<string>();
   const known = [...live.map(x => x.player), ...population.retired];
-  for (const active of state.cardWeek?.active ?? []) {
-    const specialist = specialistById(active.cardId);
-    if (specialist && (active.kind !== 'player'
-      || !known.some(p => p.id === active.playerId && p.catalogueId === specialist.profile.id))) {
-      return 'Invalid specialist upgrade target';
-    }
-  }
   for (const { player, owner } of live) {
     if (player.emergencyDealEndSeason === undefined) continue;
     const receipt = `${owner}:${player.emergencyDealEndSeason}:${player.emergencyForPlayerId}`;
@@ -305,17 +274,6 @@ export function bookPlayerMovement(state: GameState, delta: number, line: Financ
 export function reconcileShortlist(state: GameState): GameState {
   const unsigned = new Set(state.freeAgents.map(p => p.id));
   return { ...state, playerPopulation: { ...state.playerPopulation, shortlistIds: state.playerPopulation.shortlistIds.filter(id => unsigned.has(id)) } };
-}
-
-type RecruitOffer = Extract<OfferedCard, { kind: 'player' | 'dilemma' }>;
-
-export function reservedCardRecruits(state: GameState): RecruitOffer[] {
-  const opening = state.roguelite?.opening;
-  const openingCards = opening && Array.isArray(opening.pack) && Array.isArray(opening.library) && Array.isArray(opening.remaining)
-    ? [...opening.pack, ...opening.library].filter(c => !opening.confirmed || opening.remaining.includes(c.cardId)) : [];
-  const cards = [...(state.cardWeek?.offers?.flatMap(offer => offer.cards) ?? []),
-    ...(state.cardWeek?.hand?.map(held => held.offered) ?? []), ...openingCards];
-  return cards.filter((card): card is RecruitOffer => (card.kind === 'player' || card.kind === 'dilemma') && !card.fromClubId);
 }
 
 /** Assign durable IDs to a complete generated batch, or admit nobody on exhaustion. */

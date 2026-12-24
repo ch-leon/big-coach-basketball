@@ -34,7 +34,7 @@ export interface LeagueQAOptions {
   /** Optional artifact sink; snapshots remain normal, strictly loadable saves. */
   snapshot?: (name: string, state: GameState) => void;
   /** Opt-in management policy for the long recruitment supply run. */
-  recruitment?: { cardWeek: boolean; beforeInterval(state: GameState): void; finish(): void };
+  recruitment?: { beforeInterval(state: GameState): void; finish(): void };
 }
 export interface LeagueQAResult {
   pack: 'au' | 'uk'; seed: number; difficulty: 'normal'; evidence: 'actual-production-seasons' | 'controlled-sporting-results'; namespace: string | null;
@@ -134,7 +134,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
   try {
     assert(Number.isSafeInteger(options.seasons) && options.seasons > 0, 'seasons must be a positive integer');
     const setup = { clubName: `QA ${options.pack.toUpperCase()} League`, seed: options.seed,
-      pack: options.pack, ...(options.recruitment ? { cardWeek: options.recruitment.cardWeek } : {}) };
+      pack: options.pack, ...(options.recruitment ? { } : {}) };
     // Detached construction is checked for determinism; start uses the same production constructor.
     const expected = await prepareLeagueCareer(setup);
     const started = await startLeagueCareer(setup, { slot: 1, expectedOriginal: null });

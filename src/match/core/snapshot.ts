@@ -248,7 +248,6 @@ export interface SimEvent {
   playerId?: string;
   /** Resolved at the contest or actual catch, before a substitute can take the slot. */
   missionPlay?: import('../../sim/events').MissionPlay;
-  cardWeekPlay?: import('../league/cardWeekPlay').CardWeekPlay;
   tick: number;
   kind: string;
   /** Commentary line. */

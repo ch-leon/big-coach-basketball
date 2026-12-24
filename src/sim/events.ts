@@ -73,11 +73,6 @@ export interface TeamSheet {
   kicking: number; // 1-100 aggregate
   fitness: number; // 1-100 aggregate
   colors: [string, string];
-  /** Enables the coach’s Card Week partner plays for this side, including on replay. */
-  cardWeekPairings?: true;
-  /** Only applied expansion cards. Saved with the kick-off sheet for replay and settlement. */
-  rogueliteCards?: { version: number; decreeId?: string; nomineeId?: string;
-    preparation?: import('../data/roguelitePreparations').Preparation };
   /** The ON_FIELD players, if known (rivals get a generated roster). */
   roster?: RosterEntry[];
   /**
@@ -135,7 +130,6 @@ export type MatchEventKind =
 export interface MatchEvent {
   /** Stable acting player ID, when present on the match sheet. */
   playerId?: string;
-  cardWeekPlay?: import('../match/league/cardWeekPlay').CardWeekPlay;
   t: number; // match minute 0-80
   kind: MatchEventKind;
   teamId: string; // acting team

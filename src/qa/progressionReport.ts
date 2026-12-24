@@ -323,7 +323,7 @@ interface MissionRow {
 function missionClub(season: number, week: number, elapsedIntervals: number, scheduleSeed: number,
   facilities: readonly PlacedFacility[], career: { squad: Player[]; clubLoop: ClubLoopState }): GameState {
   return {
-    season, week, facilities: [...facilities], squad: career.squad, clubLoop: career.clubLoop, cardWeek: undefined,
+    season, week, facilities: [...facilities], squad: career.squad, clubLoop: career.clubLoop,
     competitions: { leagueCareer: { phase: 'active', scheduleSeed }, calendar: { elapsedIntervals } },
   } as unknown as GameState;
 }

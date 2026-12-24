@@ -328,7 +328,6 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       this.ball = { kind: 'held', by: this.indexOf(r) };
       r.catchTick = this.tick;
       if (b.via === 'pass') {
-        this.recordPairCatch(b, r);
         const pass = this.lessonPass;
         if (pass?.ball === b && r.side === pass.side && r.id === pass.receiverId) {
           this.events.push({kind:'offload-caught',tick:this.tick,side:pass.side,text:'',
@@ -586,7 +585,7 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
     this.bounce(at, way, 2, 12, 2);
   }
 
-  protected knockedOn(offender: Player, at: Vec, pass?: BallState): void {
+  protected knockedOn(offender: Player, at: Vec, _pass?: BallState): void {
     if (SCRUM.on > 0) {
       this.beginErrorAdvantage(offender, at, 'knock-on');
     } else {
@@ -594,7 +593,6 @@ export abstract class LiveKicks extends LiveErrorAdvantage {
       this.turnover('error');
       this.looseFor = this.attacking;
     }
-    if (pass) this.recordPairSpill(pass, offender);
     if (SCRUM.on <= 0 && this.siren) this.endHalf();
   }
 

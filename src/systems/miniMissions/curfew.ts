@@ -122,7 +122,6 @@ export const curfew: MiniMissionVariant = {
     return standDown ? {standDown} : {};
   },
   options(s,base) {
-    if (s.cardWeek) return [];
     const options: CurfewTerms[] = [];
     for (const p of s.squad) {
       if (!isFieldable(p) || p.age > 21) continue;
@@ -136,7 +135,7 @@ export const curfew: MiniMissionVariant = {
     return options;
   },
   problem(s,t) {
-    return !s.cardWeek && t.kind === 'missedCurfew' && s.squad.some(p => p.id === t.people[0].id && curfewEligible(p,t))
+    return (t.kind === 'missedCurfew') && s.squad.some(p => p.id === t.people[0].id && curfewEligible(p,t))
       ? null : 'The player or trait has changed. Check the decision again.';
   },
   reward(_s,t) {

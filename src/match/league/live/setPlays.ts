@@ -19,7 +19,7 @@ import { FIVE_EIGHTH, FULLBACK, HOOKER, KICKER, PROP, ROLES } from '../roles';
 import { inPack, scrumWing } from '../scrum';
 import { RECEIVER_MIN_DEPTH_M } from '../tactics';
 import { other, type Phase, type Player, type ScriptedPlay } from './types';
-import { LivePairingRecords } from './pairingRecords';
+import { LiveCalls } from './calls';
 import { SPECIALS, SPECIAL_SLOTS, lateInHalf, pickAutoSpecial, sheetSpecials, specialRefusal, type SheetSpecial, type SpecialChance } from '../specials';
 import { refillTank } from '../gas';
 import { SPECIALS_BY_ID, type SpecialId } from '../../../data/specials';
@@ -82,7 +82,7 @@ interface LineUpRun {
   settled: boolean;
 }
 
-export abstract class LiveSetPlays extends LivePairingRecords {
+export abstract class LiveSetPlays extends LiveCalls {
   /** `specials.on` 0: the half each side's prop last ran Posts charge (today's rule, untouched). */
   private readonly signatureHalf: Record<Side, number> = { home: 0, away: 0 };
   /** Specials (specials.md, rule 2): each man's uses this half, by `key|id`. A substitute brings his own. */
@@ -322,7 +322,6 @@ export abstract class LiveSetPlays extends LivePairingRecords {
     const outcome = playOutcome(this.rng.next(), odds);
     const caller = men[0]!;
     const by = pending ? 'coach' : 'half';
-    this.recordCutOutLaunch(id, caller, men[men.length - 1]!, edge);
     this.pendingPlay[side] = null;
     this.playUsed[side] = true;
     const used = this.autoUsed[side];
@@ -1025,7 +1024,6 @@ export abstract class LiveSetPlays extends LivePairingRecords {
   protected breakDown(h: Player): void {
     const s = this.scripted!;
     const toward = this.playTarget(s);
-    this.recordCutOutStop(h, 'breakdown');
     this.scripted = null;
     const title = playTitle(livePlay(s.id));
     this.settleSpecial(s, false, 'breakdown');

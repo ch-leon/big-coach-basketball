@@ -1,4 +1,3 @@
-import { addBonusEventFatigue } from './weeklyFatigue';
 import { miniMissionBooking } from './miniMissions/settle';
 import { clubReservations, reservationCovers } from './playerAvailability';
 export { awayPlayerIds } from './playerAvailability';
@@ -219,7 +218,7 @@ export function completeCamp(state: GameState): GameState {
     stats: Object.fromEntries(shownStats(participant.position).map((k) => [k, participant.stats[k]]))
   };
   return replaceCamp(
-    addBonusEventFatigue({ ...state, squad: state.squad.map((p) => (p.id === player.id ? player : p)) }, [player.id]),
+    { ...state, squad: state.squad.map((p) => (p.id === player.id ? player : p)) },
     {
       ...r,
       awardBasis,

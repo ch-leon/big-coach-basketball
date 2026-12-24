@@ -33,7 +33,6 @@ import type { LabController } from './controller';
 import { MATCH_PREVIEW } from '../preview';
 import { blendPace, KeyMoments, playbackPace } from '../view/livePlayback';
 import { NINES } from '../league/rules';
-import { showBiff, type BiffHandle } from '../biff/dialog';
 import type { LiveSim } from '../league/live';
 import type { WindDirection } from '../league/weather';
 
@@ -108,22 +107,7 @@ export class LabScene extends MatchScene {
     this.legsLayer = new LegsLayer(this, DEPTH_POPUP - 2, FATIGUE);
     const r = this.controller.runner;
     this.duelSim = r.current;
-    const record = this.controller.scuffles;
-    let scuffle: BiffHandle | undefined;
-    // Only live events open a dialog. Seeking and skipping leave onStep for the art observer.
-    r.onEvents = events => {
-      this.onSimEvents(events);
-      if (!record) return;
-      const prompt = (r.current as LiveSim).pendingScuffle;
-      if (!prompt || scuffle || record.decision?.tick === prompt.tick) return;
-      const playing = r.playing;
-      r.pause();
-      scuffle = showBiff({
-        ...this.sheets, side:'home', prompt,
-        save:winner => { record.decision = {tick:prompt.tick, winner}; return true; },
-        resume:() => { scuffle = undefined; if (playing) r.play(); },
-      });
-    };
+    r.onEvents = events => this.onSimEvents(events);
     const onVisibility = (): void => {
       if (MATCH_PREVIEW && document.hidden && r.playing) {
         this.controller.watchClock?.invalidate();
@@ -150,7 +134,6 @@ export class LabScene extends MatchScene {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
       r.onStep = null;
-      scuffle?.close();
       r.onEvents = null;
       this.popups?.destroy();
       this.popups = null;

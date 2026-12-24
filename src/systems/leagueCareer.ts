@@ -11,9 +11,6 @@ import { applySeasonReputation } from './league';
 import { reviewObjectives, sackingReason } from './board';
 import { buildCompletedSeasonReview } from './stats';
 import { validateInput } from '../core/saveValidation';
-import { academySeasonReview } from './academyClub';
-import { expireOldBoysDay } from './oldBoysDay';
-import { expireSponsorDeal } from './sponsorDeals';
 import { championsSeriesResult, isChampionsSeries } from '../data/championsSeries';
 import { grantClubGear } from './gear';
 
@@ -33,7 +30,7 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
     || state.history.some(h => h.season === state.season)) return state;
   // The incoming calendar is still one tick behind the just-earned mission receipts.
   // Check the old ledger with the squad before its trait and potential awards. The full closed state below checks the new one at +1.
-  if (validateInput({ ...state, squad:previousSquad, miniMissions: previousMissions }, state.version)) return state;
+  if (validateInput({ ...state, squad:previousSquad, miniMissions: previousMissions })) return state;
   let close;
   try {close = leagueCloseFacts(c.world, c.instances, state.season, progress.accepted!.startInterval);} catch {return state;}
   if (!c.instances.filter(i => i.season === state.season).every(i => ['completed', 'withdrawn', 'declined'].includes(i.status))) return state;
@@ -49,8 +46,7 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
   const outcome = {ladderPosition: position, positions: Object.fromEntries(own.standings.map(r => [r.clubId, r.position])),
     finalsPlayed: played.length, playedGrandFinal, premiership: own.championId === state.clubId};
   // Every saved source-year promise settles before books and sporting facts freeze.
-  let next = expireOldBoysDay(expireSponsorDeal(reconcileMatchIncome(state)));
-  if (next.cardWeek?.matchBoosters?.length) next = { ...next, cardWeek: { ...next.cardWeek, matchBoosters: [] } };
+  let next = reconcileMatchIncome(state);
   if (next.matchIncome.some(r => r.season === state.season && !r.receipt)) return state;
   next = recordSeasonHonours({...next, league: {...next.league, ladder}}, {season: state.season, clubId: state.clubId, ladderPosition: position, championId: own.championId,
       titleReputation: leagueTitleReputation(c.world, progress.access, own.leagueId)});
@@ -71,16 +67,13 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
   if (titlePrize?.amount) next = creditPlayerPrize(next, state.season, titlePrize.amount);
   if (outcome.premiership) next = grantClubGear(next, 'scrumCap');
   const series = championsSeriesResult(c.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
-  const academy = academySeasonReview(next);
-  const review = { ...buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next),
-    ...(academy ? { academy } : {}) };
+  const review = { ...buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next) };
   const closed: GameState = {...next,
-    ...(next.roguelite && !next.roguelite.libraryEarned ? {roguelite: {...next.roguelite, libraryEarned: true}} : {}),
     history: next.history.map(h => h.season === state.season ? {...h, league: {
     ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {}),
     ...(series ? {championsSeries: series} : {})}, review} : h),
     competitions: {...c, leagueCareer: {...progress, phase: 'next-season-choice', close,
       access: leagueAccessFromClose(progress, close, c.world, c.instances)},
     calendar: {...calendar, status: 'awaiting-next-season', elapsedIntervals: close.endingInterval}}};
-  return validateInput(closed as unknown as Record<string, unknown>, closed.version) ? state : closed;
+  return validateInput(closed as unknown as Record<string, unknown>) ? state : closed;
 }

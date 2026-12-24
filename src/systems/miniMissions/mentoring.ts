@@ -13,14 +13,13 @@ const person = ({id,name}: Player) => ({id,name});
 
 export function lessonPair(s: GameState, t: LessonTerms) {
   const [teacher,pupil] = t.people.map(who => s.squad.find(p => p.id === who.id));
-  return !s.cardWeek && t.cost === LESSON_FEE && !!teacher && teacher.age >= LESSON_MIN_TEACHER_AGE && !!t.teacherLevel
+  return (t.cost === LESSON_FEE) && !!teacher && teacher.age >= LESSON_MIN_TEACHER_AGE && !!t.teacherLevel
     && traitLevel(teacher.traits,t.skill) >= t.teacherLevel && !!pupil && pupil.age <= LESSON_MAX_PUPIL_AGE
     && !!TRAITS[t.skill].fit?.includes(pupil.position) && !hasTrait(pupil.traits,t.skill);
 }
 
 export const mentoring: MiniMissionVariant = {
   options(s,base) {
-    if (s.cardWeek) return [];
     const options: LessonTerms[] = [];
     const available = s.squad.filter(p => !p.departed && !p.junior && isFieldable(p));
     for (const teacher of available) {

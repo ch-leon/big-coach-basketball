@@ -62,7 +62,6 @@ import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
 import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
-import { challengeHonours } from '../../systems/individualChallenges';
 import { nextReservation, reservationText, tripAttr, tripKind } from '../playerReservations';
 import { ordinal } from '../../utils/ordinal';
 
@@ -340,7 +339,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     stars: playerStars(p),
     unspent: squad ? p.unspentPoints ?? 0 : 0,
     endSeason: ctx.kind === 'freeAgent' ? null : (queuedDeal ? null : p.deal?.endSeason ?? null),
-    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [], match: squad && !state.cardWeek ? moraleMatchText(p) : null },
+    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [], match: squad ? moraleMatchText(p) : null },
     fitness: p.injuredWeeks > 0 ? `Out ${weeksText(p.injuredWeeks)}` : (p.suspendedWeeks ?? 0) > 0 ? `Banned ${weeksText(p.suspendedWeeks ?? 0)}` : 'Fit',
     injured: p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0,
     fitnessPct: fitnessPct(p),
@@ -993,7 +992,6 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         ...(m.season ? [line('This season', fmtTally(m.season))] : []),
         ...(m.career ? [line('Career', fmtTally(m.career))] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-line', text: m.tenure })] : []),
-        ...challengeHonours(state,p.id).map(r=>line('Personal honour', `Season ${r.season} · ${r.award!.honour}`, {'data-challenge-honour':r.id})),
         playerHistory(p, state),
       );
     }

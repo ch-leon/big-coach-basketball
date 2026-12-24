@@ -17,7 +17,6 @@
 // time in the Worker ends on the line it would have ended on.
 //
 // The match report's summary (matchReport.ts) takes its first lines from here too.
-import { showCardWeekPlay } from '../league/cardWeekPlay';
 import type { Side, SimEvent } from '../core/snapshot';
 import { TRAITS } from '../../data/traits';
 import type { MatchResult, MissionFixture, MissionPlay, TeamSheet } from '../../sim/events';
@@ -438,7 +437,6 @@ function scoreline(score: Readonly<Record<Side, number>>): { leader?: Side; hi: 
 export function lineKey(e: SimEvent, kickInAir: boolean, score?: Readonly<Record<Side, number>>): string {
   const d = e.detail;
   switch (e.kind) {
-    case 'card-week-play': return `card-week-play:${e.cardWeekPlay?.noReleaseReason ?? e.cardWeekPlay?.outcome ?? 'incomplete'}`;
     case 'kick':
       return `kick:${d && LINES[`kick:${d}`] ? d : 'long'}`;
     case 'set-start':
@@ -658,7 +656,6 @@ export class Commentator {
    * Each says whether the strip should hold it.
    */
   said(e: SimEvent, score?: Readonly<Record<Side, number>>, minute?: number, ballY?: number): Said[] {
-    if (e.cardWeekPlay && !showCardWeekPlay(e.cardWeekPlay)) return [];
     // A man starting to ball-watch (#1203) is for the lab's feed; the ticker speaks when he is caught out.
     if (e.kind === 'lapse' && e.detail !== 'caught') return [];
     const main = this.main(e, score, minute, ballY);
@@ -689,11 +686,7 @@ export class Commentator {
     const side = e.side;
     const plan = e.kind === 'plan' ? planLabel(e.detail) : undefined;
     const setPlay = e.kind === 'set-play' || e.kind === 'play-breaks-down' || e.kind === 'coach-call' ? playOfDetail(e.detail) : play.paid;
-    const pairing = e.cardWeekPlay;
-    const runner = pairing?.receiver ?? pairing?.spilledBy ?? pairing?.target;
     const f: LineFill = {
-      ...(pairing ? { from: pairing.passer.name.split(' ').pop()!, gain: String(pairing.metres ?? 0) } : {}),
-      ...(runner ? { to: runner.name.split(' ').pop()! } : {}),
       ...(e.player ? { player: e.player } : {}),
       ...(side ? { team: this.words[side], other: this.words[side === 'home' ? 'away' : 'home'] } : {}),
       ...(isCoachCall(e.detail) ? { call: CALL_LABEL[e.detail].toLowerCase() } : {}),

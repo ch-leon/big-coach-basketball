@@ -11,13 +11,11 @@ import { GroundsScene } from './scenes/GroundsScene';
 import { matchSimulationPending } from './systems/matchJobs';
 import { warmInitialGroundsArt } from './art/grounds/initialArt';
 import { MatchScene } from './scenes/MatchScene';
-import { IndividualChallengeScene, bindIndividualChallengeGame } from './scenes/IndividualChallengeScene';
 import { bus, type Events } from './core/events';
 import { getState, loadState, setState, stateInstallation, type GameState } from './core/state';
 import {
   captureSlot, classicSlots, enableAutosave, firstRunSlotSummaries, getActiveSlot, hasSave, loadCareer, save, setActiveSlot, slotHasLeagueData, writeSlot,
 } from './core/save';
-import { openRogueliteOpening } from './ui/screens/rogueliteOpening';
 import { showLeagueLoading, showPlaytestRetry, showTitleFlow, type TitleChoice } from './ui/title';
 import { setTitleArt } from './ui/titleArt';
 import { mountTitleScene } from './scenes/titleScene';
@@ -25,31 +23,22 @@ import { EXPANSION_INTRO_HINT, showExpansionIntro } from './ui/expansionIntro';
 import { expansionIntroLines, expansionIntroMood } from './ui/expansionCopy';
 import { generateObjectives } from './systems/board';
 import { advanceWeek, weekHeld } from './core/time';
-import { advanceInProgress, advanceUntil, nextFrame } from './core/advance';
+import { advanceInProgress, nextFrame } from './core/advance';
 import { openEvents } from './ui/eventOpportunities';
 import { openTrainingScreen } from './ui/screens/training';
 import { openKitBagScreen } from './ui/screens/kitBag';
-import { advanceFromClub, createHud } from './ui/hud';
-import { createWeekStart } from './ui/weekStart';
-import { initWeekSummary } from './ui/weekSummary';
 import { initMatchArtAhead, warmMatchArt } from './scenes/matchArtAhead';
 import { installBack, reloadApp } from './ui/back';
 import { registerSaveAndQuit } from './ui/saveAndQuit';
 import { createNav, TAB_HOLDS } from './ui/nav';
-import { button, closeModal, closeScreen, dialogOpen } from './ui/dom';
+import { closeModal, closeScreen } from './ui/dom';
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
-import { initToasts } from './ui/toasts';
-import { noticeSettled } from './systems/noticeSubjects';
 import { getCurrentFixture, initLeague } from './systems/fixtures';
 import { registerGameSystems } from './systems/registerGameSystems';
 import { uiScreenLockReason } from './labs/screenOverride';
 import { playersWithSpendablePoints } from './systems/training';
 import { playerMatchPending } from './systems/matchday';
 import { plantPending } from './systems/events';
-import { pickBlocked, plantCard } from './systems/cardWeek';
-import { initCardWeekPick, openCardPick } from './ui/cardWeek';
-import { createCardWeekTray } from './ui/cardTray';
-import { openCardHand } from './ui/screens/cardHand';
 import { contractsEndingSoon, endingSoonLabel } from './systems/contracts';
 import { initBoardUi, openStaffScreen, STAFF_SCREEN_TITLE } from './ui/screens/board';
 import { FEATURES } from './config';
@@ -74,13 +63,12 @@ import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
-import { runwayWeeks } from './systems/runway';
 import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, openInboxScreen } from './ui/inbox';
 import { seasonDotLabel } from './ui/seasonStatus';
 import { staffTileStatus } from './ui/boardGoals';
 import { trackedMiniMissionView } from './ui/miniMission';
-import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
+import { pendingDecisionCount } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
 import { wireHaptics } from './ui/haptics';
@@ -93,13 +81,8 @@ import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
 import { isLabHash } from './match/lab/controller';
-import { COMMERCIAL_AVAILABLE, commercialEnabled } from './commercial/flags';
-import { demoBlocked, initCommercial, recordFirstRun } from './commercial/demo';
-import { followReunionNews } from './prologue/reunion';
-import { introduceReunion } from './ui/prologue/reunion';
-import { showFirstDay } from './ui/prologue/firstDay';
-import { inFinalsTrial, openFinalsCareer, trialOver } from './prologue/finalsTrial';
-import { initFinalsGuide, openTrialOver } from './ui/prologue/finalsGuide';
+import { commercialEnabled } from './commercial/flags';
+import { initCommercial, recordFirstRun } from './commercial/demo';
 import { openPaywall } from './ui/screens/paywall';
 import { announcePlaytest, applyPlaytestPreset, bootCareerNamespace, freshPlaytestLeagueStart, markPlaytestBuilt, setMatchSceneProbe } from './labs/devCareer';
 import { currentCareerMode } from './labs/coordinateSwitch';
@@ -111,7 +94,7 @@ import { dockTab } from './analytics/events';
 import { initGameAnalytics } from './analytics/gameEvents';
 import { bootNativeMirror } from './core/storage/native';
 import { isIosNative } from './core/storage/platform';
-import { careerNamespace, setCareerNamespace } from './core/storage/local';
+import { careerNamespace } from './core/storage/local';
 import { acquireSlotWriterSession, releaseAllSlotWriterLeases, releaseSlotWriterSession, slotWriterLocksSupported } from './core/storage/writerSession';
 
 /** web, android or ios: vite.config.ts's define (src/platform.ts). Absent under vite-node. */
@@ -133,7 +116,7 @@ const config: Phaser.Types.Core.GameConfig = {
   // their cameras on the 'resize' event. #627: at the screen's pixel density
   // (world/density.ts), so zooms are whole device px, not whole CSS px.
   scale: densityScaleConfig(),
-  scene: [BootScene, GroundsScene, MatchScene, IndividualChallengeScene],
+  scene: [BootScene, GroundsScene, MatchScene],
 };
 
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
@@ -192,7 +175,6 @@ async function boot(): Promise<void> {
     },
   });
   installBack();
-  const holdClubNotices = initToasts(uiRoot, { advancing: advanceInProgress, settled: (about) => noticeSettled(getState(), about) });
   initUndo(); // a match starting ends the 5-second Undo (#370)
   initSeasonEndFeedback({onChooseLeague});
   initMinorPremiershipCelebration();
@@ -245,16 +227,6 @@ async function boot(): Promise<void> {
     loading = showLeagueLoading(uiRoot, choice.mode === 'new' ? 'new' : 'continue');
     // Let the status paint before reading the save or building the new career.
     if (!document.hidden) await nextFrame();
-    if (choice.mode === 'finals') {
-      // The launch demo's two club weeks (#1321): the same boot, on a save of their own.
-      const club = COMMERCIAL_AVAILABLE ? await openFinalsCareer(choice.prologue) : undefined;
-      if (club?.ok) { loadState(club.state); break; }
-      loading.remove();
-      releaseSlotWriterSession();
-      setCareerNamespace(null);
-      choice = await showTitleFlow(uiRoot, club?.message);
-      continue;
-    }
     const loaded = loadCareer();
     if ((choice.mode === 'continue' || playtest?.fresh) && loaded.status !== 'ok' && loaded.status !== 'empty') {
       loading.remove();
@@ -333,7 +305,6 @@ async function boot(): Promise<void> {
   // any failure leaves the game as it was (src/analytics/index.ts).
   void startAnalytics();
   initGameAnalytics(getState(), freshGame);
-  if (getState().prologue) followReunionNews();
   if (freshGame && !getState().competitions?.leagueCareer) {
     for (const [i, text] of expansionIntroLines(getState(), generateObjectives(getState())).slice(0, 2).entries()) {
       bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach', ...expansionIntroMood(i) });
@@ -344,7 +315,7 @@ async function boot(): Promise<void> {
   // The demo gate's slot (#362), and the paywall at the demo's end (#364).
   if (commercialEnabled()) initCommercial(getActiveSlot(), () => {
     // The Local overlay owns its offer and keeps it behind both saved choices.
-    if (!getState().prologue) openPaywall({ reason: 'demo' });
+    openPaywall({ reason: 'demo' });
   });
   // The player's kit design (#79) feeds every kit drawn from here on.
   syncKitDesign(getState());
@@ -373,7 +344,6 @@ async function boot(): Promise<void> {
   const g = new Phaser.Game(config);
   game = g;
   const holdFirstClubBackdrop = firstClubBackdrop(g, matchSimulationPending);
-  bindIndividualChallengeGame(g);
   // The iPhone app's lock-screen match ticker (docs/specs/ios.md §3). The build folds the
   // test to false for the web and Android, so their bundles carry none of it.
   // A chunk that fails to load only loses the ticker; the game plays on.
@@ -405,15 +375,6 @@ async function boot(): Promise<void> {
       const { state } = grantGear(getState(), id, gearDef(id).source);
       setState({ clubLoop: state.clubLoop });
     };
-    // #846: put a card-week card first in the pick on show and open it; the refusal when it can't be.
-    w.__nrlShowCardWeek = (cardId) => {
-      const next = plantCard(getState(), cardId);
-      if (typeof next === 'string') return next;
-      setState({ cardWeek: next.cardWeek! });
-      closeModal();
-      openCardPick(next.cardWeek!.offers[0]?.grant);
-      return null;
-    };
     // scripts/e2e-webkit.mjs fires a burst of toasts at the lane (#339).
     w.__nrlNotify = (n) => bus.emit('ui:notify', n);
     // Every tutorial step's copy, for scripts/e2e-webkit.mjs's fit check (#208).
@@ -425,54 +386,23 @@ async function boot(): Promise<void> {
   sleepLoopIfPortrait(g, () => portraitBlocked);
   // #338: neither advance takes a pending card's default unasked.
   // #370: each first keeps whatever an open Undo would take back, so the decisions confirm is unchanged.
-  const scheduleTickTask = (resume: () => void): void => { setTimeout(resume, 0); };
-  const advanceOneWeek = (): void => {
-    commitUndo();
-    if (trialOver(getState())) { openTrialOver(); return; }
-    askBeforeAdvance(1, () => advanceWeek(scheduleTickTask));
-  };
-  const hud = createHud({
-    onChooseLeague,
-    onAdvanceWeek: advanceOneWeek,
-    // The older timing and soak probes can opt in during their own builds.
-    ...(import.meta.env.VITE_E2E_ADVANCE_PROBE === '1' && e2eHooksOn(location.search) ? { onAdvanceUntil: (t: import('./core/advanceRules').AdvanceTarget) => {
-      commitUndo();
-      advanceUntilAsked(t, (target, acknowledged, risk) => advanceUntil(target, undefined, acknowledged, scheduleTickTask, risk));
-    } } : {}),
-    onMoney: () => nav.open('finance'),
-    // A decision this week would default turns PLAY WEEK red (#1378, club-dock.md rule 2).
-    decisionDue: playWeekDue,
-    runwayWeeks,
-  });
   // #368: the weekly summary, from the club as it stands now; its Play Week is the dock's.
-  const weekSummary = initWeekSummary({
-    onAdvance: () => advanceFromClub(advanceOneWeek, onChooseLeague), runwayWeeks, onPick: () => { openCardPick(); },
-    onClubWeek: createWeekStart(hud.resources, hud.finishPayout, hold => holdClubNotices('receipt', hold)),
-    onClubWeekDeferred: hud.syncDeferredPayout,
-    holdClubNotices: hold => holdClubNotices('settlement', hold),
-  });
-  // #846: the card week's pick opens by itself behind the summary and any decision. Other careers have none.
-  initCardWeekPick(weekSummary.pending);
 
   // Grounds → Match handoff: for the classic engine state/ladder are already
   // applied by the matchday tick hook before this fires and the Match scene is
   // pure playback; a live match (coach calls #73) holds the week and its result
   // comes back with 'match:finished'. The scene's own Back-to-Club button
   // returns to Grounds at full-time.
-  bus.on('match:started', ({ fixture, home, away, live, reunion }) => {
+  bus.on('match:started', ({ fixture, home, away, live }) => {
     // Screens stay usable alongside the HUD (Advance Week is reachable with one
     // open), so clear any screen/dialog before the match takes over the view.
     closeScreen();
     closeModal();
-    g.scene.stop('IndividualChallenge');
     const play = () => {
       g.scene.stop('Grounds');
-      g.scene.start('Match', { home, away, fixture, live, intro: !reunion, ...(playerArt ? { playerArt } : {}) });
+      g.scene.start('Match', { home, away, fixture, live, intro: true, ...(playerArt ? { playerArt } : {}) });
     };
-    if (reunion) {
-      holdClubNotices('prologue', true);
-      introduceReunion(reunion, play, () => holdClubNotices('prologue', false));
-    } else play();
+    play();
   });
 
   initPlacementBar(); // build/move instructions + Cancel (#78)
@@ -485,7 +415,6 @@ async function boot(): Promise<void> {
   const openSettings = initAudioUi();
   setMatchSettingsOpener(openSettings); // the pause sheet's Settings
   const nav = createNav({
-    tray: createCardWeekTray(),
     onTabView: (id) => {
       const tab = dockTab(id);
       if (tab) track('tab_viewed', { tab });
@@ -500,17 +429,6 @@ async function boot(): Promise<void> {
     nav.registerScreen('lineup', 'Matchday', () => openLineupScreen(), { holds: [...TAB_HOLDS.lineup] }); // the coach's nine (#69)
     // SEASON ▸ Events · Fixtures · Ladder · History; Missions under Events.
     nav.registerScreen('events', 'Season', () => { openEvents(); }, { holds: [...TAB_HOLDS.events] });
-    if (getState().cardWeek) {
-      // Portrait stays blocked on a touch phone (#690): the Club hub is not reachable upright, only the
-      // pick (when one is waiting) and the hand, from this one shortcut.
-      const portraitCards = button('Cards', () => {
-        if (dialogOpen() || weekHeld() || advanceInProgress() || g.scene.isActive('Match')) return;
-        if (getState().cardWeek?.offers.length && !pickBlocked(getState())) openCardPick();
-        else openCardHand();
-      }, { class: 'nrl-btn-outline' });
-      portraitCards.setAttribute('data-portrait-cards', '');
-      document.querySelector('.nrl-rotate-card')?.append(portraitCards);
-    }
     nav.registerScreen('recruit', 'Recruit', () => openRecruitScreen(), { hidden: true });
     nav.registerScreen('drills', 'Drills', () => { openTrainingScreen(); }, { hidden: true });
     nav.registerScreen('kitbag', 'Kit bag', () => { if (!openKitBagScreen()) openTrainingScreen(); }, { hidden: true });
@@ -625,18 +543,13 @@ async function boot(): Promise<void> {
     }
   });
   refreshBadges();
-
-  if (COMMERCIAL_AVAILABLE && inFinalsTrial()) initFinalsGuide(id => nav.open(id));
   setTutorialScreens((id) => nav.open(id)); // each step opens its own screen (#337)
   if (!getState().competitions?.leagueCareer) startTutorial();
   initFirstVisitHints(); // a line atop Lineup, News, Finance and Contracts the first time each opens (#370)
   // Register the offline cache immediately. On the free first day Mick's
   // tutorial only begins after unlock, so hold the install hint until then.
-  let firstDayHint: (() => void) | undefined;
-  initPwa({ holdIosHint: show => {
-    if (inFinalsTrial()) return; // The club to install the game for comes after the finals.
-    if (getState().prologue && demoBlocked()) firstDayHint = show;
-    else whenTutorialDone(show);
+  initPwa({ holdIosHint: show => { // The club to install the game for comes after the finals.
+    whenTutorialDone(show);
   } });
 
   // A live match in progress when the app was closed (#73): the save is from the
@@ -644,11 +557,6 @@ async function boot(): Promise<void> {
   // the record and plays on from where it was, calls and all.
   const pending = readLiveMatch();
   const fixture = getCurrentFixture(getState(), getState().clubId);
-  // Identity is deliberately checked by matchday after the week-start path can
-  // rebuild the fixture. Do not discard an incompatible sidecar during boot.
-  // Hand off immediately to an interactive dialog. An ordinary Continue
-  // keeps the loader over the empty dock until the first grounds render.
-  if (trialOver(getState())) { loading.remove(); openTrialOver(); return; }
   if (getState().sacked) { loading.remove(); return; }
   if (leagueChoiceRequired(getState())) {
     loading.remove();
@@ -675,9 +583,7 @@ async function boot(): Promise<void> {
 
   function onChooseLeague(invitationLeagueId?: string): HTMLElement {
     const state = getState();
-    if (trialOver(state)) { openTrialOver(); return uiRoot; }
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
-    if (state.roguelite && !state.roguelite.opening.confirmed) return openRogueliteOpening(onChooseLeague);
     // The chooser and its contracts warning both cover the animated grounds.
     return openLeagueSelection({
       invitationLeagueId,
@@ -689,20 +595,9 @@ async function boot(): Promise<void> {
   async function startLeagueGuidance(): Promise<void> {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || leagueChoiceRequired(state)) return;
-    if (COMMERCIAL_AVAILABLE && state.prologue && demoBlocked(state)) {
-      const release = holdFirstClubBackdrop();
-      holdClubNotices('prologue', true);
-      try { await showFirstDay(); } finally { release(); holdClubNotices('prologue', false); }
-      if (getState().prologue?.runId === state.prologue.runId && !demoBlocked()) {
-        startTutorial();
-        if (firstDayHint) whenTutorialDone(firstDayHint);
-        firstDayHint = undefined;
-      }
-      return;
-    }
     const installation = stateInstallation();
     // The hint is what gates it, including Continue of a career that has not seen it yet.
-    if (!state.prologue && state.season === 1 && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
+    if ((state.season === 1) && !state.settings.hintsSeen?.includes(EXPANSION_INTRO_HINT)) {
       for (const [i, text] of expansionIntroLines(state, state.objectives).entries())
         bus.emit('ui:notify', { text, kind: 'info', quiet: true, from: 'coach', ...expansionIntroMood(i) });
       const release = holdFirstClubBackdrop();

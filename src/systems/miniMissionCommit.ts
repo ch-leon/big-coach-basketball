@@ -71,7 +71,7 @@ export function reviewMiniMission(runKey: string): boolean {
 }
 
 function fingerprint(s: GameState, preview: Preview): string {
-  return JSON.stringify([preview, s.capAccount, s.clubLoop, s.money, s.lineup, s.squad, s.cardWeek?.weeklyFatigue]);
+  return JSON.stringify([preview, s.capAccount, s.clubLoop, s.money, s.lineup, s.squad, undefined]);
 }
 
 function remember<T extends Preview>(s: GameState, preview: T): T {

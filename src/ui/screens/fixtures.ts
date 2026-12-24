@@ -1,5 +1,3 @@
-import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
-import { fatigueBonusMatchNote } from '../weeklyFatigue';
 import { matchupRead, counterRead, fitRead } from '../matchupRead';
 import { validTactics } from '../../systems/lineup';
 // src/ui/screens/fixtures.ts — the League sheet: ladder + fixtures (BAK-184, WU-7;
@@ -37,7 +35,6 @@ import { shortName } from '../../match/view/commentary';
 import { buildOpenCupCard } from './openCupEntry';
 import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
-import { buildIndividualChallengeCards } from './individualChallenges';
 import { buildSkillsCampCard } from './playerAssignments';
 import { ordinal } from '../../utils/ordinal';
 import { fmtMoney } from '../../utils/money';
@@ -375,7 +372,7 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
       if (path) aboutLabel = 'Career path';
       const cup = buildOpenCupCard(state, () => sheet.querySelector('[data-open-cup-details]'));
       const camp = buildSkillsCampCard(state, () => sheet.querySelector('[data-camp-details]'));
-      extras.push(...(camp ? [camp] : []), ...(cup ? [cup] : []), ...buildIndividualChallengeCards(state));
+      extras.push(...(camp ? [camp] : []), ...(cup ? [cup] : []));
       // A league still to choose keeps its heading and the button: that is the one thing to do here.
       const heading = el('div', { class: 'nrl-league-calendar-heading' },
         el('h2', { text: view.division.name }), el('p', { text: format }));
@@ -826,8 +823,6 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   line('Head to head', fmtHeadToHead(p.headToHead));
   if (p.weather) line('Conditions', fmtWeather(p.weather));
   card.append(lines);
-  const fatigue = fatigueBonusMatchNote(previewWeeklyFatigue(state, undefined, weekHeld()), state.squad);
-  if (fatigue) card.append(fatigue);
   return card;
 }
 

@@ -1,4 +1,3 @@
-import type { IndividualChallengeRecord } from '../data/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { SAVE_VERSION, type GameState } from '../core/state';
 import { careerActionClock } from '../core/season';
@@ -16,9 +15,9 @@ import { isOpenCupInstance } from './openCup';
 import { entryQuote } from './leagueEntryQuote';
 import { leagueAccessFromClose } from './leagueSelection';
 
-function strictStateProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): string | null {
+function strictStateProblem(state: GameState, runningCamp?: RunningCamp): string | null {
   const data = state as unknown as Record<string, unknown>;
-  const checked = validateCurrent(data, runningCamp, runningChallenge);
+  const checked = validateCurrent(data, runningCamp);
   if (!checked.ok) return checked.message;
   if (checked.repairs.length || (checked.state !== state && canonicalLeagueJson(checked.state) !== canonicalLeagueJson(state)))
     return 'The League career requires a save repair.';
@@ -107,23 +106,23 @@ function capacityProblem(state: GameState): string | null {
 interface LeagueStateProblem { reason: 'invalid' | 'unsupported'; message: string; }
 
 // Reuse the whole-save admission only while its evidence and runtime agree.
-const admissions = new WeakMap<GameState, {runningCamp: RunningCamp | undefined; runningChallenge: IndividualChallengeRecord | undefined; runtime: string; problem: LeagueStateProblem | null}>();
+const admissions = new WeakMap<GameState, {runningCamp: RunningCamp | undefined; runtime: string; problem: LeagueStateProblem | null}>();
 
 /** Strict admission of an already marked League save. Does not select a pack,
  * install the state, recover prototypes or grant entry to a storage namespace.
  * Notify the caller of the validated runtime only after a fresh successful pass. */
-export function leagueCareerStateProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord,
+export function leagueCareerStateProblem(state: GameState, runningCamp?: RunningCamp,
   onFreshAdmission?: (runtime: string) => void): LeagueStateProblem | null {
   const runtime = leagueValidationRuntimeKey();
   const seen = admissions.get(state);
-  if (seen && seen.runningCamp === runningCamp && seen.runningChallenge === runningChallenge && seen.runtime === runtime) return seen.problem;
-  const problem = admissionProblem(state, runningCamp, runningChallenge);
-  admissions.set(state, {runningCamp, runningChallenge, runtime, problem});
+  if (seen && seen.runningCamp === runningCamp && seen.runtime === runtime) return seen.problem;
+  const problem = admissionProblem(state, runningCamp);
+  admissions.set(state, {runningCamp, runtime, problem});
   if (!problem) onFreshAdmission?.(runtime);
   return problem;
 }
 
-function admissionProblem(state: GameState, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): LeagueStateProblem | null {
+function admissionProblem(state: GameState, runningCamp?: RunningCamp): LeagueStateProblem | null {
   try {
     const c = state.competitions;
     const progress = c?.leagueCareer;
@@ -133,7 +132,7 @@ function admissionProblem(state: GameState, runningCamp?: RunningCamp, runningCh
     const offer = c.openCupEntry?.current;
     if (offer?.lifecycle === 'drawn' && state.week < offer.deadline)
       return { reason: 'invalid', message: 'The Open Cup draw was published before registration closed.' };
-    const invalid = strictStateProblem(state,runningCamp,runningChallenge);
+    const invalid = strictStateProblem(state,runningCamp);
     if (invalid) return { reason: 'invalid', message: invalid };
     const unsupported = runtimeProblem(state);
     if (unsupported) return { reason: 'unsupported', message: unsupported };

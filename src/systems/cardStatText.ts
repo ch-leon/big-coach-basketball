@@ -1,4 +1,3 @@
-import type { GameState } from '../core/state';
 
 // Weekly training can leave a long floating-point tail. Limit phone copy only,
 // keeping fractional ceilings and the full value in saves and match calculations.
@@ -12,8 +11,6 @@ export function displayedRating(value: number): number {
   return Number(value.toFixed(4));
 }
 
-export function cardStatChange(state: Pick<GameState, 'roguelite'>, before: number, after: number): string {
-  return state.roguelite
-    ? `${rogueliteStat(before)} → ${rogueliteStat(after)}`
-    : `${before} → ${after}`;
+export function cardStatChange(before: number, after: number): string {
+  return `${before} → ${after}`;
 }

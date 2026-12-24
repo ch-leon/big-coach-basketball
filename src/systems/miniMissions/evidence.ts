@@ -16,7 +16,7 @@ type UsedWall = CurfewExchange & {firstUse:NonNullable<CurfewExchange['firstUse'
 export type MissionUse = UsedLesson | UsedWall;
 
 export function lessonFixture(s: GameState, fixture: Fixture, sheet: TeamSheet, coverId?: string | null): MissionFixture | undefined {
-  if (!s.miniMissions || s.cardWeek || !fixture.id || !fixture.competitionId
+  if (!s.miniMissions || !fixture.id || !fixture.competitionId
     || fixture.slot !== s.week || sheet.clubId !== s.clubId || s.competitions?.leagueCareer?.phase !== 'active') return;
   const players = [...(sheet.roster ?? []), ...(sheet.bench ?? [])];
   const lessons = (s.miniMissions.lessons ?? []).flatMap(l => {

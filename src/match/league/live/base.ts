@@ -253,7 +253,6 @@ export abstract class LiveBase {
    */
   protected readonly sheetPlays: Record<Side, PlayId[]>;
   protected readonly scrumPlays: Record<Side, PlayId[]>;
-  protected readonly cardWeekPairings: Record<Side, boolean>;
   protected readonly pendingPlay: Record<Side, PlayId | null> = { home: null, away: null };
   protected readonly playUsed: Record<Side, boolean> = { home: false, away: false };
   protected scripted: ScriptedPlay | null = null;
@@ -371,7 +370,6 @@ export abstract class LiveBase {
     const scrumPlays = (side: Side, sheet: TeamSheet) =>
       sheetPlays([...this.sheetPlays[side], ...(sheet.scrumPlays ?? [])].filter(isScrumPlayId));
     this.scrumPlays = { home: scrumPlays('home', home), away: scrumPlays('away', away) };
-    this.cardWeekPairings = { home: home.cardWeekPairings === true, away: away.cardWeekPairings === true };
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
     // then each man's morale, and the difficulty's edge to the player's rival (N12.2): the spread would
     // mostly cancel either.

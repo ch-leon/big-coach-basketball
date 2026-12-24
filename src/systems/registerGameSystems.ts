@@ -9,7 +9,6 @@ import { registerYouthSystem } from './youth';
 import { registerStatsSystem } from './stats';
 import { registerBoardSystem } from './board';
 import { registerEventsSystem } from './events';
-import { registerCardWeekSystem } from './cardWeek';
 import { registerRivalsSystem } from './rivals';
 import { registerUnlockSystem } from './unlocks';
 
@@ -30,7 +29,6 @@ export function registerGameSystems(): () => void {
   registerStatsSystem();
   registerBoardSystem();
   registerEventsSystem();
-  registerCardWeekSystem();
   registerRivalsSystem();
   registerUnlockSystem();
   return unregisterFinance;

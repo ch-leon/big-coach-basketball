@@ -83,7 +83,7 @@ export interface Events {
   // without re-deriving them (wave-4 integration extension).
   // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
   // live sim on this seed and the result comes with 'match:finished'.
-  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; reunion?: import('../prologue/reunion').Reunion; weekStartLadder?: readonly LadderRow[] };
+  'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; weekStartLadder?: readonly LadderRow[] };
   /**
    * The broadcast opening of a half, on screen (docs/specs/match-intros.md). `cards`: they are up and the sides
    * run out in `leadMs`; `run-out`: they are running out now, on time or skipped to. Presentation only, for the music.

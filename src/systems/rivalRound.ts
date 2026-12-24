@@ -190,7 +190,7 @@ export function applyRivalResults(
 
 /** A rival job as a match job for the shared worker (matchJobs.ts, N10.3). */
 export function rivalMatchJob(job: RivalJob): MatchJob {
-  return { home: job.home, away: job.away, opts: { seed: job.seed, scuffles: { mode: 'occasional' }, weather: job.weather, aiCoach: job.aiCoach, breakRuleSides: job.breakRuleSides, goldenPoint: job.goldenPoint } };
+  return { home: job.home, away: job.away, opts: { seed: job.seed, weather: job.weather, aiCoach: job.aiCoach, breakRuleSides: job.breakRuleSides, goldenPoint: job.goldenPoint } };
 }
 
 /** How long the worker gets before the round is played on the main thread instead (ms): a phone-speed worker needs about 30 s for the round (#216), so this only catches one that has hung. */

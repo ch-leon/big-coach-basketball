@@ -56,6 +56,6 @@ export function withSquadMorale(sheet: TeamSheet, squad: readonly Player[]): Tea
 }
 
 /** The club's own sheet for match day. Card Week is balanced without morale, so its sheets leave it off. */
-export function withMatchMorale(state: Pick<GameState, 'cardWeek' | 'squad'>, sheet: TeamSheet): TeamSheet {
-  return state.cardWeek ? sheet : withSquadMorale(sheet, state.squad);
+export function withMatchMorale(state: Pick<GameState, 'squad'>, sheet: TeamSheet): TeamSheet {
+  return withSquadMorale(sheet, state.squad);
 }

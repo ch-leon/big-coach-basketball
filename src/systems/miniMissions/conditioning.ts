@@ -39,7 +39,7 @@ function conditioningReward(p: Player) {
 export const conditioning: MiniMissionVariant = {
   statGains:{stamina:STAMINA_GAIN},
   options(s,base) {
-    if (s.cardWeek || !hasRecentMiniMissionSheets(s)) return [];
+    if (!hasRecentMiniMissionSheets(s)) return [];
     return s.squad.filter(p => eligible(s,p)).map((p): ConditioningTerms => ({
       ...base,kind:'specialistCoach',cost:CONDITIONING_FEE,people:[{id:p.id,name:p.name}],
       stamina:p.stats.stamina,ceiling:p.ceilings.stamina!,
@@ -47,7 +47,7 @@ export const conditioning: MiniMissionVariant = {
   },
   problem(s,t) {
     const player = s.squad.find(p => p.id === t.people[0]?.id);
-    return !s.cardWeek && t.kind === 'specialistCoach' && player && eligible(s,player) ? null
+    return (t.kind === 'specialistCoach') && player && eligible(s,player) ? null
       : 'He needs two recent starts, no Workhorse and room for six Stamina points.';
   },
   reward(s,t) {

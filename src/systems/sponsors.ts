@@ -111,13 +111,12 @@ export interface SponsorPerkState {
   clubLoop?: GameState['clubLoop'] | undefined;
   facilities?: GameState['facilities'] | undefined;
   competitions?: GameState['competitions'] | undefined;
-  cardWeek?: GameState['cardWeek'] | undefined;
 }
 
 /** The perks that apply now, in list order: a club loop career, each sponsor renewed and inside the sign spaces. */
 function perksOn(state: SponsorPerkState): SponsorPerk[] {
   const { clubLoop, facilities } = state;
-  if (!clubLoop?.sponsors || !facilities || !clubLoopOn({ competitions: state.competitions, cardWeek: state.cardWeek } as Pick<GameState, 'competitions' | 'cardWeek'>)) return [];
+  if (!clubLoop?.sponsors || !facilities || !clubLoopOn({ competitions: state.competitions } as Pick<GameState, 'competitions'>)) return [];
   return SPONSOR_IDS.filter(id => sponsorPerkOn({ clubLoop, facilities, season: state.season }, id)).map(id => SPONSORS[id].perk);
 }
 

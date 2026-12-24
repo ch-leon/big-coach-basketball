@@ -203,7 +203,7 @@ export function facilityCategory(def: Pick<FacilityDef, 'training'>): Exclude<Bu
  * Why a facility can't be built now, or null when it can: a unique one already
  * on the grounds, or the money short ("Need $23,390 more"). Pure.
  */
-export function buildBlocker(def: FacilityDef, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState> & Pick<GameState, 'cardWeek'> & BuildPriceState): string | null {
+export function buildBlocker(def: FacilityDef, state: { money: number; facilities: readonly { defId: string }[]; unlocks?: { facilities: FacilityDefId[] } | undefined } & Partial<LeagueReadState> & BuildPriceState): string | null {
   if (!isFacilityOpen(state, def.id)) return unlockReason(def.id, state);
   if (state.facilities.some((f) => f.defId === def.id)) return 'Built: upgrade it on the grounds';
   const price = buildPrice(state, def, 1);

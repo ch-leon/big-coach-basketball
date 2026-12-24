@@ -12,7 +12,6 @@ import { createNewGame, FINANCE_LINES, getState, loadState, setState, type Finan
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
 import { migrateState, MIGRATIONS } from '../core/save';
-import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION } from '../core/saveVersions';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
 import { registerGameSystems } from '../systems/registerGameSystems';
@@ -43,7 +42,6 @@ import { upgradeFacility, validCells } from '../world/placement';
 import { addFacility } from '../data/club';
 import { personaById, type PersonaConfig } from './personas';
 import { createPersonaManager } from './personas/policy';
-import type { BonusEventCohort } from './personas/bonusEvents';
 import { observeCareer, careerRoundTrip, emptyCareerMetrics, type CareerMetrics, type SaveHealth } from './personas/metrics';
 
 /** Existing reference managers, or a config-driven persona policy. */
@@ -63,9 +61,6 @@ export interface SoakOptions {
   mode: SoakMode;
   /** CLI opt-in. Omitted always means the unchanged Classic soak. */
   careerMode?: 'league';
-  cardWeek?: boolean;
-  bonusEvents?: BonusEventCohort;
-  observeFatigue?: boolean;
   /**
    * League personas with the club loop on (#1000): the coach takes mission offers and
    * sends the scouts (src/qa/personas/missions.ts). Omitted, no persona touches either.
@@ -401,13 +396,6 @@ export function checkState(s: GameState): string[] {
 export function asOldSave(s: GameState, version: number): Record<string, unknown> {
   const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown> & GameState;
   const out: Record<string, unknown> = raw;
-  if (version < MINI_MISSIONS_SAVE_VERSION) delete out.miniMissions;
-  if (version < ECONOMY_SINKS_SAVE_VERSION && raw.clubLoop?.sponsors) {
-    // Sponsor renewals and the Skills Camp record arrive in v65 (#1308).
-    delete (raw.clubLoop as Partial<typeof raw.clubLoop>).camp;
-    delete (raw.clubLoop.sponsors as Partial<typeof raw.clubLoop.sponsors>).renewed;
-  }
-  if (version < CAREER_SCORE_SAVE_VERSION) delete out.careerCompletion;
   if (version < 33) {
     delete out.competitionRewards;
     if (raw.competitions) delete raw.competitions.openCupEntry;

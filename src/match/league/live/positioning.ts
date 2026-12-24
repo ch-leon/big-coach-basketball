@@ -1,5 +1,4 @@
 import { SET_TACKLES } from '../../../config';
-import { hasWingFinish, traitLevel } from '../../../data/traits';
 import { TICK_S } from '../../core/engine';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y, clampToGround } from '../../core/field';
 import { BODY_RADIUS, STOP_DIST, arrive, integrate, separate, speedOf, type Body } from '../../core/body';
@@ -559,7 +558,7 @@ export abstract class LivePositioning extends LiveScrums {
     let secondSupport: Player | undefined;
     if (!kickReturn && (carrier || (receiver && receiver.side === atk))) {
       const lead = carrier ?? receiver!;
-      const offloadFullback = carrier && ph.kind === 'play' ? this.calledOffloadSupport(carrier) : null;
+      const offloadFullback = null;
       let preferred: Player | undefined;
       let firstDistance = Infinity, secondDistance = Infinity;
       for (const p of attackers) {
@@ -818,29 +817,9 @@ export abstract class LivePositioning extends LiveScrums {
       }
     }
     if (this.scripted && ph.kind === 'play') this.scriptTargets();
-    else if (this.cardWeekPairings[atk] && (ph.kind === 'tackle' || (ph.kind === 'ruck' && !ph.handover))
-      && this.pendingPlay[atk]?.startsWith('cut-out-winger')) {
-      this.prepareCalledCutOut(ph.carrier, ph.kind === 'tackle' ? 1 : 0);
-    }
   }
 
   /** The named pair read the coach's call while the ball is being settled at the ruck. */
-  private prepareCalledCutOut(carrier: number, ahead: 0 | 1): void {
-    const dummy = this.dummyHalf(this.attacking);
-    const next = this.playAtLaunch('ptb', dummy, ahead);
-    if (!next) return;
-    const [half, wing] = next.men;
-    if (!half || !wing || !traitLevel(half.traits, 'playmaker') || !hasWingFinish(wing.traits)
-      || next.men.some(p => p === dummy || this.indexOf(p) === carrier || p.subFor !== null || this.tick < p.busyUntil)) return;
-    // Set up through ordinary steering and gas. Launch and release still resolve from actual positions.
-    const heel = this.behindRuck(this.players[carrier]!.body.pos);
-    half.target = receiverLine(heel, this.dir, next.ySign, next.play.script[0]!.latM);
-    half.through = false;
-    half.wantsSprint = false;
-    wing.target = receiverLine(half.body.pos, this.dir, next.ySign, next.play.script[1]!.latM);
-    wing.through = false;
-    wing.wantsSprint = dist(half.body.pos, wing.body.pos) > (next.play.reachM ?? PLAYS.reachM);
-  }
 
   /** Legs of the onside men advancing in the line, excluding the ruck, cover and tacklers. */
   private lineSpeedFromLegs(defenders: readonly Player[], markers: readonly Player[], committed: readonly Player[], side: Side): number {

@@ -20,12 +20,11 @@ import { freeAgentRange, overallRating, POSITION_GROUPS, POSITIONS, type Positio
 import { milestonesPassed, SUPPORTER_MILESTONES, type SupporterMilestone } from '../data/supporters';
 import { SUPPORTERS_TOP } from '../data/outreach';
 import { clubLoopOn, settleMilestones } from './clubLoop';
-import { fixtureText, type FatigueFixture } from './fatiguePreview';
 import { grantGear } from './gear';
 import { gearDef, type GearId } from '../data/gear';
 import { REP_MAX } from './league';
 import { fmtSupporters, SUPPORTERS_PER_REP, supporterCount } from './supporters';
-import { leagueFixtureView, leagueSeasonView } from './leagueSeasonView';
+import { leagueFixtureView, leagueSeasonView, type LeagueFixtureView } from './leagueSeasonView';
 import { isFieldable } from './lineup';
 import { miniMissionBooking } from './miniMissions/settle';
 import { drawOpenCup } from './openCup';
@@ -44,7 +43,17 @@ export { BUSH_BUS_MAX_AGE } from '../data/missions';
 export const MISSION_ASKS: readonly PositionGroup[] = [...new Set(Object.values(POSITION_GROUPS))];
 
 /** A match missed: a league match, or a cup tie the club is still in. */
-export type MissionMatch = FatigueFixture;
+export interface MissionMatch { id: string; week: number; label: string }
+
+/** A dated club fixture as "Round 6 v Rivals" (a cup tie names its stage). */
+function fixtureText(state: GameState, match: LeagueFixtureView & { slot: number }): MissionMatch {
+  const { fixture } = match;
+  const rivalId = fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId;
+  const opponent = state.league.clubs.find(c => c.id === rivalId)?.name ?? rivalId;
+  const stage = match.stageKind === 'league' ? `Round ${fixture.round}` : match.stageLabel;
+  return { id: fixture.id, week: match.slot, label: `${stage} v ${opponent}` };
+}
+
 
 /** Why an offer can't be taken now, whoever goes. */
 export type MissionOptionBlock =

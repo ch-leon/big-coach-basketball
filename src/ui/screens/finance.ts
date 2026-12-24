@@ -137,7 +137,6 @@ export function financeSummary(state: GameState): FinanceSummary {
   const matchPaymentWeekly = averageMatchPaymentWeekly(state);
   // Salaries, upkeep and overhead no longer leave the bank. Cash net is income only.
   const burnWeekly = 0;
-  const weeksToFloor = null;
   const cap = capTotals(state.squad, state.capAccount, careerActionClock(state).season);
 
   const expiring = state.squad.map(p => contractActionView(state, p))
@@ -157,7 +156,7 @@ export function financeSummary(state: GameState): FinanceSummary {
     netWeekly: incomeWeekly + matchPaymentWeekly + gateWeekly,
     burnWeekly,
     runwayWeeks: runwayWeeks(state),
-    weeksToFloor,
+    weeksToFloor: null,
     nextHome,
     nextStand,
     expiring,

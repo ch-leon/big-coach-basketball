@@ -1,7 +1,6 @@
 // Project every known club commitment against the same fixture and cover pool.
 import type { GameState } from '../core/state';
 import type { CompetitionFixture } from '../data/competition';
-import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
 import { MISSIONS, missionReservationId } from '../data/missions';
 import { CAMP_RULES } from '../data/playerAssignmentRules';
 
@@ -37,11 +36,6 @@ export function clubReservations(state: ClubRoster): PlayerReservation[] {
   for (const r of state.competitions?.assignments ?? []) {
     if (r.season === state.season && r.clubId === state.clubId && r.booking && (r.status === 'booked' || r.status === 'away'))
       result.push({id:r.id,playerId:r.booking.participantId,week:r.rules.departureWeek,lastWeek:r.rules.departureWeek,title:CAMP_RULES.title,away:r.status==='away'});
-  }
-  for (const r of state.competitions?.individualChallenges ?? []) {
-    if (r.season !== state.season || r.clubId !== state.clubId || !['booked','coaching','ready-for-interval'].includes(r.status)) continue;
-    const edition = CHALLENGE_EDITIONS[r.editionId];
-    result.push({id:r.id,playerId:r.participantId,week:edition.eventWeek,lastWeek:edition.eventWeek,title:edition.name,away:r.status!=='booked'});
   }
   // A mission is away from the moment it leaves, for the weeks it still has to go
   // (docs/specs/club-loop-stage-3a.md, Save section).

@@ -2,7 +2,6 @@
 // per variant with the headline numbers, the §7 target bands marked, and the
 // change against the baseline (or a previous run) flagged when it is bigger
 // than luck would explain. Pure: results in, Markdown out.
-import { ROLES } from '../league/roles';
 import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../league/presets';
 import { STAND_OUTCOMES } from '../league/goalLineStand';
 import { SIDE_COUNTS, MATCH_MINUTES, type CellResult, type CountKey, type MatchSample, type WatchStats } from './measure';
@@ -76,7 +75,6 @@ export function reportMarkdown(r: ReportInput): string {
     'Penalties count whistles, including recalls. penaltiesWaived counts offsides where the referee called advantage over.',
     '',
   );
-  out.push(...weeklyFatigueTable(r.results), ...draftTrialTable(r.results));
   const scenarios = [...new Set(r.results.map((x) => x.scenario))];
   for (const sc of scenarios) {
     const rows = r.results.filter((x) => x.scenario === sc);
@@ -198,65 +196,6 @@ function eventComparison(before: CellResult, after: CellResult): string[] {
     `| ${headings.join(' | ')} |`, `|---|${'---:|'.repeat(headings.length - 1)}`,
     ...rows.map(row => `| ${row.join(' | ')} |`), '',
   ];
-}
-
-/** Raw opportunity counts per disjoint group; never substitute zero for an empty rate. */
-function draftTrialTable(rows: readonly CellResult[]): string[] {
-  const trials = rows.filter(row => row.cardWeekDraft);
-  if (!trials.length) return [];
-  const out = ['## Card Week draft choices', '',
-    '| Scenario | Match seeds | Opportunities | Catches | Useful wing carries | Matched opportunities | Matched positive carries | Fullback m | All receiver m | Other receiver catches on offloads | No release | Spills | Turnovers | Wing carries / opportunity | Fullback m / opportunity |',
-    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];
-  for (const row of trials) {
-    const samples = row.cardWeekDraft!.samples;
-    // The predeclared comparison uses 1–20 and 21–40. Keep each subsequent 20 separate on extension.
-    for (let i = 0; i < samples.length; i += 20) {
-      const group = samples.slice(i, i + 20);
-      const sum = (key: Exclude<keyof typeof group[number], 'moment'>) => group.reduce((n, s) => n + s[key], 0);
-      const n = sum('opportunities');
-      const useful = sum('usefulWingCarries');
-      const fullback = sum('fullbackMetres');
-      out.push('| ' + [row.scenario, group[0]!.seed + '–' + group[group.length - 1]!.seed, n, sum('catches'),
-        useful, sum('matchedOpportunities'), sum('usefulMatchedCarries'), fullback, sum('allMetres'), sum('fallbackCatches'), sum('noRelease'), sum('spills'), sum('turnovers'),
-        n ? (useful / n).toFixed(3) : '—', n ? (fullback / n).toFixed(3) : '—'].join(' | ') + ' |');
-    }
-  }
-  for (const trial of trials) {
-    const { info, conditions, samples } = trial.cardWeekDraft!;
-    const lineup = info.lineup.map((name, slot) => `${ROLES[slot]?.name ?? slot} ${name}`).join(', ');
-    const example = samples.find(sample => sample.moment);
-    out.push('', `### ${trial.scenario} (${trial.variant})`, '',
-      `Career seed ${info.careerSeed}, draw RNG ${info.drawRng}. Selected ${info.card} — ${info.name} (OVR ${info.overall}).`,
-      `Partner ${info.partner}${info.partnerAvailable === false ? ' (unavailable)' : ''}. Starting nine in slot order: ${lineup}.`);
-    if (conditions) out.push(conditions);
-    if (example) out.push(`Matched carry on match seed ${example.seed}: ${example.moment}`);
-    const freq = info.offloadOffers;
-    if (freq) out.push(`For this fixed career, squad, equipped playbook and level-one Coach’s Office, ${freq.jets} of ${freq.draws} ordinary five-card draws offered a Common Jets fullback; ${freq.fullbacks} offered any Common fullback.`);
-  }
-  return [...out, ''];
-}
-
-function weeklyFatigueTable(rows: readonly CellResult[]): string[] {
-  const samples = rows.flatMap(row => Object.entries(row.weeklyFatigue ?? {}).map(([side, target]) => ({ row, side, ...target })));
-  if (!samples.length) return [];
-  const out = [
-    '## Tracked starter injuries', '',
-    'Injured matches in the written orientation. A paired change compares each seed with the matching fresh scenario in this plan.',
-    '',
-    '| Scenario | Variant | Starter | Fatigue | Injured | Rate | Paired change (pp) |',
-    '|---|---|---|---:|---:|---:|---:|',
-  ];
-  for (const s of samples) {
-    const injuries = s.hurt.filter(Boolean).length;
-    const control = s.compareWith && samples.find(c => c.row.scenario === s.compareWith
-      && c.row.variant === s.row.variant && c.side === s.side && c.hurt.length === s.hurt.length);
-    const paired = control && s.points > 0
-      ? delta(stat(s.hurt.map((hurt, i) => 100 * (Number(hurt) - Number(control.hurt[i])))),
-        { mean: 0, se: 0 }, s.hurt.length >= MIN_SEEDS_TO_FLAG)
-      : '—';
-    out.push(`| ${s.row.scenario} | ${s.row.variant} | ${s.side} ${s.position} | ${s.points} | ${injuries}/${s.hurt.length} | ${pct1(injuries / s.hurt.length)} | ${paired} |`);
-  }
-  return [...out, ''];
 }
 
 /** Raw samples keep repeat sets visible even in large or shortened runs. */

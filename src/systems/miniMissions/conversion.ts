@@ -63,7 +63,6 @@ export function propGainText(player: Pick<Player,'stats' | 'ceilings' | 'positio
 export const conversion: MiniMissionVariant = {
   statGains:PROP_GAINS,
   options(s,base) {
-    if (s.cardWeek) return [];
     const choices: ConversionTerms[] = [];
     const starters = teachers(s);
     for (const {player,club,fee} of rivalStars(s)) {
@@ -74,7 +73,7 @@ export const conversion: MiniMissionVariant = {
     return choices;
   },
   problem(s,t) {
-    if (s.cardWeek || t.kind !== 'rivalUnsettled') return 'This signing is no longer available.';
+    if ((t.kind !== 'rivalUnsettled')) return 'This signing is no longer available.';
     const recruit = s.league.clubs.find(c => c.id === t.rivalId)?.squad?.find(p => p.id === t.people[0].id);
     if (!recruit || recruit.position !== t.position || !canLearnProp(recruit)) return 'The recruit no longer has room for both gains.';
     if (canonicalLeagueJson(conversionAgreement(recruit.deal)) !== canonicalLeagueJson(t.deal)) return 'The player’s agreement has changed.';

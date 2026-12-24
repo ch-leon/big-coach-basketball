@@ -8,8 +8,6 @@ const POINTS_PER_SEASON = 1_000;
 const SWEEP_POINTS = 50;
 const LEAGUE_TITLE_POINTS = 50;
 const OPEN_CUP_POINTS = 100;
-const BREAK_THE_LINE_POINTS = 50;
-const INVITATIONAL_POINTS = 100;
 
 /** Only pre-finish honours count. All bonuses combined are worth less than one season. */
 export function careerScore(state: GameState, season = state.season, seriesLosses?: 0 | 1) {
@@ -27,18 +25,13 @@ export function careerScore(state: GameState, season = state.season, seriesLosse
   const cupWon = state.competitionRewards.some(r => r.season < season && r.status === 'settled'
     && r.definitionId.endsWith(':open-cup') && r.receipts.some(receipt =>
       receipt.kind === 'honour' && receipt.clubId === state.clubId));
-  const wins = state.competitions?.individualChallenges?.filter(c => c.season < season
-    && c.clubId === state.clubId && c.status === 'completed' && c.award?.honour) ?? [];
   const cups = Number(cupWon);
-  const breakTheLine = Number(wins.some(c => c.editionId === 'showground'));
-  const invitational = Number(wins.some(c => c.editionId === 'invitational'));
   const base = PAR_POINTS + POINTS_PER_SEASON * (PAR_SEASON - season);
-  const honours = LEAGUE_TITLE_POINTS * titles + OPEN_CUP_POINTS * cups
-    + BREAK_THE_LINE_POINTS * breakTheLine + INVITATIONAL_POINTS * invitational;
+  const honours = LEAGUE_TITLE_POINTS * titles + OPEN_CUP_POINTS * cups;
   const sweep = seriesLosses === 0 ? SWEEP_POINTS : 0;
   const difficulty = state.settings.difficulty;
   const bonus = DIFFICULTY_POINTS[difficulty];
-  return { titles, cups, breakTheLine, invitational, base, honours, sweep, difficulty, bonus, score: base + honours + sweep + bonus };
+  return { titles, cups, base, honours, sweep, difficulty, bonus, score: base + honours + sweep + bonus };
 }
 
 export type CareerCompletion = ReturnType<typeof careerScore> & {
@@ -64,13 +57,13 @@ function completionFromResult(state: GameState, season: number, result: Champion
 
 /** Award at settlement, before publishing the next week. */
 export function settleCareerCompletion(before: GameState, state: GameState): GameState {
-  if (!state.competitions?.leagueCareer || state.cardWeek || state.careerCompletion || winningResult(before)?.wins === 2) return state;
+  if (!state.competitions?.leagueCareer || state.careerCompletion || winningResult(before)?.wins === 2) return state;
   const completion = completionFromResult(state, state.season, winningResult(state));
   return completion?.week === state.week ? { ...state, careerCompletion: completion } : state;
 }
 
 function firstSavedCompletion(state: GameState): CareerCompletion | undefined {
-  if (!state.competitions?.leagueCareer || state.cardWeek) return undefined;
+  if (!state.competitions?.leagueCareer) return undefined;
   const first = state.history.find(row => row.league?.championsSeries?.wins === 2);
   if (first) return completionFromResult(state, first.season, first.league?.championsSeries);
   const current = completionFromResult(state, state.season, winningResult(state));

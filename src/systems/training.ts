@@ -1,5 +1,3 @@
-import { CARD_WEEK } from '../data/cards';
-import { currentDecree } from './cardBonuses';
 // src/systems/training.ts — XP, level points, focus spending and injury recovery.
 // See BAK-180 (WU-10). Pure TypeScript, no Phaser. All maths deterministic and
 // unit-tested; stats stay fractional in state (UI rounds for display).
@@ -58,7 +56,7 @@ export function ageMod(age: number): number {
  * career with Card Week off runs the club loop instead and gets none (#965);
  * Card Week careers and Classic keep it.
  */
-export function xpBonusFacilities(state: Pick<GameState, 'facilities' | 'competitions' | 'cardWeek'>): PlacedFacility[] {
+export function xpBonusFacilities(state: Pick<GameState, 'facilities' | 'competitions'>): PlacedFacility[] {
   return clubLoopOn(state) ? [] : state.facilities;
 }
 
@@ -101,7 +99,7 @@ export function setSpendMode(mode: LevelPointSpendMode): void {
   spendMode = mode;
 }
 /** Standard League banks new points by default. Other careers keep their training focus. */
-export function spendsPointsMyself(state: Pick<GameState, 'settings' | 'competitions' | 'cardWeek'>): boolean {
+export function spendsPointsMyself(state: Pick<GameState, 'settings' | 'competitions'>): boolean {
   return state.settings.spendPointsMyself ?? clubLoopOn(state);
 }
 
@@ -316,12 +314,11 @@ function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefine
 // The pre-match forecast uses the same training as the live hook. Only the
 // live interval can record a lesson and replace a pupil's weekly award.
 export function trainedSquad(state: GameState, away: ReadonlySet<string>, pupilId?: string): Player[] {
-  const youthFirst = currentDecree(state) === 'youthFirst';
   const facilities = xpBonusFacilities(state);
   const manual = spendsPointsMyself(state);
   return state.squad.map(p => trainWeek(p, facilities, state.training?.focus ?? 'balanced', manual, {
     skipXp: away.has(p.id) || p.id === pupilId,
-    xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
+    xpFactor: 1,
   }));
 }
 

@@ -28,7 +28,7 @@ export function previewCapUpgrade(state: GameState): Quote {
   const { tier, purchasedLevel } = account;
   if (!CAP_UPGRADE_TIERS.includes(tier)) return { ok: false, message: 'Opens in the Championship' };
   const price = capUpgradePrice(tier, purchasedLevel);
-  const held = state.cardWeek?.hand.filter(card => card.offered.kind === 'capBoost').length ?? 0;
+  const held = 0;
   if (price === null || purchasedLevel + held >= 3) return { ok: false, message: 'Cap at maximum' };
   const { season } = careerActionClock(state);
   if (account.lastPurchaseSeason === season) return { ok: false, message: 'Bought this season' };

@@ -95,12 +95,12 @@ export function staffTitle(member: Pick<StaffMember, 'role' | 'speciality'>): st
 
 /** The Razzle coach will take the job: in a club loop career once They've Got a Song Now
  *  is reached (kept if the count falls, #986); otherwise at reputation PLAYS.razzleRep now. */
-export function razzleCoachOpen(state: Pick<GameState, 'reputation' | 'competitions' | 'cardWeek' | 'clubLoop'>): boolean {
+export function razzleCoachOpen(state: Pick<GameState, 'reputation' | 'competitions' | 'clubLoop'>): boolean {
   return clubLoopOn(state) ? supporterMilestoneReached(state, 'gotASong') : state.reputation >= PLAYS.razzleRep;
 }
 
 /** Why the club can't hire this attack coach now, or null: one at a time, and the Razzle coach needs supporters. */
-export function attackCoachRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'competitions' | 'cardWeek' | 'clubLoop'>, speciality: AttackCoachSpeciality): string | null {
+export function attackCoachRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'competitions' | 'clubLoop'>, speciality: AttackCoachSpeciality): string | null {
   if (attackCoach(state)) return 'You already have an attack coach';
   if (speciality === 'razzle' && !razzleCoachOpen(state)) {
     // In the club loop the milestone is marked when a week settles: a count already there waits for it.
@@ -127,7 +127,7 @@ export function newStaffMember(state: Pick<GameState, 'settings' | 'season'>, hi
 }
 
 /** Why this hire can't be made now, money aside, or null: the role is filled, or the attack coach is refused. */
-export function hireRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'competitions' | 'cardWeek' | 'clubLoop'>, hire: StaffHire): string | null {
+export function hireRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'competitions' | 'clubLoop'>, hire: StaffHire): string | null {
   if (typeof hire !== 'string') return attackCoachRefusal(state, hire.attackCoach);
   return hasStaff(state, hire) ? `You already have ${/^[AEIOU]/.test(STAFF[hire].title) ? 'an' : 'a'} ${STAFF[hire].title}` : null;
 }
@@ -136,10 +136,10 @@ export function hireRefusal(state: Pick<GameState, 'staff' | 'reputation' | 'com
  * Appoint with the appointment fee waived (card week, #846; pure): the same
  * member a hire makes, and his wage still runs. The new state, or why not.
  */
-export function appointFeeWaived(state: GameState, hire: StaffHire, name: string, cardHireId: string): GameState | string {
+export function appointFeeWaived(state: GameState, hire: StaffHire, name: string): GameState | string {
   const refusal = hireRefusal(state, hire);
   if (refusal) return refusal;
-  return { ...state, staff: [...state.staff, { ...newStaffMember(state, hire, name), cardHireId }] };
+  return { ...state, staff: [...state.staff, { ...newStaffMember(state, hire, name) }] };
 }
 
 /** Hire `role` for its upfront fee. Refuses duplicate or unaffordable appointments. */

@@ -10,8 +10,6 @@ import { applyFieldLength, resetFieldSelection } from './fieldSelection';
 import { withCareerSwitch } from './coordinateSwitch';
 import { currentProbe, enterTestCareer, returnToNormalCareer, transitionRefusal } from './devCareer';
 import { syncDevMarker } from './marker';
-import { COMMERCIAL_AVAILABLE } from '../commercial/flags';
-import { applyPrologueMode, prologueModeModel, prologueModeOn, resetPrologueAndPurchase } from './prologueMode';
 import { FIELD_LENGTH } from '../match/core/field';
 import { unlockPhoneVoice, type CommentaryMode } from '../fx/voiceCommentary';
 import { button, el, openModal, closeModal, segmented } from '../ui/dom';
@@ -136,29 +134,6 @@ function commentaryRow(): HTMLElement {
     el('small', { text: 'Applies from the next match. Stock clips use placeholder voices for this test.' }));
 }
 
-/** Prologue & free trial (dev site, where it is on by default, and local dev, off by default): the toggle and its reset, or null. */
-function prologueSection(): HTMLElement | null {
-  // Folded at build time: prod, Pages, Android and ordinary builds drop the block entirely.
-  if (!COMMERCIAL_AVAILABLE) return null;
-  const model = prologueModeModel(import.meta.env, prologueModeOn(), transitionRefusal(currentProbe()));
-  if (!model) return null;
-  const status = el('small', { class: 'nrl-dev-wait', text: model.toggle.wait ?? '', attrs: { id: 'nrl-dev-prologue-status', role: 'status', 'aria-live': 'polite' } });
-  const t = model.toggle;
-  const row = toggleRow('data-dev-prologue', 'prologue-mode', t.label, t.note, t.smallPrint, t.on, (on) => {
-    const res = applyPrologueMode(on);
-    if (!res.ok) { status.textContent = res.why; box.checked = !on; }
-  });
-  const box = row.querySelector<HTMLInputElement>('[data-dev-prologue]')!;
-  const reset = button(model.reset.label, () => {
-    const res = resetPrologueAndPurchase();
-    status.textContent = res.ok ? 'Reset. Reloading to the title.' : res.why;
-  }, { class: 'nrl-dev-prologue-reset' });
-  reset.setAttribute('data-dev-action', 'reset-prologue');
-  reset.setAttribute('aria-describedby', status.id);
-  if (model.toggle.wait) { box.disabled = true; reset.disabled = true; }
-  return section('nrl-dev-prologue', model.title, row, el('small', { text: model.reset.note }), reset, status);
-}
-
 export function openLabsPanel(onRemove?: () => void): void {
   if (releaseBuild()) return;
   ensurePanelStyles();
@@ -202,9 +177,6 @@ export function openLabsPanel(onRemove?: () => void): void {
   const experiments = labsPanelModel(experimentOn).map((e) => toggleRow('data-experiment', e.id, e.label, e.note, e.smallPrint, e.on,
     (on) => { setExperiment(e.id, on); syncDevMarker(); }));
   content.append(section('nrl-dev-experiments', 'Experiments', ...experiments, fieldSelectionRow(), commentaryRow()));
-
-  const prologue = prologueSection();
-  if (prologue) content.append(prologue);
 
   const resetWhy = el('small', { class: 'nrl-dev-wait', attrs: { role: 'status', 'aria-live': 'polite' } });
   const off = button('Reset all', async () => {

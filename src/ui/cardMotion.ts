@@ -1,4 +1,3 @@
-import { WEEKLY_FATIGUE } from '../data/cards';
 import { ROMAN } from '../data/traits';
 import { cardBack } from './cards';
 import { el } from './dom';
@@ -275,52 +274,3 @@ export function duplicateCardMotion(source: Snapshot | undefined, twin: Snapshot
   playOverlay(layer, animations);
 }
 
-export function fatigueBarMotion(fill: HTMLElement, before: number, after: number, delay = 0, duration: number = motion.recovery): Animation {
-  const widths = [
-    { width: `${100 * before / WEEKLY_FATIGUE.MAX}%` },
-    { width: `${100 * after / WEEKLY_FATIGUE.MAX}%` },
-  ];
-  return animateCardUi(fill, 'card-fatigue-bar', widths, duration, { delay, fill: 'backwards' });
-}
-
-interface FatigueChange { name: string; before: number; after: number }
-
-/** Draw the real recovery values even when the coach plays the card away from Squad. */
-export function fatigueSquadMotion(lanes: readonly (readonly FatigueChange[])[], ice: boolean): void {
-  if (!cardMotionAvailable() || lanes.every(lane => !lane.length)) return;
-  const layer = cardMotionLayer();
-  const panel = el('div', { class: 'nrl-card-motion-fatigue' },
-    el('strong', { text: ice ? 'Ice baths' : 'Weekly recovery' }));
-  const grid = el('div', { class: 'nrl-card-motion-fatigue-grid' });
-  const animations: Animation[] = [];
-  panel.append(grid);
-  layer.append(panel);
-  for (const [index, players] of lanes.entries()) {
-    if (!players.length) continue;
-    const lane = el('div', { class: 'nrl-card-motion-fatigue-lane' });
-    grid.append(lane);
-    const delay = ice ? index * motion.laneGap : 0;
-    const duration = ice ? motion.wash : motion.recovery;
-    // The overlay is inert and fades quickly, so keep each lane readable without scrolling.
-    const shown = [...players].sort((a, b) => b.before - a.before).slice(0, 3);
-    for (const player of shown) {
-      const fill = el('span', { attrs: { style: `width:${100 * player.after / WEEKLY_FATIGUE.MAX}%` } });
-      lane.append(el('div', { class: 'nrl-card-motion-fatigue-player' },
-        el('span', { text: player.name }), el('span', { text: String(player.after) }),
-        el('span', { class: 'nrl-card-motion-fatigue-track' }, fill)));
-      animations.push(fatigueBarMotion(fill, player.before, player.after, delay, duration));
-    }
-    if (players.length > shown.length) lane.append(el('span', { text: `+${players.length - shown.length} more` }));
-    if (ice) {
-      const wash = el('div', { class: 'nrl-card-motion-wash' });
-      lane.append(wash);
-      animations.push(animateCardUi(wash, 'card-ice-wash', [
-        { transform: 'translateX(-100%)', opacity: 0 }, { opacity: .7, offset: .35 },
-        { transform: 'translateX(100%)', opacity: 0 },
-      ], motion.wash, { delay, fade: [{ opacity: 0 }, { opacity: .4 }, { opacity: 0 }] }));
-    }
-  }
-  const end = ice ? motion.wash + (lanes.length - 1) * motion.laneGap : motion.recovery;
-  animations.push(animateCardUi(panel, 'card-fatigue-receipt', fadeOut, motion.fade, { delay: end, fade: fadeOut }));
-  playOverlay(layer, animations);
-}

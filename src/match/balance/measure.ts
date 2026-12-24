@@ -14,7 +14,7 @@ import { makeRng } from '../../utils/rng';
 import { autoPick, resolveLineup } from '../../systems/lineup';
 import { generateRivalSquad, hashString, squadStrength } from '../../systems/rivals';
 import { rivalMatchSheet } from '../../systems/matchday';
-import { teamSheetFromSquad, withMatchStatBoost, withWeeklyFatigue } from '../league/sheets';
+import { teamSheetFromSquad, withMatchStatBoost } from '../league/sheets';
 import { rivalEdge, type DifficultyEdge } from '../league/spread';
 import { FIELD_WIDTH } from '../core/field';
 import { FULLBACK, FIVE_EIGHTH } from '../league/roles';
@@ -38,9 +38,6 @@ import type { Cell } from './sweep';
 import { KickReturns, kickReturnStats, type KickReturnStats } from './kickReturns';
 import { FLOW, FirstReceivers, LAST_TACKLES, ORIGINS, PlayWatch, RECEIVERS, ScoreLine, TERRITORY, Territory, TapWatch, emptyTapSamples, type TapSamples, type FlowKey, type LastTackleKey, type OriginKey, type ReceiverKey, type TerritoryKey } from './watch';
 
-import { measureDraftPlays, type DraftSample, type prepareDraftTrial } from './cardWeekDraft';
-
-type DraftFixture = Awaited<ReturnType<typeof prepareDraftTrial>>;
 
 type DartSample = { attempts: number; chosen: number };
 type DartGroup = 'all' | 'fresh' | 'tired' | 'mixed' | 'unmarked';
@@ -255,7 +252,6 @@ export interface MatchSample extends BreakRunCounts, Record<FlowKey, number> {
 }
 
 export interface CellResult {
-  cardWeekDraft?: { info: DraftFixture['info']; conditions?: string; samples: DraftSample[] };
   variant: string;
   scenario: string;
   tuning: Record<string, number>;
@@ -291,7 +287,6 @@ export interface CellResult {
   /** Raw repeat-set passages and qualifying starts in the written orientation (#657). Absent when off or unmeasured. */
   goalLine?: { minSets?: number; starts: number; matches: number; outcomes: Record<StandOutcome, number>; unfinished: number };
   /** Whether the tracked starter was injured on each seed in the written orientation. */
-  weeklyFatigue?: Partial<Record<Side, { position: string; points: number; compareWith?: string; hurt: boolean[] }>>;
   /** Wall-clock seconds this cell took. */
   ms: number;
   /** Absent in results written before #648: read as not measured, never as zero. Last in the line so the older fields keep their place. */
@@ -393,22 +388,6 @@ export function squadSide(id: string, spec: SideSpec, seed: number, level: numbe
 /** The squad seed for a scenario's n-th squad of a kind on a match seed: the same squads whichever end they play, so a swapped scenario meets the same pair. */
 const squadSeed = (kind: string, n: number, seed: number): number => (hashString(`squad:${kind}:${n}`) ^ Math.imul(seed >>> 0, 2654435761)) >>> 0;
 
-/** Injury IDs stay stable between a fatigue scenario and its zero-fatigue control. */
-const fatiguePlayerId = (sheet: TeamSheet): string => `${sheet.clubId}:weekly-fatigue`;
-
-function fatigueSheet(sheet: TeamSheet, spec: SideSpec): TeamSheet {
-  const fatigue = spec.weeklyFatigue;
-  if (!fatigue) return sheet;
-  const index = sheet.roster?.findIndex(p => p.position === fatigue.position) ?? -1;
-  if (index < 0) throw new Error(`No ${fatigue.position} in ${sheet.name}'s starting nine`);
-  const roster = [...sheet.roster!];
-  roster[index] = withWeeklyFatigue({
-    ...roster[index]!, id: roster[index]!.id ?? fatiguePlayerId(sheet),
-    ...(fatigue.injuryRisk === undefined ? {} : { injuryRisk: fatigue.injuryRisk }),
-  }, fatigue.points);
-  return { ...sheet, roster };
-}
-
 /**
  * Both sides of a scenario for one match seed. Flat and club sides are the same
  * every seed; squad-built ones are new each seed, a levelled rival (no `rating`)
@@ -437,8 +416,8 @@ export function scenarioSides(home: SideSpec, away: SideSpec, seed: number): { h
     }
   }
   return {
-    home: withMorale(fatigueSheet(h.sheet, home), () => home.morale),
-    away: withMorale(fatigueSheet(a.sheet, away), () => away.morale),
+    home: withMorale(h.sheet, () => home.morale),
+    away: withMorale(a.sheet, () => away.morale),
     nine: { ...(h.nine !== undefined ? { home: h.nine } : {}), ...(a.nine !== undefined ? { away: a.nine } : {}) },
   };
 }
@@ -771,7 +750,7 @@ const MAX_TICKS = 100_000;
  * matches unless the scenario (or else the plan) gives `minutes`: then one
  * stretch of that long from a kick-off.
  */
-export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes?: number, seedStart = 1, draft?: DraftFixture, keepSamples = false): CellResult {
+export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes?: number, seedStart = 1, keepSamples = false): CellResult {
   const t0 = Date.now();
   const stretch = cell.scenario.minutes ?? planMinutes;
   const restore = applyTuning(cell.variant.tuning ?? {});
@@ -784,10 +763,6 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
     // Flat and club sides once; squad-built sides (N12.2) a new pair every seed.
     const squads = cell.scenario.home.squad !== undefined || cell.scenario.away.squad !== undefined;
     const fixed = squads ? null : scenarioSides(cell.scenario.home, cell.scenario.away, seedStart);
-    const trial = cell.scenario.cardWeekDraft;
-    if (trial && (!draft || !fixed)) throw new Error('Prepare the Card Week draft fixture before measuring');
-    if (fixed && draft) fixed.home = draft.sheet;
-    const draftSamples: DraftSample[] = [];
     const nineSum = { home: 0, away: 0 };
     const edge = scenarioEdge(cell.scenario.home, cell.scenario.away);
     const perSeed: Record<CountKey, number>[] = [];
@@ -818,14 +793,6 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
     let trackedDraws = 0;
     let trackedN = 0;
     const legSum = new Map<number, { home: number; away: number }>();
-    const fatigue: NonNullable<CellResult['weeklyFatigue']> = {};
-    for (const side of ['home', 'away'] as const) {
-      const target = cell.scenario[side].weeklyFatigue;
-      if (target) fatigue[side] = {
-        position: target.position, points: target.points, hurt: [],
-        ...(target.compareWith ? { compareWith: target.compareWith } : {}),
-      };
-    }
     const track = cell.scenario.track;
     const bothWays = cell.scenario.bothWays === true;
     const flipSide = (side: 'home' | 'away'): 'home' | 'away' => (side === 'home' ? 'away' : 'home');
@@ -948,7 +915,6 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
           nextLegs += 3;
         }
       }
-      if (trial && !flip) draftSamples.push(measureDraftPlays(events, trial, seed));
       if (track) {
         const trackedSide = onSim(track);
         if (cell.variant.tuning?.['balanceFixture.wingerSpeed'] !== undefined) {
@@ -970,12 +936,6 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
         shares.push(diff > 0 ? 1 : diff === 0 ? 0.5 : 0);
       }
       if (!flip) {
-        for (const [side, sheet] of [['home', homeSheet], ['away', awaySheet]] as const) {
-          const target = fatigue[side];
-          if (!target) continue;
-          const id = sheet.roster?.find(p => p.position === target.position)?.id;
-          target.hurt.push(sim.injuries.some(injury => injury.teamId === sheet.clubId && injury.playerId === id));
-        }
         dartChoices.push(sim.darts);
         breaksByMatch.push(breakWindows);
         goalLine.starts += sim.goalLineStarts;
@@ -1070,15 +1030,6 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
     return {
       variant: cell.variant.name,
       scenario: cell.scenario.name,
-      ...(draft ? { cardWeekDraft: {
-        info: draft.info, samples: draftSamples,
-        conditions: [
-          'opponent ' + (cell.scenario.away.club ?? 'flat ' + (cell.scenario.away.rating ?? 60)),
-          'weather ' + (cell.scenario.weather ?? 'clear'),
-          'AI coach ' + ((cell.scenario.aiCoach ?? aiCoachSides(['home', 'away'])).join(', ') || 'off'),
-          'home calls at first legal tick ' + JSON.stringify(cell.scenario.calls?.home ?? []),
-        ].join(' · '),
-      } } : {}),
       tuning: { ...(cell.variant.tuning ?? {}) },
       seeds,
       minutes,
@@ -1095,7 +1046,6 @@ export function measureCell(cell: Cell<ScenarioSpec>, seeds: number, planMinutes
         ? { nine: { ...(cell.scenario.home.squad ? { home: nineSum.home / seeds } : {}), ...(cell.scenario.away.squad ? { away: nineSum.away / seeds } : {}) } }
         : {}),
       ...(GOAL_LINE_STAND.on > 0 ? { goalLine } : {}),
-      ...(fatigue.home || fatigue.away ? { weeklyFatigue: fatigue } : {}),
       ms: Date.now() - t0,
       watch,
     };

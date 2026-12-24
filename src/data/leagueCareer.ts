@@ -1,5 +1,3 @@
-import { ACADEMY_CLUB_SAVE_VERSION } from '../core/saveVersions';
-import { ACADEMY_GOAL, academyJuniorLeaders } from './roguelite';
 // Durable League selection/close facts. Normal admission remains separately gated.
 import { completedCompetition, standingsOrder, type CompetitionCareerState, type CompetitionInstance, type CompetitionResult } from './competition';
 import { buildChampionsSeries, championsSeriesDrawSeed, championsSeriesResult, isChampionsSeries, type ChampionsSeriesResult } from './championsSeries';
@@ -7,7 +5,6 @@ import { allocateLeagueFields } from './leagueAllocation';
 import type { LeagueFields } from './divisions';
 import type { CompetitionWorldMetadata } from './competitionDivisions';
 import type { GameState } from '../core/state';
-import { LEAGUE_TITLE_PRIZE_SAVE_VERSION } from '../core/saveVersions';
 import { BOARD } from '../config';
 import { validEntrySnapshots, type EntryQuote, type AnnualEntryChanges } from './leagueEntryReceipt';
 
@@ -332,10 +329,6 @@ function prizeBookEvidence(state: GameState, fromSeason: number): { totals: Map<
     if (reward.status !== 'settled' || reward.season < fromSeason) continue;
     for (const receipt of reward.receipts) if (receipt.kind === 'cash' && receipt.clubId === state.clubId) add(reward.season, receipt.delta);
   }
-  for (const challenge of state.competitions?.individualChallenges ?? []) {
-    if (challenge.season >= fromSeason && challenge.clubId === state.clubId && challenge.status === 'completed' && challenge.award?.cash)
-      add(challenge.season, challenge.award.cash);
-  }
   // Match the credit owner's one-book-per-season contract without repeatedly
   // searching all the archived books. A duplicate is not a valid title book.
   const books = new Map<number, number | null>();
@@ -350,7 +343,7 @@ function validateChampionsSeries(state: GameState): string | null {
   const definitionId = `${c.world!.profile.id}:${premierId}`;
   const series = c.instances.filter(isChampionsSeries);
   const bySeason = new Map(series.map(i => [i.season, i]));
-  if (bySeason.size !== series.length || (state.cardWeek && series.length)) return 'champions series seasons';
+  if ((bySeason.size !== series.length)) return 'champions series seasons';
   for (const attempt of series) {
     const prior = state.history[attempt.season - 2]?.league;
     const premier = c.instances.find(i => i.season === attempt.season && i.definition.id === definitionId);
@@ -390,13 +383,13 @@ function validateChampionsSeries(state: GameState): string | null {
 }
 
 /** Cross-check retained sporting sources and the continuous accepted/closed interval chain. */
-export function validateLeagueHistory(state: GameState, format: number = state.version): string | null {
+export function validateLeagueHistory(state: GameState): string | null {
   const c = state.competitions; const p = c?.leagueCareer;
   if (!p) return null;
   if (!c?.world || !Array.isArray(state.history) || !Array.isArray(state.finance) || !Array.isArray(state.objectives)) return 'league career history';
   const expectedCount = state.season - (p.phase === 'next-season-choice' ? 0 : 1);
   if (state.history.length !== expectedCount) return 'league career history count';
-  const start = format >= LEAGUE_TITLE_PRIZE_SAVE_VERSION ? p.titlePrizeStartSeason ?? 1 : undefined;
+  const start = p.titlePrizeStartSeason ?? 1;
   if (start !== undefined && (!integer(start)
     || start > state.season + (p.phase === 'next-season-choice' ? 1 : 0))) return 'league career title prize start';
   let endingInterval = 0;
@@ -416,27 +409,6 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
       || !integer(h.regularRounds) || !integer(h.finalsSize, 0) || h.finalsSize > h.fieldSize || row.ladderPosition > h.fieldSize
       || !validLeagueReview(row.review)) return 'league career history facts';
     if (row.review!.finals !== undefined) return 'league career legacy finals review';
-    const academy = row.review!.academy;
-    const wantsAcademy = format >= ACADEMY_CLUB_SAVE_VERSION && state.roguelite?.startingClub === 'local'
-      && row.season >= (state.roguelite.academyStartsFromSeason ?? Infinity)
-      && h.leagueId === c.world.profile.startingDivisionId && h.finalsSize > 0 && h.minorPremierId !== undefined;
-    if ((academy !== undefined) !== wantsAcademy) return 'academy season review';
-    if (academy !== undefined) {
-      if (!record(academy) || !keys(academy, ['finalsQualified', 'startsRequired', 'juniors', 'met'])
-        || academy.finalsQualified !== (row.ladderPosition <= h.finalsSize) || !integer(academy.startsRequired)
-        || !Array.isArray(academy.juniors) || academy.juniors.length > ACADEMY_GOAL.players) return 'academy season review';
-      const ids = new Set<string>();
-      for (const junior of academy.juniors) {
-        if (!record(junior) || !keys(junior, ['id', 'name', 'starts']) || !text(junior.id) || !text(junior.name)
-          || !integer(junior.starts) || junior.starts > h.regularRounds || ids.has(junior.id)) return 'academy junior review';
-        ids.add(junior.id);
-      }
-      const met = academy.finalsQualified && academy.juniors.length === ACADEMY_GOAL.players
-        && academy.juniors.every(junior => junior.starts >= academy.startsRequired);
-      if (academy.met !== met) return 'academy season goal';
-      if (row.season === state.season && !equal(academy.juniors, academyJuniorLeaders(state.roguelite?.academyStarts ?? [])))
-        return 'academy season evidence';
-    }
     for (const key of ['wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst'] as const) if (!integer(row[key], 0)) return 'league career history record';
     if (row.topScorer !== undefined && (!record(row.topScorer) || !keys(row.topScorer, ['name', 'tries']) || !text(row.topScorer.name) || !integer(row.topScorer.tries))) return 'league career history scorer';
     if ((h.championId !== undefined && !state.league.clubs.some(club => club.id === h.championId))

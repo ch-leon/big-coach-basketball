@@ -13,8 +13,6 @@ import { signedSupporters, supporterChangeText, supportersText } from '../../sys
 import { REP_MAX } from '../../systems/league';
 import { gearIcon } from '../clubLoop';
 import { gearPrizeText } from '../gearCopy';
-import { nextOpenCupTie } from '../weeklyFatigue';
-import { openLineupScreen } from './lineup';
 
 type Offer = Omit<OpenCupOffer, 'draw'>;
 type Action = 'enter' | 'decline' | 'withdraw' | 'confirm-withdrawal' | 'cancel-withdrawal';
@@ -215,7 +213,6 @@ export function openOpenCupEntry(findOpener?: () => HTMLElement | null): HTMLEle
     ...(cup ? [bracket(state, cup)] : []),
     ...(offer.lifecycle === 'unavailable' ? [] : [terms(state, offer)]));
     if (offer.canChoose) {
-      if (state.cardWeek) detail.append(el('p', { text: 'Choose your side and preview player fatigue in Lineup before each Cup tie.' }));
       actions.append(makeAction('Decline cup', 'decline', false, offer.choice === 'decline'),
         makeAction('Enter cup', 'enter', true, offer.choice === 'enter'));
     } else if (offer.canWithdraw && withdrawalArmed) {
@@ -223,11 +220,6 @@ export function openOpenCupEntry(findOpener?: () => HTMLElement | null): HTMLEle
       actions.append(makeAction('Keep playing', 'cancel-withdrawal'), makeAction('Confirm withdrawal', 'confirm-withdrawal', true));
     } else if (offer.canWithdraw) {
       actions.append(makeAction('Withdraw from cup', 'withdraw'));
-    }
-    if (!withdrawalArmed && nextOpenCupTie(state)) {
-      const lineup = button('Cup lineup', () => openLineupScreen(), { class: 'nrl-btn-primary' });
-      lineup.setAttribute('data-open-cup-lineup', '');
-      actions.append(lineup);
     }
     footer.hidden = !status.textContent && actions.children.length === 0;
   }

@@ -13,7 +13,6 @@ import { advanceInProgress } from '../../core/advance';
 import { leagueIntervalStart } from '../../core/time';
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type MissionOut, type MissionReceipt, type Player } from '../../core/state';
-import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
 import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
 import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
@@ -41,7 +40,6 @@ import { backButton, button, closeModal, el, openModal, openScreen, screenHead }
 import { miniMissionHistory, miniMissionPending, miniMissionRows, onMiniMissionSettled } from '../miniMission';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
-import { openIndividualChallenge } from './individualChallenges';
 import { openKitBagScreen } from './kitBag';
 import { openSkillsCamp } from './playerAssignments';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
@@ -75,8 +73,8 @@ export interface OfferView {
   lastChance: boolean;
 }
 
-export interface EventRowView { id: ChallengeEditionId | 'skills-camp'; name: string; detail: string }
-const CAMP_AND_CONTEST_IDS = new Set<string>(['skills-camp', ...Object.keys(CHALLENGE_EDITIONS)]);
+export interface EventRowView { id: 'skills-camp'; name: string; detail: string }
+const CAMP_AND_CONTEST_IDS = new Set<string>(['skills-camp']);
 export interface MoreView { missionId: MissionId; name: string; how: string; terms: string; needs: string | null; missing: boolean }
 interface ReceiptView { text: string; gearId: GearId | null }
 
@@ -303,24 +301,7 @@ function watchMissionsScreen(screen: HTMLElement, render: () => void): () => voi
 export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }, events?: MissionsEventsMode): HTMLElement | null {
   const origin = { label: events?.label ?? 'Missions', back: () => openMissionsScreen(back, from, events) };
   if (!clubLoopOn(getState())) {
-    const s = getState();
-    if (!s.cardWeek || !s.miniMissions?.active && !s.miniMissions?.results.length) return null;
-    ensurePlayerTableStyles();
-    const lead = back ? [backButton(from?.label ?? 'Back', back)] : [];
-    const rows = el('div', { class:'nrl-screen-body' });
-    const screen = el('div', { class:'nrl-screen', attrs:{ 'data-missions-screen':'' } }, screenHead('Missions', { lead }), rows);
-    let lastPaint: { state: GameState; installation: number; pending: boolean } | undefined;
-    const render = (): void => {
-      const state = getState();
-      const installation = stateInstallation();
-      const pending = miniMissionPending();
-      if (lastPaint?.state === state && lastPaint.installation === installation && lastPaint.pending === pending) return;
-      rows.replaceChildren(...miniMissionRows(state, origin), ...miniMissionHistory(state, origin));
-      lastPaint = { state, installation, pending };
-    };
-    openScreen(screen, watchMissionsScreen(screen, render), 'missions');
-    render();
-    return screen;
+    return null;
   }
   ensurePlayerTableStyles();
   ensureLoopStyles();
@@ -436,8 +417,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
   function eventRow(e: EventRowView): HTMLElement {
     const open = button('Open', () => {
       const opener = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-missions-event="${e.id}"]`)?.querySelector<HTMLElement>('.nrl-btn') ?? null;
-      if (e.id === 'skills-camp') openSkillsCamp(opener);
-      else openIndividualChallenge(e.id, opener);
+      openSkillsCamp(opener);
     }, { class: 'nrl-btn-outline' });
     open.setAttribute('aria-haspopup', 'dialog');
     open.setAttribute('aria-label', `Open ${e.name}`);

@@ -37,9 +37,9 @@ const exact = (v: object, ...keys: string[]) => record(v) && Object.keys(v).leng
   && keys.every(k => Object.prototype.hasOwnProperty.call(v, k));
 const person = (p: MiniMissionPerson) => exact(p, 'id', 'name') && text(p.id) && text(p.name);
 const role = (n: number) => count(n, 0, LINEUP_SLOTS.length - 1);
-const allowed = (s: GameState, kind: MiniMissionKind) => typeof kind === 'string'
+const allowed = (kind: MiniMissionKind) => typeof kind === 'string'
   && Object.prototype.hasOwnProperty.call(MINI_MISSIONS, kind)
-  && MINI_MISSIONS[kind].mode === (s.cardWeek ? 'cardWeek' : 'league');
+  && MINI_MISSIONS[kind].mode === ('league');
 
 // Signed names survive renames and the veteran may since have improved the skill.
 function lessonParticipants(s: GameState, season: number, teacherId: string, pupilId: string, skill: LessonSkill, level = 1) {
@@ -69,7 +69,7 @@ function trainedHere(s: GameState, player: Player | RetiredPlayerRecord, season:
 }
 
 function validTerms(s: GameState, t: MiniMissionTerms): boolean {
-  if (!record(t) || t.ruleVersion !== 1 || !allowed(s, t.kind) || !count(t.season, 1, s.season)
+  if (!record(t) || t.ruleVersion !== 1 || !allowed(t.kind) || !count(t.season, 1, s.season)
     || t.clubId !== s.clubId || !text(t.eventId) || t.runKey !== miniMissionRunKey(t.season, t.clubId, t.eventId)
     || !count(t.cost) || !Array.isArray(t.people) || !t.people.every(person)) return false;
   const ids = t.people.map(p => p.id);
@@ -672,17 +672,17 @@ export function validMiniMissions(s: GameState): boolean {
   const m = s.miniMissions;
   if (!record(m) || !exact(m, 'season', 'offered', 'lastOfferedAt', 'eligibleDrawsPassed', 'sheets', 'invitation', 'active', 'results', 'choices',
     ...('conditioning' in m ? ['conditioning'] : []), ...('discoveries' in m ? ['discoveries'] : []), ...('lessons' in m ? ['lessons'] : []), ...('exchanges' in m ? ['exchanges'] : []))
-    || 'conditioning' in m && (!Array.isArray(m.conditioning) || !m.conditioning.length || !!s.cardWeek)
-    || 'exchanges' in m && (!Array.isArray(m.exchanges) || !m.exchanges.length || !!s.cardWeek)
-    || 'lessons' in m && (!Array.isArray(m.lessons) || !m.lessons.length || !!s.cardWeek)
-    || 'discoveries' in m && (!Array.isArray(m.discoveries) || !m.discoveries.length || !!s.cardWeek)
+    || 'conditioning' in m && (!Array.isArray(m.conditioning) || !m.conditioning.length)
+    || 'exchanges' in m && (!Array.isArray(m.exchanges) || !m.exchanges.length)
+    || 'lessons' in m && (!Array.isArray(m.lessons) || !m.lessons.length)
+    || 'discoveries' in m && (!Array.isArray(m.discoveries) || !m.discoveries.length)
     || m.season !== s.season || !count(m.eligibleDrawsPassed, 0, 2) || !Array.isArray(m.offered) || m.offered.length > MINI_MISSION_OFFER_LIMIT
-    || !unique(m.offered) || !m.offered.every(k => allowed(s, k)) || !Array.isArray(m.sheets) || m.sheets.length > 2
+    || !unique(m.offered) || !m.offered.every(k => allowed(k)) || !Array.isArray(m.sheets) || m.sheets.length > 2
     || !Array.isArray(m.results) || m.results.length > MINI_MISSION_HISTORY_LIMIT || !Array.isArray(m.choices)) return false;
   const league = s.competitions?.leagueCareer;
   const roles = [...s.squad,...s.freeAgents,...s.playerPopulation.retired,...s.league.clubs.flatMap(c => c.squad ?? [])]
     .filter(p => 'learnedProp' in p);
-  if (roles.length && (!league?.accepted || s.cardWeek)) return false;
+  if (roles.length && (!league?.accepted)) return false;
   if (!league?.accepted) return !m.conditioning && !m.lessons && !m.discoveries && !m.exchanges && m.invitation === null && m.active === null && m.lastOfferedAt === null
     && !m.eligibleDrawsPassed && !m.offered.length && !m.sheets.length && !m.results.length && !m.choices.length;
   const now = s.competitions!.calendar!.elapsedIntervals;

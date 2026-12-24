@@ -11,7 +11,6 @@ import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
 import { getState, hasCareer, peekState, putState } from './stateStore';
-import { ECONOMY_SINKS_SAVE_VERSION } from './saveVersions';
 import type { MiniMissionsState } from '../data/miniMissions';
 import type { MissionId, MissionOfferReason } from '../data/missions';
 import type { GearId, GearSource } from '../data/gear';
@@ -25,7 +24,6 @@ import { STARTING_FACILITIES, type ClubCurrency, type FacilityDefId } from '../d
 import { BOARD, LEAGUE, DEFAULT_DIFFICULTY, difficultyMultipliers, type Difficulty } from '../config';
 import { FINANCE_STARTING_CASH } from '../data/financeRules';
 import { admitOpeningSquad, freshCapAccount, SINGLE_LEAGUE_TIER, tierCap, type CapAccount, type SignedDeal } from '../systems/cap';
-import { CARD_WEEK } from '../data/cards';
 import { autoPick } from '../systems/lineup';
 
 /** The UI's text size (#371): Normal, Large (115%) and Larger (130%); see ui/textSize.ts. */
@@ -289,9 +287,8 @@ export interface LeagueState {
 // TODO(WU-6): reconcile WeatherKind ownership with src/sim/weather.ts
 export type WeatherKind = 'clear' | 'rain' | 'wind';
 
-/** v30 adds player histories, v31 optional league progression, and v32 exact
- * protected agreements. v33 adds Open Cup entry and v34 optional Skills Camp records. v35 adds individual challenge checkpoints. v36 adds the optional card week (#846). v53 adds the club loop's balances (#963), v54 the personal derby camp (#941) and v55 starting club presets with tracked junior starts (#943), v56 the club loop's missions and the scouts' count (#992), v57 the club loop's kit bag (#1006), v58 the club loop's named sponsors (#1017) v59 the supporter milestones and outreach markers (#984), v60 the boot deal in match income receipts (#1009), v61 fixed grounds coordinates, v62 head-to-head challenge rules, v63 the Champions Series score and v64 club mini missions (#1353), and v65 sponsor renewals and Protein camps (#1308). Finance state migrates from v28; v27 requires a new career. */
-export const SAVE_VERSION = ECONOMY_SINKS_SAVE_VERSION;
+/** Basketball saves start at 1 (24 December 2026). A change to the saved shape bumps this and adds a step to MIGRATIONS in save.ts. */
+export const SAVE_VERSION = 1;
 
 /** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
 export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
@@ -299,14 +296,10 @@ export type StaffCardSource = Extract<StaffRole, 'welfare' | 'attackCoach' | 'as
 /** The attack coach's speciality: the family of set plays he opens to buy (#326, plan §2.2). */
 export type AttackCoachSpeciality = import('../data/plays').PlayFamily;
 export interface StaffMember {
-  /** Identifies a specific fee-waived appointment. */
-  cardHireId?: string;
   role: StaffRole;
   name: string;
   wage: number;
   hiredSeason: number;
-  /** Card Week League matches watched since hire or the last supplied card. */
-  cardSupplyMatches?: number;
   /** The attack coach's speciality (#326); absent on every other role. */
   speciality?: AttackCoachSpeciality;
 }
@@ -361,7 +354,6 @@ export function emptyFinance(season: number): SeasonFinance {
  * nothing to say.
  */
 export interface SeasonReview {
-  academy?: import('../data/roguelite').AcademyReview;
   /** Player-of-the-match awards to the club this season, and who took most. */
   potm?: { total: number; best?: { name: string; count: number } };
   /** The board's verdict as it stood before the new season's objectives were set. */
@@ -458,143 +450,10 @@ export interface EventDeckState {
   flags: string[];
 }
 
-/**
- * One card on show in a card-week pick (#846), resolved when it was drawn so a
- * save and reload shows the same offer. `cardId` keys into data/cards.ts.
- * A recruit card carries the quoted player, salary and any required release.
- * Generated recruits get a durable ID on signing. A saved steal refers to the
- * real rival player. Staff and set-play card payloads name the hire and the play.
- */
-export type OfferedCard = { fromClubId?: string; staffSource?: StaffCardSource } & (
-  | { cardId: string; kind: 'player' | 'dilemma'; player: Player; salary: number; replacesId?: string; replacesName?: string }
-  | { cardId: string; kind: 'staff'; name: string }
-  | { cardId: string; kind: 'setPlay'; playId: import('../data/plays').PlayId }
-  | { cardId: string; kind: 'trait' | 'cash' | 'decree' | 'blueprint' | 'capBoost' | 'training' | 'booster' | 'sponsor' | 'partnerDrill' | 'preparation' | 'clubExpense' }
-  | { cardId: string; kind: 'recovery' });
-
-/** The remaining cards in a pick and when they were drawn. */
-export interface CardOffer {
-  season: number;
-  week: number;
-  cards: OfferedCard[];
-  /** Cards already kept from this grant, including cards played straight away. */
-  keptCardIds: string[];
-  kind: 'starter' | 'match' | 'decree';
-  /** Source of a steal in an older saved match pick. */
-  fromClubId?: string;
-  /** Missing only in v37 saves written before picks could be opened individually. */
-  grant?: number;
-  seen?: true;
-}
-
-type CardLevel = import('../data/traits').TraitLevel;
-export interface HandCard {
-  cardId: string;
-  level: CardLevel;
-  offered: OfferedCard;
-  gotSeason: number;
-  gotWeek: number;
-}
-
-export type ActiveCard =
-  | { cardId: string; kind: 'staff'; level: CardLevel; member: StaffMember }
-  | { cardId: string; kind: 'setPlay'; level: CardLevel; playId: import('../data/plays').PlayId }
-  | { cardId: string; kind: 'player' | 'dilemma' | 'trait'; level: CardLevel; playerId: string; fromClubId?: string }
-  | { cardId: string; kind: 'cash'; level: CardLevel }
-  | { cardId: string; kind: 'buff'; level: CardLevel; season: number; week: number; playerId?: string }
-  | { cardId: string; kind: 'decree'; level: 1; season: number; week: number };
-
-export interface CardHistoryEntry {
-  expense?: import('../data/clubExpenses').ExpenseReceipt;
-  cardId: string;
-  season: number;
-  week: number;
-  action?: 'take' | 'pass' | 'expire' | 'discard' | 'play' | 'reroll';
-}
-
-/** One line of the last match's impact (#846): what a player who played did. */
-export interface LastMatchRow { playerId: string; name: string; tries: number; tackles: number; lineBreaks: number }
-export interface LastMatchImpact { season: number; week: number; opponentName: string; rows: LastMatchRow[] }
-
-export interface CardStrike { week: number; reason: 'margin' | 'run'; margin?: number; absorbed?: true }
-
-export interface MatchBooster {
-  cardId: string;
-  level: CardLevel;
-  playerId: string;
-}
-
-export interface SponsorDeal {
-  cardId: import('../data/cards').SponsorDealId;
-  season: number;
-  matchesLeft: number;
-  window?: import('../data/rogueliteSponsors').SponsorWindow;
-  wins: number;
-  payout: number;
-}
-
-export interface SponsorResult {
-  cardId: SponsorDeal['cardId'];
-  season: number;
-  week: number;
-  /** Zero when a deal ended unpaid. */
-  payout: number;
-}
-
-/**
- * A card-week career (#846, Labs): a pick of one card from three, owed before
- * round 1 and after each League match. Present only on a League career that
- * chose it; absent, the career plays exactly as before.
- */
-export interface CardWeekState {
-  sponsorDeal?: SponsorDeal;
-  sponsorResult?: SponsorResult;
-  /** Played cards waiting for the club's next match, including reserves. */
-  matchBoosters?: MatchBooster[];
-  preparation?: import('../data/roguelitePreparations').Preparation;
-  /** Fatigue carried to the next week. Squad players absent from this map start at zero. */
-  weeklyFatigue: Record<string, number>;
-  /** Its own seeded stream: drawing cards never moves rngSeed or the events deck. */
-  rng: number;
-  starterLeft: number;
-  /** Match picks waiting, 0..CARD_WEEK.MAX_OWED. The starter picks are first in the queue. */
-  owed: number;
-  offers: CardOffer[];
-  grants: number;
-  /** The highest grant actually shown. Waiting offers track their own acknowledgement. */
-  seenGrant: number;
-  hand: HandCard[];
-  active: ActiveCard[];
-  rerolls: { season: number; week: number; count: number };
-  strikes: { season: number; count: number; lossRun: number; log: CardStrike[] };
-  /** Last interval whose card effects were settled. */
-  lastSettled?: { season: number; week: number };
-  decree: { season: number; id: string; playerId?: string } | null;
-  /** Only the substitutes who got on in the last completed, played League fixture. */
-  lastLeagueBench?: { season: number; competitionId: string; fixtureId: string; playerIds: string[] };
-  history: CardHistoryEntry[];
-  /** Ids of the players who joined from a card. */
-  cardPlayers: string[];
-  /** The traits trait cards gave, by player: the pick screen marks them. */
-  cardTraits: { playerId: string; trait: import('../data/traits').TraitId; level?: CardLevel }[];
-  lastMatch?: LastMatchImpact;
-}
-
 /** Set once the board sacks the player; the save is kept so it can be reviewed. */
 export interface SackedInfo { season: number; reason: string }
 
 export interface GameState {
-  /** The only things a new Local club inherits from Grand Final Week. */
-  prologue?: {
-    runId: string;
-    formerClubId: 'rival-reapers';
-    ending: 'sacked' | 'champion';
-    /** Durable receipts. The player or building can leave later. */
-    firstFacility?: string;
-    firstSigning?: string;
-    /** Stable identity of the first competitive meeting, including a cup tie. */
-    reunion?: string;
-  };
   /** Content id; absent in old saves means AU, regardless of home or build default. */
   pack?: string;
   version: typeof SAVE_VERSION;
@@ -640,10 +499,7 @@ export interface GameState {
   boardPatience: number; // 0..BOARD.MAX_PATIENCE; zero = sacked (#47)
   objectives: Objective[]; // this season's board objectives (#47)
   sacked?: SackedInfo;
-  eventDeck: EventDeckState; // random events (#75)
-  /** Card week (#846): present only on a League career started with it. */
-  cardWeek?: CardWeekState;
-  roguelite?: import('../data/roguelite').RogueliteCareer;
+  eventDeck: EventDeckState;
   /** The club loop's balances (#963). */
   clubLoop: ClubLoopState;
   /** Decision mini missions (#1353), independent of the club loop's away job. */
@@ -710,7 +566,7 @@ export function loadState(next: GameState): void {
   selectPack(next.pack);
   putState(next);
   bus.emit('state:changed', next);
-  if (startingSeason && peekState() === next && !next.cardWeek && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
+  if (startingSeason && peekState() === next && next.clubLoop.sponsors.signed.some(id => next.clubLoop.sponsors.renewed[id] !== next.season))
     bus.emit('ui:notify', { text: 'Sponsor deals are up for renewal.', kind: 'info' });
 }
 
@@ -718,11 +574,6 @@ export interface NewGameOptions {
   difficulty?: Difficulty | undefined;
   coachName?: string | undefined;
   openAll?: boolean | undefined;
-  /** Card week (#846, Labs). Only a League career reads it (leagueCareerSetup.ts). */
-  cardWeek?: boolean | undefined;
-  roguelite?: boolean | undefined;
-  startingClub?: import('../data/roguelite').StartingClubId | undefined;
-  mickPreset?: import('../data/mickDerby').MickPreset | undefined;
   /** Historical save fixtures can retain the original home metadata. */
   home?: GameState['home'];
   groundName?: string | undefined;
@@ -840,18 +691,6 @@ export function buildNewGameState(
  *  drawing from the main RNG, so adding it changed no existing squad or league. */
 export function newEventDeck(seed: number): EventDeckState {
   return { rng: (seed ^ 0x9e3779b9) >>> 0, pending: [], cooldowns: {}, lastDrawn: 0, modifiers: [], flags: [] };
-}
-
-/** A new card week's state (#846): three picks owed and nothing drawn yet. Its
- *  stream is derived from the game seed like the events deck's, with its own
- *  constant, so it never shares a roll with the deck or the main RNG. */
-export function newCardWeek(seed: number): CardWeekState {
-  return {
-    rng: (seed ^ 0x85ebca6b) >>> 0, starterLeft: CARD_WEEK.STARTER_PICKS, owed: 0,
-    offers: [], grants: CARD_WEEK.STARTER_PICKS, seenGrant: 0, hand: [], active: [],
-    rerolls: { season: 1, week: 1, count: 0 }, strikes: { season: 1, count: 0, lossRun: 0, log: [] },
-    decree: null, history: [], cardPlayers: [], cardTraits: [], weeklyFatigue: {},
-  };
 }
 
 /**

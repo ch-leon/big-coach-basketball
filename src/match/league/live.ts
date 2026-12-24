@@ -205,7 +205,6 @@ export class LiveSim extends LivePositioning implements MatchSim {
       this.phaseSeen = this.phase;
       this.phaseSince = this.tick;
     }
-    this.resolvePairings();
     if (this.touchJudges) this.moveTouchJudges(this.touchJudges);
   }
 

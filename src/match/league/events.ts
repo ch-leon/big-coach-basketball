@@ -94,7 +94,6 @@ export function toMatchEvent(e: SimEvent, snap: MatchEventFrame, ids: Record<Sid
   if (e.player) ev.player = e.player;
   if (e.kind === 'scuffle' && e.detail) ev.detail = e.detail;
   if (e.playerId) ev.playerId = e.playerId;
-  if (e.cardWeekPlay) ev.cardWeekPlay = e.cardWeekPlay;
   if (e.kind === 'kick') ev.detail = KICK_DETAIL[e.detail ?? 'long'] ?? 'find-touch';
   if (e.kind === '40-20') ev.detail = '40-20';
   // Kicks at goal carry their result; the overlay scores only the good ones.

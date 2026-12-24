@@ -4,8 +4,6 @@
 // Pure: parse and check; the runner (run.ts, from scripts/balance.ts) plays
 // the cells and report.ts writes them up.
 import type { Position } from '../../core/state';
-import { WEEKLY_FATIGUE } from '../../data/cards';
-import { STANDARD_POSITIONS } from '../league/sheets';
 import { POSITIONS } from '../../data/player';
 import type { RosterStats, WeatherKind } from '../../sim/events';
 import { DIFFICULTIES, type Difficulty } from '../../config';
@@ -35,7 +33,6 @@ export interface SideSpec {
   /** Per-stat overrides on the flat squad (e.g. stamina 30). */
   stats?: Partial<RosterStats>;
   /** Apply the actual Card week sheet rules to the first starter at this position and track his injuries. */
-  weeklyFatigue?: { position: Position; points: number; injuryRisk?: number; compareWith?: string };
   /** Applied after flat stats, to starters and bench; exact positions win over groups. */
   positionStats?: Partial<Record<keyof typeof POSITION_GROUPS | Position, Partial<RosterStats>>>;
   /** Every man's morale, 1–100 (default 50, neutral), as matchday.ts writes it on the player's sheet: it moves his Handling and Footy IQ by `morale.swing`. */
@@ -77,8 +74,6 @@ export interface SideSpec {
 }
 
 export interface ScenarioSpec {
-  /** Replay one of the legal Card Week draft choices as the home side. */
-  cardWeekDraft?: import('./cardWeekDraft').DraftTrial;
   name: string;
   home: SideSpec;
   away: SideSpec;
@@ -166,12 +161,6 @@ export function checkPlan(p: Plan): string[] {
     if (s.bothWays && !s.track) errs.push(`${s.name}: bothWays needs track, the side whose wins are pooled`);
     if (s.weather !== undefined && !['clear', 'rain', 'wind'].includes(s.weather)) errs.push(`${s.name}: weather must be clear / rain / wind`);
     if (s.aiCoach !== undefined && (!Array.isArray(s.aiCoach) || s.aiCoach.some((x) => x !== 'home' && x !== 'away'))) errs.push(`${s.name}: aiCoach must list home / away`);
-    if (s.cardWeekDraft && (!['cut-out-winger', 'offload'].includes(s.cardWeekDraft.play)
-      || !['common', 'higher-rated', 'partner-absent'].includes(s.cardWeekDraft.pick)
-      || (s.cardWeekDraft.edge !== undefined && (s.cardWeekDraft.play !== 'cut-out-winger' || !['left', 'right'].includes(s.cardWeekDraft.edge)))
-      || Object.keys(s.home ?? {}).length > 0 || s.bothWays || s.away?.squad)) {
-      errs.push(`${s.name}: Card Week draft needs a known play and pick, an empty home spec and a fixed opponent in the written orientation`);
-    }
     for (const side of ['home', 'away'] as const) {
       for (const r of s.calls?.[side] ?? []) {
         if (!isCoachCall(r.call)) errs.push(`${s.name}: unknown call "${String(r.call)}" for ${side}`);
@@ -192,21 +181,6 @@ export function checkPlan(p: Plan): string[] {
       if (!spec) {
         errs.push(`${s.name}: missing ${side}`);
         continue;
-      }
-      if (spec.weeklyFatigue !== undefined) {
-        const fatigue = spec.weeklyFatigue;
-        if (!fatigue || !STANDARD_POSITIONS.includes(fatigue.position) || !Number.isInteger(fatigue.points)
-          || fatigue.points < WEEKLY_FATIGUE.MIN || fatigue.points > WEEKLY_FATIGUE.MAX
-          || (fatigue.injuryRisk !== undefined && !(Number.isFinite(fatigue.injuryRisk) && fatigue.injuryRisk >= 0 && fatigue.injuryRisk <= 100))) {
-          errs.push(`${s.name} ${side}: weeklyFatigue needs a Nines position, whole fatigue in range and optional base injury risk 0–100`);
-        } else if (fatigue.compareWith !== undefined) {
-          const control = p.scenarios.find(c => c.name === fatigue.compareWith);
-          const target = control?.[side]?.weeklyFatigue;
-          if (!control || target?.points !== WEEKLY_FATIGUE.MIN || target.position !== fatigue.position
-            || target.injuryRisk !== fatigue.injuryRisk || (control.seeds ?? p.seeds) !== (s.seeds ?? p.seeds)) {
-            errs.push(`${s.name} ${side}: weeklyFatigue.compareWith needs a fresh scenario for the same starter, risk and seeds`);
-          }
-        }
       }
       if (spec.morale !== undefined && !(Number.isFinite(spec.morale) && spec.morale >= 1 && spec.morale <= 100)) errs.push(`${s.name} ${side}: morale must be 1–100`);
       if (spec.positionStats !== undefined) {

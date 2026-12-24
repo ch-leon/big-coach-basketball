@@ -118,7 +118,7 @@ export function tableMatch(week: number): TableMatch | null {
 /** `base` with the table club's buildings, supporters and an untouched club loop, on Week 1 of season 1. */
 function tableState(base: GameState, club: TableClub): GameState {
   const loop = openClubLoop(1);
-  const { cardWeek: _cardWeek, ...career } = base;
+  const { ...career } = base;
   return { ...career, season: 1, week: 1,
     facilities: club.facilities.map((f, i) => ({ id: `table-${f.defId}`, defId: f.defId, level: f.level, x: i * 4, y: 0 })),
     reputation: (club.supporters - ECON.ATTEND_BASE) / ECON.ATTEND_PER_REP,
