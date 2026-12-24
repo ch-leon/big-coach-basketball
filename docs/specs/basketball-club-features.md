@@ -1,6 +1,6 @@
 # Basketball club features for Stage 2
 
-**24 December 2026 · Design, not built.** Issue [#45](https://github.com/ch-leon/big-coach-basketball/issues/45) ·
+**24 December 2026 · Design. Built so far: the first version of §3.** Issue [#45](https://github.com/ch-leon/big-coach-basketball/issues/45) ·
 [Fork plan](../plans/2026-12-basketball-fork.md) · [Match design](basketball-live-match.md) ·
 Sister spec: [the Clipboard](basketball-clipboard.md)
 
@@ -159,7 +159,7 @@ Leave out refusal, what he cares about, and renegotiating mid-deal.
 - A league match he was fit and home for counts, picked or not. One he was hurt in does not. A renewal starts a clean record.
 - His page tells the promise and his mood. The rotation board shows each man's least share, red when the plan is short,
   names a promised man left out of the side, and holds a change that breaks a promise, or breaks it worse, until the
-  coach says "Do it anyway". Lineup does not ask.
+  coach says "Do it anyway". Lineup does not ask, and nor does a signing who goes straight into the five.
 - Below 15 morale the word is Filthy. The good reasons (a promise kept, a winning run) come last.
 
 ## 4. Import spots

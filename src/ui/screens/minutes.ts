@@ -149,7 +149,10 @@ export function openMinutesScreen(): HTMLElement {
       held = { from: getState().lineup, next, breaks, ...(saved ? { saved } : {}) };
       render();
       putBack.focus({ preventScroll: true });
-    } else keep(next, saved);
+    } else {
+      held = null;
+      keep(next, saved);
+    }
   };
   const keep = (next: Lineup, saved?: string): void => {
     if (!commitLineup(next)) refused();
@@ -176,7 +179,7 @@ export function openMinutesScreen(): HTMLElement {
   const note = el('p', { class: 'nrl-minutes-note', attrs: { role: 'status' } });
 
   const setMinutes = (slot: number, seconds: number): void => {
-    const { lineup } = getState();
+    const lineup = held?.next ?? getState().lineup; // another finger's plan may be waiting for its answer
     const minutes = starterMinutes(lineup);
     if (minutes[slot] === seconds) return render();
     minutes[slot] = seconds;

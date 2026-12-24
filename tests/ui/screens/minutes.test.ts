@@ -19,6 +19,11 @@ const key = (node: StubNode, k: string): void => {
 };
 const shown = (slot: number): number => Number(at(`[data-minutes-bar="${slot}"]`).attrs['aria-valuenow']);
 
+const fire = (slot: number, ev: string, pointerId: number, clientX: number): void => {
+  const bar = Object.assign(at(`[data-minutes-bar="${slot}"]`), { setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, width: 480 }) });
+  for (const fn of (bar as unknown as { listeners: Record<string, ((e: unknown) => void)[]> }).listeners[ev]!) fn({ button: 0, pointerId, clientX });
+};
+
 describe('MATCHDAY ▸ Minutes', () => {
   it('sits between Lineup and Game plan, and opens on the preset', () => {
     expect(MATCHDAY_SEGS.map((s) => s.id)).toEqual(['lineup', 'minutes', 'plan']);
@@ -69,10 +74,6 @@ describe('MATCHDAY ▸ Minutes', () => {
 
   it('two bars slid at once each keep their own minutes, and a second finger on a bar is ignored', () => {
     openMinutesScreen();
-    const fire = (slot: number, ev: string, pointerId: number, clientX: number): void => {
-      const bar = Object.assign(at(`[data-minutes-bar="${slot}"]`), { setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, width: 480 }) });
-      for (const fn of (bar as unknown as { listeners: Record<string, ((e: unknown) => void)[]> }).listeners[ev]!) fn({ button: 0, pointerId, clientX });
-    };
     fire(0, 'pointerdown', 1, 360);
     fire(1, 'pointerdown', 2, 360);
     fire(0, 'pointermove', 1, 420);
@@ -153,6 +154,20 @@ describe('MATCHDAY ▸ Minutes', () => {
       at('[data-minutes-anyway]').click();
       expect(getState().lineup.captain).toBe(lineup.starters[1]);
       expect(getState().lineup.rotation).toBe('standard');
+    });
+
+    it('a finger lifted while a plan waits adds to it', () => {
+      promise();
+      fire(1, 'pointerdown', 1, 360);
+      fire(1, 'pointermove', 1, 300);
+      fire(0, 'pointerdown', 2, 360);
+      fire(0, 'pointermove', 2, 480);
+      fire(0, 'pointerup', 2, 480);
+      expect(at('[data-minutes-anyway]').hidden).toBe(false);
+      fire(1, 'pointerup', 1, 300);
+      expect(at('[data-minutes-anyway]').hidden).toBe(false);
+      at('[data-minutes-anyway]').click();
+      expect(getState().lineup.minutes).toEqual([480, 300, 360, 360, 360]);
     });
   });
 });

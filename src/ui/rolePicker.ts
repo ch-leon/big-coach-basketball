@@ -46,7 +46,8 @@ export function rolePicker({ playerId, onPick, onCancel }: PickerIn): HTMLElemen
   ensureStyles();
   const s = getState();
   const signing = s.freeAgents.some((p) => p.id === playerId);
-  const man = (signing ? s.freeAgents : s.squad).find((p) => p.id === playerId)!;
+  const found = (signing ? s.freeAgents : s.squad).find((p) => p.id === playerId)!;
+  const man = signing ? found : contractActionView(s, found); // between seasons, the deal he is on now
   const offers = roleOffers(s, playerId);
   const canHave = (role: Role | undefined): boolean => offers.some((o) => o.role === role && o.affordable);
   let picked: Role = [man.deal?.promise, 'rotation' as const, 'starter' as const].find(canHave) ?? 'starter';

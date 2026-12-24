@@ -1,6 +1,6 @@
 # Basketball player management
 
-**24 December 2026 · Design. The rotation board's screen (§1) is built; the rest is not.** [Whole game plan](../plans/2026-12-basketball-whole-game.md).
+**24 December 2026 · Design. Built so far: the rotation board's screen (§1) and the first version of promises and moods (§2).** [Whole game plan](../plans/2026-12-basketball-whole-game.md).
 Promises, imports, growth and press answers are specified in
 [club features](basketball-club-features.md) §3 to §5 and §7; this adds what joins them up.
 Numbers marked *(start)* are for testing.
