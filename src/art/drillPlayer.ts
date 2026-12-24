@@ -2,7 +2,7 @@ import type { Player } from '../core/state';
 import { OUTLINE, type Kit } from './match/kit';
 import { bentContactArm, fitLegs } from './match/limbs';
 import { drawMomentPlayer } from './match/moments';
-import { PixelBuffer } from './pixel';
+import { PixelBuffer, shade } from './pixel';
 import { drawHead } from './prototype/head';
 import { appearanceFor, CENTRE, drawPrototypePlayer, PAINT_FOOT, PAINT_H, stand, WIDTH, type Appearance, type Facing } from './prototype/player';
 import { add, blend, blendBody, body, contactPainter, type Body, type Point } from './prototype/tackle';
@@ -112,10 +112,17 @@ export function drillPose(pose: DrillPlayerPose, frame: number): DrillPose | und
   }
 }
 
+/** The club's colours as basketball wears them: a singlet with no cuffs, and bare shins where the long socks were. */
+function onCourt(kit: Kit, look: Appearance): Kit {
+  const shin = shade(look.skin, .92);
+  return { ...kit, pattern: kit.pattern === 'sleeves' ? 'plain' : kit.pattern, sock: shin, sockHoop: shin };
+}
+
 /** Draw the same head, build and kit as a match, with training poses sampled at explicit scene beats.
  * Prop anchors come from the painted pose and use the same baseline and height adjustment as the sprite.
  */
-export function drawDrillPlayer(look: Appearance, kit: Kit, pose: DrillPlayerPose, frame: number): DrillPlayerFrame {
+export function drawDrillPlayer(look: Appearance, club: Kit, pose: DrillPlayerPose, frame: number): DrillPlayerFrame {
+  const kit = onCourt(club, look);
   if (pose === 'idle' || pose === 'run' || pose === 'launch') {
     return { pixels: drawPrototypePlayer(look, kit, pose === 'idle' ? 'idle' : 'run', frame, 'side', false,
       undefined, 0, pose === 'launch' ? 'drive' : undefined) };
