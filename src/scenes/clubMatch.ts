@@ -8,6 +8,7 @@ import { getState, setState, type Fixture } from '../core/state';
 import type { TeamSheet } from '../sim/events';
 import { luminance } from '../art/match/kit';
 import { resolveKits } from '../art/match/kitClash';
+import { facilityLevel } from '../systems/economy';
 import { matchVenue } from '../systems/homeCourt';
 import { appearanceFor } from '../art/prototype/player';
 import { installAudioUnlock, type AudioEngine } from '../fx/audio';
@@ -142,7 +143,7 @@ export class ClubMatchScene extends HoopsScene {
       this.runner.play();
     } else {
       const mine = live.planSide, theirs = mine === 'home' ? 'away' : 'home';
-      this.scout = new ScoutCard(this.sides[theirs].name, scoutReport(this.sides[mine], this.sides[theirs]), () => this.runner.play());
+      this.scout = new ScoutCard(this.sides[theirs].name, scoutReport(this.sides[mine], this.sides[theirs], facilityLevel(getState(), 'videoRoom')), () => this.runner.play());
       this.parts.push(this.scout);
     }
     this.savedTick = this.runner.tick;

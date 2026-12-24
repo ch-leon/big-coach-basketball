@@ -4,6 +4,7 @@ import type { Fixture, GameState, Player } from '../core/state';
 import { teamSheetFromSquad } from '../match/club/sheets';
 import type { TeamSheet } from '../sim/events';
 import { withLentGear } from './gear';
+import { withStartingLegs } from './legs';
 import { withMatchMorale } from '../data/morale';
 import { learningCentre, type LineupAvailability, type Resolved } from './lineup';
 
@@ -20,7 +21,7 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
     picked, away, adjustStats, learningCentre(state),
   );
   // Gear lends its trait here, in club code, so the sheet carries it (Specials, #1583).
-  return withMatchMorale(state, withLentGear(state, sheet));
+  return withStartingLegs(state, withMatchMorale(state, withLentGear(state, sheet)));
 }
 
 export function coachsOfficeLevel(state: { facilities: readonly { defId: string; level: number }[] }): number {

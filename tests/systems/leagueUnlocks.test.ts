@@ -138,7 +138,7 @@ describe('League career season-one unlocks (#831)', () => {
     const afterCup = finish(withCup, cupTie);
     const home = cupTie.homeId === s.clubId;
     expect(leagueUnlockProgress(afterCup)).toMatchObject({ home, win: true, round: 1 });
-    expect(unlocksDue(afterCup)).toEqual(home ? ['videoRoom', 'physioCentre', 'coachsOffice'] : ['videoRoom', 'physioCentre']);
+    expect(unlocksDue(afterCup)).toEqual(home ? ['videoRoom', 'physioCentre', 'coachsOffice', 'teamGym'] : ['videoRoom', 'physioCentre']);
     expect(screensDue(afterCup)).toEqual(home ? ['finance'] : []);
     // The calendar week does not move a League ladder: week 25 is still before round 1 here.
     expect(screensDue({ ...afterTrial, week: 25 }, 26)).toEqual([]);
@@ -155,7 +155,7 @@ describe('League career season-one unlocks (#831)', () => {
     expect(unlockReason('coachsOffice', s)).toBe('Opens after your first home game once the trials are done');
     expect(unlockReason('videoRoom', s)).toBe('Opens at league round 2, or after your first win once the trials are done');
     expect(unlockReason('scoutOffice', s)).toBe('Opens at league round 5');
-    expect(unlockReason('teamGym', s)).toBe('Opens at league round 8');
+    expect(unlockReason('academy', s)).toBe('Opens at league round 8');
     expect(unlockReason('grandstand', s)).toBe('Opens at league round 14, or 1,500 supporters');
   });
 });

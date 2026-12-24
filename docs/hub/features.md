@@ -56,3 +56,6 @@ A career from the rugby league game does not open here.
 - **The home court has four levels.** Each has its own building on the grounds and its own arena on
   match day, with folding chairs in the Tin Shed and spotlights in The Arena
   ([#86](https://github.com/ch-leon/big-coach-basketball/issues/86)).
+- **Every building level does something you notice.** Bigger drills, a sharper scout report, fresher
+  legs after a big game and your sponsors' signs beside the court, and each Build card says what the next
+  level changes ([#88](https://github.com/ch-leon/big-coach-basketball/issues/88)).

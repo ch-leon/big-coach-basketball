@@ -5,6 +5,7 @@
 import { button, el, mount } from '../../../ui/dom';
 import type { AreaKey, HeightGap, ScoutReport } from '../insight/scout';
 import type { HoopsPlayerSheet, Position } from '../sheets';
+import { DEFENCE_NAMES, OFFENCE_NAMES, type Offence } from '../tactics';
 import type { HoopsLayout } from './layout';
 
 export interface ScoutLine {
@@ -21,6 +22,15 @@ const AREA: Readonly<Record<AreaKey, { name: string; ours: string; theirs: strin
   inside: { name: 'Strength inside', ours: 'Good for the odd extra rebound', theirs: 'They will nick the odd extra rebound. Box out' },
 };
 
+/** What to make of each offence. */
+const PLAN_SO: Readonly<Record<Offence, string>> = {
+  inside: 'They want it near the ring. Crowd the paint',
+  balanced: 'A bit of everything. No tricks, no clues',
+  perimeter: 'They live on threes. Get out to the shooters',
+  gun: 'They run off every miss. Get back',
+  motion: 'They pass until someone nods off. Stay awake',
+};
+
 const who = (p: HoopsPlayerSheet): string => `#${p.num} ${p.name}`;
 
 function heightLine(g: HeightGap): ScoutLine {
@@ -35,8 +45,10 @@ export function scoutLines(r: ScoutReport): ScoutLine[] {
   };
   const areas = [...area('ours', 'We are better at'), ...area('theirs', 'They are better at')];
   return [
-    { label: 'Main man', fact: `${who(r.scorer)}, ${POS[r.scorer.pos]}: Shooting ${r.scorer.stats.shooting}`, so: 'Has the ball most and scores more. Make him work' },
-    { label: 'Stay close to', fact: `${who(r.shooter)}, ${POS[r.shooter.pos]}: Shooting ${r.shooter.stats.shooting}`, so: 'Leave him open and you will hear about it' },
+    ...(r.scorer ? [{ label: 'Main man', fact: `${who(r.scorer)}, ${POS[r.scorer.pos]}: Shooting ${r.scorer.stats.shooting}`, so: 'Has the ball most and scores more. Make him work' }] : []),
+    ...(r.shooter ? [{ label: 'Stay close to', fact: `${who(r.shooter)}, ${POS[r.shooter.pos]}: Shooting ${r.shooter.stats.shooting}`, so: 'Leave him open and you will hear about it' }] : []),
+    ...(r.plan ? [{ label: 'How they play', fact: `${OFFENCE_NAMES[r.plan.offence]} with the ball, ${DEFENCE_NAMES[r.plan.defence]} without it`, so: PLAN_SO[r.plan.offence] }] : []),
+    ...(r.behind ? [{ label: 'When they are behind', fact: `Threes in the last ${r.behind.threeFrom} seconds, fouls in the last ${r.behind.foulFrom}`, so: `Guard the line, and get the ball to ${who(r.behind.atLine)}: your best at the free-throw line` }] : []),
     r.height ? heightLine(r.height) : { label: 'Height', fact: 'Nobody has much on his opposite number', so: 'No free lunches up there' },
     ...(areas.length ? areas : [{ label: 'The rest', fact: 'Little in it for speed or strength', so: 'Could go either way' }]),
   ];
@@ -100,7 +112,7 @@ function ensureStyles(): void {
 .ht-line { display: flex; flex-direction: column; margin-top: 4px; padding-top: 3px; border-top: 1px solid #26304f; }
 .ht-label { color: #ffe14d; font-size: 0.93em; }
 .ht-so { color: #c9d1ea; }
-.ht-buttons { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.ht-buttons { display: flex; justify-content: center; gap: 8px; margin: 6px -12px -8px; padding: 4px 12px 8px; position: sticky; bottom: -8px; background: #0d1222; }
 .ht-card .hl-btn { font: inherit; font-weight: 700; min-height: 40px; padding: 2px 14px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }`;
   document.head.appendChild(style);
 }

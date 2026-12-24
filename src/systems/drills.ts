@@ -5,7 +5,7 @@
 // drillCommit.ts saves a session through the active slot.
 import type { GameState, Player, PlayerStats } from '../core/state';
 import { aFacility, CLUB_CURRENCIES, CURRENCY_LABEL, type ClubCurrency, type FacilityDefId } from '../data/facility';
-import { DRILL_FULL_ROOM, DRILL_MAX_PLAYERS, DRILL_MIN_GAIN, drillDef, type DrillDef, type DrillId } from '../data/drills';
+import { DRILL_FULL_ROOM, DRILL_PLACES, DRILL_MIN_GAIN, drillDef, type DrillDef, type DrillId } from '../data/drills';
 import { DRILL_PRICE_MULTIPLIER } from '../data/economySinks';
 import type { FinanceTier } from '../data/financeRules';
 import { matchIncomeTier } from './matchIncome';
@@ -19,7 +19,7 @@ import { ageMod, focusLabel } from './training';
 export interface DrillClub {
   tier?: FinanceTier;
   squad: readonly Player[];
-  facilities: readonly { defId: FacilityDefId }[];
+  facilities: readonly { defId: FacilityDefId; level?: number }[];
   balance: Readonly<Record<ClubCurrency, number>>;
   away: ReadonlySet<string>;
   moonBootWearerId?: string;
@@ -85,10 +85,20 @@ export interface DrillRefusal {
   blocked?: readonly { playerId: string; block: DrillBlock }[];
 }
 
-/** A drill unlocks while any copy of its building is placed, at any level. */
+/** A drill unlocks while any copy of its building is placed, at any level. Every club has a home court. */
 export function drillUnlocked(facilities: DrillClub['facilities'], drill: DrillDef): boolean {
-  return facilities.some(f => f.defId === drill.building);
+  return drill.building === 'grandstand' || facilities.some(f => f.defId === drill.building);
 }
+
+/** How many players a session takes, by the best copy of its building; 0 while it is locked. */
+export function drillPlaces(facilities: DrillClub['facilities'], drill: DrillDef): number {
+  if (!drillUnlocked(facilities, drill)) return 0;
+  const level = facilities.reduce((m, f) => (f.defId === drill.building ? Math.max(m, f.level ?? 1) : m), 0);
+  return DRILL_PLACES[Math.min(level, 3)]!;
+}
+
+/** "Pick one to four": the places in words. */
+export const placesWord = (places: number): string => ['none', 'one', 'two', 'three', 'four', 'five'][places] ?? String(places);
 
 /** What prices a drill beyond its catalogue: the league and a sponsor's perk. */
 type DrillPricing = Pick<DrillClub, 'tier' | 'perkPrice'>;
@@ -164,16 +174,17 @@ const refuse = (reason: DrillRefusalReason, message: string, blocked?: DrillRefu
   blocked ? { ok: false, reason, message, blocked } : { ok: false, reason, message };
 
 /**
- * The one calculation behind preview and confirm: one drill, one to three
- * different squad players, one price. Refuses a locked drill, a bad selection,
+ * The one calculation behind preview and confirm: one drill, one to five
+ * different squad players by the building's level, one price. Refuses a locked drill, a bad selection,
  * an ineligible player or too little currency, and changes nothing.
  */
 export function previewDrill(club: DrillClub, drillId: DrillId, playerIds: readonly string[]): { ok: true; preview: DrillPreview } | DrillRefusal {
   const drill = drillDef(drillId);
   if (!drill) return refuse('unknown', 'There is no such drill.');
   if (!drillUnlocked(club.facilities, drill)) return refuse('locked', `Build ${aFacility(drill.building)} to unlock ${drill.name}.`);
-  if (playerIds.length < 1 || playerIds.length > DRILL_MAX_PLAYERS || new Set(playerIds).size !== playerIds.length)
-    return refuse('selection', `Pick one to ${DRILL_MAX_PLAYERS} different players.`);
+  const places = drillPlaces(club.facilities, drill);
+  if (playerIds.length < 1 || playerIds.length > places || new Set(playerIds).size !== playerIds.length)
+    return refuse('selection', `Pick one to ${placesWord(places)} different players.`);
   const chosen = playerIds.map(id => club.squad.find(p => p.id === id));
   if (chosen.some(p => !p)) return refuse('selection', 'A chosen player is no longer in the squad.');
   const players = chosen as Player[];

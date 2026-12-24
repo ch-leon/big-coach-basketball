@@ -240,6 +240,6 @@ describe('closed facilities (#481)', () => {
     bus.on('ui:notify', (n) => notices.push(n.text));
     expect(controller.confirm()).toEqual({ ok: false, reason: 'locked' });
     expect(getState()).toEqual(before);
-    expect(notices).toEqual(['Opens at round 8']);
+    expect(notices).toEqual(['Opens after your first home game']);
   });
 });

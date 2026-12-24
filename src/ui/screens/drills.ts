@@ -8,13 +8,13 @@
 
 import { bus } from '../../core/events';
 import { getState, type GameState, type Player } from '../../core/state';
-import { DRILL_MAX_PLAYERS, DRILLS, drillDef, type DrillDef, type DrillId } from '../../data/drills';
+import { DRILL_PLACES, DRILLS, drillDef, type DrillDef, type DrillId } from '../../data/drills';
 import { DRILL_PRICE_MULTIPLIER } from '../../data/economySinks';
 import { aFacility, CURRENCY_LABEL, FACILITY_CATALOG } from '../../data/facility';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { captureDrillPreview, confirmDrill, drillHeldProblem } from '../../systems/drillCommit';
 import {
-  canAfford, drillBlockText, drillCandidates, drillClub, drillCost, drillPlayerPreview, drillPriceView, drillUnlocked,
+  canAfford, drillBlockText, drillCandidates, drillClub, drillCost, drillPlayerPreview, drillPriceView, drillPlaces, drillUnlocked, placesWord,
   type DrillBlock, type DrillPlayerPreview, type DrillPreview,
 } from '../../systems/drills';
 import { focusLabel } from '../../systems/training';
@@ -116,7 +116,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
     const card = cardFace({
       family: 'Matchday', type: 'Drill', title: drill.name, bandWord: building,
       picture: drillPicture(drill.id, s), effect, description: `${building}. ${effect}`,
-      promise: `1–${DRILL_MAX_PLAYERS} players`, price: cardPrice(cost, was),
+      promise: `1–${drillPlaces(s.facilities, drill) || DRILL_PLACES[1]} players`, price: cardPrice(cost, was),
       // A missing building still shows what the drill will cost, like other refusals.
       ...(why ? { availability: { kind: 'refused', reason: why } } : {}),
     }, {
@@ -140,6 +140,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
   }
 
   function playerRow(player: Player, block: DrillBlock | null, drill: DrillDef): HTMLElement {
+    const places = drillPlaces(getState().facilities, drill);
     const on = picked.includes(player.id);
     const change = block ? null : drillPlayerPreview(drill, player);
     const row = el('button', {
@@ -162,7 +163,7 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
       if (block) message = `${player.name}: ${drillBlockText(block, drill)}.`;
       // Read the picks as they are now, not as they were when this row was drawn.
       else if (picked.includes(player.id)) picked = picked.filter(id => id !== player.id);
-      else if (picked.length >= DRILL_MAX_PLAYERS) message = `${DRILL_MAX_PLAYERS} is the most a session takes. Untick one first.`;
+      else if (picked.length >= places) message = `${places} is the most a session takes here. Untick one first.`;
       else picked = [...picked, player.id];
       render();
       playersCol.querySelector<HTMLElement>(`[data-drill-player="${player.id}"]`)?.focus({ preventScroll: true });
@@ -185,9 +186,10 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
       // Gone from the squad, or now blocked (an injury, a camp): off the selection.
       picked = picked.filter(id => candidates.some(c => c.player.id === id && c.block === null));
       const free = candidates.filter(c => c.block === null);
+      const places = drillPlaces(s.facilities, drill);
       const head = el('div', { class: 'nrl-drills-phead' },
         el('span', { text: `${drill.name} · ${drillEffectText(drill)}` }),
-        el('span', { class: 'nrl-num', text: `${picked.length}/${DRILL_MAX_PLAYERS} picked` }));
+        el('span', { class: 'nrl-num', text: `${picked.length}/${places} picked` }));
       playersCol.replaceChildren(head,
         ...(free.length ? [] : [el('p', { class: 'nrl-drills-none', text: 'Nobody can do this one right now.' })]),
         ...[...free, ...candidates.filter(c => c.block !== null)].map(c => playerRow(c.player, c.block, drill)));
@@ -202,12 +204,13 @@ export function openDrillsScreen(back?: () => void, first?: DrillId, backLabel =
       el('span', { class: 'nrl-drills-sumline', attrs: { 'data-drills-left': '' } }, el('span', { class: 'nrl-drills-sumlabel', text: 'Left after ' }),
         balanceRow({ electrolytes: s.clubLoop.electrolytes - price.cost.electrolytes, smarts: s.clubLoop.smarts - price.cost.smarts, snags: s.clubLoop.snags })),
     ] : []));
-    const why = held?.message ?? lock ?? (!drill ? 'Pick a drill.' : !picked.length ? 'Pick one to three players.' : null);
+    const pickText = drill ? `Pick one to ${placesWord(drillPlaces(s.facilities, drill))} players.` : '';
+    const why = held?.message ?? lock ?? (!drill ? 'Pick a drill.' : !picked.length ? pickText : null);
     run.disabled = !drill || !!why;
     clear.disabled = picked.length === 0;
     const warning = drill && !why && drillSpendWarning(s,picked.map(id => drillPlayerPreview(drill,s.squad.find(p => p.id === id)!)));
     status.textContent = message || why || warning || '';
-    status.classList.toggle('nrl-drills-warn', !!message || !!warning || (!!drill && !!why && why !== 'Pick one to three players.'));
+    status.classList.toggle('nrl-drills-warn', !!message || !!warning || (!!drill && !!why && why !== pickText));
   }
 
   function runDrill(): void {

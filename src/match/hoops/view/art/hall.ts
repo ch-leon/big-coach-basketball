@@ -18,6 +18,8 @@ export type HallLevel = 0 | 1 | 2 | 3;
 export interface Venue {
   level: HallLevel;
   fill: number;
+  /** Signs put up by whoever pays for them, in capitals. They go up before the house's own. */
+  signs?: readonly string[];
 }
 /** The lab's: the full arena, one seat in ten empty. */
 export const HOUSE: Venue = { level: 3, fill: 0.9 };

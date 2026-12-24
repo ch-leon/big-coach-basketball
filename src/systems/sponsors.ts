@@ -14,7 +14,7 @@ import { matchIncomeTier } from './matchIncomeTier';
 import type { DrillId } from '../data/drills';
 import type { ClubCurrency } from '../data/facility';
 import { SIGN_DOWN_COPY, SPONSOR_SIGNED_LINES } from '../data/sponsorCopy';
-import { LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
+import { COURTSIDE_SIGNS, LUNCH_SPONSOR_IDS, SIGN_SPACES, SPONSOR_IDS, SPONSORS, type SponsorDef, type SponsorId, type SponsorPerk, type SponsorQuestId } from '../data/sponsors';
 import { gearDef, type GearId } from '../data/gear';
 import { clubLoopOn, slotAfter } from './clubLoopRules';
 import { gearRewardNotices, grantGear } from './gear';
@@ -50,6 +50,11 @@ export function signSpaces(state: Pick<GameState, 'facilities'>): number {
 function hasSignSpace(state: Pick<GameState, 'clubLoop' | 'facilities'>, id: SponsorId): boolean {
   const place = state.clubLoop.sponsors.signed.indexOf(id);
   return place >= 0 && place < signSpaces(state);
+}
+
+/** The signs that go up beside the court at a home game: each signed sponsor with a space on the board, in signing order. */
+export function courtsideSigns(state: Pick<GameState, 'clubLoop' | 'facilities'>): string[] {
+  return state.clubLoop.sponsors.signed.filter(id => hasSignSpace(state, id)).map(id => COURTSIDE_SIGNS[id]);
 }
 
 export function sponsorPerkOn(state: Pick<GameState, 'clubLoop' | 'facilities'> & { season?: number | undefined }, id: SponsorId): boolean {

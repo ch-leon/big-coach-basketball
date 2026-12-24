@@ -2,7 +2,9 @@
 // a crowd for each level, a fuller house for a bigger gate, and the lab's arena left as it was.
 import { describe, expect, it } from 'vitest';
 import { HOOPS } from '../../../src/match/hoops/knobs';
-import { arenaMap, arenaSeats, paintArena } from '../../../src/match/hoops/view/art/arena';
+import { textWidth } from '../../../src/art/match/font';
+import { COURTSIDE_SIGNS } from '../../../src/data/sponsors';
+import { arenaMap, arenaSeats, FAR_SIGNS, farStrip, paintArena, SIGN_PX } from '../../../src/match/hoops/view/art/arena';
 import { crowd } from '../../../src/match/hoops/view/art/crowd';
 import { HOUSE } from '../../../src/match/hoops/view/art/hall';
 import { courtToWorld, worldToCourt } from '../../../src/match/hoops/view/layout';
@@ -19,6 +21,22 @@ describe('the four home courts', () => {
     for (const a of LEVELS) for (const b of LEVELS) if (a < b) expect(same(arts[a]!.buf.data, arts[b]!.buf.data)).toBe(false);
     expect(same(paintArena().buf.data, arts[3]!.buf.data)).toBe(true);
     expect(HOUSE.level).toBe(3);
+  });
+
+  it('have room for every far sign whole', () => {
+    expect(FAR_SIGNS * SIGN_PX).toBeLessThanOrEqual(farStrip());
+    for (const text of Object.values(COURTSIDE_SIGNS)) expect(textWidth(text), text).toBeLessThan(SIGN_PX - 4);
+  });
+
+  it('put up the signs that are paid for, however few or many, off the floor', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => `SIGN ${i + 1}`);
+    for (const level of LEVELS) for (const signs of [eight.slice(0, 1), eight]) {
+      const { map, buf } = paintArena({ level, fill: 0.5, signs });
+      expect(map).toEqual(arenaMap());
+      expect(same(buf.data, arts[level]!.buf.data)).toBe(false);
+      const mid = courtToWorld(HOOPS.court.length / 2, 3);
+      expect(buf.get(Math.floor(mid.x - map.x), Math.floor(mid.y - map.y))).toEqual(arts[level]!.buf.get(Math.floor(mid.x - map.x), Math.floor(mid.y - map.y)));
+    }
   });
 
   it('keep the same court: a floor under every corner of it and the lines where they were', () => {

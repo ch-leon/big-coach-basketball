@@ -2,6 +2,8 @@
 // should know before the tip out. Pure, no dice and no words (view/scoutCard.ts has
 // those). Everything it says has been checked against played matches by scoutCheck.ts,
 // and what turned out to predict nothing is not here.
+import { HOOPS } from '../knobs';
+import type { Plan } from '../tactics';
 import type { HoopsPlayerSheet, HoopsTeamSheet, Position, StatKey } from '../sheets';
 
 export type AreaKey = 'speed' | 'inside';
@@ -36,11 +38,18 @@ export interface HeightGap {
   them: HoopsPlayerSheet;
   cm: number;
 }
+/** How much the scout knows: 0 what anyone can see, 1 who scores, 2 how they play, 3 what they do when behind. */
+export type ScoutDetail = 0 | 1 | 2 | 3;
+
 export interface ScoutReport {
-  /** The man of theirs who will score most. */
-  scorer: HoopsPlayerSheet;
-  /** Of the rest who shoot from outside, the one to stay close to. */
-  shooter: HoopsPlayerSheet;
+  /** The man of theirs who will score most; null when the scout does not know. */
+  scorer: HoopsPlayerSheet | null;
+  /** Of the rest who shoot from outside, the one to stay close to; null with the scorer. */
+  shooter: HoopsPlayerSheet | null;
+  /** What they run at each end; null when the scout does not know. */
+  plan: Plan | null;
+  /** What a side behind late does (endgame.ts), and our best man at the line for when they foul; null when the scout does not know. */
+  behind: { threeFrom: number; foulFrom: number; atLine: HoopsPlayerSheet } | null;
   /** The biggest gap between opposite numbers, either way; null when nobody towers over anybody. */
   height: HeightGap | null;
   /** What we are furthest ahead in, and what they are; null when it is too little to matter. */
@@ -84,6 +93,12 @@ export function heightGap(us: HoopsTeamSheet, them: HoopsTeamSheet): HeightGap |
   return Math.abs(g.cm) < SCOUT.mismatch ? null : { taller: g.cm > 0 ? 'us' : 'them', us: g.us, them: g.them, cm: Math.abs(g.cm) };
 }
 
-export function scoutReport(us: HoopsTeamSheet, them: HoopsTeamSheet): ScoutReport {
-  return { scorer: bestScorer(them), shooter: bestShooter(them), height: heightGap(us, them), ...areaEdges(us, them) };
+export function scoutReport(us: HoopsTeamSheet, them: HoopsTeamSheet, detail: ScoutDetail = 1): ScoutReport {
+  const { threeFrom, foulFrom } = HOOPS.endgame;
+  return {
+    scorer: detail >= 1 ? bestScorer(them) : null, shooter: detail >= 1 ? bestShooter(them) : null,
+    plan: detail >= 2 ? { offence: them.offence ?? 'balanced', defence: them.defence ?? 'man' } : null,
+    behind: detail >= 3 ? { threeFrom, foulFrom, atLine: top(us.players, (p) => p.stats.shooting) } : null,
+    height: heightGap(us, them), ...areaEdges(us, them),
+  };
 }

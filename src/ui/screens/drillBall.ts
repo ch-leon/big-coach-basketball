@@ -140,7 +140,9 @@ export function hotPotato(ctx: CanvasRenderingContext2D, actors: readonly SceneA
   }
 
   const pair = actors.length === 2;
-  const route = pair ? [0, 1, 0, 1, 0, 1, 0] : [0, 1, 2, 1, 0, 1, 2, 1];
+  // Down the line and back: 0 1 2 1 0 1 2 1 for three.
+  const last = actors.length - 1;
+  const route = Array.from({ length: pair ? 7 : 8 }, (_, i) => last - Math.abs(last - i % (2 * last)));
   const beat = pair ? 489 : 437;
   const release = 131;
   const arrival = pair ? 364 : 314;
@@ -157,7 +159,7 @@ export function hotPotato(ctx: CanvasRenderingContext2D, actors: readonly SceneA
   let start: Mark = { x: 0, y: 0 };
   let end = start;
   actors.forEach((paint, i) => {
-    const mark = { x: station(i, actors.length, pair ? 174 : 110), y: i % 2 ? 117 : 107 };
+    const mark = { x: station(i, actors.length, pair ? 174 : actors.length > 3 ? 320 / last : 110), y: i % 2 ? 117 : 107 };
     if (i === from && time < arrival) {
       start = passReady(paint, mark, direction, windup);
     } else if (i === from && follow < 1) {
@@ -263,10 +265,12 @@ export function shootPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly
   const solo = actors.length === 1;
   const chase = actors.length <= 2 ? elapsed - (solo ? 1280 : 2180) : -1;
   const chaseDuration = solo ? 1430 : 850;
+  // Four or five stand closer and shoot quicker.
+  const crowd = actors.length > 3;
   const shots = actors.map((paint, index) => {
-    const time = elapsed - 100 - index * 896;
+    const time = elapsed - 100 - index * (crowd ? 430 : 896);
     const pursuit = smooth(chase / chaseDuration) * (solo ? 108 : 94 - 11 * index);
-    const mark = { x: (solo ? 105 : 41 + index * 83) + pursuit, y: solo ? 114 : [110, 123, 112][index]! };
+    const mark = { x: (solo ? 105 : (crowd ? 30 : 41) + index * (crowd ? 46 : 83)) + pursuit, y: solo ? 114 : [110, 123, 112, 125, 109][index % 5]! };
     // Where the ball leaves his fingers, at the top of the jump.
     const contact = { x: mark.x - pursuit + 11, y: mark.y - 62 };
     const skim = solo || index === 1;
