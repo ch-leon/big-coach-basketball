@@ -149,7 +149,7 @@ Smarts.
 ### Not in the first set, and why
 
 - **Morale** (the board's "Lucky mouthguard: morale never drops below a floor").
-  Morale moves each player's Handling and Footy IQ by up to 15% in a match
+  Morale moves each player's Handling and Hoops IQ by up to 15% in a match
   ([tuning](BAK-208-tuning.md#morale-in-the-match)), so a morale item is a match item. Stage 2 left morale out for the same reason.
 - **Lower injury risk** (the board's "Headgear"). Injuries are rolled inside the
   match (`injuryChance`, `src/match/league/weather.ts`). The Noggin Bucket shortens
@@ -258,8 +258,8 @@ code that already owns that rule; none is in `src/match`.
 | The Moon Boot | `drillBlock` (`src/systems/drills.ts`, called by `drillCandidates`): the wearer is not refused as `injured` |
 | Industrial Strapping Tape | `applyInjuries` (`src/systems/training.ts`), with the Physio Centre and Medical Bay |
 | Bright White Shoes | After a home League match settles, from the wearer's points in that match's box score. Writes reputation +1 (30 supporters) |
-| Sports Store Specials | After a League match settles, as a "Boot deal" line in that match's income (`src/systems/matchIncome.ts`) |
-| Old Bluey's Headband | `ageAndRetirePlayers` (`src/systems/aging.ts`). A worn-in cap keeps a squad player aged 34 to 37 on only when his retirement roll would have ended his career. The roll is still drawn so the season's dice stay in step. The coach gets a notice when the cap keeps a player on. At 38 he retires and the cap returns to the kit bag |
+| Sports Store Specials | After a League match settles, as a "Shoe deal" line in that match's income (`src/systems/matchIncome.ts`) |
+| Old Bluey's Headband | `ageAndRetirePlayers` (`src/systems/aging.ts`). A worn-in headband keeps a squad player aged 34 to 37 on only when his retirement roll would have ended his career. The roll is still drawn so the season's dice stay in step. The coach gets a notice when the headband keeps a player on. At 38 he retires and the headband returns to the kit bag |
 | Nan's Scarf | Stage 2's `weeklyClubIncome`, as its own line beside buildings and supporters |
 
 - An effect that pays after a match (Bright White Shoes, the shoe deal) is paid in the

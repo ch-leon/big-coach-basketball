@@ -60,7 +60,7 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
   ],
   'half-time:blowout': [
     'Half-time. Hide the scoreboard from {trailer}.',
-    'Half-time. {trailer} may lock the shed door.',
+    'Half-time. {trailer} may lock the locker room door.',
     'Half-time. {leader} by {margin}. Bit rude.',
   ],
 

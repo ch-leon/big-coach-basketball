@@ -75,7 +75,7 @@ export interface GearDef {
   line?: string;
 }
 
-/** White Boots pays for the first this-many home League matches a season in which the wearer scores enough. */
+/** Bright White Shoes pay for the first this-many home League matches a season in which the wearer scores enough. */
 export const WHITE_BOOTS_PAYS_A_SEASON = 2;
 export const WHITE_BOOTS_POINTS = 8;
 /** Nan's Scarf's Snags a week while the wearer is fit and at the club (#1013). */

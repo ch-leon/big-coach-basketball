@@ -101,8 +101,8 @@ The catalogue is `MISSIONS` in `src/data/missions.ts`.
 - **Open the New Roundabout.** The council wants a starter to cut a ribbon. The
   $3,000 is the same in every league and on every difficulty, and is booked once as
   income (`mission: roundabout`). It is the starter mission: no building, no price.
-- **Two Weeks on the Bush Bus.** The coach asks for a position group: forwards,
-  halves, a hooker or outside backs (`POSITION_GROUPS`, `MISSION_ASKS`). The player comes back with one recruit in that group, rated the
+- **Two Weeks on the Bush Bus.** The coach asks for a position group: guards,
+  forwards or a centre (`POSITION_GROUPS`, `MISSION_ASKS`). The player comes back with one recruit in that group, rated the
   way the yearly list is (`poolTarget`, so each Scout Office level is worth about 3
   rating points) and, at Scout Office level 3, aged 21 or under. The recruit stays on
   the Recruit list, marked "Found by" the player, until the next yearly list. Signing
@@ -350,7 +350,7 @@ Built in [#998](https://github.com/ch-leon/nrl-sim/issues/998) (`bushBusRecruit`
 `bushBusSeed` and `bushBusMaxAge` in `src/systems/missions.ts`; `missionFinds` in
 `src/systems/playerCareer.ts`; the pin on `src/ui/screens/recruit.ts`):
 
-- **The ask.** Four groups, not three: forwards, halves, hooker and outside backs
+- **The ask.** Three groups: guards, forwards and centres
   (`MISSION_ASKS`, one per `POSITION_GROUPS` value), as #995 built the preview. The
   out record keeps it (`ask`).
 - **The preview** says, for the recruit, the group asked for, the rating range and the
@@ -655,7 +655,7 @@ the trip labels in `src/ui/playerReservations.ts`; the Events rows in
   week is settling or a match is parked, and SEND SOMEONE is off.
 - **Sending** is three dialogs on the Drills dialog: who goes (every squad player, those
   who can go first; each who can't shows his reason and does nothing when tapped), the
-  ask (four buttons: outside backs, halves, hooker, forwards; the Bush Bus only), and
+  ask (three buttons: guards, forwards, centres; the Bush Bus only), and
   the confirm, which is the preview `captureMissionPreview` took: the job, each match
   missed ("Week 5 · Round 1 v …"), the week he is back for, the price, the Smarts left,
   and what comes back. The Bush Bus recruit is "An outside back, about ★★★½, give or

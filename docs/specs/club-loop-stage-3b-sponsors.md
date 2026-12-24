@@ -577,7 +577,7 @@ Six News cards are about a sponsor today (decision 5).
   Stage 2) to 23. The weekly chance of a card is unchanged.
 - The two "sponsor's upset" cards never cost the club a named sponsor. Naming the
   signed sponsor in their text is left for a later copy pass; until then
-  `sponsorJitters` can say "the jersey sponsor" before Big Reg has signed.
+  `sponsorJitters` can say "the singlet sponsor" before Big Reg has signed.
 - The deck has its own dice. Taking cards out changes which News cards a career
   draws from then on. The match dice never move, but a different card can change
   morale, a ban or the cash, and so who takes the field, so a club loop career's
