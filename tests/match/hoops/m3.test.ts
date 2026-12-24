@@ -257,5 +257,9 @@ describe('M3 bands over many seeds (§12)', () => {
     expect(fta!.mean).toBeLessThanOrEqual(12);
     expect(ftPct!.mean).toBeGreaterThanOrEqual(68);
     expect(ftPct!.mean).toBeLessThanOrEqual(78);
+    // With the luck of the shots taken out, the same answer on a smaller error.
+    expect(Math.abs(stats.homeFair!.mean - stats.home!.mean)).toBeLessThan(3 * stats.home!.se);
+    expect(stats.homeFair!.se).toBeLessThan(0.9 * stats.home!.se);
+    expect(stats.edgeFair!.se).toBeLessThan(0.75 * stats.homeEdge!.se);
   }, 120_000);
 });

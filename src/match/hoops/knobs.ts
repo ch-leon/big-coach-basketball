@@ -81,8 +81,8 @@ export const HOOPS = {
     untangle: 3,
   },
   /** The lab's generated players (spec §3, O7's recommendation for hidden stats). */
-  /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. `benchDrop`: a lab bench is rated this far below its starters. */
-  sheet: { spread: 5, hiddenLow: 35, hiddenHigh: 50, numberPool: 55, benchDrop: 5 },
+  /** `numberPool`: shirt numbers are drawn from 1 to this; two sides share no number. `benchDrop`: a lab bench is rated this far below its starters. `built`: a lab squad built for a plan has this much more of what it asks for, and as much less of something else. */
+  sheet: { spread: 5, hiddenLow: 35, hiddenHigh: 50, numberPool: 55, benchDrop: 5, built: 20 },
   /** Height bands by position, cm (§3.1). */
   heights: {
     pg: { low: 178, high: 191 },
@@ -509,24 +509,26 @@ export const HOOPS = {
    * `cut`: how often, times the usual. `caught`: points of % on a cutter's man losing him. `passes`: more wanted before a shot, and `early`: how readily he shoots before
    * that, times the usual. `push`: points of % on running a break when it is on, and `boards`: how often an ordinary rebound is run
    * too, %. `pace`: bringing it up, times the usual. `loose`: points of % on losing the dribble. `glass`: points of % on offensive rebounds.
+   * `gaps`: points of make % on its shots off the catch against a defence that is all zone (a Zone's `zone` is its share of that): the ball moves until the zone does not.
+   * `run`: points of make % for each point of the shooter's Speed over 60 (as played), on a break or a jump shot taken before the passes the offence wants: quick men get away early.
    */
   offence: {
     /** Post-ups and drives, and the ball at the rim. */
-    inside: { rim: 1.35, short: 1.3, mid: 1, three: 0.6, drive: 1.25, post: 2, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 0.92, loose: 0, glass: 3 },
+    inside: { rim: 1.35, short: 1.3, mid: 1, three: 0.6, drive: 1.25, post: 2, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 0.92, loose: 0, glass: 3, gaps: 0, run: 0 },
     /** The reference. */
-    balanced: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0 },
+    balanced: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0, gaps: 0, run: 0 },
     /** Drive and pass out for threes. */
-    perimeter: { rim: 0.9, short: 0.7, mid: 0.7, three: 1.5, drive: 1, post: 0.4, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: -2 },
+    perimeter: { rim: 0.9, short: 0.7, mid: 0.7, three: 1.5, drive: 1, post: 0.4, screen: 1, cut: 1, caught: 0, passes: 0, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: -2, gaps: 0, run: 0 },
     /** Runs every rebound and shoots early. */
-    gun: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 0.6, cut: 1, caught: 0, passes: 0, early: 1.6, push: 10, boards: 60, pace: 1.25, loose: 3.5, glass: 0 },
+    gun: { rim: 1, short: 1, mid: 1, three: 1, drive: 1, post: 1, screen: 0.6, cut: 1, caught: 0, passes: 0, early: 1.6, push: 10, boards: 60, pace: 1.25, loose: 4, glass: 0, gaps: 0, run: 0.6 },
     /** Passes, cuts and screens until somebody is free. */
-    motion: { rim: 1, short: 1, mid: 1, three: 1, drive: 0.9, post: 1, screen: 1.3, cut: 2, caught: 30, passes: 2, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0 },
+    motion: { rim: 1, short: 1, mid: 1, three: 1, drive: 0.9, post: 1, screen: 1.3, cut: 2.3, caught: 23, passes: 2, early: 1, push: 0, boards: 0, pace: 1, loose: 0, glass: 0, gaps: 8, run: 0 },
   },
   /**
    * The defence's plans (§6.2). `onBall`, `offBall`, `sag`: how far off their men they stand, and how far they
    * sag, times `defence`'s. `zone`: how far each is drawn from his man to his place in the zone, 0 to 1. `drive`: points
-   * for the man on the ball against a drive, `help`: points of % on help coming, `caught`: points of % on losing a cutter, `pass`: points of % on a pass getting there, `read`: points of % off it for each pass this trip has already had over two, `shift`: points of make % on a shot off the catch for each of those,
-   * `inside`: points of make % off a shot at the rim or from short range, `post`: points for the man guarding a post-up, `flat`: points of % on being caught
+   * for the man on the ball against a drive, `help`: points of % on help coming, `caught`: points of % on losing a cutter, `pass`: points of % on a pass getting there, `read`: points of % off it for each pass this trip has already had over two, `shift`: points of make % on a shot off the catch for each of those, `quick`: points of make % on a jump shot taken before the offence has had the passes it wants (`decide.passesWanted`): the defence is still strung out,
+   * `inside`: points of make % off a shot at the rim or from short range, `size`: points more off one it contests for each point of the contesting man's Strength over 60 (as played), `cutter`: points of make % on one at the rim off the catch, `post`: points for the man guarding a post-up, `flat`: points of % on being caught
    * up the floor by a break,
    * `glass`: points of % on the offence's rebounds. `over` to `hedge`: shares on a screen (§5.4), and `reads`: does Hoops IQ move them. `reach`: reaching on the
    * ball, times the usual. `pickUp`: where the ball is picked up in the back court, m, and `trap`: 1 when a second man
@@ -534,11 +536,11 @@ export const HOOPS = {
    */
   cover: {
     /** Each has a man. */
-    man: { onBall: 1, offBall: 1, sag: 1, zone: 0, drive: 0, help: 0, caught: 0, pass: 0, read: 0, shift: 0, inside: 0, post: 0, flat: 0, glass: 0, over: 50, under: 20, switch: 20, hedge: 10, reads: 1, reach: 1, pickUp: 3, trap: 0, beaten: 0, legs: 1 },
+    man: { onBall: 1, offBall: 1, sag: 1, zone: 0, drive: 0, help: 0, caught: 0, pass: 0, read: 0, shift: 0, quick: 0, cutter: 0, inside: 0, size: 0, post: 0, flat: 0, glass: 0, over: 50, under: 20, switch: 20, hedge: 10, reads: 1, reach: 1, pickUp: 3, trap: 0, beaten: 0, legs: 1 },
     /** Packs the key: two up top, three across the back. */
-    zone: { onBall: 1, offBall: 1, sag: 1, zone: 0.5, drive: 12, help: 20, caught: -15, pass: -0.5, read: 0, shift: 2, inside: 4.5, post: 25, flat: 35, glass: 1, over: 0, under: 100, switch: 0, hedge: 0, reads: 0, reach: 0.7, pickUp: 3, trap: 0, beaten: 0, legs: 0.85 },
+    zone: { onBall: 1, offBall: 1, sag: 1, zone: 0.5, drive: 22, help: 35, caught: -15, pass: -0.5, read: 0, shift: 1, quick: 3, cutter: 5, inside: 9, size: 1.2, post: 25, flat: 33, glass: 1, over: 0, under: 100, switch: 0, hedge: 0, reads: 0, reach: 0.7, pickUp: 3, trap: 0, beaten: 0, legs: 0.85 },
     /** Picks up the whole floor. */
-    press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: -2, inside: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 27, legs: 1.2 },
+    press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: -2, quick: 2.5, cutter: -4, inside: 0, size: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 12, legs: 2 },
   },
   /** The zone's five places, m from the baseline and across, by position; it slides across by this share of how far the ball is from the middle. */
   zoneSpots: {

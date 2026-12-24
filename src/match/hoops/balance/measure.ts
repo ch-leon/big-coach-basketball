@@ -112,6 +112,38 @@ function ratio(xs: readonly { n: number; per: number }[]): Stat {
   return { mean, se: each ? stat(xs.map((x) => (x.n - mean * x.per) / each)).se : 0 };
 }
 
+/** How lucky the home side's shots were, points: each unfouled, unblocked shot's points less its chance's worth, home less away. Nought on average. */
+function shotLuck(r: HoopsResult): number {
+  let luck = 0;
+  let up: HoopsResult['events'][number] | null = null;
+  for (const e of r.events) {
+    if (e.kind === 'shot') up = e.fouled ? null : e;
+    else if (e.kind === 'block') up = null;
+    else if (up && !e.free && (e.kind === 'make' || e.kind === 'miss')) {
+      luck += (up.side === 'home' ? 1 : -1) * up.points! * ((e.kind === 'make' ? 1 : 0) - up.chance!);
+      up = null;
+    }
+  }
+  return luck;
+}
+
+/**
+ * The mean of `ys` with the part `luck` explains taken out. `luck` averages nought over enough matches, so
+ * the answer is the same one, only surer: about as sure as three times the matches (a control variate).
+ */
+function lessLuck(ys: readonly number[], luck: readonly number[]): Stat {
+  const [y, x] = [stat(ys).mean, stat(luck).mean];
+  const varx = luck.reduce((a, l) => a + (l - x) ** 2, 0);
+  const k = varx > 0 ? luck.reduce((a, l, i) => a + (l - x) * (ys[i]! - y), 0) / varx : 0;
+  return stat(ys.map((v, i) => v - k * luck[i]!));
+}
+
+/** The two that say who is better, with the luck of the shots taken out. */
+export const FAIR = [
+  { key: 'homeFair', label: 'Home wins, shot luck out, %', of: (r: HoopsResult) => (r.score.home > r.score.away ? 100 : 0) },
+  { key: 'edgeFair', label: 'Home margin, shot luck out, points', of: (r: HoopsResult) => r.score.home - r.score.away },
+] as const;
+
 export interface HoopsCell {
   variant: string;
   scenario: string;
@@ -121,7 +153,8 @@ export interface HoopsCell {
 }
 
 export function measureMatches(results: readonly HoopsResult[]): Record<string, Stat> {
-  return Object.fromEntries(MEASURES.map((m) => [m.key, ratio(results.map((r) => m.of(r)))]));
+  const luck = results.map(shotLuck);
+  return Object.fromEntries([...MEASURES.map((m) => [m.key, ratio(results.map((r) => m.of(r)))]), ...FAIR.map((m) => [m.key, lessLuck(results.map(m.of), luck)])]);
 }
 
 export function measureHoopsCell(cell: Cell<HoopsScenario>, plan: HoopsPlan): HoopsCell {
@@ -149,7 +182,7 @@ export function hoopsReport(input: { plan: HoopsPlan; meta: Record<string, strin
     const base = rows.find((r) => r.variant === 'baseline');
     if (!rows.length) continue;
     out.push(`## ${sc.name}`, '', `| Measure | Band | ${rows.map((r) => r.variant).join(' | ')} |`, `|---|---|${rows.map(() => '---').join('|')}|`);
-    for (const m of MEASURES) {
+    for (const m of [...MEASURES, ...FAIR.map((f) => ({ ...f, band: null }))]) {
       const cells = rows.map((r) => {
         const s = r.stats[m.key]!;
         const ok = inBand(s.mean, m.band);

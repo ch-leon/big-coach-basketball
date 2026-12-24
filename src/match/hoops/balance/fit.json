@@ -1,0 +1,26 @@
+{
+  "name": "Hoops fit",
+  "description": "What a squad built for a plan gains from it (spec 6.2). Each built squad has traded 20 points of what the plan does not need for what it does, and plays its plan and then Balanced and Man; an ordinary squad does the same. The other side is Balanced and Man. Read the two rows marked shot luck out.",
+  "seeds": 2000,
+  "scenarios": [
+    { "name": "built for inside plays inside", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forinside.inside" } },
+    { "name": "built for inside plays usual", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forinside" } },
+    { "name": "ordinary squad plays inside", "pairs": { "home": 60, "away": 60 }, "with": { "home": "inside" } },
+    { "name": "built for perimeter plays perimeter", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forperimeter.perimeter" } },
+    { "name": "built for perimeter plays usual", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forperimeter" } },
+    { "name": "ordinary squad plays perimeter", "pairs": { "home": 60, "away": 60 }, "with": { "home": "perimeter" } },
+    { "name": "built for gun plays gun", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forgun.gun" } },
+    { "name": "built for gun plays usual", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forgun" } },
+    { "name": "ordinary squad plays gun", "pairs": { "home": 60, "away": 60 }, "with": { "home": "gun" } },
+    { "name": "built for motion plays motion", "pairs": { "home": 60, "away": 60 }, "with": { "home": "formotion.motion" } },
+    { "name": "built for motion plays usual", "pairs": { "home": 60, "away": 60 }, "with": { "home": "formotion" } },
+    { "name": "ordinary squad plays motion", "pairs": { "home": 60, "away": 60 }, "with": { "home": "motion" } },
+    { "name": "built for zone plays zone", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forzone.zone" } },
+    { "name": "built for zone plays usual", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forzone" } },
+    { "name": "ordinary squad plays zone", "pairs": { "home": 60, "away": 60 }, "with": { "home": "zone" } },
+    { "name": "built for press plays press", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forpress.press" } },
+    { "name": "built for press plays usual", "pairs": { "home": 60, "away": 60 }, "with": { "home": "forpress" } },
+    { "name": "ordinary squad plays press", "pairs": { "home": 60, "away": 60 }, "with": { "home": "press" } },
+    { "name": "ordinary squad plays usual", "pairs": { "home": 60, "away": 60 } }
+  ]
+}

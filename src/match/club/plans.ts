@@ -37,7 +37,7 @@ export const OFFENCE_BLURB: Readonly<Record<Offence, string>> = {
 export const DEFENCE_BLURB: Readonly<Record<Defence, string>> = {
   man: 'Everyone picks up his own man.',
   zone: 'Guard the paint and dare them to shoot from outside.',
-  press: 'Hound them the length of the court. More steals, more tired legs.',
+  press: 'Hound them the length of the court. More steals, very tired legs.',
 };
 export const ROTATION_BLURB: Readonly<Record<Rotation, string>> = {
   tight: 'Starters play as long as their legs hold.',
