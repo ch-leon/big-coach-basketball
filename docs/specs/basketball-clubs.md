@@ -61,29 +61,31 @@ on the next-match card, and one for beating us or losing to us, in the match rep
 
 | Club | Coach | Offence | Defence | Rotation | When behind |
 | --- | --- | --- | --- | --- | --- |
-| Bin Chickens | Trish Skipworth | Run and gun | Press | Deep | Perimeter, Press |
+| Bin Chickens | Trish Skipworth | Run and gun | Press | Tight | Perimeter, Press |
 | Big Prawns | Darryl Cutlet | Perimeter | Man | Standard | Perimeter, Press |
-| Road Trains | Big Noel Hitchens | Inside | Man | Tight | Inside, Press |
-| Burrowers | Vera Opalski | Balanced | Zone | Tight | Perimeter, Zone |
+| Road Trains | Big Noel Hitchens | Inside | Man | Deep | Inside, Press |
+| Burrowers | Vera Opalski | Balanced | Zone | Standard | Perimeter, Zone |
 | Twangers | Slim Dusterman | Motion | Man | Standard | Perimeter, Man |
 | Blowholes | Marg Spurling | Perimeter | Zone | Standard | Run and gun, Press |
-| Bluebottles | Sunny Driftwell | Motion | Zone | Deep | Perimeter, Press |
-| Pickaxes | Reg Quartermain | Inside | Man | Standard | Inside, Press |
-| Longnecks | Beryl Ceiling | Inside | Zone | Standard | Inside, Man |
-| Pips | Nola Seedsman | Run and gun | Press | Deep | Perimeter, Press |
+| Bluebottles | Sunny Driftwell | Motion | Zone | Standard | Perimeter, Press |
+| Pickaxes | Reg Quartermain | Inside | Man | Deep | Inside, Press |
+| Longnecks | Beryl Ceiling | Inside | Zone | Deep | Inside, Man |
+| Pips | Nola Seedsman | Run and gun | Press | Tight | Perimeter, Press |
 | Wharfies | Kev Bollard | Balanced | Man | Deep | Inside, Man |
 | Blowflies | Shazza Buzzwell | Perimeter | Press | Standard | Run and gun, Press |
 | Mozzies | Dot Repellent | Balanced | Man | Standard | Run and gun, Press |
-| Oysters | Merv Shucksmith | Balanced | Zone | Tight | Perimeter, Zone |
+| Oysters | Merv Shucksmith | Perimeter | Zone | Standard | Balanced, Zone |
 | Cassowaries | Fern Helmsley | Run and gun | Man | Standard | Run and gun, Press |
-| Yabbies | Clawdia Dampier | Motion | Press | Deep | Run and gun, Press |
-| Paddlers | Cap Steerforth | Inside | Zone | Deep | Inside, Press |
-| Barrels | Barney Coopersmith | Inside | Man | Deep | Balanced, Press |
+| Yabbies | Clawdia Dampier | Motion | Press | Tight | Run and gun, Press |
+| Paddlers | Cap Steerforth | Inside | Press | Standard | Perimeter, Press |
+| Barrels | Barney Coopersmith | Inside | Press | Standard | Balanced, Press |
 | Peanuts | Joyce Shellgrove | Motion | Man | Tight | Perimeter, Press |
-| Gumboots | Wal Puddleford | Perimeter | Man | Deep | Perimeter, Press |
+| Gumboots | Wal Puddleford | Perimeter | Man | Standard | Perimeter, Press |
 | Sinkholes | Glenys Hollowood | Balanced | Zone | Standard | Motion, Press |
 | Doughnuts | Gaz Burnley | Motion | Zone | Standard | Run and gun, Man |
 | Mirages | Dusty Farrow | Perimeter | Press | Tight | Run and gun, Press |
+
+BALANCE_PARA
 
 ## In the career
 

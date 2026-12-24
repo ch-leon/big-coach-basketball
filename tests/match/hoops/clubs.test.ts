@@ -3,6 +3,7 @@
 // them playable in the lab without moving a result.
 import { describe, expect, it } from 'vitest';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
+import clubLeagues from '../../../src/match/hoops/balance/club-leagues.json';
 import { labSides, parseTeamId, ROTATIONS } from '../../../src/match/hoops/sheets';
 import { CLUBS, clubById, clubName, clubSides, LAB_TEAMS, withTeam } from '../../../src/match/hoops/words/clubs';
 import { CLUB_STYLES, clubStyle } from '../../../src/match/hoops/words/styles';
@@ -89,6 +90,14 @@ describe('the styles', () => {
     for (const r of ROTATIONS) expect(count((s) => s.rotation)[r], r).toBeGreaterThanOrEqual(4);
     // No offence and defence pair belongs to more than four clubs.
     expect(Math.max(...Object.values(count((s) => `${s.offence}/${s.defence}`)))).toBeLessThanOrEqual(4);
+  });
+
+  it('is measured as it is: the league balance plan has each club playing its own style', () => {
+    const plan = (id: string) => { const s = clubStyle(id)!; return `${s.offence}.${s.defence}.${s.rotation}`; };
+    for (const { name, with: sides } of clubLeagues.scenarios) {
+      const [home, away] = name.split(' v ') as [string, string];
+      expect(sides, name).toEqual({ home: plan(home), away: plan(away) });
+    }
   });
 });
 
