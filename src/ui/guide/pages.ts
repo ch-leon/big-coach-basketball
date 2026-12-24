@@ -73,7 +73,7 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
 
 /** The Grounds page's Coach's Office line (N9.6). In the club loop (#965, `loop`) buildings train nothing, so it says morale alone. */
 export function coachsOfficeBullet(loop = false): string {
-  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'}.`;
+  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'}, and each level gives you more calls to make in a match.`;
 }
 
 export interface GuideSection {

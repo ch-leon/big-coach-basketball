@@ -4,6 +4,7 @@
 // chance (`on`) or breaks down, and then the possession goes on as any other does.
 // A side with no plays on its sheet never gets past the first line of callPlay, and rolls nothing.
 import { dist, type Vec } from '../../core/vec';
+import { called } from '../calls';
 import { mustShoot } from '../clock';
 import { hoopOf, zonePoints } from '../court';
 import { scoreChance } from '../contests';
@@ -78,12 +79,12 @@ export function callPlay(st: HoopsState, dead: boolean): void {
   st.play = { id, possession: st.possession, cast: castFor(offenceOf(st), PLAYS[id]), turn: st.rng.next() < 0.5 ? 1 : -1, started: false, step: 0, since: st.tick, tried: 0, free: false, on: false };
 }
 
-/** The set begins. True when a play does too; not with the clock too far gone, or a lead or a last shot to sit on. */
+/** The set begins. True when a play does too; not with the clock too far gone, a lead or a last shot to sit on, or the coach calling for a shot of his own. */
 export function startPlay(st: HoopsState): boolean {
   const run = playOn(st);
   if (!run) return false;
   const h = holder(st);
-  if (h?.id !== inSlot(st, st.offence, PG).id || Math.min(st.clock.shot, st.clock.game) < ticks(HOOPS.play.needs) || hurries(st) || holds(st) || runsItOut(st)) {
+  if (h?.id !== inSlot(st, st.offence, PG).id || Math.min(st.clock.shot, st.clock.game) < ticks(HOOPS.play.needs) || hurries(st) || holds(st) || runsItOut(st) || (['inside', 'three', 'clear'] as const).some((c) => called(st, st.offence, c))) {
     st.play = null;
     return false;
   }

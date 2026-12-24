@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TICK_S } from '../../../src/match/core/engine';
 import type { Side } from '../../../src/match/hoops/court';
 import { HOOPS } from '../../../src/match/hoops/knobs';
-import { labSides } from '../../../src/match/hoops/sheets';
+import { labMatch } from '../../../src/match/hoops/lab/controller';
 import { HoopLabController } from '../../../src/match/hoops/lab/controller';
 import { hoopsFactory } from '../../../src/match/hoops/sim';
 import type { HoopsEvent, HoopsSnapshot } from '../../../src/match/hoops/snapshot';
@@ -13,7 +13,7 @@ import { BANNER, newDesk, readBanners, type Banner } from '../../../src/match/ho
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const sides = labSides('red', 'blue');
+const sides = labMatch('red', 'blue');
 const factory = hoopsFactory(sides.home, sides.away);
 const opening = factory(1).snapshot();
 const HOLD = Math.round(BANNER.hold / TICK_S);

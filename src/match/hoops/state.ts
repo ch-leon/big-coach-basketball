@@ -2,6 +2,7 @@
 // every phase module shares (spec §14: state plus phase modules, not a chain of
 // classes). The phases in phases/ read and write this; sim.ts steps it and hands out
 // snapshots. Nothing here rolls a dice: all randomness is the state's one seeded Rng.
+import type { SideCalls } from './calls';
 import { TICK_S } from '../core/engine';
 import { makeBody, type Body } from '../core/body';
 import { dist, type Vec } from '../core/vec';
@@ -148,6 +149,7 @@ export type Phase =
   | { kind: 'loose'; start: number; winner: number; passer: number }
   | FreeThrows
   | { kind: 'interval'; start: number }
+  | { kind: 'timeout'; start: number; side: Side; at: Vec }
   | { kind: 'over'; start: number };
 
 /** The clocks, in ticks. */
@@ -189,6 +191,11 @@ export interface HoopsState {
   shownPlays: Record<Side, Partial<Record<PlayId, number>>>;
   /** Each side's minutes for its ten men, seconds by place, or null when the rotation decides. */
   minutes: Record<Side, readonly number[] | null>;
+  /** What each coach has left to call, and what is on; null for a side that makes none (calls.ts). */
+  calls: Record<Side, SideCalls | null>;
+  /** Points in a row, and each man's this half, by id: kept only while a side has calls. */
+  run: { side: Side | null; points: number };
+  points: number[];
   /** The next time the press reaches at the ball in the back court, and whether this trip has got past it. */
   pressAt: number;
   pressed: boolean;

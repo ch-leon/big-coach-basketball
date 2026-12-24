@@ -2,7 +2,7 @@
 // are picked, how long they take, and that cutting between them changes nothing about
 // the match, sounds nothing that was skipped and pops nothing up from it.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { clipAt, cutFrom, joinClips, pickMoments, REEL, reelSeconds, runsOf, type Clip } from '../../../src/match/hoops/highlights/moments';
+import { clipAt, cutFrom, joinClips, pickMoments, REEL, reelSeconds, runsOf, stopsOf, type Clip } from '../../../src/match/hoops/highlights/moments';
 import type { MatchRecord } from '../../../src/match/hoops/highlights/record';
 import { Watch } from '../../../src/match/hoops/highlights/watch';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
@@ -179,6 +179,8 @@ describe('real matches', () => {
   }, 120_000);
 });
 
+const uncoached = (c: HoopLabController) => ({ runner: c.runner, record: () => c.record() });
+
 /** The lab without its browser, run as boot.ts and the scene run them, with the way of watching on top. */
 class Room {
   readonly ctrl: HoopLabController;
@@ -209,7 +211,8 @@ class Room {
     };
     this.booth = new SoundBooth(speaker);
     runner.onEvents = (events) => this.popped.push(...events.map((e) => e.tick));
-    this.watch.open(this.ctrl);
+    // Nobody coaching: the reel runs through.
+    this.watch.open(uncoached(this.ctrl));
   }
 
   frame(): void {
@@ -267,7 +270,7 @@ describe('watching the highlights', () => {
       const mark = record.marks.filter((k) => k.tick <= other.tick).slice(-1)[0]!;
       expect(other.runner.cur.score).toEqual(mark.score);
     });
-    w.open(other);
+    w.open(uncoached(other));
     w.choose('highlights');
     while (!other.runner.finished) {
       other.update(50);
@@ -357,4 +360,69 @@ describe('choosing how to watch', () => {
     w.open(flagged);
     expect([w.mode, flagged.tick, flagged.runner.playing]).toEqual(['full', 700, false]);
   });
+});
+
+describe('a coach at the highlights', () => {
+  /** Watch the reel through, pressing play at each stop; `at` is told of each. */
+  const through = (c: HoopLabController, w: Watch, at: (why: string) => void): void => {
+    w.open(c);
+    w.choose('highlights');
+    for (let guard = 0; !c.runner.finished && guard < 100_000; guard++) {
+      c.update(50);
+      w.frame();
+      if (c.runner.playing || c.runner.finished) continue;
+      at(w.waiting!);
+      c.play();
+    }
+  };
+
+  it('finds the breaks, and the first run of eight against him in each half that his timeout did not end', () => {
+    const three = (tick: number, side: Side) => make(tick, side, { points: 3 });
+    const m = match(three(100, 'away'), three(300, 'away'), three(500, 'away'), three(700, 'away'), { tick: QUARTER - 1, kind: 'quarter-end', side: 'home' }, three(QUARTER + 100, 'home'), three(QUARTER + 200, 'away'), three(QUARTER + 300, 'away'), three(QUARTER + 400, 'away'),
+      make(2 * QUARTER + 50, 'home'), three(2 * QUARTER + 100, 'away'), { tick: 2 * QUARTER + 200, kind: 'timeout', side: 'home' }, three(2 * QUARTER + 300, 'away'), three(2 * QUARTER + 400, 'away'), three(2 * QUARTER + 500, 'away'));
+    expect(stopsOf(m, 'home')).toEqual([{ tick: 500, why: 'run' }, { tick: QUARTER - 1, why: 'break' }, { tick: 2 * QUARTER + 500, why: 'run' }]);
+    expect(stopsOf(m, 'away').map((s) => s.why)).toEqual(['break']);
+  });
+
+  it('stops only at the breaks and once a half for a run, and leaves the match as it was', () => {
+    for (const seed of [SEED, NEXT, 21]) {
+      const c = lab(seed);
+      const w = new Watch();
+      const seen: string[] = [];
+      const at: number[] = [];
+      through(c, w, (why) => {
+        seen.push(why);
+        at.push(c.tick);
+      });
+      const stops = stopsOf(c.record(), 'home');
+      expect(seen).toEqual(stops.map((s) => s.why));
+      expect(seen.filter((s) => s === 'break').length).toBeGreaterThanOrEqual(3);
+      expect(seen.filter((s) => s === 'run').length).toBeLessThanOrEqual(2);
+      at.forEach((t, i) => expect(t - stops[i]!.tick).toBeLessThanOrEqual(2));
+      const full = lab(seed);
+      full.seek(Infinity);
+      expect(c.runner.cur).toEqual(full.runner.cur);
+    }
+  }, 60_000);
+
+  it('after a call the rest of the reel is the new match, the call first', () => {
+    const c = lab(SEED);
+    const w = new Watch();
+    let from = 0;
+    through(c, w, () => {
+      if (from) return;
+      from = c.tick;
+      c.make({ call: 'pace' });
+      w.called();
+      c.play();
+      w.frame();
+      // No cut away from it.
+      expect(c.tick).toBe(from);
+    });
+    const events = c.runner.history;
+    expect(events.find((e) => e.kind === 'call')).toMatchObject({ detail: 'pace', tick: from });
+    // What was watched is what the seed and the call make, and not the match without it.
+    expect(events).toEqual(c.record().events);
+    expect(events).not.toEqual(lab(SEED).record().events);
+  }, 60_000);
 });

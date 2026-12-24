@@ -573,6 +573,43 @@ Live calls. Each can be made twice a half, and one is active at a time:
 
 The rival coach uses the same calls with the same limits.
 
+**As built, in the match** ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97), `calls.ts`, `phases/timeout.ts`):
+
+- A sheet's `calls` says what its coach may do each half: timeouts, live calls altogether, and of any one kind. A sheet
+  without it makes none, and a match in which nobody calls is the match it always was.
+- A call is an input on a tick, kept in a list. The same seed, sheets and calls play the same match.
+- **A timeout** is asked for and comes as soon as play allows: for the side with the ball while it is in hand and nothing is
+  on, for either side on a dead ball. Both clocks stop for 7 seconds of watching. The ten on the floor get 3 legs back,
+  the other side's run is over, and a new plan and five take effect. The ball goes in from the side; in the last 24
+  seconds it comes up the floor. Two a half, and one more in each overtime.
+- **A live call** is for the trip going on if there is still something to change in it, else for the next one. *Go inside*, *Let it fly*, *Clear out*
+  and *Hold* last one trip, *Push the pace* and *Double him* three, *Press now* two, and *Foul* one of theirs. The next waits until it is done.
+- *Double him* sends the nearest other defender at the man while he holds the ball, so somebody is open.
+- *Clear out* gets the ball to the man, stands the others wide and leaves the help at home. While *Go inside*, *Let it fly* or *Clear out* is on, his side starts no set play; one he has asked for waits for the next trip.
+- *Foul* goes for whoever has the ball, or for their worst shooter from the line once a foul sends him there.
+- **The rival coach** (`calls.auto`) goes by rules, with no dice, each time the ball changes hands: a timeout after 8 points without reply,
+  or behind by 3 or less with his ball late on; a foul, a hold or a chase when the clock says so; a second man on whoever has 9 in the half.
+
+What a call is worth to an even side that makes it at every chance, far more than the limits allow
+(`balance/calls.json`, 1,200 matches each, ± 1.1): *Push the pace* 53.8% of matches won, *Let it fly* 52.6, *Double him* 51.5,
+*Go inside* 51.1, *Press now* 50.9, *Foul* 50.7, *Clear out* 49.5, *Hold* 48.8. So none wins matches by itself; the right moment is what counts.
+
+With both coaches calling, 4,000 even matches keep every band of [§12](#12-balance-targets): 47.4% end within 5 points, 6.0% go to overtime. The rival's
+coach fouls only in the last 20 seconds; from a minute out it stretched the scores, and 42.5% ended close.
+
+**As built, for the coach** (`view/callSheet.ts`):
+
+- One button is always beside the court, and says how many calls are left, or which is on. It opens a card with
+  the timeout and the eight calls, what each does and, when it cannot be made, why. The match waits while the card is open.
+- *Double him* and *Clear out* then ask which man. *Timeout* shows the plan and a list for each position, with every man's legs and fouls.
+- The scoreboard has a mark by a side's name for each timeout it has left.
+- **Highlights** stop at each quarter break, and once a half when the other side has scored 8 without reply. The button is there between stops
+  too. After a call the rest of the match is a new one, so the reel is cut again from there, the call's own trips first.
+- In the lab you coach the home side. A Flag code and the address carry its calls, so they open on the same match.
+- **In the club** the Coach's Office sets what both coaches get each half (`OFFICE_CALLS`): 2 calls and 1 timeout without one, then 4, 6 and 8 calls
+  and 2 timeouts at levels 1 to 3. The rival's coach always calls for himself. Yours never does, so a match skipped or never watched has only the calls you made.
+- The resume record keeps the calls. The club's match has no Highlights yet ([#100](https://github.com/ch-leon/big-coach-basketball/issues/100)).
+
 ## 9. Fatigue
 
 The two tanks carry over: **legs** for the match and **gas** for sprints.

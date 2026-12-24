@@ -55,6 +55,7 @@ import { cardFace, ensureCardPartStyles, priceBadge, type CardFact, type CardPri
 import {
   activeGroundsScene, buildFacility, demolishRefund, moveFee, upgradeFacility, type GroundsSceneLike,
 } from '../../world/placement';
+import { OFFICE_CALLS } from '../../match/club/plans';
 
 /** The free-agent pool's lift a level, in overall points (freeagency.poolTarget). */
 const poolLift = (bias: number): number => Math.round(bias * POOL_POINTS_PER_BIAS * 10) / 10;
@@ -140,7 +141,7 @@ export function signSpacesCopy(def: Pick<FacilityDef, 'id'>, level: 1 | 2 | 3, b
 
 /** The Coach's Office's line (N9.6). */
 function officeCopy(): string {
-  return `+${SPECIAL_MAGNITUDE.morale} squad morale/week per level.`;
+  return `+${SPECIAL_MAGNITUDE.morale} squad morale/week per level. More calls in a match: ${OFFICE_CALLS.map((c) => c.live).join(' / ')} a half at levels 0 to 3`;
 }
 
 /**

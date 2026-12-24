@@ -3,6 +3,7 @@
 // goes on a fast break or is brought up; after a whistle it is inbounded from the side.
 import type { Vec } from '../../core/vec';
 import type { Side } from '../court';
+import { tripOver } from '../calls';
 import { afterFoul, afterMake, resetShotClock, stopClocks, touchedIn } from '../clock';
 import { callSubs } from '../rotation';
 import { attack } from '../tactics';
@@ -13,6 +14,7 @@ import { tryFastBreak } from './fastBreak';
 
 /** Count and announce a new possession for `side`, with a full shot clock. */
 export function newPossession(st: HoopsState, side: Side): void {
+  tripOver(st);
   st.possession++;
   st.offence = side;
   st.passes = 0;

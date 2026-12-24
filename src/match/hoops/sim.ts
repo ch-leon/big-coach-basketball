@@ -11,10 +11,12 @@ import { moveBodies } from './positions';
 import { makeMen, makePlayers, type HoopsState, type Man } from './state';
 import { stepFatigue } from './fatigue';
 import { drawInjuries, stepInjuries, stopsForHurt } from './injuries';
+import { makeCall, makeCalls, stepCalls, type CallInput } from './calls';
 import { fouledOut, inTrouble, stepSubs } from './rotation';
 import type { HoopsTeamSheet } from './sheets';
 import type { ClockView, HoopsSnapshot, ManView } from './snapshot';
 import { startTip, stepInterval, stepTip, endQuarter } from './phases/quarter';
+import { stepTimeout, takesTimeout } from './phases/timeout';
 import { stepInbound } from './phases/inbound';
 import { stepBringUp } from './phases/bringUp';
 import { stepFastBreak } from './phases/fastBreak';
@@ -31,7 +33,8 @@ import { playView } from './plays/show';
 export class HoopsSim implements MatchSim<HoopsSnapshot> {
   readonly state: HoopsState;
 
-  constructor(home: HoopsTeamSheet, away: HoopsTeamSheet, seed: number) {
+  /** `calls` are the coach's, in the order he made them. It is read live, so one can be added as the match is played. */
+  constructor(home: HoopsTeamSheet, away: HoopsTeamSheet, seed: number, private readonly calls: readonly CallInput[] = []) {
     const teams: Record<Side, HoopsTeamSheet> = { home, away };
     const men = makeMen(teams);
     this.state = {
@@ -53,6 +56,9 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       asked: { home: null, away: null },
       shownPlays: { home: {}, away: {} },
       minutes: { home: home.minutes ?? null, away: away.minutes ?? null },
+      calls: { home: makeCalls(home.calls), away: makeCalls(away.calls) },
+      run: { side: null, points: 0 },
+      points: men.map(() => 0),
       pressAt: 0,
       pressed: false,
       cameUp: false,
@@ -88,17 +94,19 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     const st = this.state;
     if (st.finished) return;
     st.events = [];
+    for (const c of this.calls) if (c.tick === st.tick) makeCall(st, c);
     st.tick++;
     const buzzer = runClocks(st);
     // A shot already in the air plays out; the shot's phase ends the quarter when it comes down.
     if (buzzer === 'quarter' && st.ball.kind !== 'shot') endQuarter(st);
     else if (buzzer === 'shot') this.shotClockOut();
-    else if (!stopsForHurt(st)) this.stepPhase(this.ballAt());
+    else if (!stopsForHurt(st) && !takesTimeout(st)) this.stepPhase(this.ballAt());
     judgePlay(st);
     stepSubs(st);
     moveBodies(st);
     stepFatigue(st);
     stepInjuries(st);
+    stepCalls(st);
   }
 
   /** Still in the offence's hands (or loose, or between them) when the shot clock runs out. */
@@ -132,6 +140,8 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
         return stepFreeThrows(st);
       case 'interval':
         return stepInterval(st, at);
+      case 'timeout':
+        return stepTimeout(st);
       case 'over':
         return;
     }
@@ -199,11 +209,12 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       teamFouls: { ...st.teamFouls },
       penalty: { home: inPenalty(st, 'home'), away: inPenalty(st, 'away') },
       teams: { home: st.teams.home.name, away: st.teams.away.name },
+      calls: structuredClone(st.calls),
     };
   }
 }
 
 /** The factory the Runner rebuilds from (seek, reseed, a Flag code). */
-export function hoopsFactory(home: HoopsTeamSheet, away: HoopsTeamSheet): (seed: number) => HoopsSim {
-  return (seed) => new HoopsSim(home, away, seed);
+export function hoopsFactory(home: HoopsTeamSheet, away: HoopsTeamSheet, calls?: readonly CallInput[]): (seed: number) => HoopsSim {
+  return (seed) => new HoopsSim(home, away, seed, calls);
 }

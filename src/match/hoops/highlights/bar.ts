@@ -6,6 +6,9 @@ import type { Watch, WatchMode } from './watch';
 
 const NAMES: Readonly<Record<WatchMode, string>> = { full: 'Full match', highlights: 'Highlights', result: 'Result only' };
 
+/** Why the reel has stopped, on its button. */
+const WAITING = { break: 'Your call?', run: 'Stop the run?' } as const;
+
 export class WatchBar {
   readonly root: HTMLElement;
   private readonly buttons: [WatchMode, HTMLButtonElement][];
@@ -22,12 +25,12 @@ export class WatchBar {
   }
 
   sync(): void {
-    const { mode, progress, off } = this.watch;
+    const { mode, progress, off, waiting } = this.watch;
     for (const [m, b] of this.buttons) {
       b.disabled = off;
       b.toggleAttribute('data-active', !off && m === mode);
       b.setAttribute('aria-pressed', String(!off && m === mode));
-      const text = m === 'highlights' && progress ? `Clip ${progress}` : NAMES[m];
+      const text = m === 'highlights' && waiting ? WAITING[waiting] : m === 'highlights' && progress ? `Clip ${progress}` : NAMES[m];
       if (b.textContent === text) continue;
       b.textContent = text;
       b.setAttribute('aria-label', text === NAMES[m] ? text : `${NAMES[m]}: ${text}`);

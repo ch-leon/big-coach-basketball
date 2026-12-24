@@ -713,6 +713,52 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} is gone! Save him a seat and a towel!',
     'Fouled out! {player} takes the long walk!',
   ],
+  timeout: [
+    'Timeout, {team}. Out comes the clipboard.',
+    '{team} want a word with themselves.',
+    'Timeout, {team}. Drinks and a stern look.',
+    '{team} stop it. Lots of pointing.',
+  ],
+  'call:inside': [
+    '{team} want it near the hoop.',
+    '{team} call for the big fellas.',
+    'Inside, says the {team} bench.',
+  ],
+  'call:three': [
+    '{team} have the green light.',
+    'The {team} bench wants a three.',
+    '{team} are told to let it fly.',
+  ],
+  'call:pace': [
+    '{team} are told to run.',
+    '{team} put the foot down.',
+    'Quicker, says the {team} bench.',
+  ],
+  'call:press': [
+    '{team} go and get them.',
+    '{team} press now. Mind the handbag.',
+    '{team} pick them up full court.',
+  ],
+  'call:double': [
+    'Two men on {player} now.',
+    '{player} has company. Two of them.',
+    '{player} gets the double. Flattering.',
+  ],
+  'call:clear': [
+    'Everyone out. This is for {player}.',
+    'Stand back. {player} has this.',
+    'The floor is all yours, {player}.',
+  ],
+  'call:hold': [
+    '{team} hold it for the last one.',
+    '{team} are in no hurry at all.',
+    '{team} watch the clock, not the hoop.',
+  ],
+  'call:foul': [
+    '{team} need to foul, and quickly.',
+    '{team} are told to grab somebody.',
+    'Foul, says the {team} bench.',
+  ],
   injury: [
     '{player} is hurt. Here come the towels.',
     '{player} has pulled up sore. That is his night.',

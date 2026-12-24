@@ -136,10 +136,22 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
   return out;
 }
 
-/** A whistle: both sides send for their changes. */
-export function callSubs(st: HoopsState, keep: number | null = null, w: When = { quarter: st.clock.quarter, left: st.clock.game }): void {
+/** A whistle: both sides send for their changes (all `but` one, whose coach has picked). */
+export function callSubs(st: HoopsState, keep: number | null = null, w: When = { quarter: st.clock.quarter, left: st.clock.game }, but: Side | null = null): void {
   for (const side of ['home', 'away'] as const) {
+    if (side === but) continue;
     wanted(st, side, w, keep).forEach((c, k) => st.subs.push({ player: c.p.id, on: c.on.id, reason: c.reason, start: st.tick, at: tableSpot(side, k) }));
+  }
+}
+
+/** The five their coach picked in a timeout, by position (ids of the twenty): whoever is not out there comes on, if he can play. */
+export function sendOn(st: HoopsState, side: Side, five: readonly number[]): void {
+  const on = sideOf(st, side);
+  let k = 0;
+  for (const p of on) {
+    const m = st.men[five[p.slot] ?? -1];
+    if (!m || m.side !== side || done(m) || on.some((q) => q.man === m) || st.subs.some((s) => s.on === m.id)) continue;
+    st.subs.push({ player: p.id, on: m.id, reason: 'coach', start: st.tick, at: tableSpot(side, k++) });
   }
 }
 
@@ -171,4 +183,4 @@ export function stepSubs(st: HoopsState): void {
   });
 }
 
-const SUB_WORDS: Readonly<Record<SubReason, string>> = { hurt: ' (hurt)', 'fouled-out': ' (fouled out)', 'foul-trouble': ' (foul trouble)', legs: ' (tired legs)', rotation: '', blowout: '' };
+const SUB_WORDS: Readonly<Record<SubReason, string>> = { hurt: ' (hurt)', 'fouled-out': ' (fouled out)', 'foul-trouble': ' (foul trouble)', legs: ' (tired legs)', rotation: '', blowout: '', coach: '' };
