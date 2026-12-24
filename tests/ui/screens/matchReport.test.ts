@@ -57,15 +57,14 @@ describe('match report (N9.5)', () => {
   it('names the Player of the Match with his club', () => {
     expect(r.potm?.who).toMatch(/\((Live Test FC|Gulls)\)$/);
     expect(r.potm?.who.startsWith(r.potm.name)).toBe(true);
-    expect(['Live Test FC', 'Gulls']).toContain(r.potm?.short);
+    expect(['Test FC', 'Gulls']).toContain(r.potm?.short);
     expect(r.round).toBe('Round 3');
   });
 
-  it('tells the story of the match, starting with the score', () => {
+  it('tells the story of the match, starting with who won', () => {
     expect(r.summary).toEqual(matchSummary(result, r.home, r.away));
     expect(r.summary.length).toBeGreaterThanOrEqual(2);
-    const [hi, lo] = [Math.max(result.homeScore, result.awayScore), Math.min(result.homeScore, result.awayScore)];
-    expect(r.summary[0]).toContain(`${hi}–${lo}`);
+    expect(r.summary[0]!.startsWith(result.homeScore > result.awayScore ? 'Test FC' : 'Gulls')).toBe(true);
   });
 
   it('lists the injured with their weeks, and short names over the numbers', () => {
@@ -74,7 +73,7 @@ describe('match report (N9.5)', () => {
     expect(rep.away.injuries).toEqual(['Gulls 7 (3 weeks)']);
     expect(rep.home.injuries).toEqual(['Live Test FC 2 (1 week)']);
     expect(rep.away.short).toBe('Gulls');
-    expect(rep.home.short).toBe('Live Test FC');
+    expect(rep.home.short).toBe('Test FC');
     const same = buildMatchReport(result, fixture, { player: 'Brisbane Larrikins', 'rival-gulls': 'Launceston Larrikins' }, null);
     expect([same.home.short, same.away.short]).toEqual(['Brisbane Larrikins', 'Launceston Larrikins']);
   });
@@ -141,17 +140,17 @@ describe('the full-time card occasion (#640)', () => {
 import { competitions } from '../../data/leagueCareerFixtures';
 
 describe('saved League match reports', () => {
-  it.each(['higher-seed', 'seeded-draw', 'forfeit'] as const)('uses saved dates, stage and official %s winner', decider => {
+  it.each(['score', 'forfeit'] as const)('uses saved dates, stage and official %s winner', decider => {
     const instance = competitions().instances[0]!;
     const f = instance.fixtures[2]!;
     f.homeId = 'player'; f.awayId = 'rival-gulls';
-    f.result = { homeScore: decider === 'forfeit' ? 0 : 12, awayScore: 12, winnerId: f.awayId, decider };
+    f.result = { homeScore: decider === 'forfeit' ? 0 : 12, awayScore: 20, winnerId: f.awayId, decider };
     const saved = leagueFixtureView(instance, f);
     const result = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
     const report = buildMatchReport({ ...result, ...f.result }, saved.bridge, names, null, [], saved);
     expect(report.round).toBe('Week 5 · Finals');
     expect(report.headline?.kind).toBe('loss');
-    expect(report.note).toContain('Gulls'); expect(report.note).toContain(decider.replace(/-/g, ' '));
+    if (decider === 'forfeit') expect(report.note).toMatch(/Gulls.*forfeit/); else expect(report.note).toBe('');
     expect(report.regularLeagueMatch).toBe(false);
     expect(report.finals).toMatchObject({ round: 'Grand Final', outcome: 'Grand Final runners-up', won: false });
     expect(report.note).not.toContain('Live Test FC through');

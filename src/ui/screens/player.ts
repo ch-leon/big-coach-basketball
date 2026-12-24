@@ -104,7 +104,7 @@ export interface PlayerPageModel {
   stats: { label: string; value: number; gain?: number; key: keyof PlayerStats; ceiling?: number; focus?: boolean }[];
   /** The squad's training focus in words, for your own players (N11). */
   trainingFocus: string | null;
-  traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; seen?: string | undefined; headline?: boolean; lentBy?: GearId }[];
+  traits: { label: string; tip: string; bad: boolean; name?: string; level?: TraitLevel; blurb?: string; headline?: boolean; lentBy?: GearId }[];
   /** His rating in half stars (SuperCOOKED §3.5: no number on the page). */
   stars?: number;
   /** Level points banked for the coach to spend (your own players only; §7 #1). */
@@ -894,8 +894,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
             // Its tier's frame and word (specials.md, Tiers): Common, Rare or Gold for I, II or III.
             tier: traitTier(t.level ?? 1),
             ...(t.lentBy ? { gearId: t.lentBy, bandWord: 'Lent' } : t.headline ? { bandWord: 'Headline trait' } : {}),
-            ...(t.lentBy ? { hint: `Lent by ${gearDef(t.lentBy).name} for the match${t.seen ? `. On the court: ${t.seen}` : ''}` }
-              : t.seen ? { hint: `On the court: ${t.seen}` } : {}),
+            ...(t.lentBy ? { hint: `Lent by ${gearDef(t.lentBy).name} for the match` } : {}),
           });
           if (t.lentBy) trait.setAttribute('data-lent-by', t.lentBy);
           trait.classList.add('nrl-player-trait');

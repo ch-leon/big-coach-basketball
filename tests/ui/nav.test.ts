@@ -177,7 +177,7 @@ describe('the five tabs and what they hold (#1377)', () => {
     const lit = (key: string): string | null => r.owner(key);
     expect(['recruit'].map(lit)).toEqual(['squad']);
     expect(['drills', 'kitbag'].map(lit)).toEqual(['training', 'training']);
-    expect(['plan', 'plays', 'calls', 'playbook'].map(lit)).toEqual(['lineup', 'lineup', 'lineup', 'lineup']);
+    expect(['plan'].map(lit)).toEqual(['lineup']);
     expect(['missions', 'fixtures', 'ladder', 'history'].map(lit)).toEqual(['events', 'events', 'events', 'events']);
     expect(r.inMore('build')).toBe(true);
   });

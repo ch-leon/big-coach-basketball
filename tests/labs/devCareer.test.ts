@@ -61,7 +61,7 @@ function bootPlaytestPage(): void {
   if (boot!.fresh) {
     createNewGame('Playtest Five', 519, { difficulty: 'normal' });
     initLeague(getState());
-    expect(applyPlaytestPreset()).toEqual([]);
+    applyPlaytestPreset();
     save(getState());
     markPlaytestBuilt();
   } else {

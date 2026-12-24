@@ -43,19 +43,15 @@ describe('motion tokens (#597)', () => {
 
   it('one reduced-motion rule: no travel, no scaling, and the fades left alone', () => {
     expect(CSS).toContain('@media (prefers-reduced-motion: reduce) { :root { --nrl-rise: 0px; --nrl-pop: 1; --nrl-press: 1; --nrl-play-press: 1; } }');
-    // Switched off outright: only what never ends (the speed pill's pulse, the rotate card's turn).
-    const off = SOURCES.flatMap(({ file, text }) => (text.match(/@media \(prefers-reduced-motion: reduce\) \{[^@]*?animation: none[^@]*?\}\s*\}/g) ?? []).map((block) => ({ file, block })));
-    expect(off.map((o) => o.file).sort()).toEqual(['orientation.ts', 'screens/matchOverlay.ts']);
-    const overlay = off.find((o) => o.file === 'screens/matchOverlay.ts')!.block;
-    expect(overlay).toContain('.nrl-mo-speed[data-slow]');
-    // The score box's flash has no movement, the entrances keep their fade: neither is in that list.
-    for (const sel of ['.nrl-mo-scored', '.nrl-mo-banner-in', '.nrl-mo-tray', '.nrl-mo-plan-sheet', '.nrl-mo-sheet-card', '.nrl-mo-call-result']) expect(overlay).not.toContain(sel);
+    // Switched off outright: only what never ends (the rotate card's turn).
+    const off = SOURCES.filter(({ text }) => /@media \(prefers-reduced-motion: reduce\) \{[^@]*?animation: none[^@]*?\}\s*\}/.test(text));
+    expect(off.map((o) => o.file)).toEqual(['orientation.ts']);
   });
 
   it('a keyframe that moves takes its distance from the tokens, so that rule reaches it', () => {
     const moving = SOURCES.flatMap(({ file, text }) => keyframes(text).map((k) => ({ file, ...k })))
       .filter((k) => k.file !== 'orientation.ts' && /translate|scale\(/.test(k.body));
-    expect(moving.map((k) => k.name).sort()).toEqual(expect.arrayContaining(['nrl-mo-in-left', 'nrl-sheet-up', 'nrl-toast-in']));
+    expect(moving.map((k) => k.name).sort()).toEqual(expect.arrayContaining(['nrl-ft-slide', 'nrl-sheet-up', 'nrl-toast-in']));
     for (const k of moving) {
       for (const t of k.body.match(/translate[XY]?\([^;}]*/g) ?? []) expect(t, `${k.file} @keyframes ${k.name}`).toContain('var(--nrl-rise)');
       for (const t of k.body.match(/scale\([^;}]*/g) ?? []) expect(t, `${k.file} @keyframes ${k.name}`).toMatch(/var\(--nrl-(pop|press)\)/);

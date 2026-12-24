@@ -2,6 +2,7 @@
 import type { GameState } from '../core/state';
 import type { CoachMood } from '../art/coachFace';
 import { FACILITY_CATALOG } from '../data/facility';
+import { positionLabel } from '../data/player';
 import { worstObjective } from '../systems/board';
 import { isFieldable, LINEUP_SLOTS } from '../systems/lineup';
 import { BENCH } from '../match/club/plans';
@@ -35,7 +36,7 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
   ];
   for (const spot of spots) {
     const player = state.squad.find((p) => p.id === spot.id);
-    if (!player) return { text: `Fill that empty ${spot.position} spot in Lineup, coach.`, screen: 'lineup' };
+    if (!player) return { text: `Fill that empty ${spot.position === 'bench' ? 'bench' : positionLabel(spot.position).toLowerCase()} spot in Lineup, coach.`, screen: 'lineup' };
     if (!isFieldable(player)) return { text: `${player.name} can't play. Get someone else in the lineup.`, screen: 'lineup', mood: 'worried' };
   }
   if (isScreenOpen(state, 'finance') && runwayLevel(ctx.runwayWeeks) !== 'ok') {
@@ -47,7 +48,7 @@ export function coachSays(state: GameState, ctx: CoachContext): CoachSuggestion 
   for (const position of new Set(LINEUP_SLOTS)) {
     const needed = LINEUP_SLOTS.filter((p) => p === position).length;
     if (state.squad.filter((p) => p.position === position && isFieldable(p)).length < needed) {
-      return { text: `We're short at ${position}. See who's on the recruit list.`, screen: 'recruit' };
+      return { text: `We're short at ${positionLabel(position).toLowerCase()}. See who's on the recruit list.`, screen: 'recruit' };
     }
   }
   const trainingBuilt = state.facilities.some((f) => FACILITY_CATALOG[f.defId].training);

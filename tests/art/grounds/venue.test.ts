@@ -20,7 +20,7 @@ describe('grounds venue art', () => {
   it('preserves every club court pixel from the isometric polygon renderer', () => {
     const pitch = clubPitchArt();
     const digest = createHash('sha256').update(pitch.data).digest('hex');
-    expect(digest).toBe('9ee573eeded84e70b56c7107ae732550b4464283aaee08a9d0000a18e442a86d');
+    expect(digest).toBe('19a7e927790e3d56267e07166db1ef201ba624e49c92d6f76e9f59d0dc6e1a66');
   });
 
   it('keeps the coach roof, wheels and both hoops inside their textures', () => {

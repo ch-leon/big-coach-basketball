@@ -141,7 +141,7 @@ export const mountTitleScene: TitleArt = (overlay) => {
       }
       scene.setAttribute('data-view', view);
       scene.setAttribute('data-ready', '');
-    })().catch(() => { /* the plain background stays */ });
+    })().catch(() => { if (turn === asked) scene.removeAttribute('data-ready'); }); // back to the plain background
   };
 
   let setupFor = '';

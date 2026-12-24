@@ -50,9 +50,9 @@ describe('STEPS: three guided taps (#370)', () => {
 
   it('addresses the current coach in the first bubble, including an unnamed next game', () => {
     createNewGame('Test Club', 1, { coachName: 'Sam Hale' });
-    expect(STEPS[0]!.text).toBe(`Sam Hale, tap Build to put up a ${FACILITY_CATALOG.trainingPaddock.name}.`);
+    expect(STEPS[0]!.text).toBe(`Sam Hale, tap Build to put up an ${FACILITY_CATALOG.trainingPaddock.name}.`);
     createNewGame('Test Club', 1);
-    expect(STEPS[0]!.text).toBe(`Coach, tap Build to put up a ${FACILITY_CATALOG.trainingPaddock.name}.`);
+    expect(STEPS[0]!.text).toBe(`Coach, tap Build to put up an ${FACILITY_CATALOG.trainingPaddock.name}.`);
   });
 
   it('is build, place, recruit and advance, grouped into three taps', () => {
@@ -74,7 +74,7 @@ describe('STEPS: three guided taps (#370)', () => {
 
   it('names the paddock as the catalog does, and says what each tap does', () => {
     // CLUB's tiles first (#1377): Build, before the paddock's card on the Build screen.
-    expect(byId.get('build')!.text).toBe(`Coach, tap Build to put up a ${FACILITY_CATALOG.trainingPaddock.name}.`);
+    expect(byId.get('build')!.text).toBe(`Coach, tap Build to put up an ${FACILITY_CATALOG.trainingPaddock.name}.`);
     expect(byId.get('place')!.text).toBe('Pick a green spot, then Build here.');
     expect(byId.get('recruit')!.text).toBe('Sign a player you can afford, and leave enough for the bills.');
     expect(byId.get('advance')!.text).toMatch(/Play Week/);
@@ -170,7 +170,7 @@ describe('first-visit hints (#370)', () => {
   it('show once per screen once armed', () => {
     let settings: GameState['settings'] = { ...base, hintsSeen: [] };
     expect(hintsArmed(settings)).toBe(true);
-    expect(hintFor(settings, 'lineup')).toContain('on the Pitch and open Roles');
+    expect(hintFor(settings, 'lineup')).toContain('on the Court and open');
     settings = markHintSeen(settings, 'lineup');
     expect(hintFor(settings, 'lineup')).toBeNull();
     expect(hintFor(settings, 'news')).toBe(HINTS.news);

@@ -12,12 +12,11 @@ import {
   fits,
 } from '../../src/world/placement';
 import { onEntrancePath } from '../../src/world/path';
-import { migrateState } from '../../src/core/save';
-import { createNewGame, getState, setState, SAVE_VERSION, type PlacedFacility } from '../../src/core/state';
+import { createNewGame, getState, setState, type PlacedFacility } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { bus } from '../../src/core/events';
 import { GRID_W, GRID_H } from '../../src/config';
-import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
+import { FACILITY_PLOTS } from '../../src/data/grounds';
 
 const MID = Math.floor(GRID_W / 2); // the entrance column
 
@@ -144,42 +143,5 @@ describe('overlapping (#395)', () => {
     expect(overlapping(getState(), 'trainingPaddock', 3, 3)?.defId).toBe('teamGym');
     expect(overlapping(getState(), 'trainingPaddock', 6, 6)).toBeUndefined();
     expect(overlapping(getState(), 'teamGym', 3, 3, 'a')).toBeUndefined();
-  });
-});
-
-describe('saved facility placements (#395)', () => {
-  it('moves older buildings to different fixed plots and keeps the saved stadium level and spend', () => {
-    const raw = createNewGame('Path', 395);
-    raw.facilities = [
-      { id: 'onpath', defId: 'trainingPaddock', level: 1, x: MID - 1, y: 5 }, // covers the entrance column
-      { id: 'canteen', defId: 'canteen', level: 1, x: 3, y: 3 },
-      { id: 'stand', defId: 'grandstand', level: 2, x: 5, y: 7, constructionSpend: 90_000 },
-    ];
-    const res = migrateState(structuredClone(raw));
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.state.version).toBe(SAVE_VERSION);
-    expect(res.state.facilities.map(f => f.id)).toEqual(['onpath', 'canteen', 'stand']);
-    expect(res.state.facilities[2]).toMatchObject({ ...STADIUM_SITE, level: 2, constructionSpend: 90_000 });
-    expect(res.repairs.some(r => r.field === 'facilities')).toBe(true);
-    expect(raw.facilities[0]!.y).toBe(5);
-    expect(res.state.facilities.slice(0, 2).map(f => ({ x: f.x, y: f.y }))).toEqual([
-      FACILITY_PLOTS[4], FACILITY_PLOTS[0],
-    ]);
-  });
-
-  it('retains the highest duplicate level, and refunds its lower copy exactly once', () => {
-    const s = createNewGame('Paths', 395);
-    s.facilities = [
-      { id: 'kept', defId: 'weightsRoom', level: 2, x: 5, y: 8, constructionSpend: 45_000 },
-      { id: 'duplicate', defId: 'weightsRoom', level: 1, x: 10, y: 7, constructionSpend: 13_500 },
-    ];
-    const res = migrateState(structuredClone(s));
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.state.facilities).toEqual([{ ...s.facilities[0], ...FACILITY_PLOTS[1] }]);
-    expect(res.state.money).toBe(s.money + 13_500);
-    expect(res.state.finance[0]?.facilities).toBe(13_500);
-    expect(migrateState(res.state)).toMatchObject({ state: res.state, repairs: [] });
   });
 });

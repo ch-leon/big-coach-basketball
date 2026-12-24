@@ -113,7 +113,7 @@ describe('screens call their owners without reapplying effects', () => {
     const event = {
       fixture: { round: 1, homeId: 'player', awayId: 'rival' },
       result: { homeScore: 4, awayScore: 0, events: [], injuries: [],
-        ...EMPTY_MATCH, players: [playerBox({ teamId: 'player', name: 'Amy', points: 4, score: 5 })] },
+        ...EMPTY_MATCH, players: [playerBox({ teamId: 'player', name: 'Amy', points: 4, score: 5, best: true })] },
     };
     bus.emit('match:finished', event);
     expect(getState().potmTally).toEqual({ season: 1, counts: { Amy: 1 } });

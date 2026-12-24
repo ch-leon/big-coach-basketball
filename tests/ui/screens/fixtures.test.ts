@@ -106,11 +106,11 @@ import { clubLabels, fmtMyFixture, LADDER_NAME_MAX } from '../../../src/ui/scree
 import { RIVAL_CLUBS } from '../../../src/data/league';
 
 describe('clubLabels', () => {
-  it('every club is its short name, as the match report says it; a bare "FC" keeps the whole name', () => {
+  it('every club is its short name, as the match report says it; an "FC" keeps the word before it', () => {
     const m = clubLabels([
       { id: 'a', name: 'Woolloomooloo Wolves' }, { id: 'b', name: 'Cairns Cyclones' }, { id: 'p', name: 'Phone Test FC' },
     ]);
-    expect(m).toEqual({ a: 'Wolves', b: 'Cyclones', p: 'Phone Test FC' });
+    expect(m).toEqual({ a: 'Wolves', b: 'Cyclones', p: 'Test FC' });
   });
 
   it('two clubs with the same short name keep their whole names', () => {

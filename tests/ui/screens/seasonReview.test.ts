@@ -227,7 +227,7 @@ it('isolates right-to-left player names from counts and ages in the season revie
     const value = (label: string) => tree.querySelectorAll('.nrl-review-line')
       .find(row => row.children[0]?.textContent === label)?.children[1];
     const cases = [
-      ['Top try-scorer', `${name} (27)`],
+      ['Top scorer', `${name} (270)`],
       ['Player of the match', `19 awards this season · most: ${name} (12)`],
       ['Retired', `${name} (38)`],
     ] as const;

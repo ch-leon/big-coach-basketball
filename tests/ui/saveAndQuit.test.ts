@@ -91,24 +91,24 @@ describe('Save & quit from the game menu', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(['refused', 'ignored'])('keeps Team letters in the open club when the save is %s and persists it on retry', failure => {
+  it.each(['refused', 'ignored'])('keeps a changed setting in the open club when the save is %s and persists it on retry', failure => {
     const initial = bytes.get(key);
     refuseWrite = failure === 'refused';
     ignoreWrite = failure === 'ignored';
     nav.registerScreen('settings', 'Settings', initAudioUi(), { gear: true });
     find('[data-nav-gear]')!.click();
     find('[data-screen="settings"]')!.click();
-    const letters = find('[aria-label="Team letters on players"]')!;
-    letters.checked = true;
+    const summary = find('[aria-label="Week start"]') ?? find('[aria-label="Weekly summary"]')!;
+    summary.checked = false;
     const writesBeforeChange = careerWrites;
-    letters.change();
+    summary.change();
     expect(careerWrites).toBe(writesBeforeChange + 1);
     closeModal();
 
     quit();
 
     expect(reload).not.toHaveBeenCalled();
-    expect(getState().settings.weekSummary).toBe(true);
+    expect(getState().settings.weekSummary).toBe(false);
     expect(bytes.get(key)).toBe(initial);
     expect(find('[role="alertdialog"]')?.getAttribute('aria-label')).toBe('Couldn’t save & quit');
     expect(find('[data-confirm="yes"]')?.textContent).toBe('Retry save & quit');
@@ -119,7 +119,7 @@ describe('Save & quit from the game menu', () => {
 
     expect(dialogOpen()).toBe(false);
     expect(reload).toHaveBeenCalledOnce();
-    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { weekSummary: true } } });
+    expect(loadCareer()).toMatchObject({ status: 'ok', state: { settings: { weekSummary: false } } });
   });
 
   it('retries a silently dropped direct save after storage recovers', () => {

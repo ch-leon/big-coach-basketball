@@ -39,16 +39,18 @@ describe('prototype appearance compatibility', () => {
     // A generated rival is keyed by name, as the live sim keys him.
     expect(castLooks([{ roster: [{ name: 'Rival Prop', position: 'C' }] }])('Rival Prop')).toEqual({ ...appearanceFor('Rival Prop', 'C'), number: 1 });
   });
-  it('builds by position: props and locks stocky, outside backs lean, forwards taller than halves', () => {
+  it('builds by position: centres stocky, point guards lean, taller towards the hoop', () => {
     const ids = Array.from({ length: 200 }, (_, i) => `squad-${i}`);
     const looks = (position: Position) => ids.map(id => appearanceFor(id, position));
-    for (const position of ['C', 'PF'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['stocky']));
-    for (const position of ['PG', 'SG', 'SF'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['lean']));
+    const builds = (position: Position) => new Set(looks(position).map(l => l.build));
+    expect(builds('C')).toEqual(new Set(['stocky']));
+    expect(builds('PG')).toEqual(new Set(['lean']));
+    expect(builds('SG')).toEqual(new Set(['lean', 'athletic']));
     expect(looks('PF').some(l => l.build === 'lean')).toBe(false);
-    expect(new Set(looks('SG').map(l => l.build)).size).toBe(3);
     const mean = (position: Position) => looks(position).reduce((n, l) => n + l.stature, 0) / ids.length;
-    expect(mean('PF')).toBeGreaterThan(mean('SG'));
-    expect(mean('SG')).toBeGreaterThan(mean('PG'));
+    const order = (['PG', 'SG', 'SF', 'PF', 'C'] as const).map(mean);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(new Set(order).size).toBe(5);
     for (const id of ids) {
       const s = appearanceFor(id).stature;
       expect(s).toBeGreaterThanOrEqual(-1); expect(s).toBeLessThanOrEqual(1);

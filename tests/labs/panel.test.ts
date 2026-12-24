@@ -1,16 +1,10 @@
 import { expect, it } from 'vitest';
+import { EXPERIMENTS } from '../../src/labs/experiments';
 import { labsPanelModel, overridesModel, playtestModel } from '../../src/labs/panel';
-it('describes every switch, its effect and when it applies', () => {
-  expect(labsPanelModel(() => false)).toEqual([{
-    id: 'match-controls', label: 'Match controls',
-    note: 'Retro Bowl style: swipe to pass, step and kick on your own sets. Results count.',
-    on: false, smallPrint: 'Changes take effect at the next match.',
-  }, {
-    id: 'card-week', label: 'Card week',
-    note: 'Adds Card week (test) to new League careers and the Silver City presets to Roguelite starts.',
-    on: false, smallPrint: 'Existing careers keep their cards when you switch this off.',
-  }]);
-  expect(labsPanelModel((id) => id === 'match-controls')[0]!.on).toBe(true);
+it('lists every experiment with its effect and when it applies', () => {
+  const model = labsPanelModel(() => true);
+  expect(model.map((row) => row.id)).toEqual(EXPERIMENTS.map((e) => e.id));
+  for (const row of model) expect(row).toMatchObject({ on: true, label: expect.stringMatching(/\S/), note: expect.stringMatching(/\S/), smallPrint: expect.stringMatching(/\S/) });
 });
 it('describes the screen override honestly: browser-local, and real changes stay', () => {
   const [row] = overridesModel(() => false);

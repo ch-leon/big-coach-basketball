@@ -343,6 +343,12 @@ function selectionSquad(state: GameState): Player[] {
   return weekHeld() ? state.squad : kickoffSquad(state);
 }
 
+/** Say more on a card. One with no label of its own must not be read out as "null." (#1583 review). */
+function addLabel(card: Element, more: string): void {
+  const prior = card.getAttribute('aria-label');
+  card.setAttribute('aria-label', prior ? `${prior}. ${more}` : more);
+}
+
 /**
  * Open the squad's pitch view as a sheet above the dock (SuperCOOKED 30–33; it is the
  * Lineup screen of old, under the Squad tab). The five in three lanes, the bench and the
@@ -476,7 +482,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const gear = wornGear(state, p.id);
     if (gear) {
       c.querySelector('.nrl-pcard-name')?.prepend(gearIcon(gear.item.id, { label: true }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. Wearing ${gear.item.name}`);
+      addLabel(c, `Wearing ${gear.item.name}`);
     }
     const roleTag = c.querySelector('.nrl-pcard-tag');
     const banked = pointsByPlayer.get(p.id);
@@ -490,15 +496,12 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         const tag = el('span', { class: 'nrl-pcard-tag nrl-lineup-lent', attrs: { 'data-lent-trait': lent.trait.id, title: `${text}, lent by ${gearDef(lent.lentBy!).name}` } },
           gearIcon(lent.lentBy!), `${TRAITS[lent.trait.id].short} ${ROMAN[lent.trait.level]}`);
         badges.append(tag);
-        // A card with no label of its own must not be read out as "null." (#1583 review).
-        const prior = c.getAttribute('aria-label');
-        const lentText = `${text}, lent by ${gearDef(lent.lentBy!).name}`;
-        c.setAttribute('aria-label', prior ? `${prior}. ${lentText}` : lentText);
+        addLabel(c, `${text}, lent by ${gearDef(lent.lentBy!).name}`);
       }
       if (banked) {
         const badge = squadPointBadge(banked);
         badges.append(badge);
-        c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
+        addLabel(c, badge.getAttribute('title')!);
       }
       body.append(badges);
     }

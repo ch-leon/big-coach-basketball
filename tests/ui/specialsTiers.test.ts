@@ -96,23 +96,23 @@ describe("the rival squad's tiers", () => {
   it('gives each trait in a row its tier label', () => {
     const club = withStar(getState().league.clubs.find((c) => c.squad?.length)!);
     const star = rivalSquadRows(club).find((r) => r.id === club.squad![0]!.id)!;
-    expect(star.traits).toBe('Jets III · Hitman II · Finisher I');
-    expect(star.tiers.map((t) => t.label)).toEqual(['Jets III, Gold', 'Hitman II, Rare', 'Finisher I, Common']);
+    expect(star.traits).toBe('Jets III · Shadow II · Marksman I');
+    expect(star.tiers.map((t) => t.label)).toEqual(['Jets III, Gold', 'Shadow II, Rare', 'Marksman I, Common']);
   });
 
-  it('frames the star on the pitch and each of his chips in the table', () => {
+  it('frames the star on the court and each of his chips in the table', () => {
     const club = withStar(getState().league.clubs.find((c) => c.squad?.length)!);
     setState({ league: { ...getState().league, clubs: getState().league.clubs.map((c) => (c.id === club.id ? club : c)) } });
     const id = club.squad![0]!.id;
     const screen = node(openRivalSquad(club));
-    const onPitch = screen.querySelector(`[data-player-open="${id}"]`);
-    expect(onPitch?.attrs['data-tier']).toBe('gold');
+    const onCourt = screen.querySelector(`[data-player-open="${id}"]`);
+    expect(onCourt?.attrs['data-tier']).toBe('gold');
     // Nobody else holds a trait, so no other card is framed.
     expect(screen.querySelectorAll('.nrl-pcard').filter((c) => c.attrs['data-tier']).length).toBe(1);
     screen.all().find((n) => n.tagName === 'BUTTON' && (n.textContent ?? '').startsWith('List'))!.click();
     const chips = node(document.body).querySelectorAll('.nrl-rival-traits').flatMap((td) => td.querySelectorAll('.nrl-chip'));
     expect(chips.map((c) => [c.textContent, c.attrs['data-tier'], c.attrs['aria-label']])).toEqual([
-      ['Jets III', 'gold', 'Jets III, Gold'], ['Hitman II', 'rare', 'Hitman II, Rare'], ['Finisher I', 'common', 'Finisher I, Common'],
+      ['Jets III', 'gold', 'Jets III, Gold'], ['Shadow II', 'rare', 'Shadow II, Rare'], ['Marksman I', 'common', 'Marksman I, Common'],
     ]);
   });
 });

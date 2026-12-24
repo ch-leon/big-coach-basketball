@@ -35,8 +35,8 @@ it('starts Squad in Cards and remembers only choices made on the switch', () => 
   openSquadScreen();
   expect(view('cards').attrs['aria-pressed']).toBe('true');
   expect(screen().querySelectorAll('[data-squad-card]')).toHaveLength(getState().squad.length);
-  const fiveEighth = getState().squad.find(p => p.position === 'PG')!;
-  expect(screen().querySelector(`[data-squad-card="${fiveEighth.id}"]`)?.querySelector('.nrl-cardpart-position')?.textContent).toBe('5/8');
+  const guard = getState().squad.find(p => p.position === 'PG')!;
+  expect(screen().querySelector(`[data-squad-card="${guard.id}"]`)?.querySelector('.nrl-cardpart-position')?.textContent).toBe('PG');
   expect(values.has(SQUAD_VIEW_KEY)).toBe(false);
 
   view('list').click();
@@ -55,7 +55,7 @@ it('starts Squad in Cards and remembers only choices made on the switch', () => 
 it('shows only the four skills for each position, with their own names and values', () => {
   const state = getState();
   const names = {
-    handling: 'Handling', shooting: 'Kicking', speed: 'Speed', stamina: 'Stamina', strength: 'Strength', hoopsIQ: 'Hoops IQ',
+    handling: 'Handling', shooting: 'Shooting', speed: 'Speed', stamina: 'Stamina', strength: 'Strength', hoopsIQ: 'Hoops IQ',
   };
   const seen = new Set<string>();
   for (const player of state.squad) {

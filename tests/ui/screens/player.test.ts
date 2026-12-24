@@ -107,8 +107,8 @@ describe('words', () => {
     expect([85, 70, 69, 50, 49, 30, 29, 1].map(moraleWord))
       .toEqual(['Happy', 'Happy', 'Content', 'Content', 'Unsettled', 'Unsettled', 'Unhappy', 'Unhappy']);
     expect([1, 33, 34, 66, 67, 100].map(riskWord)).toEqual(['low', 'low', 'moderate', 'moderate', 'high', 'high']);
-    expect(positionLabel('PG')).toBe('Five-Eighth');
-    expect(positionLabel('C')).toBe('Prop');
+    expect(positionLabel('PG')).toBe('Point guard');
+    expect(positionLabel('C')).toBe('Centre');
   });
 
   it('formats a tally with the right plurals', () => {
@@ -128,9 +128,9 @@ describe('playerPageModel', () => {
     const s = getState();
     const p = s.squad.find((x) => x.traits.length > 0) ?? s.squad[0]!;
     const m = playerPageModel(p, { kind: 'squad' }, s);
-    expect(m.where).toMatch(/^Your squad · (Starting \S+|On the bench|Not picked)$/); // the lineup slot (N14)
+    expect(m.where).toMatch(/^Your squad · (Starting .+|On the bench|Not picked)$/); // the lineup slot (N14)
     expect(m.overall).toBe(overallRating(p));
-    expect(m.stats.map((x) => x.label)).toEqual(shownStats(p.position).map(k => ({ speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', shooting: 'Kicking', hoopsIQ: 'Hoops IQ' })[k]));
+    expect(m.stats.map((x) => x.label)).toEqual(shownStats(p.position).map(k => ({ speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', shooting: 'Shooting', hoopsIQ: 'Hoops IQ' })[k]));
     expect(m.traits).toHaveLength(p.traits.length);
     for (const t of m.traits) {
       expect(t.label).toMatch(/ (I|II|III)$/);
@@ -140,7 +140,7 @@ describe('playerPageModel', () => {
     expect(m.fitness).toBe('Fit');
     expect(m.contract.text).toContain(`${p.contractWeeks} weeks left`);
     expect(m.tenure).toBe('Joined in season 1 · 1st season at the club');
-    expect(m.season).toEqual({ games: 0, tries: 0, tackles: 0, lineBreaks: 0 });
+    expect(m.season).toEqual({ games: 0, points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, threes: 0 });
     expect(m.career).toEqual(p.career);
     expect(m.actions.map((a) => a.id)).toEqual(['renew', 'sell', 'release']);
   });
@@ -157,7 +157,7 @@ describe('playerPageModel', () => {
     ];
     const before = structuredClone(s);
     const seed = s.rngSeed;
-    expect(s.squad).toHaveLength(20);
+    expect(s.squad).toHaveLength(11);
     for (const { name, players, ctx } of groups) {
       expect(players.length, name).toBeGreaterThan(0);
       expect(players.some(p => p.traits.length > 0), name).toBe(true);
@@ -188,7 +188,7 @@ describe('playerPageModel', () => {
     const seed = s.rngSeed;
     const m = playerPageModel(p, { kind: 'squad' }, s);
     expect(m.traits).toHaveLength(2);
-    expect(m.traits.filter(t => t.tip.startsWith('Headline trait. ')).map(t => t.label)).toEqual(['Offload King I']);
+    expect(m.traits.filter(t => t.tip.startsWith('Headline trait. ')).map(t => t.label)).toEqual([expect.stringMatching(/ (I|III)$/)]);
     expect(p).toEqual(before);
     expect(s.rngSeed).toBe(seed);
   });
@@ -299,10 +299,10 @@ describe('lineupSlotText', () => {
   it('a starter by his slot, the bench, or not picked', () => {
     const s = getState();
     s.squad.forEach((p) => { p.injuredWeeks = 0; });
-    s.lineup.starters = s.squad.slice(0, 9).map((p) => p.id);
-    s.lineup.bench = s.squad.slice(9, 13).map((p) => p.id);
-    expect(lineupSlotText(s, s.squad[0]!.id)).toBe('Starting fullback');
-    expect(lineupSlotText(s, s.squad[9]!.id)).toBe('On the bench');
+    s.lineup.starters = s.squad.slice(0, 5).map((p) => p.id);
+    s.lineup.bench = s.squad.slice(5, 10).map((p) => p.id);
+    expect(lineupSlotText(s, s.squad[0]!.id)).toBe('Starting point guard');
+    expect(lineupSlotText(s, s.squad[5]!.id)).toBe('On the bench');
     const rest = s.squad.filter((p) => !lineupSlotText(s, p.id).startsWith('Starting') && lineupSlotText(s, p.id) !== 'On the bench');
     for (const p of rest) expect(lineupSlotText(s, p.id)).toBe('Not picked');
   });
@@ -310,14 +310,14 @@ describe('lineupSlotText', () => {
   it('an injured starter is out of the side and the man covering him is starting', () => {
     const s = getState();
     s.squad.forEach((p) => { p.injuredWeeks = 0; });
-    const fb = s.squad[0]!;
-    s.lineup.starters = [fb.id, ...s.squad.slice(1, 9).map((p) => p.id)];
-    s.lineup.bench = s.squad.slice(9, 13).map((p) => p.id);
-    fb.injuredWeeks = 3;
-    expect(lineupSlotText(s, fb.id)).toBe('Picked, but injured');
-    const cover = s.squad.find((p) => lineupSlotText(s, p.id) === 'Starting fullback');
+    const guard = s.squad[0]!;
+    s.lineup.starters = [guard.id, ...s.squad.slice(1, 5).map((p) => p.id)];
+    s.lineup.bench = s.squad.slice(5, 10).map((p) => p.id);
+    guard.injuredWeeks = 3;
+    expect(lineupSlotText(s, guard.id)).toBe('Picked, but injured');
+    const cover = s.squad.find((p) => lineupSlotText(s, p.id) === 'Starting point guard');
     expect(cover).toBeDefined();
-    expect(cover!.id).not.toBe(fb.id);
+    expect(cover!.id).not.toBe(guard.id);
   });
 });
 

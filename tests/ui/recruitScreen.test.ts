@@ -414,7 +414,10 @@ describe('signing with Cards motion available', () => {
 
   it('can sign another card immediately and cancels only the earlier signing motion', () => {
     motion(false);
+    const spare = getState().squad[getState().squad.length - 1]!; // room for two
+    setState({ squad: getState().squad.filter((p) => p !== spare), money: 1e9 });
     openRecruitScreen();
+    which('canSign').click();
     const before = getState();
     const first = cardIds()[0]!;
     cards()[0]!.click();
@@ -496,7 +499,7 @@ describe('signing with Cards motion available', () => {
 });
 
 describe('List', () => {
-  it('keeps original-gain ordering in both Cards and List when the projected fit changes', () => {
+  it('keeps original-gain ordering in both Cards and List on a tie', () => {
     const player = (id: string, position: Position, rating: number): Player => ({
       ...getState().squad[0]!, id, name: `Joe ${id}`, position, age: 25, wage: 100,
       junior: false, injuredWeeks: 0, suspendedWeeks: 0, traits: [], ceilings: {},
@@ -504,21 +507,20 @@ describe('List', () => {
       stats: { speed: rating, strength: rating, stamina: rating, handling: rating, shooting: rating, hoopsIQ: rating },
     });
     const s = getState();
-    const agents = [player('b-centre', 'SF', 65), player('a-wing', 'SG', 65)];
-    const squad = LINEUP_SLOTS.map((pos, i) => player(`s${i}`, pos, i === 1 ? 85 : i === 3 ? 35 : 50));
-    squad[1] = { ...squad[1]!, injuredWeeks: 1 };
-    const cover = player('bench-prop', 'C', 44);
+    const agents = [player('b-forward', 'SF', 65), player('a-guard', 'SG', 65)];
+    const squad = LINEUP_SLOTS.map((pos, i) => player(`s${i}`, pos, i === 1 || i === 2 ? 35 : 50));
+    const cover = player('bench-centre', 'C', 44);
     squad.push(cover);
     const lineup = { ...s.lineup, starters: LINEUP_SLOTS.map((_, i) => `s${i}`), bench: [cover.id] };
     setState({ squad, lineup, freeAgents: agents,
       playerPopulation: { ...s.playerPopulation, shortlistIds: agents.map((p) => p.id) }, money: 1e9 });
 
     expect(signingFee(getState(), agents[0]!)).toBe(signingFee(getState(), agents[1]!));
-    expect(recruitPools(getState()).pickId).toBe('a-wing');
+    expect(recruitPools(getState()).pickId).toBe('a-guard');
     openRecruitScreen();
-    expect(cardIds()).toEqual(['a-wing', 'b-centre']);
+    expect(cardIds()).toEqual(['a-guard', 'b-forward']);
     layout('list').click();
-    expect(rowIds()).toEqual(['a-wing', 'b-centre']);
+    expect(rowIds()).toEqual(['a-guard', 'b-forward']);
   });
 
   it('Cards is the default, a coach who picked List keeps it, and both show the same players', () => {
@@ -526,7 +528,7 @@ describe('List', () => {
     openRecruitScreen();
     expect(layout('cards').attrs['aria-pressed']).toBe('true');
     which('all').click();
-    position('halves').click();
+    position('guards').click();
     const shown = cardIds();
     layout('list').click();
     expect(store.get(RECRUIT_VIEW_KEY)).toBe('list');

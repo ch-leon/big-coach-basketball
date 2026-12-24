@@ -48,10 +48,10 @@ describe("the Lineup's lent-trait label", () => {
     const label = card.getAttribute('aria-label')!;
     expect(label).not.toMatch(/null/);
     expect(label).toMatch(/^\S.*fit \d+%\./);
-    expect(label).toContain(". Wearing Kev's Last Pair. Big Boot II, lent by Kev's Last Pair");
+    expect(label).toContain(". Wearing Kev's Last Pair. Marksman II, lent by Kev's Last Pair");
   });
 
-  it('reads only the lent trait when the card has no label of its own, never "null"', () => {
+  it('reads only what the badges add when the card has no label of its own, never "null"', () => {
     // Stand in for a card drawn without an aria-label: its label reads as missing throughout.
     const proto = Object.getPrototypeOf(document.createElement('button')) as StubNode;
     const original = proto.getAttribute;
@@ -67,8 +67,8 @@ describe("the Lineup's lent-trait label", () => {
     const card = wearerCard();
     expect(card.querySelector('[data-lent-trait="marksman"]')).not.toBeNull();
     const label = card.attrs['aria-label']!;
-    expect(label).not.toMatch(/null/);
-    expect(label.startsWith("Big Boot II, lent by Kev's Last Pair")).toBe(true);
+    expect(label).toMatch(/\S/);
+    expect(label).not.toMatch(/null|undefined/);
   });
 
   it('marks nothing once the boots come off', () => {

@@ -42,10 +42,10 @@ describe('gear on screen', () => {
     state = applyGear(state, preview('nogginBucket', first!.id));
     state = applyGear(state, preview('whiteBoots', second!.id));
     expect(gearReviewCopy(preview('nogginBucket', second!.id))).toEqual({
-      current: `${second!.name} wears White Boots now.`,
+      current: `${second!.name} wears Bright White Shoes now.`,
       moves: [
         `The Noggin Bucket · ${first!.name} → ${second!.name}. Works from next week.`,
-        `White Boots · ${second!.name} → ${first!.name}. Works from next week.`,
+        `Bright White Shoes · ${second!.name} → ${first!.name}. Works from next week.`,
       ],
     });
     expect(gearReviewCopy(preview('nogginBucket', null))).toEqual({

@@ -28,7 +28,7 @@ describe('coachSays (#477)', () => {
   });
   it('2: catches an empty spot even if matchday could fill it', () => {
     s.lineup.starters[0] = null;
-    expect(coachSays(s, ctx)).toEqual({ text: 'Fill that empty fullback spot in Lineup, coach.', screen: 'lineup' });
+    expect(coachSays(s, ctx)).toEqual({ text: 'Fill that empty point guard spot in Lineup, coach.', screen: 'lineup' });
   });
   it('2: also catches an unavailable or empty bench seat', () => {
     const p = s.squad.find((p) => p.id === s.lineup.bench[0])!;
@@ -48,11 +48,11 @@ describe('coachSays (#477)', () => {
   });
   it('5: counts fit natural players against the lineup’s positional needs', () => {
     s.squad = s.squad.map((p) => p.position === 'SG' ? { ...p, position: 'SF' } : p);
-    expect(coachSays(s, ctx)).toEqual({ text: "We're short at winger. See who's on the recruit list.", screen: 'recruit' });
+    expect(coachSays(s, ctx)).toEqual({ text: "We're short at shooting guard. See who's on the recruit list.", screen: 'recruit' });
   });
   it('6: suggests an affordable Outdoor Court when no training is built', () => {
     s.money = 8_000;
-    expect(coachSays(s, ctx)).toEqual({ text: "Get a paddock down, coach. The boys can't train on a promise.", screen: 'build' });
+    expect(coachSays(s, ctx)).toEqual({ text: "Get a court down, coach. The boys can't train on a promise.", screen: 'build' });
     s.money--;
     expect(coachSays(s, ctx).screen).toBeNull();
     s.money = 200_000;

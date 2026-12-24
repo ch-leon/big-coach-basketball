@@ -79,11 +79,11 @@ export function clubPitchArt(): PixelBuffer {
 }
 
 /** Where the hoop's pole meets the ground in its texture. */
-export const CLUB_HOOP_ANCHOR = { x: 56, y: 76 } as const;
+export const CLUB_HOOP_ANCHOR = { x: 56, y: 96 } as const;
 
 /** An outdoor hoop. Facing 1 looks down +gx, so its board shows its front; facing -1 shows its back. */
 export function clubHoopArt(facing: 1 | -1): PixelBuffer {
-  const buf = new PixelBuffer(112, 104);
+  const buf = new PixelBuffer(112, 124);
   const iso = new IsoPainter(buf, CLUB_HOOP_ANCHOR.x, CLUB_HOOP_ANCHOR.y);
   const board = facing * 26;
   const ring = facing * 35;

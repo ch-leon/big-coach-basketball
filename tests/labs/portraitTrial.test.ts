@@ -54,14 +54,14 @@ describe('squad portrait preview', () => {
     expect(encode).toHaveBeenCalledTimes(3);
   });
 
-  it('keeps every framed profile distinct in one strip and evicts the oldest entry', async () => {
+  it('keeps every framed profile distinct in one strip and keeps the whole catalogue in the cache', async () => {
     await loadPortraitArt();
     const encode = vi.fn(digest);
     const players = OPENING_CATALOGUE.map(({ id, position }) => ({ id, position, appearanceKey: profileAppearanceKey(id) }));
     const images = players.map(p => portraitDataUrl(p, kit, encode));
     expect(new Set(images).size).toBe(players.length);
-    expect(portraitCacheSize()).toBe(512);
+    expect(portraitCacheSize()).toBe(players.length);
     expect(portraitDataUrl(players[0]!, kit, encode)).toBe(images[0]);
-    expect(encode).toHaveBeenCalledTimes(players.length + 1);
+    expect(encode).toHaveBeenCalledTimes(players.length);
   });
 });

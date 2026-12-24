@@ -166,7 +166,7 @@ it('starts setup with Club and editable defaults before any async loading', () =
     expect(root.querySelector('[data-nrl-town]')).toBeNull();
     expect(root.querySelector('[data-nrl-panel="1"]')?.getAttribute('aria-label')).toBe('Step 1 of 2: Club');
     expect(root.querySelector('[data-nrl-clubname]')?.value).toBe('Cavehole Crushers');
-    expect(root.querySelector('[data-nrl-groundname]')?.value).toBe('Cavehole Oval');
+    expect(root.querySelector('[data-nrl-groundname]')?.value).toBe('Cavehole Hall');
     expect(root.querySelector('[data-nrl-start]')?.textContent).toBe('Start season ▸');
   } finally { vi.unstubAllGlobals(); }
 });
@@ -291,7 +291,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('editable club setup defaults', () => {
-  it('shows the opening prop from both sides without borrowing a previous club’s strip', () => {
+  it('shows the opening centre from both sides without borrowing a previous club’s strip', () => {
     const old = { pattern: 'stripes', trim: '#00ff00', alt: { jersey: '#ffffff', trim: '#000000', pattern: 'v' } } as const;
     setKitDesign('player', old);
     setKitPreviewArt((_, kit, number, facing) => [number, facing, kit.trim.toString(16)].join('/'));
@@ -299,11 +299,11 @@ describe('editable club setup defaults', () => {
       const root = new StubNode('div');
       void showTitleFlow(root as unknown as HTMLElement);
       const views = () => root.querySelectorAll('.nrl-title-jersey').map(img => img.attrs.src);
-      expect(views()).toEqual(['8/front/1a1a2e', '8/back/1a1a2e']);
+      expect(views()).toEqual(['5/front/1a1a2e', '5/back/1a1a2e']);
       root.querySelector('[data-nrl-secondary="#ffffff"]')!.click();
-      expect(views()).toEqual(['8/front/ffffff', '8/back/ffffff']);
+      expect(views()).toEqual(['5/front/ffffff', '5/back/ffffff']);
       root.querySelector('[data-nrl-next]')!.click();
-      expect(root.querySelector('.nrl-title-summary-kit-trial')?.attrs.src).toBe('8/front/ffffff');
+      expect(root.querySelector('.nrl-title-summary-kit-trial')?.attrs.src).toBe('5/front/ffffff');
       expect(kitDesignFor('player')).toEqual(old);
     } finally {
       setKitDesign('player', null);

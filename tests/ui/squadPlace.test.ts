@@ -42,14 +42,14 @@ describe('the swap list (#614)', () => {
     openLineupScreen();
     // SuperCOOKED 32: Swap, then the card; the side panel lists who can go there.
     q('[data-swap-start]').click();
-    q('[data-spot="s7"]').click(); // the prop: the list is sorted for him now
+    q('[data-spot="s4"]').click(); // the centre: the list is sorted for him now
     expect(q('.nrl-swap-list').scrollTop ?? 0).toBe(0);
     q('.nrl-swap-list').scrollTop = 200;
     bus.emit('state:changed', getState()); // an injury, a signing: the same spot, drawn again
     expect(q('.nrl-swap-list').scrollTop).toBe(200);
     q('[data-swap-cancel]').click();
     q('[data-swap-start]').click();
-    q('[data-spot="s5"]').click(); // another spot: back to the top, where the best man for it is
+    q('[data-spot="s2"]').click(); // another spot: back to the top, where the best man for it is
     expect(q('.nrl-swap-list').scrollTop ?? 0).toBe(0);
   });
 });
@@ -69,8 +69,8 @@ describe('AUTO PICK’s toast (#614)', () => {
     q('[data-auto-pick]').click();
     expect(texts).toEqual(['Already your best side.']);
     expect(getState().lineup).toEqual(best);
-    // The fullback and the prop swapped, and a starter sent to the bench: four spots are not the best any more.
-    commitLineup(swapSpots(swapSpots(best, { kind: 'starter', slot: 0 }, { kind: 'starter', slot: 7 }), { kind: 'starter', slot: 1 }, { kind: 'bench', index: 0 }));
+    // The point guard and the centre swapped, and a starter sent to the bench: four spots are not the best any more.
+    commitLineup(swapSpots(swapSpots(best, { kind: 'starter', slot: 0 }, { kind: 'starter', slot: 4 }), { kind: 'starter', slot: 1 }, { kind: 'bench', index: 0 }));
     q('[data-auto-pick]').click();
     expect(texts).toEqual(['Already your best side.', 'Auto pick: 4 changes.']);
     expect(getState().lineup).toEqual(best);
@@ -200,20 +200,20 @@ describe('a row’s trait chips (#614)', () => {
     expect(foldTraits(['a'], -1)).toEqual({ shown: [], folded: ['a'] });
   });
   it('moreTraits counts the folded ones and names them', () => {
-    expect(moreTraits(['Finisher I', 'Workhorse III'], 2)).toEqual({ label: '+2', tip: '2 more traits: Finisher I, Workhorse III' });
+    expect(moreTraits(['Marksman I', 'Workhorse III'], 2)).toEqual({ label: '+2', tip: '2 more traits: Marksman I, Workhorse III' });
     expect(moreTraits(['Workhorse III'], 1)).toEqual({ label: '+1', tip: '1 more trait: Workhorse III' });
     // No chip left showing beside it (a long name, a larger text size): they are not "more" than any.
-    expect(moreTraits(['Jets II', 'Finisher I'], 0)).toEqual({ label: '+2', tip: '2 traits: Jets II, Finisher I' });
+    expect(moreTraits(['Jets II', 'Marksman I'], 0)).toEqual({ label: '+2', tip: '2 traits: Jets II, Marksman I' });
     expect(moreTraits(['Jets II'], 0)).toEqual({ label: '+1', tip: '1 trait: Jets II' });
   });
   it('four traits: two chips and a "+2" that names the other two for a tip and a screen reader', () => {
     const chips = traitChips(man(TRAITS4)) as unknown as StubNode[];
     const traits = chips.filter((c) => c.hasAttribute('data-trait'));
-    expect(traits.map((c) => c.textContent)).toEqual(['Dancing Feet I', 'Jets II', 'Finisher I', 'Workhorse III']);
+    expect(traits.map((c) => c.textContent)).toEqual(['Dancing Feet I', 'Jets II', 'Marksman I', 'Workhorse III']);
     expect(traits.map((c) => c.hidden)).toEqual([false, false, true, true]);
     expect(more(chips).hidden).toBe(false);
     expect(more(chips).textContent).toBe('+2');
-    expect(more(chips).attrs.title).toBe('2 more traits: Finisher I, Workhorse III');
+    expect(more(chips).attrs.title).toBe('2 more traits: Marksman I, Workhorse III');
     expect(more(chips).attrs['aria-label']).toBe(more(chips).attrs.title);
     expect(more(chips).className).toBe('nrl-chip');
   });

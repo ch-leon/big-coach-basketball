@@ -148,10 +148,10 @@ describe('the screen', () => {
     expect(perk('crackinBacks')).toBe('Ice baths cost 4 Protein, not 8.');
     expect(perk('wanderingDimSim')).toBe('+2 Snags a week.');
     expect(perk('bigRegs')).toBe('+3 Electrolytes a week.');
-    // #1014: the two gear sponsors show the item and what it does before anyone signs. The store's perk is its boots.
+    // #1014: the two gear sponsors show the item and what it does before anyone signs. The store's perk is its shoes.
     const gear = (id: string): string | undefined => row(id).querySelector('[data-sponsor-gear]')?.textContent;
     expect(row('dunksAndDuds').querySelector('[data-sponsor-perk]')).toBeNull();
-    expect(gear('dunksAndDuds')).toBe('Sports Store Specials for the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
+    expect(gear('dunksAndDuds')).toBe('Sports Store Specials for the kit bag. A shoe deal: 2.5% of the league\'s match base for every League match the wearer starts.');
     expect(gear('crackinBacks')).toBe('Industrial Strapping Tape for the kit bag. An injured wearer heals one extra week each week.');
     expect(SPONSOR_IDS.filter(id => gear(id) !== undefined)).toEqual(['crackinBacks', 'dunksAndDuds']);
     expect(row('dunksAndDuds').querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs['aria-hidden']).toBe('true');
@@ -357,12 +357,12 @@ describe('a sit-down', () => {
     sitButton().click();
     const signing = q('[data-sitdown-dialog]')!;
     expect(signing.querySelector('[data-sitdown-signs]')).not.toBeNull();
-    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$160 a match, from the next kick-off');
+    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$160 a match, from the next tip-off');
     expect(signing.querySelector('[data-sitdown-gives]')!.textContent).toContain('Chase the Ute costs 6 Protein, not 8');
     q('[data-sitdown-confirm]')!.click();
     expect(q('[data-sitdown-applied]')!.attrs['data-sitdown-applied']).toBe('signed');
     expect(q('[data-sitdown-applied]')!.textContent).toContain('He\'s put the phone number on it twice.');
-    expect(toasts.filter(t => t.text.includes('Dazza'))).toEqual([{ text: 'Dazza\'s Discount Utes signed. Dazza\'s sign is up on the hill. He\'s put the phone number on it twice.', kind: 'success' }]);
+    expect(toasts.filter(t => t.text.includes('Dazza'))).toEqual([{ text: 'Dazza\'s Discount Utes signed. Dazza\'s sign is up on the back wall. He\'s put the phone number on it twice.', kind: 'success' }]);
     q('[data-sitdown-done]')!.click();
     expect(row('dazzasUtes').attrs['data-sponsor-state']).toBe('signed');
     expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
@@ -397,11 +397,11 @@ describe('a sit-down', () => {
     row('dunksAndDuds').click();
     sitButton().click();
     const signing = q('[data-sitdown-dialog]')!;
-    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$240 a match, from the next kick-off');
-    // The store's perk is the boots: one line, by name and effect.
+    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$240 a match, from the next tip-off');
+    // The store's perk is the shoes: one line, by name and effect.
     expect(signing.querySelector('[data-sitdown-gives]')).toBeNull();
     expect(signing.querySelector('[data-sitdown-gear]')!.attrs['data-sitdown-gear']).toBe('sportsStoreSpecials');
-    expect(signing.querySelector('[data-sitdown-gear]')!.textContent).toBe('Kit bagSports Store Specials. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
+    expect(signing.querySelector('[data-sitdown-gear]')!.textContent).toBe('Kit bagSports Store Specials. A shoe deal: 2.5% of the league\'s match base for every League match the wearer starts.');
     // Cancel hands over nothing.
     q('[data-sitdown-cancel]')!.click();
     expect(getState().clubLoop.gear.owned).toEqual([]);
@@ -413,8 +413,8 @@ describe('a sit-down', () => {
     expect(q('[data-sitdown-applied]')!.querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs.width).toBe('48');
     expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source])).toEqual([['sportsStoreSpecials', 'sportsStoreSponsor']]);
     expect(toasts.map(t => t.text)).toEqual([
-      'Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.',
-      'Mick put Sports Store Specials in the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.',
+      'Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a shoe.',
+      'Mick put Sports Store Specials in the kit bag. A shoe deal: 2.5% of the league\'s match base for every League match the wearer starts.',
     ]);
     q('[data-sitdown-done]')!.click();
     // Signed, the row still names the item.

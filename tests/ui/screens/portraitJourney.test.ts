@@ -6,7 +6,7 @@ import { bus, type Events } from '../../../src/core/events';
 import { exportSave, importSave } from '../../../src/core/save';
 import { getState, loadState, setState, type Player } from '../../../src/core/state';
 import { overallRating } from '../../../src/data/player';
-import { profileAppearanceKey } from '../../../src/data/playerAppearance';
+import { PROFILE_APPEARANCE_V1 } from '../../../src/data/playerAppearance';
 import { framedBust } from '../../../src/labs/art/chibi/portrait';
 import { signPlayer, signingFee } from '../../../src/systems/freeagency';
 import { prepareLeagueCareer } from '../../../src/systems/leagueCareerSetup';
@@ -63,7 +63,7 @@ describe('one portrait through the career (#1414)', () => {
   it('keeps the face across signing, contracts, award, sale and reload', async () => {
     const s = await prepareLeagueCareer({ clubName: 'Bluewater', seed: 552321272 });
     loadState(s);
-    const agent = discoveredFreeAgents(s).find(p => p.appearanceKey === profileAppearanceKey('v1-market-055'))!;
+    const agent = discoveredFreeAgents(s).find(p => p.appearanceKey?.startsWith(PROFILE_APPEARANCE_V1) && signingFee(s, p) <= s.money)!;
     const neutral = fingerprint(agent, TRAINING_KIT);
     expect(src(node(openPlayerPage(agent, { kind: 'freeAgent' })), '.nrl-player-portrait')).toBe(neutral);
     closeModal();

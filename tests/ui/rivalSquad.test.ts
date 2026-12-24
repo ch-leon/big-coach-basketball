@@ -12,7 +12,7 @@ describe('rivalSquadRows (#74)', () => {
     expect(rows).toHaveLength(squad.length);
     for (let i = 1; i < rows.length; i++) expect(rows[i - 1]!.overall).toBeGreaterThanOrEqual(rows[i]!.overall);
     const hurt = rows.find((r) => r.id === squad[0]!.id)!;
-    expect(hurt.traits).toBe('Hitman II');
+    expect(hurt.traits).toBe('Shadow II');
     expect(hurt.injuredWeeks).toBe(2);
     expect(rivalSquadRows({ id: 'p', name: 'P', colors: ['#000000', '#ffffff'], strength: 55 })).toEqual([]);
   });
@@ -43,20 +43,20 @@ describe('the club editor colours (#398)', () => {
   });
 });
 
-describe('rivalSide (Phase 6: the pitch)', () => {
+describe('rivalSide (Phase 6: the court)', () => {
   const club = (squad: ReturnType<typeof generateRivalSquad>) => ({ id: 'rival-x', name: 'X', colors: ['#000000', '#ffffff'] as [string, string], strength: 60, squad });
 
-  it('splits the squad into nine starters, a bench of four and the reserves, each man once', () => {
+  it('splits the squad into five starters, a bench of five and the reserves, each man once', () => {
     const squad = generateRivalSquad({ id: 'rival-x', strength: 60 }, 3);
     const { starters, bench, reserves } = rivalSide(club(squad));
-    expect(starters).toHaveLength(9);
-    expect(bench).toHaveLength(4);
+    expect(starters).toHaveLength(5);
+    expect(bench).toHaveLength(5);
     const ids = [...starters.map((p) => p!.id), ...bench.map((p) => p.id), ...reserves.map((p) => p.id)];
     expect(new Set(ids).size).toBe(squad.length);
     expect([...ids].sort()).toEqual(squad.map((p) => p.id).sort());
   });
 
-  it('leaves an injured man off the pitch and in the reserves', () => {
+  it('leaves an injured man off the court and in the reserves', () => {
     const squad = generateRivalSquad({ id: 'rival-x', strength: 60 }, 3);
     squad[0] = { ...squad[0]!, injuredWeeks: 3 };
     const { starters, bench, reserves } = rivalSide(club(squad));

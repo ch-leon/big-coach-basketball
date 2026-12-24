@@ -97,12 +97,12 @@ describe('League career presentation', () => {
     button!.click(); expect(choose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows only its saved field, format and schedule with no midseason chooser', () => {
+  it('shows only its saved field and schedule with no midseason chooser', () => {
     const s = state(); setState(s);
     const screen = openFixturesScreen({ onChooseLeague: vi.fn() }) as unknown as StubNode;
     expect(screen.querySelector('[data-choose-league]')).toBeNull();
     expect(screen.words()).toContain('finals title to unlock Championship permanently');
-    expect(screen.words()).toContain('Nines'); expect(screen.words()).toContain('2 clubs');
+    expect(screen.words()).toContain('2 clubs');
     expect(screen.words()).toContain('Top 2');
     expect(screen.querySelectorAll('.nrl-ladder-name')).toHaveLength(2);
     expect(screen.words()).not.toContain('wrong');

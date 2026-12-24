@@ -73,9 +73,9 @@ function reload(): void {
   loadState(loaded.state);
 }
 
-/** The club's best fit player: always one of the best nine. */
+/** The club's best fit player: always one of the best five. */
 const ace = (s: GameState = getState()) => s.squad.find(p => firstGradeIds(s.squad).has(p.id))!;
-/** A fit squad player outside the best nine. */
+/** A fit squad player outside the best five. */
 const reserve = (s: GameState = getState()) => s.squad.find(p => !firstGradeIds(s.squad).has(p.id) && p.injuredWeeks === 0 && !(p.suspendedWeeks ?? 0))!;
 
 const open = (): StubNode => openMissionsScreen(() => openSquadScreen()) as unknown as StubNode;
@@ -290,7 +290,7 @@ describe('the screen lists', () => {
     install({ scout: 3 });
     open();
     const r = offerCard('roundabout');
-    expect(r.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
+    expect(r.querySelector('[data-term-who]')!.words()).toMatch(/One of your best five/);
     expect(r.querySelector('[data-term-away]')!.words()).toMatch(/1 week/);
     expect(r.querySelector('[data-term-price]')!.words()).toMatch(/Free/);
     expect(r.querySelector('[data-term-back]')!.words()).toMatch(/\$3,000/);
@@ -344,9 +344,7 @@ describe('the screen lists', () => {
   });
 
   it.each([
-    ['skills-camp', 'league-career/week-4.json'],
-    ['showground', 'league-career/week-5.json'],
-    ['invitational', 'league-career/week-13.json'],
+    ['skills-camp', 'week-4.json'],
   ])('%s opens its existing screen during its registration week', (id, path) => {
     expect(installImportedSave(fixture(path), 1).ok).toBe(true);
     reload();
@@ -359,7 +357,7 @@ describe('the screen lists', () => {
       expect(row.words()).toContain(e.detail);
       row.querySelector('.nrl-btn')!.click();
       // The same dialog the Events list opens.
-      expect(q(e.id === 'skills-camp' ? '[data-camp-status]' : '[data-challenge-dialog]') ?? q('[role="dialog"]')).not.toBeNull();
+      expect(q('[data-camp-status]') ?? q('[role="dialog"]')).not.toBeNull();
       closeModal();
     }
   });
@@ -474,14 +472,14 @@ describe('sending one', () => {
     expect(q(`[data-mission-away="${goer.id}"]`)).not.toBeNull();
   });
 
-  it('the Bush Bus: the ask has four groups, and the confirm says what comes back in stars, never who', () => {
+  it('the Bush Bus: the ask has three groups, and the confirm says what comes back in stars, never who', () => {
     install({ scout: 3, smarts: 20 });
     open();
     const goer = ace();
     send('bushBus');
     pick(goer.id);
     const ask = q('[data-mission-ask]')!;
-    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['outside-backs', 'guards', 'PG', 'forwards']);
+    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['guards', 'forwards', 'centres']);
     // Cancel at the ask spends nothing.
     ask.querySelector('[data-mission-cancel]')!.click();
     expect(getState().clubLoop.smarts).toBe(20);
@@ -492,13 +490,13 @@ describe('sending one', () => {
     if (!want.ok || want.preview.reward.kind !== 'recruit') throw Error('expected the bus');
     const d = confirm()!;
     const reward = d.querySelector('[data-confirm-reward]')!;
-    expect(reward.words()).toContain('A half, about');
+    expect(reward.words()).toContain('A guard, about');
     expect(reward.querySelector('[data-stars]')!.attrs['data-stars']).toBe(String(starsForOverall(want.preview.reward.rating.target)));
     expect(reward.words()).toContain('give or take · 21 or under');
     // Not the rating range, and nobody by name.
     expect(reward.words()).not.toMatch(/\d+–\d+/);
     for (const p of getState().freeAgents) expect(d.words()).not.toContain(p.name);
-    expect(rewardText(want.preview)).toBe(`A half, about ${starsLabel(starsForOverall(want.preview.reward.rating.target)).toLowerCase()}, give or take · 21 or under`);
+    expect(rewardText(want.preview)).toBe(`A guard, about ${starsLabel(starsForOverall(want.preview.reward.rating.target)).toLowerCase()}, give or take · 21 or under`);
     expect(smartsIn(d.querySelector('[data-confirm-price]')!)).toBe('16');
     expect(smartsIn(d.querySelector('[data-confirm-left]')!)).toBe('4');
     expect(d.querySelectorAll('[data-confirm-match]')).toHaveLength(want.preview.matches.length);
@@ -690,12 +688,12 @@ describe('what the Scout Office and the Guide say about missions', () => {
     closeModal();
   });
 
-  it('the Guide’s Squad page has a Missions section and the Grounds page’s Scout Office names the bus; Card Week reads as before', () => {
+  it('the Guide’s Squad page has a Missions section and the Grounds page’s Scout Office names the bus', () => {
     install();
     const page = (id: string, s: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, s);
     const missions = page('squad', getState()).sections.find(s => s.heading === 'Missions')!;
     expect(missions.bullets!.join(' ')).toMatch(/Season ▸ Events/);
-    expect(missions.bullets!.join(' ')).toMatch(/best nine/);
+    expect(missions.bullets!.join(' ')).toMatch(/best five/);
     expect(missions.bullets!.join(' ')).toMatch(/Open the New Roundabout: 1 week, free, back with \$3,000/);
     expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Electrolytes, needs a Scout Office/);
     expect(JSON.stringify(page('grounds', getState()).sections)).toMatch(/sends the scouts \(4 \/ 6 \/ 8 new faces by level\); lets the Bush Bus turn up/);
@@ -827,18 +825,18 @@ describe('Show and Tell (#1001)', () => {
     expect(q(action)).toBeNull();
   });
 
-  it('the offer names the school, one of your best nine, 45 Snags and the supporters', () => {
+  it('the offer names the school, one of your best five, 45 Snags and the supporters', () => {
     installTell();
     open();
     const card = offerCard('showAndTell');
     expect(card.words()).toContain('Show and Tell');
     expect(q('[data-mission-offer-line]')!.words()).toContain('The local primary wants a first-grader for Show and Tell.');
-    expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
+    expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best five/);
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
     expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('90');
     expect(card.querySelector('[data-term-back]')!.words()).toContain('+90 supporters (1,200 → 1,290)');
     send('showAndTell');
-    expect(q('[data-mission-pick]')!.words()).toContain('Only your best nine will do.');
+    expect(q('[data-mission-pick]')!.words()).toContain('Only your best five will do.');
   });
 
   it('shows a 26-Snag bank and 19-Snag shortfall on the school visit offer', () => {
@@ -927,7 +925,7 @@ describe('Show and Tell (#1001)', () => {
     install();
     const missions = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, getState()).sections.find(s => s.heading === 'Missions')!;
     const text = missions.bullets!.join(' ');
-    expect(text).toMatch(/Show and Tell: the week after an outreach day, the local primary asks for a first-grader/);
-    expect(text).toMatch(/goes for 1 week for 45 Snags and brings back 90 supporters, with any milestone they reach\. It needs a Canteen\./);
+    expect(text).toMatch(/Show and Tell: the week after an outreach day, the local primary asks for a player/);
+    expect(text).toMatch(/One of your best five goes for 1 week for 45 Snags and brings back 90 supporters, with any milestone they reach\. It needs a Canteen\./);
   });
 });
