@@ -139,6 +139,10 @@ describe('the plan and the promises', () => {
     expect(roleFits(full, 'rotation')).toBe(false);
     expect(roleFits(full, 'prospect')).toBe(true);
     expect(roleFits(full, 'starter', lineup.starters[0]!)).toBe(true);
+    // Deep cannot safely keep a Starter, but it has minutes for a Rotation man beside him.
+    const deep = { squad: men.map((p) => (p.id === lineup.starters[0] ? p : promised(p, 'prospect'))), lineup: setRotation(lineup, 'deep') };
+    expect(roleFits(deep, 'rotation')).toBe(true);
+    expect(roleFits(deep, 'starter')).toBe(false);
     const moving = men.map((p) => (p.id === lineup.starters[0] ? { ...p, deal: { ...p.deal!, renewal: { salary: 1, startSeason: 9, endSeason: 9, promise: 'rotation' as const } } } : p));
     expect(promisedNow(moving)).toEqual({ starter: 4, rotation: 6 });
   });

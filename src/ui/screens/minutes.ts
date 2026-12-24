@@ -36,7 +36,7 @@ const CSS = `
 .nrl-minutes-legs[data-tone="pos"] { color: var(--nrl-pos); }
 .nrl-minutes-legs[data-tone="mid"] { color: var(--nrl-accent); }
 .nrl-minutes-legs[data-tone="low"] { color: var(--nrl-alert); font-weight: 700; }
-/* What he was promised: red when the plan gives him less. */
+/* What he was promised: red when the plan gives him less, or too close to it. */
 .nrl-minutes-owed[data-short] { color: var(--nrl-alert); font-weight: 700; }
 .nrl-minutes-bar { position: relative; height: 44px; cursor: ew-resize; pointer-events: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 10px; }
 .nrl-minutes-bar:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 1px; }

@@ -164,7 +164,7 @@ Leave out refusal, what he cares about, and renegotiating mid-deal.
 - His page tells the promise and his mood. The rotation board shows each man's least share, red when the plan is short,
   names a promised man left out of the side, and holds a change that breaks a promise, or breaks it worse, until the
   coach says "Do it anyway". A plan under three points over the promise counts as short: asked for 4:30 (56%), a Starter
-  missed his 55% in about half of his five-match averages. So Deep asks first when a Starter is promised. Lineup does not ask, and nor does a signing who goes straight into the five.
+  missed his 55% in 38 to 54% of his five-match averages. So Deep asks first when a Starter is promised. Lineup does not ask, and nor does a signing who goes straight into the five.
 - Below 15 morale the word is Filthy. The good reasons (a promise kept, a winning run) come last.
 
 ## 4. Import spots

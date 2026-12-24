@@ -66,8 +66,7 @@ export function benchWithPromised(squad: readonly Player[], lineup: Pick<Lineup,
 
 /** `seconds` for a pair's starter, moved as little as it takes to give both men what they were promised. The starter's comes first. */
 export function keepingPromises(seconds: number, starter: Player | null | undefined, backup: Player | null | undefined): number {
-  const least = (p: Player | null | undefined): number =>
-{
+  const least = (p: Player | null | undefined): number => {
     const promised = p && promiseState(p)?.promised;
     return promised ? Math.ceil((promised + PROMISES.margin) / 100 * matchSeconds() / MINUTES.step) * MINUTES.step : 0;
   };
@@ -90,7 +89,7 @@ export function roleFits(s: Pick<GameState, 'squad' | 'lineup'>, role: Role, exc
   const whole = matchSeconds(), now = promisedNow(s.squad, except);
   const places = starterMinutes(s.lineup).flatMap((m) => [m, whole - m]).map((m) => Math.round(m / whole * 100));
   const room = (least: number): number => places.filter((share) => planKeeps(share, least)).length;
-  const starters = now.starter + (role === 'starter' ? 1 : 0);
-  return starters <= room(PROMISES.share.starter)
-    && starters + now.rotation + (role === 'rotation' ? 1 : 0) <= room(PROMISES.share.rotation);
+  // A Rotation man takes no Starter's place, however the Starters are doing.
+  return (role !== 'starter' || now.starter < room(PROMISES.share.starter))
+    && now.starter + now.rotation < room(PROMISES.share.rotation);
 }
