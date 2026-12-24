@@ -40,6 +40,38 @@ describe('training drill player art', () => {
     }
   }, 120_000);
 
+  it('leaves no club colour on the shins, at any build or height', () => {
+    // A plain singlet: any trim below the waist would be a sock.
+    const loud = { ...kit, pattern: 'plain' as const, trim: 0xff00ff, sock: 0x00ff01, sockHoop: 0x00ff01 };
+    let socks = 0, bands = 0;
+    for (const build of ['lean', 'athletic', 'stocky'] as const) {
+      for (let stature = -2; stature <= 2; stature++) {
+        const look = { ...drillLook(profiles[0], '41'), build, stature };
+        for (const pose of Object.keys(frames) as DrillPlayerPose[]) {
+          for (let index = 0; index < frames[pose]; index++) {
+            const { pixels } = drawDrillPlayer(look, loud, pose, index);
+            for (let y = 0; y < pixels.h; y++) for (let x = 0; x < pixels.w; x++) {
+              const { color, alpha } = pixels.get(x, y);
+              if (alpha && color === 0x00ff01) socks++;
+              if (alpha && color === 0xff00ff && y >= 28) bands++;
+            }
+          }
+        }
+      }
+    }
+    expect({ socks, bands }).toEqual({ socks: 0, bands: 0 });
+  }, 120_000);
+
+  it('keeps the singlet pattern when he is bent double', () => {
+    const count = (pattern: 'plain' | 'hoops') => {
+      const { pixels } = drawDrillPlayer({ ...drillLook(profiles[0], '41'), stature: -2 }, { ...kit, pattern, trim: 0xff00ff }, 'winded', 0);
+      let n = 0;
+      for (let y = 0; y < pixels.h; y++) for (let x = 0; x < pixels.w; x++) if (pixels.get(x, y).color === 0xff00ff) n++;
+      return n;
+    };
+    expect(count('hoops')).toBeGreaterThan(count('plain'));
+  });
+
   it('uses the same prop contact point across held, thrown and shot beats', () => {
     const look = drillLook(profiles[0], '41');
     const sample = (pose: DrillPlayerPose, stage: number) => drawDrillPlayer(look, kit, pose, stage);

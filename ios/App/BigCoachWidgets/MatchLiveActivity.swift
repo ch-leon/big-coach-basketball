@@ -55,7 +55,7 @@ struct MatchLiveActivity: Widget {
     }
 }
 
-/// The lock screen: both clubs and the score on one row, the half and minute with the
+/// The lock screen: both clubs and the score on one row, the quarter and clock with the
 /// state under it, and the last big moment.
 struct MatchLockScreenView: View {
     let attributes: MatchActivityAttributes
@@ -122,7 +122,7 @@ struct ScoreText: View {
     }
 }
 
-/// "2nd half 4'  ·  LIVE", or the break, or paused with the way back.
+/// "Q3 4:12  ·  LIVE", or the break, or paused with the way back.
 struct StatusLine: View {
     let state: MatchActivityAttributes.ContentState
 
@@ -130,8 +130,8 @@ struct StatusLine: View {
         switch state.state {
         case .live: return ("LIVE", BrandColor.accent)
         case .paused: return ("PAUSED · TAP TO RETURN", BrandColor.muted)
-        // The break before golden point is a half-time state with half golden.
-        case .halfTime: return (state.half == .golden ? "GOLDEN POINT NEXT" : "HALF-TIME", BrandColor.text2)
+        case .quarterBreak: return (state.period == .overtime ? "OVERTIME NEXT" : "QUARTER BREAK", BrandColor.text2)
+        case .halfTime: return ("HALF-TIME", BrandColor.text2)
         case .fullTime: return ("FULL TIME", BrandColor.win)
         }
     }
@@ -153,22 +153,22 @@ struct StatusLine: View {
     }
 }
 
-/// The image and the spoken name of each pose.
+/// The image and the spoken name of each pose. The images are still the rugby league captain's.
 extension MatchActivityAttributes.Pose {
     var imageName: String {
         switch self {
-        case .carry: return "CaptainCarry"
-        case .try: return "CaptainTry"
-        case .tackle: return "CaptainTackle"
+        case .dribble: return "CaptainCarry"
+        case .score: return "CaptainTry"
+        case .defend: return "CaptainTackle"
         case .fulltime: return "CaptainFulltime"
         }
     }
 
     var label: String {
         switch self {
-        case .carry: return "Captain with the ball"
-        case .try: return "Try"
-        case .tackle: return "Tackled"
+        case .dribble: return "Captain with the ball"
+        case .score: return "Basket"
+        case .defend: return "On defence"
         case .fulltime: return "Full time"
         }
     }

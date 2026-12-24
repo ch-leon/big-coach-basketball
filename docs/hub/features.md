@@ -29,6 +29,9 @@ What comes next is on the [roadmap](roadmap.md).
 
 - **Pick a starting five and a bench of five**, an offence (inside, balanced, perimeter, run and gun or
   motion), a defence (man, zone or press) and how deep the rotation goes.
+- **Plans that beat plans.** Shooting, running and ball movement beat a zone, a zone smothers a side that
+  goes inside, running beats a press and a press upsets ball movement. Each is worth about 4 to 6 wins in
+  100. A press costs tired legs.
 - **Watch the match from the club**, in both clubs' colours, or skip to the end. Skipped, simulated
   and watched matches use the same engine and give the same result.
 - **Box score** after every match, with points, rebounds, assists, steals, blocks, threes, turnovers
@@ -47,10 +50,12 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
-- **Club life speaks basketball.** Every sponsor, mission, mini mission, outreach day and piece of gear
-  now reads as basketball: Buzzer FM is the local radio, the club that finishes first wins the Top of the
-  Ladder Shield, and Dunks & Duds and Kev's Last Pair have basketball shoes in their pictures
-  ([#99](https://github.com/ch-leon/big-coach-basketball/issues/99)).
+- **The Monday back page.** The full-time card in the match lab has a Paper tab: a headline and a few
+  sentences on the match, every one of them true
+  ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39)).
+- **Two sides anyone can tell apart.** When two kits are too close, for colour-blind players too,
+  the visitors change, in the lab and in your club's matches. The lab's clubs now wear their own colours
+  ([#41](https://github.com/ch-leon/big-coach-basketball/issues/41)).
 - **Matches read better on a phone.** Both sides' names show whole on the scoreboard, a dunk
   and its AND ONE! are one call, the dunk reel plays when it opens, and the highlights always have
   the basket that won an overtime
@@ -60,6 +65,10 @@ A career from the rugby league game does not open here.
 - **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
   club game, and the match lab and dunk reel keep their own links
   ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).
+- **Club life speaks basketball.** Every sponsor, mission, mini mission, outreach day and piece of gear
+  now reads as basketball: Buzzer FM is the local radio, the club that finishes first wins the Top of the
+  Ladder Shield, and Dunks & Duds and Kev's Last Pair have basketball shoes in their pictures
+  ([#99](https://github.com/ch-leon/big-coach-basketball/issues/99)).
 - **Your club plays basketball.** A new career starts with basketball players, plays a whole season of
   basketball matches you can watch, and rolls into the next one
   ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)).
@@ -69,3 +78,6 @@ A career from the rugby league game does not open here.
 - **Every building level does something you notice.** Bigger drills, a sharper scout report, fresher
   legs after a big game and your sponsors' signs beside the court, and each Build card says what the next
   level changes ([#88](https://github.com/ch-leon/big-coach-basketball/issues/88)).
+- **Drills look like basketball.** The Shooting Cage has a hoop, the Stairwell is the home court's stand, the
+  film is of a basketball play, and up to five of your players are in the picture
+  ([#89](https://github.com/ch-leon/big-coach-basketball/issues/89)).

@@ -14,7 +14,6 @@
 //   npm run build && node scripts/bundle-size.mjs              (dist/, the budget file's row)
 //   node scripts/bundle-size.mjs e2e-output/dist --budget-kb 600
 //
-// e2e-perf.mjs imports bundleSize() from here, so both report the same number.
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';

@@ -55,7 +55,7 @@ extension ClubSnapshot {
         when: "Week 7 of 27 · Season 1",
         next: NextMatch(stage: "Round 7", stageShort: "R7", opponent: "Rivals", opponentShort: "Rivals", venue: "away"),
         noMatch: nil,
-        injured: Injured(name: "Your star", position: "halfback", stars: 4, rounds: 2, others: 0),
+        injured: Injured(name: "Your star", position: "point guard", stars: 4, rounds: 2, others: 0),
         points: 3
     )
 }

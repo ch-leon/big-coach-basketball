@@ -18,6 +18,10 @@ A moment in a match goes after the address as it does locally:
   nrl-sim's play-test site (https://ch-leon.github.io/nrl-sim/). Every key the game writes is in
   `src/core/storageKeys.ts` and differs from the rugby league game's. Careers now live under
   those keys, so they must never change.
+- **The club is played before it is published.** `scripts/e2e-club.mjs` makes a club in a browser,
+  watches a match to its box score and plays into the second season (`fork-club-play.yml`). If it
+  fails, nothing is published and the site keeps the last good build. The run's `club-play`
+  artifact has screenshots, saves and the reason. To run it here: `npm run e2e:club`.
 - **Every deploy is opened and checked.** The workflow's last job runs
   `scripts/fork-check-site.mjs`: it waits for the new build, starts making a club, and opens the match
   lab and the dunk reel at phone size. A red run means the site is up but broken.

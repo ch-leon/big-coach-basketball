@@ -37,7 +37,7 @@ describe('contractsSummary', () => {
   });
 });
 
-// Layout is checked in WebKit by scripts/e2e-webkit.mjs (runFlow); these pin the CSS.
+// These pin the CSS, since vitest has no layout.
 describe('the table at a larger Text size (#350, #371)', () => {
   it('takes the narrow table by a rem width, so it scales with the text', () => {
     expect(FINANCE_CSS).toContain('@container (max-width: 47.5rem)');

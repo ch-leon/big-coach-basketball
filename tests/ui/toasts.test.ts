@@ -1,6 +1,5 @@
 // tests/ui/toasts.test.ts — the toast lane (#339): one toast at a time with a
-// counter, how long each stays, and which colour each kind wears. The lane's
-// placement is checked in WebKit (scripts/e2e-webkit.mjs, `toast-lane`); the
+// counter, how long each stays, and which colour each kind wears. The
 // vitest env uses a stub DOM to check when placement is requested.
 import { describe, it, expect, vi } from 'vitest';
 import {

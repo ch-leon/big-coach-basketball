@@ -73,6 +73,10 @@ for their own features: live calls, imports and growing juniors. The 3x3 is
 - **The scout report** shows heights and areas with no Film Room. Two lines were measured over 5,600 matches
   and left out, because neither predicted enough to act on: a deeper bench was worth 0.23 points of margin
   (standard error 0.14), and being ahead in Shooting 0.54 (0.40).
+- **Drill scenes** ([#89](https://github.com/ch-leon/big-coach-basketball/issues/89)): Chase the Ute on the road
+  by the outdoor court, Hot Potato on it, Shoot It Past the Bins in the cage, the Stairwell of Regret up the
+  stand, Pause It There, Gaz in the Film Room, Milk Crate Max-Out in the Weights Room and Ice baths at the
+  Physio Centre. Each runs 3.3 seconds, can be skipped and has room for five.
 - **Sponsors' signs** go up at home games in the order they signed: five along the far sideline, then the far
   baseline. The Tin Shed and School Gym have no other hoardings.
 

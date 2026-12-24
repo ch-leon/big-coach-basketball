@@ -14,7 +14,7 @@ saved career carries their ids (Stage 2).
 | Tamworth Twangers | `#b8860b` `#2a1a08` | `#fff3c4` `#5c3d10` | The Big Shed | Every loss becomes a song. They have a lot of songs. |
 | Kiama Blowholes | `#0f6f8c` `#e6fbff` | `#dff6ff` `#0f6f8c` | The Spout | Quiet, quiet, quiet, then a mess all over the visitors. |
 | Byron Bay Bluebottles | `#2f4fd0` `#c9f2ff` | `#d6e0ff` `#2f4fd0` | The Barefoot Centre | Look relaxed. Sting like anything. Train after a surf. |
-| Kalgoorlie Pickaxes | `#4a4e57` `#ffd447` | `#e6e8ec` `#8a6a00` | The Pit | Will dig all day for one basket, and call it a good shift. |
+| Kalgoorlie Pickaxes | `#4a4e57` `#ffd447` | `#e6e8ec` `#8a6a00` | The Crib Room | Will dig all day for one basket, and call it a good shift. |
 | Longreach Longnecks | `#5b3415` `#f2b45a` | `#f7dfb8` `#5b3415` | The Woolshed | Tallest side in the league. Bump their heads on the bus. |
 | Orange Pips | `#ff8a1f` `#1f5c2e` | `#e6f7d4` `#d96a00` | The Fruit Bowl | Small, bitter and very hard to get rid of. |
 | Warrnambool Wharfies | `#1c2f5c` `#ff7a3d` | `#ffe6d9` `#1c2f5c` | The Loading Dock | Hard workers. Smoko at every quarter, on the dot. |
@@ -32,13 +32,17 @@ saved career carries their ids (Stage 2).
   "basketball". None of the eighteen turned up as a basketball club there. Two first choices
   did turn up and were dropped: Goannas (a former Gold Coast side and the national deaf men's
   team) and Pearlers (a Broome sporting club). A search is not a trade mark check, and a small
-  social side could still share a name. The stadium names were not searched.
+  social side could still share a name. The stadium names were not searched. The Pickaxes' was
+  The Pit, a well-known arena's name, until 24 December 2026.
 - **Kept that way by a test** that holds a list of real league, national and football names.
-- **Kits.** Singlets under 40 apart in CIELAB (`KIT_GAP`) are too close, and the visitors wear
-  their away kit (`kitsFor`). Every pairing passes, a club against its own second string
-  included. Colour-blind viewers, and putting the kits on the players and the scoreboard,
-  are [#41](https://github.com/ch-leon/big-coach-basketball/issues/41): until then the lab
-  still plays every match in red and blue.
+- **Kits.** The lab's clubs play in their own colours, and so do the scoreboard, benches,
+  feed and charts. Home always wears its home kit. The visitors change (`view/colours.ts`,
+  [#41](https://github.com/ch-leon/big-coach-basketball/issues/41)) when the two singlets are
+  under 40 apart in CIELAB (`KIT_GAP`), or under 30 (`BLIND_GAP`) as red-blind, green-blind or
+  blue-blind eyes see them, by the simulation of Machado, Oliveira and Fernandes (2009) at full
+  strength. Every pairing passes, a club against its own second string included. The visitors
+  change in about half of them. A career match picks its kits as it did, then holds them to the
+  same measure (`match/club/kits.ts`), with plain clash strips to fall back on.
 - **In the lab** the panel's two lists pick any two sides; `home=` and `away=` in the address
   take a club's id, with a rating and options as before (`mozzies72.deep`). The club's id
   makes its ten men; its nickname is only the name on the sheet.

@@ -43,7 +43,7 @@ import { ensurePartsStyles, infoPill, starsEl } from '../parts';
 import { playerStars } from '../../data/player';
 import { portraitDataUrl } from '../../art/portrait';
 import type { HonourArt } from '../../art/honours';
-import { resolveKits } from '../../art/match/kitClash';
+import { matchKits } from '../../match/club/kits';
 import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName } from '../../match/club/sheets';
@@ -783,7 +783,7 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
         const starter = captainId && roster?.find(player => player.id === captainId);
         if (starter) {
           const player = state.squad.find(p => p.id === starter.id) ?? starter;
-          const kit = resolveKits(sheets.home, sheets.away)[which];
+          const kit = matchKits(sheets.home, sheets.away)[which];
           captain = { player, kit };
         }
       }

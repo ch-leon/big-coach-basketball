@@ -16,7 +16,10 @@ export const SIDE_CSS: Readonly<Record<Side, string>> = { home: 'var(--hoops-hom
 /** Lettering on those. */
 export const SIDE_INK: Readonly<Record<Side, string>> = { home: 'var(--hoops-home-ink, #fff)', away: 'var(--hoops-away-ink, #fff)' };
 
-/** A club match's colours on everything beside the court (`#rrggbb`, and what is lettered on it), or none for the lab's. */
+/** Round a mark in a side's colour on the dark cards, so a dark kit's still shows. */
+export const SIDE_EDGE = 'rgba(255, 255, 255, 0.55)';
+
+/** A match's colours on everything beside the court (`#rrggbb`, and what is lettered on it), or none for the lab's. */
 export function colourBoards(colours: Readonly<Record<Side, { jersey: string; ink: string }>> | null): void {
   const s = document.documentElement.style;
   for (const k of ['home', 'away'] as const) {
@@ -210,11 +213,11 @@ function ensureStyles(): void {
 .hb-team { position: relative; flex: 1 1 0; max-width: ${WIDEST}px; min-width: 0; box-sizing: border-box; gap: 6px; padding: 0 ${SIZE.landscape.pad}px; border: ${BORDER}px solid transparent; }
 .hb-home { background: ${SIDE_CSS.home}; color: ${SIDE_INK.home}; }
 .hb-away { background: ${SIDE_CSS.away}; color: ${SIDE_INK.away}; }
-.hb-team[data-ball] { border-color: #ffe14d; }
+.hb-team[data-ball] { border-color: #ffe14d; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45); }
 .hb-ball { flex: 0 0 auto; width: 6px; height: 6px; margin-left: -1px; border-radius: 50%; }
 .hb-team[data-ball] .hb-ball { background: #ffe14d; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
 .hb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
-.hb-fouls { color: #fff; flex: 0 0 auto; margin-left: auto; padding: 2px 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); font-size: 0.75em; }
+.hb-fouls { color: #fff; flex: 0 0 auto; margin-left: auto; padding: 2px 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.6); font-size: 0.75em; }
 .hb-fouls[data-penalty] { background: #ffe14d; color: #0d1222; }
 .hb-score { font-size: 1.2em; }
 .hb-legs { position: absolute; left: 6px; right: 6px; bottom: 0; display: flex; gap: 2px; }

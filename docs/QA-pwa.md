@@ -60,7 +60,7 @@ it is and asks before swapping itself.
    start while it is up. Check: start a live match, have a new build deploy, see no bar
    until Back to Club.
    Headless check: with `?e2e` in the URL, `window.__nrlUpdateReady()` raises the bar
-   as a new build would (the playthrough can call it mid-match and after full time).
+   as a new build would (try it mid-match and after full time).
 5. Open two different careers in separate tabs. Start a match in A, publish a
    new version and choose **Reload** in B. B should return to the title while
    A keeps playing, even after its service worker changes. Finish the match
@@ -83,9 +83,5 @@ The canvas uses `Scale.RESIZE` and fills the viewport (no letterboxing). Check a
 Screenshots: `docs/screenshots/18/`.
 
 ## Save corpus (QA loop)
-`tests/fixtures/saves/` holds real saves from the phone playthrough, one file per save
-version at each of four points (after the tutorial, mid-season, after the rollover,
-season 2). `tests/qa/corpus.test.ts` (part of `npm test`) checks every one still migrates
-to `SAVE_VERSION`, passes the soak's invariant checks and plays a season headless.
-When `SAVE_VERSION` moves, run `npm run e2e:season` on the new `main` and copy its dumps
-from `e2e-output/saves/` in; never edit an old file (rules in the README there).
+`tests/fixtures/saves/` holds real League saves the tests load. `scripts/save-fixtures.ts` writes
+them, always from the same seed; its [README](../tests/fixtures/saves/README.md) has the rules.

@@ -22,7 +22,7 @@ npm run build                           # check the game and tests, then bundle
 
 ## Screenshots
 
-Don't commit screenshots. Use the webkit job's per-shard `e2e-webkit-<group>` artifact
+Don't commit screenshots. Use the club check's `club-play` artifact
 (kept 7 days), or drag images into the PR description. Only the reference sets in
 `docs/screenshots/18/` and `docs/screenshots/broadcast-quiet/` live in the repo, plus the
 brand assets in `docs/design/big-coach/assets/` (family icons and the game captures social
@@ -62,8 +62,6 @@ that (`balance/README.md`):
   and changes beyond luck starred. `--resume` continues a stopped run.
 - Runs are kept on the **`balance-log`** branch (`scripts/balance-log.sh publish
   <run>`); its `INDEX.md` lists every run with a link to its report.
-- `.github/workflows/balance.yml` re-runs `balance/plans/standard.json` on every
-  match-code change to `main` and compares it with the previous run.
 
 To write scenarios or run an experiment, follow the `balance-experiments` skill
 (`.claude/skills/balance-experiments/SKILL.md`).

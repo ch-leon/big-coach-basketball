@@ -15,12 +15,15 @@ import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsS
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
 import { Watch } from '../highlights/watch';
 import { FullTimeCard } from '../view/summary';
-import { Scoreboard } from '../view/scoreboard';
+import { boardColours, labKits } from '../view/colours';
+import { colourBoards, Scoreboard } from '../view/scoreboard';
+import { dressSides } from '../view/art/look';
 import { aboveTicker, Ticker } from '../view/ticker';
 import { Commentary } from '../words/commentary';
 import { BannerStrip } from '../view/banners';
 import { ScoutCard } from '../view/scoutCard';
 import { scoutReport } from '../insight/scout';
+import { parseTeamId } from '../sheets';
 import { clubSides } from '../words/clubs';
 import { HoopLabPanel } from './panel';
 import { SoundBooth } from '../sound/booth';
@@ -84,6 +87,9 @@ export function bootHoopLab(): void {
         notify(`Knobs: ${knobsText(knobs)}`);
       }
     }
+    const kits = labKits(parseTeamId(params.home).id, parseTeamId(params.away).id);
+    dressSides(kits);
+    colourBoards(boardColours(kits));
     // Before the controller, which plays its way to a tick in the address.
     strip?.destroy();
     const n = (strip = new BannerStrip());
@@ -100,11 +106,11 @@ export function bootHoopLab(): void {
     board?.destroy();
     const b = (board = new Scoreboard());
     card?.destroy();
-    const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' })));
+    const { home, away } = clubSides(params.home, params.away);
+    const c = (card = new FullTimeCard(() => start({ ...params, seed: ctrl.seed + 1, tick: 0, note: '' }), { issue: ctrl.seed, ratings: { home: home.rating, away: away.rating } }));
     ticker?.destroy();
     const t = (ticker = new Ticker());
     scout?.destroy();
-    const { home, away } = clubSides(params.home, params.away);
     const q = (scout = new ScoutCard(away.name, scoutReport(home, away), () => ctrl.play(), !params.reel));
     booth.reset();
     watch.open(params.reel ? null : ctrl);
