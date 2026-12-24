@@ -42,6 +42,10 @@ const STUCK_MS = 30_000;
 /** A watched match at the top speed takes a bit over a minute. */
 const MATCH_MS = 5 * 60_000;
 const SEASON_MS = 10 * 60_000;
+/** A page that answers nothing for this long has frozen. Playwright's own reads wait for ever. */
+const FROZEN_MS = 30_000;
+/** No stage takes this long, whatever it is waiting on. */
+const STAGE_MS = SEASON_MS + 60_000;
 
 /**
  * What the coach taps, first match wins: the first of these on screen that a finger can reach.
@@ -74,8 +78,17 @@ const started = Date.now();
 const seconds = () => Math.round((Date.now() - started) / 1000);
 let page;
 
+/** `work`, or an error naming `what` once `ms` have gone. */
+function within(ms, what, work) {
+  let timer;
+  const late = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`${what} (${ms / 1000} s)`)), ms); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+const read = (fn, arg) => within(FROZEN_MS, 'the page froze', page.evaluate(fn, arg));
+const touch = ({ x, y }) => within(FROZEN_MS, 'the page froze', page.touchscreen.tap(x, y));
+
 /** Where the career is: changes when a week is played, a card is answered or a match moves on. */
-const where = () => page.evaluate(() => {
+const where = () => read(() => {
   const s = window.__nrlState?.();
   if (!s) return null;
   return {
@@ -87,7 +100,7 @@ const where = () => page.evaluate(() => {
 });
 
 /** The first row of `rows` with an element on screen that takes a tap at its middle, and where that is. */
-const reachable = (rows) => page.evaluate((list) => {
+const reachable = (rows) => read((list) => {
   for (const [name, selector] of list) {
     for (const node of document.querySelectorAll(selector)) {
       if (!node.getClientRects().length) continue;
@@ -102,7 +115,7 @@ const reachable = (rows) => page.evaluate((list) => {
 }, rows);
 
 /** What is on top of the page, for a failure a person can read. */
-const onTop = () => page.evaluate(() => {
+const onTop = () => read(() => {
   const top = [...document.querySelectorAll('.nrl-modal, [role="dialog"], [role="alertdialog"], .nrl-screen')].filter((n) => n.getClientRects().length).pop();
   const text = (top ?? document.body).innerText.replace(/\s+/g, ' ').trim().slice(0, 200);
   return `${top ? `${top.className || top.tagName}: ` : ''}"${text}"`;
@@ -140,7 +153,7 @@ async function playUntil(what, done, budget) {
     if (Date.now() - since > STUCK_MS) throw new Error(`stuck on the way to ${what}: nothing that can be tapped moves it on, at ${JSON.stringify(at)}, with ${await onTop()} on screen`);
     if (Date.now() > until) throw new Error(`${what} not reached in ${budget / 1000} s, at ${JSON.stringify(at)}`);
     if (next) {
-      await page.touchscreen.tap(next.x, next.y);
+      await touch(next);
       report.taps.push(`${seconds()}s ${at ? `S${at.season} W${at.week} ` : ''}${next.name}`);
     }
     await page.waitForTimeout(150);
@@ -151,12 +164,11 @@ let doing = '';
 async function stage(name, run) {
   doing = name;
   const from = Date.now();
-  const note = await run();
+  const note = await within(STAGE_MS, `${name} never ended`, run());
   noErrors();
   const file = `${report.stages.length + 1}-${name.replace(/\W+/g, '-')}`;
   await page.screenshot({ path: join(OUT, `${file}.png`) });
-  // For the save corpus (tests/fixtures/saves).
-  const save = await page.evaluate(() => { const s = window.__nrlState(); return { version: s.version, text: JSON.stringify(s) }; });
+  const save = await read(() => { const s = window.__nrlState(); return { version: s.version, text: JSON.stringify(s) }; });
   writeFileSync(join(OUT, `${file}-v${save.version}.json`), save.text);
   const took = Math.round((Date.now() - from) / 1000);
   report.stages.push({ name, seconds: took, note });
@@ -181,7 +193,7 @@ async function watchMatch() {
     noErrors();
     if (Date.now() > until) throw new Error(`no match opened, with ${await onTop()} on screen`);
     const next = await reachable(rows);
-    if (next) await page.touchscreen.tap(next.x, next.y);
+    if (next) await touch(next);
     await page.waitForTimeout(300);
   }
   await page.locator('#game-root canvas').waitFor();
@@ -197,7 +209,7 @@ async function watchMatch() {
   await tap('[data-report]');
   await page.locator('[data-box-score]').waitFor();
   // The box score adds up: each side's points are its score.
-  const read = () => page.evaluate(() => {
+  const box = await read(() => {
     const cells = [...document.querySelectorAll('[data-box-score] tfoot td')].map((n) => Number(n.textContent));
     return {
       players: document.querySelectorAll('[data-box-score] tbody tr').length,
@@ -205,7 +217,6 @@ async function watchMatch() {
       scores: [...document.querySelectorAll('[data-quarters] tbody .nrl-box-total')].map((n) => Number(n.textContent)),
     };
   });
-  const box = await read();
   if (box.players < 5 || box.scores.length !== 2 || !box.scores.includes(box.points)) throw new Error(`the box score does not match the result: ${JSON.stringify(box)}`);
   return `full time ${box.scores.join('–')}, ${box.players} players in the box score`;
 }
@@ -219,6 +230,7 @@ async function play() {
     page.setDefaultTimeout(10_000);
     page.on('pageerror', (e) => report.errors.push(`page error: ${e.stack ?? e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') report.errors.push(`console error: ${m.text()}`); });
+    let frozen = false;
     try {
       await stage('new club', newClub);
       if (!QUICK) await stage('watched match', watchMatch);
@@ -245,13 +257,15 @@ async function play() {
         }
       });
     } catch (err) {
-      await page.screenshot({ path: join(OUT, 'failed.png') }).catch(() => {});
+      frozen = /froze/.test(err.message);
+      if (!frozen) await page.screenshot({ path: join(OUT, 'failed.png') }).catch(() => {});
       throw err;
     } finally {
-      report.ended = await where().catch(() => null);
+      if (!frozen) report.ended = await where().catch(() => null);
     }
   } finally {
-    await browser.close();
+    // A frozen page can hold this up too; the exit below takes the browser with it.
+    await within(10_000, 'the browser did not close', browser.close()).catch(() => {});
   }
 }
 
@@ -291,3 +305,4 @@ try {
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
   stopServer();
 }
+process.exit();

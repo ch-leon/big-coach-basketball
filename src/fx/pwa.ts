@@ -144,8 +144,8 @@ export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {})
 
   (opts.holdIosHint ?? ((show) => show()))(maybeShowIosHint);
 
-  // `?e2e` (scripts/e2e-season.mjs): let the playthrough raise the update bar
-  // without deploying a build, so it can check the bar waits for full time.
+  // `?e2e`: raise the update bar by hand without deploying a build (docs/QA-pwa.md),
+  // to check the bar waits for full time.
   // Never in a release build (VITE_RELEASE).
   if (e2eHooksOn(location.search)) {
     const w = window as unknown as { __nrlUpdateReady?: () => void };

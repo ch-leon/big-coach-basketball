@@ -83,9 +83,5 @@ The canvas uses `Scale.RESIZE` and fills the viewport (no letterboxing). Check a
 Screenshots: `docs/screenshots/18/`.
 
 ## Save corpus (QA loop)
-`tests/fixtures/saves/` holds real saves from the phone playthrough, one file per save
-version at each of four points (after the tutorial, mid-season, after the rollover,
-season 2). `tests/qa/corpus.test.ts` (part of `npm test`) checks every one still migrates
-to `SAVE_VERSION`, passes the soak's invariant checks and plays a season headless.
-When `SAVE_VERSION` moves, run `npm run e2e:club` on the new `main` and copy its saves
-from `e2e-output/club/` in; never edit an old file (rules in the README there).
+`tests/fixtures/saves/` holds real League saves the tests load. `scripts/save-fixtures.ts` writes
+them, always from the same seed; its [README](../tests/fixtures/saves/README.md) has the rules.
