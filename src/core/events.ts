@@ -1,61 +1,40 @@
 // src/core/events.ts — tiny typed event bus. See ARCHITECTURE §5. No Phaser.
 // Systems publish; scenes/UI subscribe. This is the only cross-system channel.
 
-import { type ControlInput } from '../match/league/controls';
 import type {
   GameState, MissionOffer, PlacedFacility, Player, Fixture, LadderRow,
 } from './state';
 
 // MatchResult / MatchEvent are the canonical match-sim contract types, exported
 // from src/sim/events.ts (WU-6, ARCHITECTURE §6).
-import type { MatchResult, MatchEvent, TeamSheet, WeatherKind } from '../sim/events';
-import type { CallInput, CoachCall } from '../match/league/calls';
+import type { MatchResult, MatchEvent, TeamSheet } from '../sim/events';
 import type { ClubLoopPayment } from '../systems/clubLoop';
-import type { PlanInput } from '../match/league/live';
-import type { DifficultyEdge } from '../match/league/spread';
-import type { PlaybackSpeed } from '../match/view/livePlayback';
-import type { ClockSnap } from '../match/core/snapshot';
+import type { PlanInput } from '../match/club/plans';
+import type { DifficultyEdge } from '../match/club/sheets';
 
-/** The match handed to the Match scene (BAK-207, coach calls #73). */
+/** How fast a watched match plays. */
+export type PlaybackSpeed = NonNullable<GameState['settings']['playbackSpeed']>;
+
+/** The match handed to the match scene (BAK-207). */
 export interface LiveMatchData {
   seed: number;
-  weather: WeatherKind;
   injuryRate?: number;
-  /** Calls already made (a resumed match), and where it was. */
-  calls?: CallInput[];
-  /** Plan changes already made at the breaks (N11). */
+  /** Plan changes already made (a resumed match), in tick order, and where it was. */
   plans?: PlanInput[];
-  controls?: ControlInput[];
-  scuffles?: import('../match/league/scuffle').ScuffleRecord;
   resumeAt?: number;
   /** The selected speed from this match's progress record. */
   playbackSpeed?: PlaybackSpeed;
   /**
-   * Keep the resume record: on each call or plan change, every couple of seconds of
+   * Keep the resume record: on each plan change, every couple of seconds of
    * match time, on Save & exit, and when the app goes to the background.
    * False when the write did not land (storage full or blocked).
    */
-  onProgress?: (calls: readonly CallInput[], tick: number, plans: readonly PlanInput[], controls?: readonly ControlInput[], playbackSpeed?: PlaybackSpeed) => boolean;
-  /** The player's side: he may change the plan at the breaks (N11). */
-  planSide?: 'home' | 'away';
-  /** The player's side, when he has the coach-call chips (#73; the Coach calls setting). */
-  coachSide?: 'home' | 'away';
-  /** The chips his Coach's Office has unlocked (N9.6). */
-  unlockedCalls?: CoachCall[];
-  /** The rival's AI coach (N9.6), when the game gives rivals one. Hard's rival has one (N14.1). */
-  aiCoach?: ('home' | 'away')[];
-  /**
-   * Sides whose plan changes at the breaks (N13.5). The rival, in every match
-   * the player plays (N14.1). A list, so a resume and a Skip replay the same match.
-   */
-  breakRuleSides?: ('home' | 'away')[];
-  /** Rival-only difficulty context; serialisable for workers and replays (#469). */
-  aiRival?: { side: 'home' | 'away'; difficulty: import('../config').Difficulty };
-  /** A league round or a final (N9.4): golden point if level at full time. */
-  goldenPoint?: boolean;
-  /** A final or other knockout: the FINAL tag and finals commentary. Not implied by golden point. */
+  onProgress?: (tick: number, plans: readonly PlanInput[], playbackSpeed?: PlaybackSpeed) => boolean;
+  /** The player's side: his plan is the one he may change. */
+  planSide: 'home' | 'away';
+  /** A final or other knockout: the FINAL tag. */
   knockout?: boolean;
-  /** The difficulty's edge to the rival, after the rating spread (N12.2); absent on Normal. */
+  /** The difficulty's edge to the rival (N12.2); absent on Normal. */
   difficultyEdge?: DifficultyEdge;
 }
 
@@ -81,28 +60,13 @@ export interface Events {
   'player:unsigned': { player: Player };
   // home/away sheets ride along so the Match scene can render kits/names
   // without re-deriving them (wave-4 integration extension).
-  // `live` (BAK-207, coach calls #73): no result yet — the Match scene plays the
-  // live sim on this seed and the result comes with 'match:finished'.
+  // `live` (BAK-207): no result yet. The match scene plays the
+  // match on this seed and the result comes with 'match:finished'.
   'match:started': { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData; weekStartLadder?: readonly LadderRow[] };
-  /**
-   * The broadcast opening of a half, on screen (docs/specs/match-intros.md). `cards`: they are up and the sides
-   * run out in `leadMs`; `run-out`: they are running out now, on time or skipped to. Presentation only, for the music.
-   */
-  'match:intro': { half: 1 | 2; beat: 'cards' | 'run-out'; leadMs?: number; final?: boolean };
   'match:event': MatchEvent; // re-emitted during playback pacing
   /** A saved match's current position, for starting the native ticker quietly. */
-  'match:resumed': { fixture: Fixture; events: readonly MatchEvent[]; clock: ClockSnap };
-  /** One of the player's own calls paid off, on screen (not in a skipped stretch): the rising tone (#639). */
-  'match:call-paid': { call: string; fixture?: Fixture };
-  'match:coach-called': { fixture: Fixture };
-  'match:halftime-plan': { fixture: Fixture; action: 'shown' | 'changed' };
-  /** The coach tapped a set play (#825). Presentation only: a sting and a spark. It does not make the call. */
-  'match:play-called': { x: number; y: number };
-  /** The coach's set play came off, or broke down (#825). Presentation only. */
-  'match:play-hit': { how: 'bust' | 'break' | 'try' | 'miss'; x: number; y: number };
-  // `whatWon` (#1585) is the trait and special tally for the report, beside the result so the result keeps its bytes.
-  // `beatMs` (#1728): how long the full-time card leaves the pitch in view first. The result itself is final, and saved, now.
-  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean; whatWon?: import('../sim/events').WhatWon; beatMs?: number };
+  'match:resumed': { fixture: Fixture; events: readonly MatchEvent[]; t: number; quarter: number };
+  'match:finished': { fixture: Fixture; result: MatchResult; skipped?: boolean };
   /** The coached club has just won a Grand Final (#977): the full-time report's premiership. Presentation only (the anthem). */
   'match:premiership': { fixture: Fixture };
   /** Structural fixture accepted once; report subscribers are presentation-only. */
@@ -111,16 +75,6 @@ export interface Events {
   'match:parked': { tick: number };
   /** Checkpoint a live match synchronously before autosave releases the slot. */
   'match:save-progress': void;
-  /** The referee awards a penalty (the contract MatchEvent has no kind for one): presentation only, for the whistle. */
-  'match:penalty': { tick: number };
-  /** A kick taken on the full, by either side: presentation only, for the sound of the catch. One off the bounce sends none. */
-  'match:kick-caught': { tick: number };
-  /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
-  'match:clean-break': { tick: number };
-  /** The defending end celebrates a try-saving tackle or a hold over the line. */
-  'match:try-saved': { side: 'home' | 'away'; teamId: string };
-  /** Repeat sets on the line. The attacking side has kept the ball. */
-  'match:goal-line-stand': { side: 'home' | 'away'; x: number };
   'board:sacked': { season: number; reason: string };
   // forcedSales (N12.5): who the week's forced sales let go, so a multi-week advance
   // can stop on a sale; the economy emits the warning after the sales.
@@ -228,7 +182,7 @@ export class EventEmitter {
       try { (fn as Handler<K>)(payload); }
       catch (error) {
         if (this.leagueWork && error === this.leagueWork.retired) return;
-        console.error(`nrl-sim: ${k} observer failed`, error);
+        console.error(`game: ${k} observer failed`, error);
       }
     }
   }

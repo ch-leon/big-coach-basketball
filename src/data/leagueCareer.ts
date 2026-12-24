@@ -410,7 +410,7 @@ export function validateLeagueHistory(state: GameState): string | null {
       || !validLeagueReview(row.review)) return 'league career history facts';
     if (row.review!.finals !== undefined) return 'league career legacy finals review';
     for (const key of ['wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst'] as const) if (!integer(row[key], 0)) return 'league career history record';
-    if (row.topScorer !== undefined && (!record(row.topScorer) || !keys(row.topScorer, ['name', 'tries']) || !text(row.topScorer.name) || !integer(row.topScorer.tries))) return 'league career history scorer';
+    if (row.topScorer !== undefined && (!record(row.topScorer) || !keys(row.topScorer, ['name', 'points']) || !text(row.topScorer.name) || !integer(row.topScorer.points))) return 'league career history scorer';
     if ((h.championId !== undefined && !state.league.clubs.some(club => club.id === h.championId))
       || (h.minorPremierId !== undefined && !state.league.clubs.some(club => club.id === h.minorPremierId))
       || row.premiership !== (h.championId === state.clubId) || (h.championId !== undefined) !== (h.final !== undefined)) return 'league career history honour';

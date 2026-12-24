@@ -1,5 +1,5 @@
 import { DEFAULT_PLAYER_COLORS } from '../config';
-import { dealOpeningPlayers, pinnedOpeningScenario, usePinnedOpening } from '../content/career/openingAllocation';
+import { dealOpeningPlayers } from '../content/career/openingAllocation';
 import { CAPTAIN_ID, OPENING_CATALOGUE_VERSION, OPENING_CLUB_NAMES } from '../content/career/playerCatalogue';
 import { activePack } from '../content';
 import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, prepareClassicReplacement, writeSlot } from '../core/save';
@@ -17,24 +17,22 @@ import { hashString } from './rivals';
 import { commitUndo } from './undo';
 
 export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
-  /** The isolated Developer Settings Playtest starts from its published allocation. */
+  /** The isolated Developer Settings Playtest: one seed, on Normal, so every playtest opens with the same squad. */
   pinnedPlaytest?: boolean;
   clubName: string;
   seed: number;
   colors?: [string, string] | undefined;
 }
+const PLAYTEST_SEED = 20261224;
+
 export interface LeagueCareerDestination { slot: number; expectedOriginal: string | null }
 
 export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise<GameState> {
-  const scenario = options.pinnedPlaytest ? 'playtest' : undefined;
-  const pinned = scenario ? pinnedOpeningScenario(scenario) : undefined;
-  if (pinned) options = { ...options, seed: pinned.seed, difficulty: 'normal' };
+  if (options.pinnedPlaytest) options = { ...options, seed: PLAYTEST_SEED, difficulty: 'normal' };
   const profile = (await import('../content/career/au')).AU_CAREER_PROFILE;
   const { seed, clubName } = options;
   const base = buildNewGameState(clubName, seed, { ...options, home: undefined });
-  // The authored Silver City and Playtest scenarios have fixed Local squads.
-  const fixed = scenario ? usePinnedOpening(scenario, undefined) : undefined;
-  const allocation = fixed ?? dealOpeningPlayers(seed, base.settings.difficulty, base.freeAgents);
+  const allocation = dealOpeningPlayers(seed, base.settings.difficulty, base.freeAgents);
   const world = createDivisionWorld(profile, activePack(), seed, {
     name: clubName, colors: options.colors ?? DEFAULT_PLAYER_COLORS, difficulty: base.settings.difficulty,
   }, allocation ? {
@@ -46,14 +44,14 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
   const local = leagues.find(i => i.entrantIds.includes(base.clubId))!;
   const start = world.divisions.find(d => d.id === profile.startingDivisionId)!;
   const league = { clubs: world.clubs, fixtures: [], ladder: competitionLadder(local) };
-  // Keep the same starting nine and a nominated cover place on both benches.
+  // Keep the same starting five and a nominated cover place on both benches.
   const openingLineup = autoPick(world.squad.filter(p => p.id !== undefined));
   const captain = world.squad.find(p => p.catalogueId === CAPTAIN_ID);
   if (captain) {
     if (!openingLineup.starters.includes(captain.id)) {
-      const prop = LINEUP_SLOTS.indexOf('prop');
-      const displaced = openingLineup.starters[prop];
-      openingLineup.starters[prop] = captain.id;
+      const slot = LINEUP_SLOTS.indexOf(captain.position);
+      const displaced = openingLineup.starters[slot];
+      openingLineup.starters[slot] = captain.id;
       openingLineup.bench = [...openingLineup.bench.filter(id => id !== captain.id), ...(displaced ? [displaced] : [])];
     }
     openingLineup.captain = captain.id;
@@ -63,7 +61,7 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     ...base, squad: world.squad, lineup: openingLineup, league, freeAgents,
     playerPopulation: {
       ...initialPlayerPopulation({ season: 1, squad: world.squad, freeAgents, league }),
-      ...(allocation ? { catalogue: { openingVersion: pinned?.version ?? OPENING_CATALOGUE_VERSION, openingSeed: seed,
+      ...(allocation ? { catalogue: { openingVersion: OPENING_CATALOGUE_VERSION, openingSeed: seed,
         admittedIds: [...world.squad, ...freeAgents, ...world.clubs.flatMap(club => club.squad ?? [])].map(p => p.catalogueId!) } } : {}),
     },
     capAccount: freshCapAccount(tierForRank(start.rank)), preseason: 0,

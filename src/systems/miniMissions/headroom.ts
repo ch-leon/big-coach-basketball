@@ -30,7 +30,7 @@ function gainChange(p: Player, stat: keyof PlayerStats, promised: number, after:
   const before = availableGain(p,stat,promised);
   const revised = availableGain({...p,stats:{...p.stats,[stat]:after}},stat,promised);
   if (revised >= before) return;
-  const label = stat[0].toUpperCase() + stat.slice(1);
+  const label = stat === 'hoopsIQ' ? 'Hoops IQ' : stat[0].toUpperCase() + stat.slice(1);
   return {label, amounts:`+${+before.toFixed(2)} → +${+revised.toFixed(2)}`};
 }
 

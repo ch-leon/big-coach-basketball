@@ -10,7 +10,7 @@ import { overallRating, playerStars, shownStats } from '../../data/player';
 import { ageMod, facilityXpMultiplier, injuryMult, traitMult, xpBonusFacilities } from '../../systems/training';
 import { foldEvents, playerOfTheMatch } from '../../systems/stats';
 import { potentialStars } from '../../systems/potential';
-import { DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
+import { DEFAULT_TACTICS, type TeamTactics } from '../../match/club/plans';
 import type { PlayId } from '../../data/plays';
 import type { SaveRepair } from '../../core/saveValidation';
 import type { MatchResult, TeamSheet } from '../../sim/events';

@@ -27,10 +27,9 @@ export function miniMissionDiscoveryCandidate(s: GameState, player: Player, star
 
 const person = ({id,name}: Player) => ({id,name});
 const clues = {
-  forwards: 'He spots a gap before the halves do.',
-  halves: 'He can land a kick on a ten-cent piece.',
-  'outside-backs': 'Nobody catches him over the first twenty.',
-  hooker: 'Even the wet ball sticks in his hands.',
+  guards: 'He has the ball on a string and does not know it yet.',
+  forwards: 'Nobody catches him over the first ten metres.',
+  centres: 'Every rebound seems to land in his hands.',
 };
 
 function qualified(s: GameState, player: Player, incumbent: Player, slot: number) {

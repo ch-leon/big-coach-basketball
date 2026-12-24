@@ -5,18 +5,16 @@
 // runtime systems read that copy, so careers built earlier keep their rules.
 // Plain data with no imports, so it never loads a region's content pack.
 
-/** Club id → the level its best nine are built and kept at. */
+/** Club id → the level its best five are built and kept at. */
 export type BigThreeLevels = Readonly<Record<string, number>>;
 
 export const BIG_THREE: Readonly<Record<string, BigThreeLevels>> = {
   'au-career-3x8': { 'rival-reapers': 78, 'rival-wolves': 76, 'rival-stingrays': 74 },
-  'uk-career-3x8': { 'rival-uk-0': 78, 'rival-uk-runners': 76, 'rival-uk-1': 74 },
 };
 
-/** Squad size for a Big Three club: one first-grader and one depth player per
- * position, without the two spare first-graders other rivals carry, so a 78
- * squad fits its cap. The rollover refills rivals to this size anyway. */
-export const BIG_THREE_SQUAD_SIZE = 18;
+/** Squad size for a Big Three club: one first-grader and one depth player per position, without
+ * the two spare first-graders other rivals carry, so a 78 squad fits its cap. */
+export const BIG_THREE_SQUAD_SIZE = 10;
 
 /** The Big Three budget, from the existing cap-account levels: the purchased
  * level and the earned allowance at their maximum. Premier: $600k → $750k. */

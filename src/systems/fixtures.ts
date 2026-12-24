@@ -13,7 +13,6 @@ import { freezeMatchEffects, reconcileMatchEffects, matchIncomePatch, commitMatc
 // orchestrator calls registerFixturesSystem() from main.ts to install the tick /
 // season hooks, and initLeague(state) at boot to populate clubs/fixtures/ladder.
 
-import { NINES } from '../match/league/rules';
 import {
   getState,
   setState,
@@ -26,8 +25,7 @@ import {
 } from '../core/state';
 import { currentRound } from '../core/season';
 import { makeRng, type Rng } from '../utils/rng';
-import { rollWeather } from '../sim/weather';
-import { topTryScorer } from './stats';
+import { topScorer } from './stats';
 import { registerTickHook, registerSeasonHook, TICK_ORDER, type TickContext } from '../core/time';
 import { MatchFallbackError } from './matchJobs';
 import { applyRivalResults, canUseWorker, playRivalJob, playRivalJobsInWorker, rivalJobs } from './rivalRound';
@@ -38,7 +36,7 @@ import { bus } from '../core/events';
 import { strengthChanges, applySeasonReputation } from './league';
 import { fmtSupporters, supporterDelta, supportersText } from './supporters';
 import { rolloverRivalPopulation, withRivalSquads } from './rivals';
-import { calendarGoldenPoint, calendarKnockout, currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, hasStructuralCalendar, resolveCalendarForfeits, sameFixtureIdentity, type RoundResult } from './competitionCalendar';
+import { currentCalendarFixtures, finaliseCalendarFixture, finaliseCalendarRound, fixtureBridge, hasStructuralCalendar, resolveCalendarForfeits, sameFixtureIdentity, type RoundResult } from './competitionCalendar';
 import { closeOpenCupRegistration, resolveOpenCupWithdrawal } from './openCupEntry';
 import { prepareOpenCup } from './openCupCareer';
 import { prepareDivisionFinals } from './divisionCareer';
@@ -314,52 +312,34 @@ export function getCurrentFixture(state: GameState, clubId: string): Fixture | u
 // ── Cheap rival-vs-rival simulation ───────────────────────────────────────────
 
 /**
- * The cheap rival sim's numbers (N9.2, tuning reference §24), on the live
- * sim's scale so the ladder reads the same whichever engine played a fixture:
- * between rival clubs the live sim scores about 15 a side (30 a match), wins by
- * about 10, has no home edge, and the stronger side wins about 65% at a
- * 12-point strength gap and 75% at 25 (run 20261019-235506-rival-scores).
+ * The cheap rival sim's numbers, on the live match's scale so the ladder reads the same whichever
+ * played a fixture: the live match scores about 29 a side, has no home edge, and the side ten
+ * points of strength better wins about seven in ten.
  */
 export const CHEAP = {
   /** A side's score before the dice: this plus `gap` × the strength difference. */
-  base: 0.5,
+  base: 20,
   /** Points per point of strength over the other side. */
-  gap: 0.17,
-  /** Home side's extra points (the live sim has no home edge). */
-  home: 0,
+  gap: 0.22,
   /** The dice: each side adds a whole number from 0 to this. */
-  spread: 29,
+  spread: 18,
+  /** What the winner of an overtime wins it by. */
+  overtime: 3,
 };
 
 /**
- * Cheap-sim a single fixture from the two clubs' strength ratings, on the live
- * sim's scale (CHEAP). Deterministic given `rng`. Draws are allowed.
- *   score = max(0, round(base ± gap × (H − A) (+ home) + rng.int(0, spread)))
- * `goldenPoint` (a league round, N9.4): a level score goes to the side whose
- * score was higher before rounding, by a field goal, as the live sim's golden
- * point would; no extra dice. Exactly equal stays a draw. Finals leave it off.
+ * Cheap-sim a single fixture from the two clubs' strength ratings. Deterministic given `rng`:
+ * two rolls, whatever happens. There are no draws: a level score goes to overtime, which the
+ * side that was ahead before rounding wins, and with nothing between them the dice's own parity decides.
  */
-export function cheapSimScore(
-  home: RivalClub,
-  away: RivalClub,
-  rng: Rng,
-  goldenPoint = false,
-): { homeScore: number; awayScore: number } {
-  const homeBase = CHEAP.base + (home.strength - away.strength) * CHEAP.gap + CHEAP.home;
-  const awayBase = CHEAP.base + (away.strength - home.strength) * CHEAP.gap;
-  // CHEAP was calibrated on seven-minute halves. Keep its score rate when the
-  // normal clock changes, retaining the same two draws and strength/home inputs.
-  const duration = NINES.halfMinutes / 7;
-  const homeRaw = (homeBase + rng.int(0, CHEAP.spread)) * duration;
-  const awayRaw = (awayBase + rng.int(0, CHEAP.spread)) * duration;
-  const homeScore = Math.max(0, Math.round(homeRaw));
-  const awayScore = Math.max(0, Math.round(awayRaw));
-  if (goldenPoint && homeScore === awayScore && homeRaw !== awayRaw) {
-    return homeRaw > awayRaw
-      ? { homeScore: homeScore + NINES.fieldGoalPoints, awayScore }
-      : { homeScore, awayScore: awayScore + NINES.fieldGoalPoints };
-  }
-  return { homeScore, awayScore };
+export function cheapSimScore(home: RivalClub, away: RivalClub, rng: Rng): { homeScore: number; awayScore: number } {
+  const edge = (home.strength - away.strength) * CHEAP.gap;
+  const homeRoll = rng.int(0, CHEAP.spread), awayRoll = rng.int(0, CHEAP.spread);
+  const homeRaw = CHEAP.base + edge + homeRoll, awayRaw = CHEAP.base - edge + awayRoll;
+  const homeScore = Math.max(0, Math.round(homeRaw)), awayScore = Math.max(0, Math.round(awayRaw));
+  if (homeScore !== awayScore) return { homeScore, awayScore };
+  const homeWins = homeRaw === awayRaw ? homeRoll % 2 === 0 : homeRaw > awayRaw;
+  return homeWins ? { homeScore: homeScore + CHEAP.overtime, awayScore } : { homeScore, awayScore: awayScore + CHEAP.overtime };
 }
 
 /**
@@ -378,9 +358,7 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
       const home = state.league.clubs.find(c => c.id === f.homeId);
       const away = state.league.clubs.find(c => c.id === f.awayId);
       if (!home || !away) continue;
-      // A league round goes to golden point when level; a knockout keeps its tie rule.
-      const golden = calendarGoldenPoint(next, f) && !calendarKnockout(next, f);
-      results.push({ bridge: f, score: cheapSimScore(home, away, rng, golden) });
+      results.push({ bridge: f, score: cheapSimScore(home, away, rng) });
     }
     // One whole-save check for the round, not one per result (#739).
     return finaliseCalendarRound(next, results);
@@ -399,8 +377,7 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
     const away = byId.get(fixture.awayId);
     if (!home || !away) continue;
 
-    // Golden point in a league round; trials can end level, finals keep the higher-seed rule.
-    const result = cheapSimScore(home, away, rng, round > 0 && round <= SEASON_ROUNDS);
+    const result = cheapSimScore(home, away, rng);
     next = applyResult(next, fixture, result);
   }
   return next;
@@ -545,7 +522,7 @@ export function recordSeasonHonours(state: GameState, facts: {season: number; cl
   if (state.history.some(h => h.season === facts.season)) return state;
   const playerPremiership = facts.championId === facts.clubId;
   const row = state.league.ladder.find((r) => r.clubId === facts.clubId);
-  const top = topTryScorer(state.squad, facts.season);
+  const top = topScorer(state.squad, facts.season);
   const history = [
     ...state.history,
     {
@@ -636,11 +613,6 @@ export function initLeague(
  * by name). Call ONCE from the orchestrator (main.ts). No import side effects.
  *
  * Hooks:
- *   - 'weather' (order match-1): roll state.weather for the round via rollWeather
- *     when no forecast set it (BAK-198 boundary — the fixtures system owns writing
- *     per-round weather).
- *   - 'weather-forecast' (order ladder+2): roll next week's weather into
- *     state.weather once this round is in (N14), so the next-match card shows it.
  *   - 'fixtures-finals' (order match-2): generate this week's finals fixtures
  *     (QF/SF/GF) when entering weeks 25–27.
  *   - 'fixtures-rivals' (order 40 / TICK_ORDER.match): cheap-sim rival-vs-rival
@@ -656,26 +628,6 @@ export function initLeague(
  *     ladder for the new season.
  */
 export function registerFixturesSystem(): void {
-  // (a) Weather: the round's conditions were rolled at the end of last week (the
-  // forecast, (e) below), so the next-match card can say them; the match plays in
-  // them. Only a new game, or a save from before the forecast, rolls on the day.
-  registerTickHook('weather', TICK_ORDER.match - 1, () => {
-    const s = getState();
-    if (s.weather !== undefined) return;
-    const rng = makeRng(s.rngSeed);
-    const weather = rollWeather(rng.next);
-    setState({ weather, rngSeed: rng.state() });
-  }, { trials: true });
-
-  // (e) The forecast (N14, #263): next week's conditions, rolled once the round is in,
-  // from the same seeded stream as before (one roll a week, a week early).
-  registerTickHook('weather-forecast', TICK_ORDER.ladder + 2, () => {
-    const s = getState();
-    const rng = makeRng(s.rngSeed);
-    const weather = rollWeather(rng.next);
-    setState({ weather, rngSeed: rng.state() });
-  }, { trials: true });
-
   // (a2) Generate this week's finals bracket ties before rivals/player match.
   registerTickHook('fixtures-finals', TICK_ORDER.match - 2, (ctx: TickContext) => {
     if (hasStructuralCalendar(getState())) {
@@ -706,7 +658,7 @@ export function registerFixturesSystem(): void {
     for (const fixture of incomeFixtures) s = freezeMatchEffects(s, fixture);
     setState(matchIncomePatch(s));
     const rng = makeRng(s.rngSeed);
-    if (s.settings.liveRivals === true && !ctx.fastForward) {
+    if (s.settings.liveRivals !== false && !ctx.fastForward) {
       const jobs = rivalJobs(s, rng, PLAYER_ID);
       setState({ rngSeed: rng.state() });
       const land = (results: Parameters<typeof applyRivalResults>[2]): void => {

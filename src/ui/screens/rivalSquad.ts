@@ -20,7 +20,7 @@ import { colorsContrast } from '../../config';
 import { renameClub } from '../../systems/rename';
 import { nameField } from '../rename';
 import { KIT_COLORS } from './kit';
-import { tacticsLabel } from '../../match/league/presets';
+import { tacticsLabel } from '../../match/club/plans';
 import { whenBehindLine } from '../tacticsBlurbs';
 import { fitnessPct, openPlayerPage, positionLabel } from './player';
 import { LANES } from '../lanes';
@@ -28,7 +28,7 @@ import { ensureLineupStyles, shortName } from './lineup';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
-import { BENCH } from '../../match/league/bench';
+import { BENCH } from '../../match/club/plans';
 import type { Player } from '../../core/state';
 import { ensurePlayerTableStyles, posShort, traitBadge } from '../playerTable';
 

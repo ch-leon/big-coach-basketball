@@ -1,12 +1,12 @@
 // The club loop's kit bag (Stage 4, docs/specs/club-loop-stage-4.md).
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
-import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, type GearDef, type GearId, type GearLend, type GearSource } from '../data/gear';
+import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, WHITE_BOOTS_POINTS, type GearDef, type GearId, type GearLend, type GearSource } from '../data/gear';
 import { REP_MAX } from '../data/reputation';
 import type { TraitInstance, TraitLevel } from '../data/traits';
-import type { MatchEvent, TeamSheet } from '../sim/events';
+import type { PlayerBox, TeamSheet } from '../sim/events';
 import { clubLoopOn, slotAfter } from './clubLoopRules';
-import { foldEvents } from './matchEventStats';
+import { foldBox } from './matchEventStats';
 import { awayPlayerIds, type ClubRoster } from './playerAvailability';
 import { supporterChangeText } from './supporters';
 
@@ -104,7 +104,7 @@ function weeklyGearSnags(state: GearReadState & ClubRoster, id: GearId, amount: 
 }
 
 /** The names from the played sheet, checked before this slot wears anything in. */
-export function readLeagueMatchGear(state: GameState, sheet: TeamSheet, events: readonly MatchEvent[], home: boolean): {
+export function readLeagueMatchGear(state: GameState, sheet: TeamSheet, players: readonly PlayerBox[], home: boolean): {
   bootDeal?: string; whiteBoots?: string;
 } {
   if (!clubLoopOn(state)) return {};
@@ -118,7 +118,7 @@ export function readLeagueMatchGear(state: GameState, sheet: TeamSheet, events: 
   const bootDeal = bootDealId ? starters.find(p => p.id === bootDealId)?.name : undefined;
   const whiteBootsId = home ? activeWearer('whiteBoots') : undefined;
   const wearer = whiteBootsId ? [...starters, ...(sheet.bench ?? [])].find(p => p.id === whiteBootsId) : undefined;
-  const whiteBoots = wearer?.id && (foldEvents(events, sheet).get(wearer.id)?.tries ?? 0) > 0 ? wearer.name : undefined;
+  const whiteBoots = wearer?.id && (foldBox(players, sheet).get(wearer.id)?.points ?? 0) >= WHITE_BOOTS_POINTS ? wearer.name : undefined;
   return { ...(bootDeal ? { bootDeal } : {}), ...(whiteBoots ? { whiteBoots } : {}) };
 }
 
@@ -133,7 +133,7 @@ export function payWhiteBoots(state: GameState, wearer: string | undefined): { s
     state: { ...state, reputation, clubLoop: { ...state.clubLoop, gear: {
       ...gear, season: { season: state.season, whiteBootsPaid: paid + 1 },
     } } },
-    notice: `${wearer} scored in the White Boots. ${supporterChangeText(reputation - state.reputation)}.`,
+    notice: `${wearer} put on a show in the Bright White Shoes. ${supporterChangeText(reputation - state.reputation)}.`,
   };
 }
 

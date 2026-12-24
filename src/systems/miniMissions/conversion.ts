@@ -1,9 +1,9 @@
-// Make me a prop (#1360). The decision owns the transfer. Only the second
-// settled prop start changes the player, using the room he still has then.
-import type { GameState, Player } from '../../core/state';
+// Make me a centre (#1360). The decision owns the transfer. Only the second
+// settled start at centre changes the player, using the room he still has then.
+import type { GameState, Player, Position } from '../../core/state';
 import { canonicalLeagueJson } from '../../data/leagueCareer';
 import type { ConversionTerms, MiniMissionDraw, MiniMissionResult, MiniMissionRun, MiniMissionSheet } from '../../data/miniMissions';
-import { POSITION_GROUPS } from '../../data/player';
+import { positionWord } from '../../data/player';
 import { fmtMoney } from '../../utils/money';
 import type { SignedTerm } from '../cap';
 import { rivalStar, rivalStars } from '../events';
@@ -15,22 +15,20 @@ import { miniMissionBars } from './participants';
 import type { MiniMissionVariant } from './variants';
 
 const person = ({id,name}: Player) => ({id,name});
-export const PROP_GAINS = {strength:4,stamina:4} as const;
+export const CENTRE_GAINS = {strength:4,hoopsIQ:4} as const;
 
-export function propUpgrade(p: Pick<Player,'stats' | 'ceilings' | 'position'>) {
-  // A veteran's Stamina can be fractional. Subtracting his starting
-  // value from the upgraded bar can turn a full four into 3.999999.
-  const strength = availableGain(p,'strength',PROP_GAINS.strength);
-  const stamina = availableGain(p,'stamina',PROP_GAINS.stamina);
-  const stats = {...p.stats,strength:p.stats.strength + strength,stamina:p.stats.stamina + stamina};
-  const rating = effectiveRating({position:'prop',stats},'prop');
-  return {stats,strength,stamina,rating};
+export function centreUpgrade(p: Pick<Player,'stats' | 'ceilings' | 'position'>) {
+  const strength = availableGain(p,'strength',CENTRE_GAINS.strength);
+  const hoopsIQ = availableGain(p,'hoopsIQ',CENTRE_GAINS.hoopsIQ);
+  const stats = {...p.stats,strength:p.stats.strength + strength,hoopsIQ:p.stats.hoopsIQ + hoopsIQ};
+  const rating = effectiveRating({position:'C',stats},'C');
+  return {stats,strength,hoopsIQ,rating};
 }
 
-export function canLearnProp(p: Player): p is Player & Pick<ConversionTerms,'position' | 'deal'> {
-  if (p.learnedProp || (p.position !== 'lock' && p.position !== 'second-row') || !p.deal) return false;
-  const gain = propUpgrade(p);
-  return gain.strength >= PROP_GAINS.strength && gain.stamina >= PROP_GAINS.stamina;
+export function canLearnCentre(p: Player): p is Player & Pick<ConversionTerms,'position' | 'deal'> {
+  if (p.learnedCentre || p.position !== 'PF' || !p.deal) return false;
+  const gain = centreUpgrade(p);
+  return gain.strength >= CENTRE_GAINS.strength && gain.hoopsIQ >= CENTRE_GAINS.hoopsIQ;
 }
 
 // A player can carry extra contract metadata. Only the signed amounts
@@ -43,30 +41,33 @@ export function conversionAgreement(deal: ConversionTerms['deal']) {
 /** A rival can train again before the player answers the decision. */
 export function conversionAvailable(s: GameState, t: ConversionTerms) {
   const recruit = s.league.clubs.find(c => c.id === t.rivalId)?.squad?.find(p => p.id === t.people[0].id);
-  return !!recruit && recruit.position === t.position && canLearnProp(recruit)
+  return !!recruit && recruit.position === t.position && canLearnCentre(recruit)
     && canonicalLeagueJson(conversionAgreement(recruit.deal)) === canonicalLeagueJson(t.deal);
 }
 
+/** A power forward or a centre knows the job well enough to teach it. */
+export const teachesCentre = (position: Position) => position === 'PF' || position === 'C';
+
 function teachers(s: GameState) {
   const side = resolveLineup(s.lineup,s.squad,awayPlayerIds(s));
-  const prop = side.starters[LINEUP_SLOTS.indexOf('prop')];
+  const centre = side.starters[LINEUP_SLOTS.indexOf('C')];
   return side.starters.filter((p): p is Player => !!p && !p.departed && !p.junior
-    && POSITION_GROUPS[p.position] === 'forwards' && isFieldable(p))
-    .sort((a,b) => Number(b === prop) - Number(a === prop));
+    && teachesCentre(p.position) && isFieldable(p))
+    .sort((a,b) => Number(b === centre) - Number(a === centre));
 }
 
-export function propGainText(player: Pick<Player,'stats' | 'ceilings' | 'position'>) {
-  const gain = propUpgrade(player);
-  return `+${+gain.strength.toFixed(2)} Strength · +${+gain.stamina.toFixed(2)} Stamina`;
+export function centreGainText(player: Pick<Player,'stats' | 'ceilings' | 'position'>) {
+  const gain = centreUpgrade(player);
+  return `+${+gain.strength.toFixed(2)} Strength · +${+gain.hoopsIQ.toFixed(2)} Hoops IQ`;
 }
 
 export const conversion: MiniMissionVariant = {
-  statGains:PROP_GAINS,
+  statGains:CENTRE_GAINS,
   options(s,base) {
     const choices: ConversionTerms[] = [];
     const starters = teachers(s);
     for (const {player,club,fee} of rivalStars(s)) {
-      if (!isFieldable(player) || !canLearnProp(player)) continue;
+      if (!isFieldable(player) || !canLearnCentre(player)) continue;
       for (const teacher of starters) choices.push({...base,kind:'rivalUnsettled',people:[person(player),person(teacher)],
         rivalId:club.id, cost:fee, position:player.position, deal:conversionAgreement(player.deal)});
     }
@@ -75,15 +76,15 @@ export const conversion: MiniMissionVariant = {
   problem(s,t) {
     if ((t.kind !== 'rivalUnsettled')) return 'This signing is no longer available.';
     const recruit = s.league.clubs.find(c => c.id === t.rivalId)?.squad?.find(p => p.id === t.people[0].id);
-    if (!recruit || recruit.position !== t.position || !canLearnProp(recruit)) return 'The recruit no longer has room for both gains.';
+    if (!recruit || recruit.position !== t.position || !canLearnCentre(recruit)) return 'The recruit no longer has room for both gains.';
     if (canonicalLeagueJson(conversionAgreement(recruit.deal)) !== canonicalLeagueJson(t.deal)) return 'The player’s agreement has changed.';
-    return teachers(s).some(p => p.id === t.people[1].id) ? null : 'Choose a fit forward in your starting nine.';
+    return teachers(s).some(p => p.id === t.people[1].id) ? null : 'Choose a fit big man in your starting five.';
   },
   reward(s,t) {
     if (t.kind !== 'rivalUnsettled') return '';
     const p = s.squad.find(p => p.id === t.people[0].id)
       ?? s.league.clubs.find(c => c.id === t.rivalId)?.squad?.find(p => p.id === t.people[0].id);
-    return p ? `Full fit at prop · ${propGainText(p)}. At today’s ratings, prop ${effectiveRating(p,'prop')} → ${propUpgrade(p).rating}. Keeps ${p.position}.` : '';
+    return p ? `Full fit at centre · ${centreGainText(p)}. At today’s ratings, centre ${effectiveRating(p,'C')} → ${centreUpgrade(p).rating}. Still a ${positionWord(p.position)}.` : '';
   },
 };
 
@@ -104,16 +105,16 @@ export function publishConversion(s: GameState, draw: MiniMissionDraw) {
   return {state,draw:{...draw,invitation:{...invitation,terms:{...t,cost},...(alternatives ? {alternatives} : {})}}};
 }
 
-export function learnProp(s: GameState, result: MiniMissionResult): GameState {
+export function learnCentre(s: GameState, result: MiniMissionResult): GameState {
   const t = result.terms;
   if (result.phase !== 'complete' || t.kind !== 'rivalUnsettled') return s;
   const p = s.squad.find(player => player.id === t.people[0].id);
-  if (!p || p.learnedProp) return s;
-  const {stats,rating} = propUpgrade(p);
+  if (!p || p.learnedCentre) return s;
+  const {stats,rating} = centreUpgrade(p);
   const before = miniMissionBars(p);
-  const learnedProp = {runKey:t.runKey,season:s.season,week:s.week,teacher:t.people[1],rivalId:t.rivalId,before};
-  const reason = `${t.people[0].name} learned prop from ${t.people[1].name}. Full fit · ${effectiveRating(p,'prop')} → ${rating} · ${propGainText(p)}.`;
-  return {...s,squad:s.squad.map(player => player === p ? {...player,stats,learnedProp} : player),
+  const learnedCentre = {runKey:t.runKey,season:s.season,week:s.week,teacher:t.people[1],rivalId:t.rivalId,before};
+  const reason = `${t.people[0].name} learned centre from ${t.people[1].name}. Full fit · ${effectiveRating(p,'C')} → ${rating} · ${centreGainText(p)}.`;
+  return {...s,squad:s.squad.map(player => player === p ? {...player,stats,learnedCentre} : player),
     miniMissions:{...s.miniMissions,results:s.miniMissions.results.map(r => r === result ? {...r,reason} : r)}};
 }
 

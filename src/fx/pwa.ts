@@ -30,7 +30,6 @@ import { bus } from '../core/events';
 import { domUpdateHooks, scheduleUpdatePrompt, whenNoMatch } from '../ui/updatePrompt';
 import { browserStorage } from '../core/storage/local';
 import { IOS_INSTALL_HINT_KEY } from '../core/storageKeys';
-import { MATCH_PREVIEW } from '../match/preview';
 import { isNativeApp } from '../platform';
 import { e2eHooksOn } from '../labs/flags';
 
@@ -111,7 +110,7 @@ let installPromptListening = false;
 
 /** Capture the browser's install offer while the title is up. */
 export function captureInstallPrompt(): void {
-  if (MATCH_PREVIEW || installPromptListening || typeof window === 'undefined') return;
+  if (installPromptListening || typeof window === 'undefined') return;
   installPromptListening = true;
   if (typeof __NRL_NATIVE__ !== 'undefined' && __NRL_NATIVE__) {
     void import('./nativeUpdates').then(m => m.checkNativeUpdate()).catch(() => { /* offline or no store */ });
@@ -133,7 +132,6 @@ export function captureInstallPrompt(): void {
  * the hint (main.ts holds it until the tutorial ends, #337 U4).
  */
 export function initPwa(opts: { holdIosHint?: (show: () => void) => void } = {}): void {
-  if (MATCH_PREVIEW) return;
   if (initialised || typeof window === 'undefined') return;
   initialised = true;
 

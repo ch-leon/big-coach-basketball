@@ -6,9 +6,9 @@ import { stateInstallation, type Fixture, type GameState, type LadderRow } from 
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { careerNamespace, playerCareer } from '../core/storage/local';
 import { DEV_TEST_PREFIX } from '../core/storageKeys';
-import { NINES } from '../match/league/rules';
+import { clubMatchRules, type MatchRules } from '../match/club/rules';
 import { FORFEIT_SCORE, ON_FIELD, SQUAD_CAP, SQUAD_MIN } from '../config';
-import { BENCH } from '../match/league/bench';
+import { BENCH } from '../match/club/plans';
 import { activePack } from '../content';
 import { standingsOrder, completedCompetition, validateCompetitions, type CompetitionFixture, type CompetitionInstance, type CompetitionResult, type CompetitionStatus } from '../data/competition';
 import type { CompetitionCalendarSlot } from '../data/competitionCalendar';
@@ -44,13 +44,13 @@ export function competitionRulesProblem(definition: CompetitionInstance['definit
   if (definition.eligibility.kind !== 'open') return 'This competition eligibility policy is not enabled yet.';
   if (definition.lineup.onField !== ON_FIELD || definition.lineup.benchSize !== BENCH.size
     || definition.lineup.minSquad !== SQUAD_MIN || definition.lineup.maxSquad !== SQUAD_CAP) return 'This competition lineup policy is not enabled yet.';
-  if (Object.entries(definition.matchRules).some(([key, value]) => NINES[key as keyof typeof NINES] !== value)) return 'This competition rules snapshot needs a supported match engine.';
+  if (Object.entries(definition.matchRules).some(([key, value]) => clubMatchRules()[key as keyof MatchRules] !== value)) return 'This competition rules snapshot needs a supported match engine.';
   return null;
 }
 
 // Admission and whole-save validation depend on the current pack and rules.
 // Tuning can edit and restore rule values in place, so key on their values.
-export const leagueValidationRuntimeKey = (): string => JSON.stringify([activePack().id, ON_FIELD, BENCH.size, SQUAD_MIN, SQUAD_CAP, NINES]);
+export const leagueValidationRuntimeKey = (): string => JSON.stringify([activePack().id, ON_FIELD, BENCH.size, SQUAD_MIN, SQUAD_CAP, clubMatchRules()]);
 
 /** Loaded active snapshots must pass the same support gate as fresh activation. */
 export function structuralPolicyProblem(state: GameState): string | null {
@@ -175,13 +175,6 @@ export function calendarKnockout(state: GameState, fixture: Fixture): boolean {
   const context = calendarFixtureContext(state, fixture);
   const kind = context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind;
   return kind === 'knockout' || kind === 'series';
-}
-
-/** Golden point if level at full time (N9.4): every league round and every knockout. A trial can still end level. */
-export function calendarGoldenPoint(state: GameState, fixture: Fixture): boolean {
-  const context = calendarFixtureContext(state, fixture);
-  const kind = context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind;
-  return kind === 'league' || kind === 'knockout' || kind === 'series';
 }
 
 function resolvedResult(instance: CompetitionInstance, fixture: CompetitionFixture, score: { homeScore: number; awayScore: number }, forfeit: boolean): CompetitionResult {

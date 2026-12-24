@@ -4,9 +4,9 @@ import type { CompetitionFixture } from '../../data/competition';
 import {
   MINI_MISSIONS, miniMissionFixtureKey, miniMissionTickKey, type MiniMissionProof, type MiniMissionRun, type MiniMissionSheet,
 } from '../../data/miniMissions';
-import { POSITION_GROUPS } from '../../data/player';
+import { POSITION_GROUPS, positionWord } from '../../data/player';
 import type { TeamSheet } from '../../sim/events';
-import { isSelectable, LINEUP_SLOTS, type Resolved } from '../lineup';
+import { isSelectable, LINEUP_SLOTS } from '../lineup';
 import { curfewStandDown } from './curfew';
 import type { MiniMissionFact } from './progress';
 
@@ -25,7 +25,7 @@ export interface MiniMissionMatch {
 }
 
 /** The coach cannot sit the last fit man out, or keep a substitute when
- * auto-fill needs every available player in the nine. */
+ * auto-fill needs every available player in the five. */
 export function forcedStarterReason(goal: MiniMissionProof, players: number) {
   if (goal === 'out' && players === 1) return 'noCover';
   if (goal === 'bench' && players <= LINEUP_SLOTS.length) return 'noBench';
@@ -53,9 +53,8 @@ export function hasRecentMiniMissionSheets(s: GameState) {
     && season.startInterval + recent[i].slot! === sheet.slot);
 }
 
-/** Freeze the actual kick-off sheet. Short rosters are packed, so retain the
- * resolved slot to distinguish the two wings when one of them is empty. */
-export function miniMissionKickoff(s: GameState, fixture: Fixture, own: TeamSheet, picked: Resolved,
+/** Freeze the actual kick-off sheet. A short side leaves its empty places null. */
+export function miniMissionKickoff(s: GameState, fixture: Fixture, own: TeamSheet,
   away: ReadonlySet<string>): MiniMissionMatch | undefined {
   if (s.competitions?.leagueCareer?.phase !== 'active' || fixture.slot !== s.week || own.clubId !== s.clubId) return;
   const game = regularMiniMissionGames(s).find(f => f.id === fixture.id && f.competitionId === fixture.competitionId
@@ -64,14 +63,9 @@ export function miniMissionKickoff(s: GameState, fixture: Fixture, own: TeamShee
   if (!game || !own.roster || !own.captain || own.bench?.some(p => !p.id)
     || (own.shortHanded ?? 0) !== LINEUP_SLOTS.length - own.roster.length) return;
   const starters: (string | null)[] = LINEUP_SLOTS.map(() => null);
-  const loneWing = own.roster.filter(p => p.position === 'winger').length === 1;
   for (const player of own.roster) {
     if (!player.id) return;
-    // The saved sheet wins on a restore. Consult the resolved selection only
-    // to locate a single winger when one of the two identical roles is empty.
-    const resolved = player.position === 'winger' && loneWing ? picked.starters.findIndex(p => p?.id === player.id) : -1;
-    const slot = resolved >= 0 && LINEUP_SLOTS[resolved] === player.position ? resolved
-      : LINEUP_SLOTS.findIndex((position, i) => position === player.position && !starters[i]);
+    const slot = LINEUP_SLOTS.findIndex((position, i) => position === player.position && !starters[i]);
     if (slot < 0) return;
     starters[slot] = player.id;
   }
@@ -128,29 +122,29 @@ export function miniMissionFixtureFact(run: MiniMissionRun, match: MiniMissionMa
     if (forced === 'noBench') return fact('pause', 'No bench. Every available player had to start.');
   }
   const partnerPosition = partner && LINEUP_SLOTS[starters.indexOf(partner.id)];
-  const missed = () => fact('miss', position ? `${name} started at ${position} without meeting the commitment.`
+  const missed = () => fact('miss', position ? `${name} started at ${positionWord(position)} without meeting the commitment.`
     : bench.includes(id) ? `${name} was on the bench.` : `${name} was left out.`);
   switch (goal) {
     case 'start': {
       if (position && (t.kind !== 'unhappyTalk' || POSITION_GROUPS[position] === t.profile))
-        return fact(goal, `${name} started at ${position}.`);
+        return fact(goal, `${name} started at ${positionWord(position)}.`);
       const miss = missed();
       if (t.kind !== 'unhappyTalk') return miss;
       const roles = [...new Set(LINEUP_SLOTS.filter(role => POSITION_GROUPS[role] === t.profile))];
-      return { ...miss, reason:`${miss.reason} He needed a start at ${roles.join(' or ')}.` };
+      return { ...miss, reason:`${miss.reason} He needed a start at ${roles.map(positionWord).join(' or ')}.` };
     }
     case 'beside':
-      return position === 'second-row' && partnerPosition === 'prop'
-        ? fact(goal, `${name} learned beside ${partner!.name} at prop.`)
-        : fact('miss', `${missed().reason} He needed second row with ${partner!.name} at prop first.`);
-    case 'prop': return position === 'prop' ? fact(goal, `${name} started at prop.`)
-      : fact('miss', `${missed().reason} He needed a start at prop.`);
+      return position === 'PF' && partnerPosition === 'C'
+        ? fact(goal, `${name} learned beside ${partner!.name} at centre.`)
+        : fact('miss', `${missed().reason} He needed power forward with ${partner!.name} at centre first.`);
+    case 'centre': return position === 'C' ? fact(goal, `${name} started at centre.`)
+      : fact('miss', `${missed().reason} He needed a start at centre.`);
     case 'out': return absent ? fact(goal, authorised ? `${name} served the curfew ban.` : `The coach left ${name} out of the squad.`) : missed();
     case 'bench': return bench.includes(id) ? fact(goal, `${name} was named on the bench.`) : missed();
     case 'pair':
       return t.kind === 'preseasonCamp' && t.slots.every((index, i) => starters[index] === t.people[i].id)
         ? fact(goal, `${name} and ${partner!.name} started together.`) : missed();
-    case 'vote': return vote && starters[vote.slot] === id ? fact(goal, `${name} started at ${position} as voted.`) : missed();
+    case 'vote': return vote && starters[vote.slot] === id ? fact(goal, `${name} started at ${positionWord(position!)} as voted.`) : missed();
     case 'leave': return authorised && absent ? fact(goal, `${name} was on approved leave.`) : missed();
     case 'homeStart': return position ? fact(goal, `${name} returned to start at home.`) : missed();
     case 'crew': return signed(match.crew) && absent ? fact(goal, `${name} missed the game for the working bee.`) : missed();

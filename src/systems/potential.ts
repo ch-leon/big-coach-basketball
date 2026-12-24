@@ -38,10 +38,9 @@ export function potentialText(p: Pick<Player, 'position' | 'ceilings'>): string 
 // #1358. The one change to a player's fixed potential. Use his actual bars at
 // settlement, including points already spent. Never cap a promised gain.
 const DISCOVERY_STATS: Record<PositionGroup, readonly (keyof Player['stats'])[]> = {
-  forwards: ['hoopsIQ', 'stamina', 'strength'],
-  halves: ['shooting', 'hoopsIQ', 'handling'],
-  'outside-backs': ['speed', 'handling', 'strength'],
-  hooker: ['handling', 'hoopsIQ', 'stamina'],
+  guards: ['handling', 'shooting', 'hoopsIQ'],
+  forwards: ['shooting', 'speed', 'strength'],
+  centres: ['strength', 'hoopsIQ', 'stamina'],
 };
 export function discoveryUpgrade(player: Pick<Player, 'position' | 'stats' | 'ceilings'>) {
   const stats = { ...player.stats };

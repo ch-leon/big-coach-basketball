@@ -5,7 +5,9 @@ import type { ContentPack } from '../content/pack';
 import { activePack } from '../content';
 import type { Player, Position, RivalClub } from '../core/state';
 import { difficultyMultipliers, type Difficulty } from '../config';
-import { generatePlayer, generatePlayerAround, POSITIONS } from './player';
+import { emptyTally, generatePlayer, generatePlayerAround, POSITIONS } from './player';
+import { BENCH } from '../match/club/plans';
+import { clubMatchRules } from '../match/club/rules';
 import { createCompetitionInstance, competitionFixtureId, type CompetitionDefinition, type CompetitionInstance } from './competition';
 import { generateRivalSquad, hashString, rivalSquadSeed, squadStrength, withGoldStar } from '../systems/rivals';
 import { admitOpeningSquad, AI_OPENING_CASH, freshCapAccount, publishedCap, tierCap, tierForRank, type CapAccount } from '../systems/cap';
@@ -135,8 +137,8 @@ function divisionDefinition(profile: RegionalCareerProfile, division: DivisionPr
       { id: 'regular', name: 'League', kind: 'league', rounds: division.regularRounds, slotIds: [...division.regularSlots] },
       ...(division.finalsSize ? [{ id: 'finals', name: 'Finals', kind: 'knockout' as const, rounds: Math.log2(division.finalsSize), slotIds: [...division.finalsSlots] }] : []),
     ],
-    matchRules: { ...pack.rules },
-    lineup: { onField: pack.league.onField, benchSize: 4, minSquad: pack.league.squadMin, maxSquad: pack.league.squadCap },
+    matchRules: clubMatchRules(),
+    lineup: { onField: pack.league.onField, benchSize: BENCH.size, minSquad: pack.league.squadMin, maxSquad: pack.league.squadCap },
     eligibility: { kind: 'open' }, venues: { rounds: 'home-away', final: 'neutral' },
     standings: { win: 2, draw: 1, loss: 0, tieBreakers: ['points-difference', 'points-for', 'head-to-head-points', 'frozen-order'] },
     drawnKnockout: 'seeded-draw', rewards: [],
@@ -163,7 +165,7 @@ function startingSquad(profile: RegionalCareerProfile, seed: number, difficulty:
   plan.length = starting.size;
   const generated = rng.shuffle(plan).map(slot => ({
     ...(slot.target === undefined ? generatePlayer(rng, { quality: 'star' }) : generatePlayerAround(rng, slot.target, slot.position ? { position: slot.position } : {})),
-    career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 }, joinedSeason: 1,
+    career: emptyTally(), joinedSeason: 1,
   }));
   return generated;
 }

@@ -69,7 +69,7 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
     track('match_finished', { result, difficulty: s.settings.difficulty, fixture_type: fixtureType(s, f), finish_method: method });
   }
 
-  function first(name: 'first_signing' | 'first_starting_nine_change' | 'first_facility_built' | 'demo_completed'): void {
+  function first(name: 'first_signing' | 'first_starting_five_change' | 'first_facility_built' | 'demo_completed'): void {
     if (current() && marks.first(name)) track(name, {});
   }
   const off = [
@@ -118,21 +118,8 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
     bus.on('match:finished', ({ fixture, skipped }) => {
       if (current() && live === fixture) playback = { key: state.season + ':' + fixtureId(fixture), skipped: !!skipped };
     }),
-    bus.on('match:coach-called', ({ fixture }) => {
-      if (current() && live === fixture && marks.first('call')) track('first_live_call', { fixture_type: fixtureType(state, fixture) });
-    }),
-    bus.on('match:call-paid', ({ call, fixture }) => {
-      if (current() && fixture && live === fixture && call !== 'kickoff-short' && call !== 'kickoff-long' && marks.first('payoff')) {
-        track('first_call_payoff', { fixture_type: fixtureType(state, fixture) });
-      }
-    }),
-    bus.on('match:halftime-plan', ({ fixture, action }) => {
-      if (current() && live === fixture && marks.fixtureOnce(state.season, fixtureId(fixture), action)) {
-        track(action === 'shown' ? 'halftime_plan_shown' : 'halftime_plan_changed', { fixture_type: fixtureType(state, fixture) });
-      }
-    }),
     bus.on('player:signed', () => first('first_signing')),
-    bus.on('lineup:starters-edited', () => first('first_starting_nine_change')),
+    bus.on('lineup:starters-edited', () => first('first_starting_five_change')),
     bus.on('facility:built', () => first('first_facility_built')),
     bus.on('week:advanced', () => { if (current() && demoBlocked(state)) first('demo_completed'); }),
     bus.on('commercial:demoEnded', () => { first('demo_completed'); }),

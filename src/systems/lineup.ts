@@ -1,28 +1,19 @@
-// src/systems/lineup.ts — the coach's team selection (GitHub #69): nine
-// starters by formation slot, an interchange bench, and how hard the bench is
-// rotated (BAK-207 2b). A man out of position plays below his rating: the same
-// position keeps all of it, a related one (centre and winger, the two halves,
-// prop and second-row) ×0.92, anything else (a prop at halfback) ×0.8. The
-// saved lineup is the coach's intent; `resolveLineup` turns it into the side
-// that actually runs out on the day, filling a slot whose man is unavailable or
-// has left the club. Pure: the lineup screen, matchday and the save migration
-// call these. Calculations stay pure; commitLineup owns the coach edits'
-// store write and immediate save. No Phaser, no dice.
+// src/systems/lineup.ts — the coach's team selection: five starters by position, a bench of
+// five, and how much the bench plays. A man out of position plays below his rating: his own
+// position keeps all of it, the next one along ×0.92, anything else (a centre at point guard)
+// ×0.8. The saved lineup is the coach's intent; `resolveLineup` turns it into the side that
+// actually runs out on the day, filling a place whose man is unavailable or has left the club.
+// Calculations are pure and dice-free; commitLineup owns the coach edits' store write and save.
 import { getState, setState, type GameState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { save } from '../core/save';
-import { overallRating } from '../data/player';
+import { overallRating, POSITIONS, positionWord } from '../data/player';
 import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
-import { BENCH, DEFAULT_ROTATION, isRotation, type Rotation } from '../match/league/bench';
-import { DEFAULT_TACTICS, isAttackPreset, isDefencePreset, type TeamTactics } from '../match/league/presets';
+import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, isDefence, isOffence, isRotation, type Rotation, type TeamTactics } from '../match/club/plans';
 
-/**
- * The nine formation slots in order. The live sim's roles (match/league/roles.ts)
- * share this order, so a sheet built in it puts each man in the slot the coach
- * picked him for.
- */
-export const LINEUP_SLOTS: readonly Position[] = ['fullback', 'winger', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker', 'prop', 'second-row'];
+/** The five places in order. A match sheet uses the same order. */
+export const LINEUP_SLOTS: readonly Position[] = POSITIONS;
 
 export { POSITION_SHORT } from '../data/player';
 
@@ -33,17 +24,8 @@ export const FIT = {
   unrelated: 0.8,
 };
 
-/**
- * Positions near enough that a man moves between them at the small cost
- * (symmetric): the outside backs; the halves, and a ball-playing fullback at
- * five-eighth; dummy-half and halfback; the pack; a lock anywhere in the middle.
- */
-const RELATED: readonly (readonly [Position, Position])[] = [
-  ['fullback', 'winger'], ['fullback', 'centre'], ['winger', 'centre'],
-  ['five-eighth', 'halfback'], ['five-eighth', 'fullback'],
-  ['halfback', 'hooker'],
-  ['prop', 'second-row'], ['prop', 'lock'], ['second-row', 'lock'], ['hooker', 'lock'],
-];
+/** Positions near enough that a man moves between them at the small cost: the neighbours. */
+const RELATED: readonly (readonly [Position, Position])[] = [['PG', 'SG'], ['SG', 'SF'], ['SF', 'PF'], ['PF', 'C']];
 
 /** How much of his rating a `natural` player keeps playing `slot`. */
 export function positionFit(natural: Position, slot: Position): number {
@@ -51,12 +33,12 @@ export function positionFit(natural: Position, slot: Position): number {
   return RELATED.some(([a, b]) => (a === natural && b === slot) || (a === slot && b === natural)) ? FIT.related : FIT.unrelated;
 }
 
-type PlayerRole = Pick<Player, 'position' | 'learnedProp'>;
+type PlayerRole = Pick<Player, 'position' | 'learnedCentre'>;
 
-/** Learning prop removes only that slot's penalty. The player's natural role
+/** Learning centre removes only that slot's penalty. The player's natural role
  * still determines his displayed stats, potential and every other fit. */
 export function playerFit(p: PlayerRole, slot: Position): number {
-  return slot === 'prop' && p.learnedProp ? FIT.same : positionFit(p.position, slot);
+  return slot === 'C' && p.learnedCentre ? FIT.same : positionFit(p.position, slot);
 }
 
 /** His rating as he plays `slot`: overall × fit, never below 1. */
@@ -64,7 +46,7 @@ export function effectiveRating(p: PlayerRole & Pick<Player, 'stats'>, slot: Pos
   return Math.max(1, Math.round(overallRating(p) * playerFit(p, slot)));
 }
 
-export function learningProp(s: Pick<GameState,'miniMissions'>) {
+export function learningCentre(s: Pick<GameState,'miniMissions'>) {
   const t = s.miniMissions?.active?.terms;
   return t?.kind === 'rivalUnsettled' ? t.people[0].id : undefined;
 }
@@ -75,8 +57,8 @@ export function statsAt(p: PlayerRole & Pick<Player, 'stats'> & {id?:string}, sl
   if (f === 1) return { ...p.stats };
   // Preserve 92% for the trainee. Independently rounding four bars can
   // turn his 38 into a 39. Keep ordinary and parked games unchanged (#1360).
-  const relatedProp = slot === 'prop' && f === FIT.related && traineeId && p.id === traineeId;
-  const scale = (n: number): number => Math.max(1, relatedProp ? n * f : Math.round(n * f));
+  const relatedCentre = slot === 'C' && f === FIT.related && traineeId && p.id === traineeId;
+  const scale = (n: number): number => Math.max(1, relatedCentre ? n * f : Math.round(n * f));
   return { speed: scale(p.stats.speed), strength: scale(p.stats.strength), stamina: scale(p.stats.stamina), handling: scale(p.stats.handling), shooting: scale(p.stats.shooting), hoopsIQ: scale(p.stats.hoopsIQ) };
 }
 
@@ -97,8 +79,8 @@ const byOverall = (a: Player, b: Player): number => overallRating(b) - overallRa
 
 /**
  * Today's best side: every fit man is tried in every slot, and the pairings
- * are taken best effective rating first until the nine are filled, so a
- * natural halfback gets his slot before a centre is moved there. The bench is
+ * are taken best effective rating first until the five are filled, so a
+ * natural point guard gets his slot before a centre is moved there. The bench is
  * the next best fit players by overall. Old saves and the Auto pick button.
  */
 export function autoPick(squad: readonly Player[], rotation: Rotation = DEFAULT_ROTATION, tactics: TeamTactics = DEFAULT_TACTICS, away?: LineupAvailability): Lineup {
@@ -113,7 +95,7 @@ export function autoPick(squad: readonly Player[], rotation: Rotation = DEFAULT_
     used.add(p.id);
   }
   const bench = fit.filter((p) => !used.has(p.id)).sort(byOverall).slice(0, BENCH.size).map((p) => p.id);
-  return { starters, bench, rotation, tactics: { ...tactics }, kicker: null, captain: null, plays: [] };
+  return { starters, bench, rotation, tactics: { ...tactics }, captain: null };
 }
 
 /** Why a slot had to be filled on the day. */
@@ -136,11 +118,8 @@ export interface Selection {
   rotation: Rotation;
   /** The coach's presets (N11): what the side plays. */
   tactics?: TeamTactics;
-  /** The goal-kicker and captain he picked (N11, player ids); the sheet takes the default when null or not in the nine. */
-  kicker?: string | null;
+  /** The captain he picked (a player id); the sheet takes the default when null or not starting. */
   captain?: string | null;
-  /** The set plays the side takes into the match (#326), already checked against the playbook (systems/playbook.ts validPlays); absent or empty = none. */
-  plays?: import('../data/plays').PlayId[];
 }
 
 export interface Resolved extends Selection {
@@ -177,8 +156,8 @@ function betterCover(a: CoverPlan, b: CoverPlan): boolean {
 /**
  * Best joint cover, with the available selected starters already removed.
  * Keep one best plan per filled-slot mask as each player is considered once.
- * At most nine vacancies means 512 states and O(pool × slots × 2^slots)
- * transitions, not permutations of the squad. Each plan holds at most nine picks.
+ * At most five vacancies means 32 states and O(pool × slots × 2^slots)
+ * transitions, not permutations of the squad. Each plan holds at most five picks.
  */
 function bestCover(pool: readonly Player[], slots: readonly number[], bench: ReadonlySet<string>): (Player | null)[] {
   const empty: CoverPlan = { filled: 0, rating: 0, bench: 0, overall: 0, picks: slots.map(() => null) };
@@ -282,37 +261,31 @@ export function resolveLineup(lineup: Lineup, squad: readonly Player[], away?: L
   }
   const rotation = isRotation(lineup.rotation) ? lineup.rotation : DEFAULT_ROTATION;
   const tactics = validTactics(lineup.tactics);
-  // The kicker and captain (N11) stay picked while they are at the club; a man who has left goes back to the default.
-  const kicker = lineup.kicker && byId.has(lineup.kicker) ? lineup.kicker : null;
+  // The captain stays picked while he is at the club.
   const captain = lineup.captain && byId.has(lineup.captain) ? lineup.captain : null;
   const same =
     clean.every((id, i) => id === (lineup.starters[i] ?? null)) && lineup.starters.length === LINEUP_SLOTS.length && cleanBench.length === lineup.bench.length && cleanBench.every((id, i) => id === lineup.bench[i]) && rotation === lineup.rotation && tactics === lineup.tactics &&
-    kicker === lineup.kicker && captain === lineup.captain;
+    captain === lineup.captain;
   return {
-    starters, bench, rotation, tactics, kicker, captain, fills,
-    // The set plays (#326) ride along untouched: which of them the club owns is the playbook's to say (validPlays).
-    lineup: same ? lineup : { starters: clean, bench: cleanBench, rotation, tactics, kicker, captain, plays: lineup.plays ?? [] },
+    starters, bench, rotation, tactics, captain, fills,
+    lineup: same ? lineup : { starters: clean, bench: cleanBench, rotation, tactics, captain },
     changed: !same,
   };
 }
 
-/** The lineup's presets if they are real ones, else Balanced / Slide (N11). */
+/** The lineup's presets if they are real ones, else Balanced and Man. */
 export function validTactics(t: Partial<TeamTactics> | undefined): TeamTactics {
-  if (t && isAttackPreset(t.attack) && isDefencePreset(t.defence)) return t as TeamTactics;
+  if (t && isOffence(t.offence) && isDefence(t.defence)) return t as TeamTactics;
   return { ...DEFAULT_TACTICS };
 }
 
-/** The coach picks an attack or a defence preset (N11); the other half of the plan stays. */
+/** The coach picks an offence or a defence (N11); the other half of the plan stays. */
 export function setTactics(lineup: Lineup, pick: Partial<TeamTactics>): Lineup {
   const next = validTactics({ ...lineup.tactics, ...pick });
-  return next.attack === lineup.tactics?.attack && next.defence === lineup.tactics?.defence ? lineup : { ...lineup, tactics: next };
+  return next.offence === lineup.tactics?.offence && next.defence === lineup.tactics?.defence ? lineup : { ...lineup, tactics: next };
 }
 
-/** The coach makes a man the goal-kicker or the captain (N11); picking the one already chosen goes back to the default. */
-export function setKicker(lineup: Lineup, id: string, away?: LineupAvailability): Lineup {
-  if (lineup.kicker !== id && away?.has(id)) return lineup;
-  return { ...lineup, kicker: lineup.kicker === id ? null : id };
-}
+/** The coach names his captain; picking the one already chosen goes back to the default. */
 export function setCaptain(lineup: Lineup, id: string, away?: LineupAvailability): Lineup {
   if (lineup.captain !== id && away?.has(id)) return lineup;
   return { ...lineup, captain: lineup.captain === id ? null : id };
@@ -321,7 +294,7 @@ export function setCaptain(lineup: Lineup, id: string, away?: LineupAvailability
 /** One line for the news: who filled in where, and why. */
 export function describeFills(fills: readonly Fill[], omitted?: string): string {
   const parts = fills.map((f) => {
-    const at = f.position;
+    const at = positionWord(f.position);
     if (f.why === 'injured' && f.out) return `${f.player.name} fills in at ${at} for the injured ${f.out}`;
     if (f.why === 'suspended' && f.out) return `${f.player.name} fills in at ${at} for ${f.out}, who is suspended`;
     if (f.why === 'away' && omitted && f.out === omitted) return `${f.player.name} covers ${at} while ${omitted} sits out`;
@@ -331,7 +304,7 @@ export function describeFills(fills: readonly Fill[], omitted?: string): string 
   return `Lineup: ${parts.join('; ')}.`;
 }
 
-/** Mean effective rating of the nine picked (0 with nobody picked). */
+/** Mean effective rating of the five picked (0 with nobody picked). */
 export function lineupAverage(lineup: Lineup, squad: readonly Player[]): number {
   const byId = new Map(squad.map((p) => [p.id, p] as const));
   const picked = LINEUP_SLOTS.flatMap((pos, i) => {
@@ -353,7 +326,7 @@ export function sameSpot(a: Spot | null, b: Spot | null): boolean {
   return false;
 }
 
-/** Where a player is in the lineup, or null when he is not in the thirteen. */
+/** Where a player is in the lineup, or null when he is not in the ten. */
 export function spotOf(lineup: Lineup, id: string): Spot | null {
   const slot = lineup.starters.indexOf(id);
   if (slot >= 0) return { kind: 'starter', slot };
@@ -405,9 +378,9 @@ export function swapSpots(lineup: Lineup, a: Spot, b: Spot, away?: LineupAvailab
 
 /**
  * Put `id` at `spot` (a tap on a player with a spot picked). A man already in
- * the thirteen swaps places with whoever is there. A newcomer takes the spot
+ * the ten swaps places with whoever is there. A newcomer takes the spot
  * and the starter he displaces goes to the bench if a seat is free. An away
- * occupant is removed from the saved thirteen when deliberately replaced.
+ * occupant is removed from the saved ten when deliberately replaced.
  */
 export function placeAt(lineup: Lineup, spot: Spot, id: string, away?: LineupAvailability): Lineup {
   if (away?.has(id)) return lineup;
@@ -430,14 +403,14 @@ export function placeAt(lineup: Lineup, spot: Spot, id: string, away?: LineupAva
 
 // ── A new signing (#416) ─────────────────────────────────────────────────────
 
-/** Where a signing went: into the nine (and whom he put on the bench), onto the bench, or neither. */
+/** Where a signing went: into the five (and whom he put on the bench), onto the bench, or neither. */
 export interface SigningPlacement {
   /** The lineup with him in it; the same object when nothing changed. */
   lineup: Lineup;
-  where: 'nine' | 'bench' | 'out';
-  /** The slot he took in the nine. */
+  where: 'five' | 'bench' | 'out';
+  /** The slot he took in the five. */
   slot?: number;
-  /** The starter he moved to the bench (or out of the thirteen when no seat was his to take). */
+  /** The starter he moved to the bench (or out of the ten when no seat was his to take). */
   displaced?: string;
 }
 
@@ -459,13 +432,11 @@ function seatOnBench(lineup: Lineup, byId: ReadonlyMap<string, Player>, p: Playe
 
 /**
  * Where a man the coach has just signed goes (#416). He takes the slot he is
- * best suited to (his own position; a lock's nearest) when he out-rates the man
+ * best suited to when he out-rates the man
  * picked there by effective rating, the weakest such starter first, and that
  * man goes to the bench (seatOnBench). An open slot, or one whose man has left
  * the club, is his outright. Otherwise he takes a bench seat the same way, or
- * stays outside the thirteen. The coach's kicker and captain stay picked, as
- * after Auto pick: one moved to the bench hands over to the default while he is
- * off (sheets.ts kickerAndCaptain). Only for your club, only at a signing: Auto
+ * stays outside the ten. The coach's captain stays picked. Only for your club, only at a signing: Auto
  * pick, resolveLineup and the rivals never call it, so the sim's own path and
  * the pinned matches don't see it. `squad` is the squad with him in it.
  */
@@ -486,17 +457,17 @@ export function placeSigning(lineup: Lineup, squad: readonly Player[], signed: P
     // placeAt seats the man he replaces only when a seat is free; seatOnBench also tries the weakest seat.
     let next = placeAt(lineup, { kind: 'starter', slot }, signed.id, away);
     if (out && !away?.has(out.id) && !next.bench.includes(out.id)) next = seatOnBench(next, byId, out);
-    return { lineup: next, where: 'nine', slot, ...(out ? { displaced: out.id } : {}) };
+    return { lineup: next, where: 'five', slot, ...(out ? { displaced: out.id } : {}) };
   }
   const next = seatOnBench(lineup, byId, signed);
   return next === lineup ? { lineup, where: 'out' } : { lineup: next, where: 'bench' };
 }
 
-/** The signing toast's second half (#416): "goes straight into the nine at second-row", "starts on the bench". */
+/** The signing toast's second half (#416): "goes straight into the five at power forward", "starts on the bench". */
 export function signingNote(placed: Pick<SigningPlacement, 'where' | 'slot'>): string {
-  if (placed.where === 'nine' && placed.slot !== undefined) return `goes straight into the nine at ${LINEUP_SLOTS[placed.slot]}`;
+  if (placed.where === 'five' && placed.slot !== undefined) return `goes straight into the five at ${positionWord(LINEUP_SLOTS[placed.slot]!)}`;
   if (placed.where === 'bench') return 'starts on the bench';
-  return 'is outside the thirteen for now: pick him in Lineup';
+  return 'is outside the ten for now: pick him in Lineup';
 }
 
 /** Keep a coach edit once, immediately; unchanged pure results do not save. No toast or Undo. */
@@ -505,7 +476,7 @@ export function commitLineup(next: Lineup, source: 'coach' | 'repair' = 'coach')
   const previous = state.lineup;
   if (next === previous || awaitingCampReplay(state)) return false;
   for (const id of lineupAbsences(state)) {
-    if ((next.kicker === id && previous.kicker !== id) || (next.captain === id && previous.captain !== id)
+    if ((next.captain === id && previous.captain !== id)
       || next.starters.some((p,slot) => p === id && previous.starters[slot] !== id)
       || (next.bench.includes(id) && !previous.bench.includes(id))) return false;
   }
@@ -522,7 +493,7 @@ export function setRotation(lineup: Lineup, rotation: Rotation): Lineup {
   return { ...lineup, rotation };
 }
 
-/** How many of the thirteen spots (the nine slots, the four seats) hold a different man in `b` than in `a`. */
+/** How many of the ten spots (the five places, the five seats) hold a different man in `b` than in `a`. */
 export function lineupChanges(a: Lineup, b: Lineup): number {
   let n = 0;
   for (let i = 0; i < LINEUP_SLOTS.length; i++) if ((a.starters[i] ?? null) !== (b.starters[i] ?? null)) n++;
@@ -530,8 +501,7 @@ export function lineupChanges(a: Lineup, b: Lineup): number {
   return n;
 }
 
-/** Auto pick changes the thirteen while retaining the coach's roles and plays. */
+/** Auto pick changes the ten while retaining the coach's plan. */
 export function autoPickKeepingPlan(squad: readonly Player[], lineup: Lineup, away?: LineupAvailability): Lineup {
-  return { ...autoPick(squad, lineup.rotation, validTactics(lineup.tactics), away),
-    kicker: lineup.kicker ?? null, captain: lineup.captain ?? null, plays: lineup.plays ?? [] };
+  return { ...autoPick(squad, lineup.rotation, validTactics(lineup.tactics), away), captain: lineup.captain ?? null };
 }

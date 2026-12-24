@@ -12,7 +12,7 @@ import { clubReservations, reservationCovers, scheduledClubFixtures } from '../p
 import { injuryRecoveryPerWeek } from '../training';
 import { acceptedMiniMissionMatch, commitmentMatches, forcedStarterReason, miniMissionFixtureFact, regularMiniMissionGames, type MiniMissionMatch } from './facts';
 import { teachLesson, lessonOutcome } from './mentoring';
-import { conversionAvailable, learnProp, markFormerClubStart, publishConversion } from './conversion';
+import { conversionAvailable, learnCentre, markFormerClubStart, publishConversion } from './conversion';
 import { finishConditioning } from './conditioning';
 import { uncoverTalent } from './discovery';
 import { curfewDecision, curfewStandDown, expireCurfewChoice } from './curfew';
@@ -240,7 +240,7 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     if (t.kind === 'councilClinics') choices.push({ kind: 'junior', runKey: t.runKey, picksLeft: 2 });
   }
   const settled = { ...s, miniMissions: { ...next, active: null, results } };
-  if (t.kind === 'rivalUnsettled') return learnProp(settled,progress);
+  if (t.kind === 'rivalUnsettled') return learnCentre(settled,progress);
   if (t.kind === 'specialistCoach') return finishConditioning(settled,progress);
   if (t.kind === 'veteranMentor') return teachLesson(settled,progress);
   return t.kind === 'unhappyTalk' ? uncoverTalent(settled,progress) : settled;

@@ -30,7 +30,7 @@ import { rivalMatchSheet } from '../../systems/matchday';
 import { kickoffRoster, playerRivalContext } from '../../systems/rivalRound';
 import { styleFit } from '../../match/league/fit';
 import { COUNTER_MATRIX } from '../../match/league/counterMatrix';
-import { ATTACK_PRESETS, DEFENCE_PRESETS, DEFAULT_TACTICS, type TeamTactics } from '../../match/league/presets';
+import { ATTACK_PRESETS, DEFENCE_PRESETS, DEFAULT_TACTICS, type TeamTactics } from '../../match/club/plans';
 import { playFit, playOdds, PLAYS } from '../../match/league/plays';
 import { emptyWeekLog, type PersonaConfig, type SigningTally, type SkippedSpend, type SpendingWeek, type SpendKind, type WeekLog } from './types';
 import { clubLoopOn } from '../../systems/clubLoop';

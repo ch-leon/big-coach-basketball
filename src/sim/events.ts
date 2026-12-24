@@ -1,10 +1,5 @@
-// src/sim/events.ts — canonical import site for the match-sim contract types
-// (ARCHITECTURE §6) plus a small event-builder helper. See BAK-191 (WU-6) and
-// BAK-206 (Nines + richer contest/kicks). Pure TypeScript, no Phaser.
-// WeatherKind's single source is ../core/state; re-exported here so all sim/UI
-// code imports match types from one place.
-
-export type { WeatherKind } from '../core/state';
+// src/sim/events.ts — the shape of a club fixture: the sheets it is played from and the
+// result that comes back (src/match/club/). Pure types, no Phaser.
 import type { LessonSkill } from '../data/miniMissions';
 import type { Position, TraitInstance } from '../core/state';
 
@@ -26,15 +21,17 @@ export interface RosterEntry {
   stats?: RosterStats;
   /** Squad player id when built from a real Player (injury apply boundary). */
   id?: string;
+  /** In socks, cm. */
+  heightCm?: number;
   /** Permanent portrait and sprite key when it differs from the career ID. */
   appearanceKey?: string;
-  /** Used for big-hit injury rolls. Weekly fatigue can scale it above the squad's range. */
+  /** His chance of getting hurt, 1 to 100. */
   injuryRisk?: number;
-  /** Card week (#854): fraction of a full tank at kick-off. */
+  /** Fraction of a full tank at the tip. Absent, fresh. */
   startingEnergy?: number;
-  /** His morale at kick-off (1–100), absent when neutral: the live sim moves his Handling and Footy IQ by it (match/league/morale.ts). */
+  /** His morale at the tip (1–100), absent when neutral: it moves his Handling and Hoops IQ. */
   morale?: number;
-  /** Levelled traits (BAK-208 §3): the live sim fires them; the event-log engine nudges on a few. */
+  /** Levelled traits: each lifts stats on match day (data/traits.ts traitStats). */
   traits?: TraitInstance[];
 }
 
@@ -55,168 +52,89 @@ export interface MissionFixture {
   competitionId: string; fixtureId: string; season: number; week: number; teamId: string;
   lessons: { actorId: string; skill: LessonSkill; teacher: string; pupil: string }[];
 }
-export type MissionPlay = { actorId: string } & (
-  | { skill: 'offloadKing'; kind: 'offload'; receiverId: string }
-  | { skill: 'bigBoot'; kind: 'kick' }
-  | { skill: 'finisher'; kind: 'step' | 'break-tackle' | 'fend'; defenderId: string }
-  | { skill: 'brickWall'; kind: 'team-tackle'; teammateId: string; teammate: string }
-);
-export type MissionEvidence = MissionPlay & Omit<MissionFixture,'lessons'|'coverId'|'walls'> & { tick: number; minute: number; second: number };
+/** The first play that showed what he learned. */
+export interface MissionEvidence {
+  actorId: string; teamId: string; skill: LessonSkill | 'brickWall';
+  kind: MatchEventKind; competitionId: string; fixtureId: string; season: number; week: number;
+  /** When: the quarter, and seconds since the tip. */
+  quarter: number; t: number;
+}
 
-/** Aggregate team profile a match is played from (built from squad or rival, src/match/league/sheets.ts). */
+/** Aggregate team profile a match is played from (built from squad or rival, src/match/club/sheets.ts). */
 export interface TeamSheet {
   mission?: MissionFixture;
   clubId: string;
   name: string;
   attack: number; // 1-100 aggregate
   defense: number; // 1-100 aggregate
-  kicking: number; // 1-100 aggregate
+  shooting: number; // 1-100 aggregate
   fitness: number; // 1-100 aggregate
   colors: [string, string];
-  /** The ON_FIELD players, if known (rivals get a generated roster). */
+  /** The five starters, each at the position he plays. */
   roster?: RosterEntry[];
-  /**
-   * Men short of the ON_FIELD nine (a club with fewer than nine fit players, which has no
-   * minimum squad). The live sim plays them a man down for the whole match, as if sin-binned
-   * for good, rather than inventing anonymous fill-ins. Absent for a full side.
-   */
+  /** Starters the club could not find: volunteers make up the five. Absent for a full side. */
   shortHanded?: number;
-  /** How the side plays (BAK-208 §5); the live sim defaults to Balanced / Slide when absent. */
-  tactics?: import('../match/league/presets').TeamTactics;
-  /** Interchange players (up to 4). The live sim rotates them on (BAK-207 2b); the event-log engine ignores them. */
+  /** What the side runs; Balanced and Man when absent. */
+  tactics?: import('../match/club/plans').TeamTactics;
+  /** Up to five on the bench. */
   bench?: RosterEntry[];
-  /** How hard the coach rotates the bench; the live sim defaults to Standard. */
-  rotation?: import('../match/league/bench').Rotation;
-  /** The goal-kicker and the captain (N11): roster ids. The live sim falls back to the slot-5 kicker and a neutral captain when absent. */
-  kicker?: string;
+  /** How much the bench plays; Standard when absent. */
+  rotation?: import('../match/club/plans').Rotation;
+  /** The captain's roster id. */
   captain?: string;
-  /**
-   * The set plays taken into the match (#326), in order, at most three. The
-   * live sim's half calls them at the right moments and the coach may call
-   * one live; absent or empty, the match plays exactly as before.
-   */
-  plays?: import('../data/plays').PlayId[];
-  /** Career opponents' rehearsed scrum moves. These are available only after a retained feed. */
-  scrumPlays?: import('../data/plays').PlayId[];
 }
 
-/** Attacking / territorial kick flavour (stored on MatchEvent.detail). */
-export type KickKind = 'find-touch' | 'bomb' | 'grubber' | 'chip' | '40-20';
-
 export type MatchEventKind =
-  | 'kickoff'
-  | 'set-start'
-  | 'run'
-  | 'break'
-  | 'tackle'
-  | 'big-hit'
-  | 'scuffle' | 'scuffle-win' | 'scuffle-draw'
-  | 'fend'
-  | 'break-tackle'
-  | 'error'
-  | 'penalty'
-  | 'kick'
-  | 'try'
-  | 'conversion'
-  | 'penalty-goal'
-  | 'field-goal'
-  | 'half-time'
-  | 'full-time'
-  // A man sent to the sin bin and his return (#71, the live sim).
-  | 'sin-bin'
-  | 'sin-bin-return'
-  | 'card-week-play';
+  | 'tip-off' | 'quarter-start' | 'quarter-end' | 'full-time'
+  | 'basket' | 'rebound' | 'steal' | 'block' | 'turnover' | 'foul' | 'foul-out';
 
 export interface MatchEvent {
+  /** Seconds since the tip, stoppages included. */
+  t: number;
+  quarter: number;
+  kind: MatchEventKind;
+  teamId: string;
+  player?: string;
   /** Stable acting player ID, when present on the match sheet. */
   playerId?: string;
-  t: number; // match minute 0-80
-  kind: MatchEventKind;
-  teamId: string; // acting team
-  player?: string; // display name
-  x?: number; // field position 0-100 (length)
-  y?: number; // field position 0-100 (width)
+  /** basket: `dunk`, `free-throw` or `fast-break`. Others: the match's own word for how. */
   detail?: string;
+  /** basket: what it was worth, and who set it up. */
+  points?: 1 | 2 | 3;
+  assist?: { player?: string; playerId?: string };
+  /** Home then away, after this event. */
+  score?: [number, number];
+}
+
+/** What a side or a player did, in the box score's columns. */
+export interface BoxLine {
+  shotsMade: number; shotsTaken: number;
+  threesMade: number; threesTaken: number;
+  freeMade: number; freeTaken: number;
+  rebounds: number; assists: number; steals: number; blocks: number; turnovers: number; fouls: number;
+}
+export interface TeamBox extends BoxLine { offensiveRebounds: number }
+export interface PlayerBox extends BoxLine {
+  teamId: string; playerId?: string; name: string; position: Position; num: number;
+  starter: boolean;
+  /** Seconds of game clock on the floor. */
+  seconds: number;
+  points: number;
+  /** What his match was worth in one number (hoops/totals.ts gameScore). */
+  score: number;
+  /** Player of the match. */
+  best?: true;
 }
 
 export interface MatchResult {
-  /** Independent of stat folds. One first play per eligible actor and skill. */
-  missionEvidence?: MissionEvidence[];
   homeScore: number;
   awayScore: number;
+  /** Points by quarter, overtimes after the fourth. */
+  periods: { home: number[]; away: number[] };
   events: MatchEvent[];
-  stats: {
-    possession: [number, number];
-    tackles: [number, number];
-    errors: [number, number];
-    tries: [number, number];
-  };
-  weather: import('../core/state').WeatherKind;
-  momentumTimeline: { t: number; value: number }[]; // -100 (away)..+100 (home)
-  /** Big-hit injuries; empty when none. Applied by matchday, not the engine. */
+  /** All twenty, home then away, starters first. */
+  players: PlayerBox[];
+  stats: { home: TeamBox; away: TeamBox };
+  /** Applied by matchday, not the match. */
   injuries: MatchInjury[];
-  /** Squad IDs who took the field from a Card week bench. */
-  benchPlayed?: string[];
-  /** Coach calls made and paid off, home then away (#73), when any were made: the match report's line (N9.5). */
-  calls?: { made: [number, number]; paid: [number, number] };
-  /**
-   * Plan changes that came into force (N13.5), when any did. `attack` and
-   * `defence` are the preset ids. Absent when the plan never changed, so a
-   * match with no rule still compares equal.
-   */
-  planChanges?: { minute: number; side: 'home' | 'away'; attack: string; defence: string; at: 'half-time' | 'try' | 'kickoff' }[];
-  /**
-   * What the match's traits and specials did, for the report's "What won it" (#1585): a tally off the sim's
-   * own events. Never on a result the sim hands out (the pinned fingerprints hash all of it): it travels
-   * beside the result (`MatchRecorder.whatWon()`, `MatchRunReply`, 'match:finished') and the report puts it
-   * here to build its rows. In memory only; nothing saves it.
-   */
-  whatWon?: WhatWon;
-}
-
-/** A trait credited on a sim event: whose, the label the sim announced ("Dancing Feet II"), and how many times. */
-export interface TraitCredit {
-  side: 'home' | 'away';
-  /** The player's name as the sheet has it. */
-  player: string;
-  playerId?: string;
-  trait: string;
-  count: number;
-}
-
-/** A special that fired (docs/specs/specials.md): who, which, who called it, and whether it came off. */
-export interface SpecialRecord {
-  side: 'home' | 'away';
-  player: string;
-  playerId?: string;
-  special: import('../data/specials').SpecialId;
-  /** The coach called it; else the player called it himself, or a rival's rule did. */
-  byCoach: boolean;
-  cameOff: boolean;
-}
-
-export interface WhatWon {
-  traits: TraitCredit[];
-  specials: SpecialRecord[];
-}
-
-/**
- * Build a MatchEvent. `t` is rounded to a whole minute for a clean, ordered log.
- * Optional display/position fields are spread from `extra` when provided.
- */
-export function mkEvent(
-  t: number,
-  kind: MatchEventKind,
-  teamId: string,
-  extra?: Partial<Pick<MatchEvent, 'player' | 'playerId' | 'x' | 'y' | 'detail'>>,
-): MatchEvent {
-  const ev: MatchEvent = { t: Math.round(t), kind, teamId };
-  if (extra) {
-    if (extra.player !== undefined) ev.player = extra.player;
-    if (extra.playerId !== undefined) ev.playerId = extra.playerId;
-    if (extra.x !== undefined) ev.x = extra.x;
-    if (extra.y !== undefined) ev.y = extra.y;
-    if (extra.detail !== undefined) ev.detail = extra.detail;
-  }
-  return ev;
 }

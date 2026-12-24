@@ -31,7 +31,7 @@ function activeRisk(s: GameState, bulk: boolean) {
     : kind === 'specialistCoach' ? 'This uses the last spare game. He must be on the bench every game left.'
     : `This uses the last spare game. ${who} must start every game left.`;
   const instruction = v.stage === 'beside' ? `First step only · ${v.instruction}`
-    : spending && v.stage === 'prop' ? 'Start him at prop' : v.instruction;
+    : spending && v.stage === 'centre' ? 'Start him at centre' : v.instruction;
   const points = spending && (lineup ? `${spending.label} · ${spending.changes}.`
     : `${spending.label} this week · ${recruit.name}’s ${spending.changes}.`);
   const text = [lineup && `${subject.name} is ${where}. ${consequence}`, points].filter(Boolean).join(' ');

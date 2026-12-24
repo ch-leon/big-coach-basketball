@@ -16,11 +16,11 @@ import { miniMissionVariant } from './variants';
 export type MiniMissionProgress = MiniMissionRun | MiniMissionResult;
 export type MiniMissionAction = 'swap' | 'captain' | 'drills' | 'volunteer' | 'helper' | 'leave' | 'junior' | 'curfew';
 const steps: Record<Exclude<MiniMissionProof, 'miss' | 'pause'>, string> = {
-  start: 'Start', lesson: 'Lesson', beside: 'Start beside the prop', prop: 'Start at prop', out: 'Sit out',
+  start: 'Start', lesson: 'Lesson', beside: 'Start beside the centre', centre: 'Start at centre', out: 'Sit out',
   bench: 'Bench', pair: 'Start together', vote: 'Fan selection', leave: 'Leave', homeStart: 'Home start',
   crew: 'Helper', filmAndCaptain: 'Film and captain', clinic: 'Clinic',
 };
-const slotName = (slot: number) => LINEUP_SLOTS[slot] === 'winger' ? `wing ${slot - LINEUP_SLOTS.indexOf('winger') + 1}` : LINEUP_SLOTS[slot];
+const slotName = (slot: number) => positionWord(LINEUP_SLOTS[slot]);
 const roles = (terms: MiniMissionTerms) => terms.kind === 'unhappyTalk'
   ? [...new Set(LINEUP_SLOTS.filter(p => POSITION_GROUPS[p] === terms.profile))] : [];
 
@@ -39,7 +39,7 @@ export function miniMissionGoal(t: MiniMissionTerms, people: MiniMissionPerson[]
   switch (t.kind) {
     case 'unhappyTalk': return `Start ${first!.name} in three of four available League games at ${roles(t).join(' or ')}.`;
     case 'veteranMentor': return `${first!.name} teaches ${other!.name} ${TRAITS[t.skill].name} I over two training weeks. Both can still play. An absence pauses the lesson.`;
-    case 'rivalUnsettled': return `Start ${first!.name} at second-row beside ${other!.name} at prop. Then start him twice at prop. You have up to four League games.`;
+    case 'rivalUnsettled': return `Start ${first!.name} at power forward beside ${other!.name} at centre. Then start him twice at centre. You have up to four League games.`;
     case 'missedCurfew': return `Leave ${first!.name} out of the squad, name him on the bench, then start him. Three available League games in order.`;
     case 'preseasonCamp': return `Start ${first!.name} at ${slotName(t.slots[0])} and ${other!.name} at ${slotName(t.slots[1])} together twice in three games.`;
     case 'specialistCoach': return `Name ${first!.name} on the bench twice in three games.`;
@@ -81,8 +81,8 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
   switch (MINI_MISSIONS[t.kind].goals[won]) {
     case 'start': {
       if (t.kind === 'missedCurfew' && run.curfew)
-        return start(starters.includes(a!.id) ? bestSlot() : run.curfew.slot, `Start ${a!.name} in the nine`);
-      if (t.kind !== 'unhappyTalk') return start(bestSlot(), `Start ${a!.name} in the nine`);
+        return start(starters.includes(a!.id) ? bestSlot() : run.curfew.slot, `Start ${a!.name} in the five`);
+      if (t.kind !== 'unhappyTalk') return start(bestSlot(), `Start ${a!.name} in the five`);
       const valid = roles(t);
       const incumbent = starters.indexOf(b!.id);
       const current = starters.indexOf(a!.id);
@@ -92,11 +92,11 @@ function instruction(s: GameState, run: MiniMissionRun, side: MiniMissionSelecti
     }
     case 'lesson': return { ...subject, partnerId:b!.id, next:side.blocked ? 'No weekly XP given up while paused.' : `${b!.name} gives up ${xpText(side.lessonXp)} XP for this lesson` };
     case 'beside': {
-      const second = LINEUP_SLOTS.indexOf('second-row');
-      const next = `${a!.name} at second-row with ${b!.name} at prop`;
-      return starters[second] === a!.id ? { ...start(LINEUP_SLOTS.indexOf('prop'), next, a!.id), subjectId:b!.id } : start(second, next, b!.id);
+      const second = LINEUP_SLOTS.indexOf('PF');
+      const next = `${a!.name} at power forward with ${b!.name} at centre`;
+      return starters[second] === a!.id ? { ...start(LINEUP_SLOTS.indexOf('C'), next, a!.id), subjectId:b!.id } : start(second, next, b!.id);
     }
-    case 'prop': return start(LINEUP_SLOTS.indexOf('prop'), `Start ${a!.name} at prop`);
+    case 'centre': return start(LINEUP_SLOTS.indexOf('C'), `Start ${a!.name} at centre`);
     case 'pair': {
       if (t.kind !== 'preseasonCamp') break;
       const [left,right] = t.slots;

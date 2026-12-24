@@ -9,7 +9,7 @@
 
 import { GEAR, gearDef } from '../../data/gear';
 import { gearSourceText } from '../gearCopy';
-import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../match/league/presets';
+import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../match/club/plans';
 import { NINES } from '../../match/league/rules';
 import { TACTIC_BLURB } from '../tacticsBlurbs';
 import { getState, type GameState } from '../../core/state';

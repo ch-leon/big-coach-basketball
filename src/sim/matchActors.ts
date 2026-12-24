@@ -1,10 +1,10 @@
-import type { MatchEvent, RosterEntry, TeamSheet } from './events';
+import type { RosterEntry, TeamSheet } from './events';
 
 export type MatchSide = Pick<TeamSheet, 'clubId' | 'roster' | 'bench'>;
 type NamedActor = { playerId?: string | undefined; player?: string | undefined };
 
 /** Resolve legacy names on the frozen side, including the bench. An explicit ID is authoritative. */
-export function matchActors(sheet: MatchSide): (event: NamedActor & Pick<MatchEvent, 'teamId'>) => RosterEntry | undefined {
+export function matchActors(sheet: MatchSide): (event: NamedActor & { teamId: string }) => RosterEntry | undefined {
   const byId = new Map<string, RosterEntry>();
   const byName = new Map<string, RosterEntry | undefined>();
   for (const player of [...(sheet.roster ?? []), ...(sheet.bench ?? [])]) {

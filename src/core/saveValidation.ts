@@ -14,10 +14,8 @@ import { CLUB_CURRENCIES, FACILITY_CATALOG } from '../data/facility';
 import { TRAIT_IDS } from '../data/traits';
 import type { ActiveModifier, SeasonFinance } from './state';
 import type { ImmediateEffect } from '../data/events';
-import { isBasePlayId } from '../data/plays';
 import { BOARD, GRID_W, GRID_H } from '../config';
-import { BENCH, isRotation } from '../match/league/bench';
-import { isAttackPreset, isDefencePreset } from '../match/league/presets';
+import { BENCH, isDefence, isOffence, isRotation } from '../match/club/plans';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
@@ -431,7 +429,6 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');
   for (const key of ['coachName', 'groundName']) if (v[key] !== undefined && typeof v[key] !== 'string') return fail(key);
-  if (v.weather !== undefined && !oneOf(v.weather, ['clear', 'rain', 'wind'])) return fail('weather');
   if (v.home !== undefined && !validHome(v.home)) return fail('home');
   const ids = new Set<string>();
   const roster = (list: unknown): boolean => Array.isArray(list) && list.every(p => {
@@ -484,7 +481,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   }
   if (!unique(ladderIds)) return fail('duplicate ladder club');
   if (!record(v.settings) || typeof v.settings.muted !== 'boolean' || typeof v.settings.tutorialDone !== 'boolean' || !range(v.settings.volume, 0, 1) || (!oneOf(v.settings.difficulty, ['easy', 'normal', 'hard']))) return fail('settings');
-  for (const key of ['coachCalls', 'liveRivals', 'keyMoments', 'weekSummary', 'teamLetters', 'spendPointsMyself', 'haptics']) if (v.settings[key] !== undefined && typeof v.settings[key] !== 'boolean') return fail(`settings.${key}`);
+  for (const key of ['liveRivals', 'keyMoments', 'weekSummary', 'teamLetters', 'spendPointsMyself', 'haptics']) if (v.settings[key] !== undefined && typeof v.settings[key] !== 'boolean') return fail(`settings.${key}`);
   if ((v.settings.playbackSpeed !== undefined && !oneOf(v.settings.playbackSpeed, [1, 2, 4, 8])) || (v.settings.textSize !== undefined && !oneOf(v.settings.textSize, ['normal', 'large', 'larger'])) || (v.settings.hintsSeen !== undefined && !strings(v.settings.hintsSeen))) return fail('settings preferences');
   if (!Array.isArray(v.history) || !v.history.every(record)) return fail('history');
   const missions = clubLoopMissionsProblem(v as unknown as GameState);
@@ -507,7 +504,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   if (v.lineup !== undefined && !record(v.lineup)) return fail('lineup');
   if ((!record(v.training) || !oneOf(v.training.focus, ['balanced', ...stats]))) return fail('training');
   if ((!record(v.boardLoan) || !range(v.boardLoan.owed, 0))) return fail('boardLoan');
-  if ((!Array.isArray(v.staff) || !v.staff.every(s => record(s) && oneOf(s.role, ['assistantCoach', 'analyst', 'welfare', 'attackCoach']) && text(s.name) && range(s.wage, 0) && integer(s.hiredSeason, 1) && (s.speciality === undefined || oneOf(s.speciality, ['direct', 'width', 'kicking', 'razzle']))) || !unique(v.staff.map(s => s.role)))) return fail('staff');
+  if ((!Array.isArray(v.staff) || !v.staff.every(s => record(s) && oneOf(s.role, ['assistantCoach', 'analyst', 'welfare']) && text(s.name) && range(s.wage, 0) && integer(s.hiredSeason, 1)) || !unique(v.staff.map(s => s.role)))) return fail('staff');
   if (!validMatchIncome(v.matchIncome, { season: v.season as number, week: v.week as number, league: v.league as unknown as GameState['league'], competitions: v.competitions as GameState['competitions'], clubId: v.clubId as string })) return fail('match income');
   const rewards = competitionRewardsProblem(v.competitionRewards, state);
   if (rewards) return fail(rewards);
@@ -543,22 +540,20 @@ export function validateCurrent(v: Record<string, unknown>, runningCamp?: Runnin
   const problem = validateInput(v, runningCamp);
   if (problem) return { ok: false, message: problem };
   const bad = (field: string): ValidationResult => ({ ok: false, message: `Invalid save data: ${field}.` });
-  const tactics = (t: unknown): boolean => record(t) && isAttackPreset(t.attack as string) && isDefencePreset(t.defence as string);
-  if (!Array.isArray(v.recentPlans) || !v.recentPlans.every(tactics)) return bad('recentPlans');
-  if (!record(v.playbook) || !Array.isArray(v.playbook.owned) || !v.playbook.owned.every(isBasePlayId) || !unique(v.playbook.owned)) return bad('playbook');
+  const tactics = (t: unknown): boolean => record(t) && isOffence(t.offence) && isDefence(t.defence);
   const repairs: SaveRepair[] = [];
   const repair = (field: string, problem: string, action: string, rationale: string): void => {
     repairs.push({ field, problem, repair: action, rationale, notification: REPAIR_NOTICE });
   };
   if (!record(v.lineup)) return bad('lineup');
   let l = v.lineup;
-  for (const field of ['starters', 'bench', 'kicker', 'captain'] as const) {
+  for (const field of ['starters', 'bench', 'captain'] as const) {
     if (l[field] !== undefined) continue;
     const value = field === 'starters' ? LINEUP_SLOTS.map(() => null) : field === 'bench' ? [] : null;
     l = { ...l, [field]: value };
     repair(`lineup.${field}`, 'missing selection', field === 'starters' || field === 'bench' ? 'resolveLineup' : 'clear to null', 'Existing selection rules supply the missing selection from the existing squad or use the default leader.');
   }
-  if (!record(l) || !Array.isArray(l.starters) || l.starters.length !== LINEUP_SLOTS.length || !l.starters.every(id => id === null || text(id)) || !strings(l.bench) || l.bench.length > BENCH.size || !isRotation(l.rotation as string) || !tactics(l.tactics) || ![l.kicker, l.captain].every(id => id === null || text(id)) || !Array.isArray(l.plays) || !l.plays.every(isBasePlayId) || !unique(l.plays) || !l.plays.every(id => (v.playbook as { owned: unknown[] }).owned.includes(id))) return bad('lineup');
+  if (!record(l) || !Array.isArray(l.starters) || l.starters.length !== LINEUP_SLOTS.length || !l.starters.every(id => id === null || text(id)) || !strings(l.bench) || l.bench.length > BENCH.size || !isRotation(l.rotation as string) || !tactics(l.tactics) || !(l.captain === null || text(l.captain))) return bad('lineup');
   const state = v as unknown as GameState;
   let lineup = l as unknown as Lineup;
   const selected = [...lineup.starters.filter(id => id !== null), ...lineup.bench];
@@ -575,7 +570,6 @@ export function validateCurrent(v: Record<string, unknown>, runningCamp?: Runnin
       ...resolved,
       // Reconstructing a missing bench must not rewrite saved starter intent.
       starters: missingStarters || duplicateSelection ? resolved.starters : lineup.starters,
-      kicker: lineup.kicker,
       captain: lineup.captain,
     };
   }

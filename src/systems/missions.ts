@@ -186,7 +186,7 @@ function undrawnCup(state: GameState, weeks: readonly number[]): CompetitionInst
 }
 
 /**
- * The club's best nine by overall rating among fit, unsuspended squad players
+ * The club's best five by overall rating among fit, unsuspended squad players
  * (decision 2). Ties go to the younger player, then squad order.
  */
 export function firstGradeIds(squad: readonly Player[]): ReadonlySet<string> {
@@ -199,7 +199,7 @@ function rankedFit(squad: readonly Player[]): Player[] {
     .sort((a, b) => b.rating - a.rating || a.p.age - b.p.age || a.at - b.at).map(({ p }) => p);
 }
 
-/** The club's highest-rated fit, unsuspended squad player (The Long Lunch's guest), by the best nine's order; null with nobody fit. */
+/** The club's highest-rated fit, unsuspended squad player (The Long Lunch's guest), by the best five's order; null with nobody fit. */
 export function bestPlayerId(squad: readonly Player[]): string | null {
   return rankedFit(squad)[0]?.id ?? null;
 }
@@ -309,7 +309,7 @@ export function previewMission(state: GameState, missionId: MissionId, playerId:
   const player = state.squad.find(p => p.id === playerId);
   if (!player) return refuse('selection', 'Pick a player from the squad.');
   if (mission.reward.kind === 'recruit' ? !ask || !MISSION_ASKS.includes(ask) : ask !== null)
-    return refuse('ask', mission.reward.kind === 'recruit' ? 'Say what the bus is looking for: forwards, halves, a hooker or outside backs.' : 'This job takes no ask.');
+    return refuse('ask', mission.reward.kind === 'recruit' ? 'Say what the bus is looking for: guards, forwards or a centre.' : 'This job takes no ask.');
   const block = missionPlayerBlock(state, missionId, player);
   if (block) return refuse(block.reason, `${player.name}: ${missionBlockText(block)}`, block);
   const weeks = missionWeeks(state.week, mission);
@@ -542,7 +542,7 @@ export function bushBusRecruit(state: GameState, out: MissionOut): { player: Pla
 }
 
 /** "a forward", "an outside back": the recruit's group in the bus's return line. */
-const GROUP_ONE: Readonly<Record<PositionGroup, string>> = { forwards: 'a forward', halves: 'a half', hooker: 'a hooker', 'outside-backs': 'an outside back' };
+const GROUP_ONE: Readonly<Record<PositionGroup, string>> = { guards: 'a guard', forwards: 'a forward', centres: 'a centre' };
 
 const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) => string>> = {
   roundabout: (player, reward) => `${player} cut the ribbon, shook the mayor's hand and went round four times looking for the exit. `
@@ -550,8 +550,8 @@ const RETURN_LINES: Readonly<Record<MissionId, (player: string, reward: string) 
   bushBus: (player, reward) => `${player} is home with a sunburn, a casserole dish and ${reward}, `
     + `who just kept getting on the bus. He's on the Recruit list.`,
   longLunch: (player, reward) => `${player} is back from lunch with a doggy bag and a new nickname. ${reward}`,
-  showAndTell: (player, reward) => `${player} is back from the school. He signed a pile of lunchboxes and lost a handball contest to a Year 2. ${reward}`,
-  kevSession: (player, reward) => `${player} is back from Kev's session with a sore instep and ${reward}. Kev says they're the last pair he'll ever make. He said that about the last pair.`,
+  showAndTell: (player, reward) => `${player} is back from the school. He signed a pile of lunchboxes and lost a free throw contest to a Year 2. ${reward}`,
+  kevSession: (player, reward) => `${player} is back from Kev's session with a sore wrist and ${reward}. Kev says they're the last pair he'll ever make. He said that about the last pair.`,
 };
 const CALLED_HOME_LINES: Readonly<Record<MissionId, (player: string) => string>> = {
   roundabout: player => `${player} is back before the ribbon's cut. The council keeps its fee and its sausage roll.`,

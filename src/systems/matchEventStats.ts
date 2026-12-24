@@ -1,23 +1,19 @@
+// What each player did in a match, from its box score, as the tallies his record keeps.
 import type { StatTally } from '../core/state';
-import type { MatchEvent } from '../sim/events';
+import { emptyTally } from '../data/player';
+import type { PlayerBox } from '../sim/events';
 import { matchActors, type MatchSide } from '../sim/matchActors';
 
-export const emptyTally = (): StatTally => ({ games: 0, tries: 0, tackles: 0, lineBreaks: 0 });
+export { emptyTally };
 
-/** Per-ID tallies for one team's events. Appearances are awarded separately. */
-export function foldEvents(events: readonly MatchEvent[], sheet: MatchSide): Map<string, StatTally> {
+/** Per-ID tallies for one team. Appearances are awarded separately. */
+export function foldBox(players: readonly PlayerBox[], sheet: MatchSide): Map<string, StatTally> {
   const actor = matchActors(sheet);
   const out = new Map<string, StatTally>();
-  for (const e of events) {
-    const id = actor(e)?.id;
+  for (const p of players) {
+    const id = actor({ teamId: p.teamId, playerId: p.playerId, player: p.name })?.id;
     if (id === undefined) continue;
-    const t = out.get(id) ?? emptyTally();
-    if (e.kind === 'try') t.tries++;
-    else if (e.kind === 'tackle' || e.kind === 'big-hit') t.tackles++;
-    else if (e.kind === 'break') t.lineBreaks++;
-    else if (e.kind === 'sin-bin') t.sinBins = (t.sinBins ?? 0) + 1; // #71
-    else continue;
-    out.set(id, t);
+    out.set(id, { games: 0, points: p.points, rebounds: p.rebounds, assists: p.assists, steals: p.steals, blocks: p.blocks, threes: p.threesMade });
   }
   return out;
 }

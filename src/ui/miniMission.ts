@@ -67,7 +67,7 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
 
 export function miniMissionCount(v: MiniMissionView, count = v.earned) {
   if (v.choice?.kind === 'junior') return v.deadline;
-  if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at prop`;
+  if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at centre`;
   return `${count}/${v.target}`;
 }
 
@@ -96,7 +96,7 @@ function shortNext(v: MiniMissionView) {
   if (v.run.terms.kind === 'rivalUnsettled' && !v.outcome) {
     const recruit = v.people[0].name.split(' ')[0];
     const teacher = v.people[1].name.split(' ')[0];
-    const step = v.earned ? `Start ${recruit} at prop` : `${recruit} at second row with ${teacher} at prop`;
+    const step = v.earned ? `Start ${recruit} at centre` : `${recruit} at power forward with ${teacher} at centre`;
     return v.blocked ? `Paused · ${step}` : step;
   }
   if (v.choice || v.blocked) return v.next;
@@ -111,7 +111,7 @@ function shortNext(v: MiniMissionView) {
     if (v.projected > v.earned) return `${name} starting · Ready`;
     if (v.subject.position === 'bench') return `${name} on bench · ${v.irreversible ? 'Must start' : 'Start him'}`;
     if (v.subject.starting && v.positions.length) {
-      const roles = v.positions.map(p => p === 'second-row' ? 'second row' : p === 'winger' ? 'wing' : p);
+      const roles = v.positions.map(p => positionWord(p));
       return `${name} to ${roles.length === 3 ? `${roles[0]}, ${roles[1]} or ${roles[2]}` : roles.join(' or ')}`;
     }
     return `${name} needs a start · Open Swap`;

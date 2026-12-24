@@ -10,12 +10,12 @@ import { POSITION_GROUPS, POSITIONS, shownStats } from '../../data/player';
 import { TRAITS, hasTrait, traitLevel } from '../../data/traits';
 import { validLessonPlay } from './evidence';
 import { LESSON_FEE, lessonPair } from './mentoring';
-import { BENCH } from '../../match/league/bench';
+import { BENCH } from '../../match/club/plans';
 import { normaliseContractForAction } from '../cap';
 import { LINEUP_SLOTS } from '../lineup';
 import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
-import { conversionAgreement, conversionAvailable } from './conversion';
+import { conversionAgreement, conversionAvailable, teachesCentre } from './conversion';
 import { CONDITIONING_FEE, CONDITIONING_MAX_AGE, STAMINA_GAIN, conditioningTrainingXp } from './conditioning';
 import { curfewEligible } from './curfew';
 import { miniMissionDiscoveryRoll } from './discovery';
@@ -101,11 +101,11 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
     case 'rivalUnsettled': {
       if (!fields('rivalId','position','deal') || ids.length !== 2 || !count(t.cost,1) || t.rivalId === s.clubId
         || !s.league.clubs.some(c => c.id === t.rivalId) || !conversionDeal(t)
-        || (t.position !== 'lock' && t.position !== 'second-row')) return false;
+        || t.position !== 'PF') return false;
       const player = miniMissionMember(s,ids[0]);
       const teacher = miniMissionMember(s,ids[1]);
       const week = offerWeek(t);
-      return !!player && player.position === t.position && !!teacher && POSITION_GROUPS[teacher.position] === 'forwards'
+      return !!player && player.position === t.position && !!teacher && teachesCentre(teacher.position)
         && playedHere(s,teacher.id,week,week,t.season) && clubsAt(s,player.id,t.season,week).includes(t.rivalId);
     }
     case 'missedCurfew': {
@@ -162,7 +162,7 @@ function livePeople(s: GameState, t: MiniMissionTerms, run?: MiniMissionRun): bo
     if (t.kind === 'missedCurfew') return curfewEligible(player,t);
     if (t.kind === 'specialistCoach') return !player.junior && !player.departed && player.ceilings.stamina === t.ceiling
       && hasTrait(player.traits,'workhorse') === !!run;
-    if (t.kind === 'rivalUnsettled' && i === 0) return !player.learnedProp && (!!run
+    if (t.kind === 'rivalUnsettled' && i === 0) return !player.learnedCentre && (!!run
       || conversionAvailable(s,t));
     if (i !== 0 || t.kind !== 'unhappyTalk') return true;
     return !!discoveryUpgrade(player);
@@ -395,7 +395,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
       if (!deal || deal.salary !== promised.salary || deal.startSeason !== promised.startSeason
         || deal.endSeason !== promised.endSeason || promised.renewal && canonicalLeagueJson(conversionAgreement(deal).renewal) !== canonicalLeagueJson(promised.renewal)) return false;
     }
-    if ((r.phase === 'complete') !== (player.learnedProp?.runKey === t.runKey)) return false;
+    if ((r.phase === 'complete') !== (player.learnedCentre?.runKey === t.runKey)) return false;
   }
   if (t.kind === 'specialistCoach') {
     const week = r.acceptedAt - season.startInterval + 1;
@@ -427,10 +427,10 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
       if (!playedHere(s,id,week,week,t.season) || row.proof !== 'pause' && row.proof !== 'miss' && row.proof !== goals[won]) return false;
       if (t.kind === 'missedCurfew' && row.proof === 'bench') {
         const cover = r.curfew!.replacement;
-        if (!cover || !exact(cover,'id','name','tries','tackles','lineBreaks') || !text(cover.name) || !text(cover.id)
+        if (!cover || !exact(cover,'id','name','points','rebounds','assists') || !text(cover.name) || !text(cover.id)
           || cover.id === id || !playedHere(s,cover.id,week,week,t.season)
           || sheet && sheet.starters[r.curfew!.slot] !== cover.id
-          || !count(cover.tries) || !count(cover.tackles) || !count(cover.lineBreaks)) return false;
+          || !count(cover.points) || !count(cover.rebounds) || !count(cover.assists)) return false;
       }
       if (sheet) {
         const actual = sheet.starters.includes(id) ? 'start' : sheet.bench.includes(id) ? 'bench' : 'out';
@@ -450,8 +450,8 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
         || row.proof !== 'miss' && row.proof !== goals[won]) return false;
       if (sheet) {
         const recruit = sheet.starters.indexOf(t.people[0].id);
-        const counted = won ? LINEUP_SLOTS[recruit] === 'prop' : LINEUP_SLOTS[recruit] === 'second-row'
-          && sheet.starters[LINEUP_SLOTS.indexOf('prop')] === t.people[1].id;
+        const counted = won ? LINEUP_SLOTS[recruit] === 'C' : LINEUP_SLOTS[recruit] === 'PF'
+          && sheet.starters[LINEUP_SLOTS.indexOf('C')] === t.people[1].id;
         if (counted !== (row.proof !== 'miss')) return false;
       }
     }
@@ -592,11 +592,11 @@ function validDiscovery(s: GameState, d: MiniMissionDiscovery): boolean {
 /** A learned position is owned by the one player who completed the story.
  * Match a dated receipt even after sale or retirement. Later seasons can
  * reduce his grades, so today's bars cannot be proof of the original gain. */
-function validLearnedProp(s: GameState, player: Player | RetiredPlayerRecord): boolean {
-  const d = player.learnedProp;
+function validLearnedCentre(s: GameState, player: Player | RetiredPlayerRecord): boolean {
+  const d = player.learnedCentre;
   if (!d || !exact(d,'runKey','season','week','teacher','rivalId','before') || !text(d.runKey)
     || !count(d.season,1,s.season) || !count(d.week,4) || !person(d.teacher) || d.teacher.id === player.id
-    || !validBars(d.before) || d.before.position !== player.position || !['lock','second-row'].includes(player.position)
+    || !validBars(d.before) || d.before.position !== player.position || player.position !== 'PF'
     || d.rivalId === s.clubId || !s.league.clubs.some(c => c.id === d.rivalId)
     || !playedHere(s,player.id,d.week,d.week,d.season)) return false;
   const {results} = s.miniMissions;
@@ -612,7 +612,7 @@ function validLearnedProp(s: GameState, player: Player | RetiredPlayerRecord): b
   // The mission log rolls off after twelve results. The actual transfer
   // and the two players' spells remain in their career records.
   const teacher = miniMissionMember(s,d.teacher.id);
-  if (!year || !teacher || POSITION_GROUPS[teacher.position] !== 'forwards'
+  if (!year || !teacher || !teachesCentre(teacher.position)
     || results.length !== MINI_MISSION_HISTORY_LIMIT || year.startInterval + d.week > results[results.length-1].acceptedAt
     || year.startInterval + d.week > year.endingInterval) return false;
   let event: unknown;
@@ -681,7 +681,7 @@ export function validMiniMissions(s: GameState): boolean {
     || !Array.isArray(m.results) || m.results.length > MINI_MISSION_HISTORY_LIMIT || !Array.isArray(m.choices)) return false;
   const league = s.competitions?.leagueCareer;
   const roles = [...s.squad,...s.freeAgents,...s.playerPopulation.retired,...s.league.clubs.flatMap(c => c.squad ?? [])]
-    .filter(p => 'learnedProp' in p);
+    .filter(p => 'learnedCentre' in p);
   if (roles.length && (!league?.accepted)) return false;
   if (!league?.accepted) return !m.conditioning && !m.lessons && !m.discoveries && !m.exchanges && m.invitation === null && m.active === null && m.lastOfferedAt === null
     && !m.eligibleDrawsPassed && !m.offered.length && !m.sheets.length && !m.results.length && !m.choices.length;
@@ -704,7 +704,7 @@ export function validMiniMissions(s: GameState): boolean {
   const exchanges = m.exchanges ?? [];
   if (!exchanges.every(x => validExchange(s,x)) || !unique(exchanges.map(x => x.season))
     || !unique(exchanges.map(x => JSON.stringify([x.player.id,x.from])))) return false;
-  if (!roles.every(p => validLearnedProp(s,p)) || !unique(roles.map(p => p.learnedProp!.season))) return false;
+  if (!roles.every(p => validLearnedCentre(s,p)) || !unique(roles.map(p => p.learnedCentre!.season))) return false;
   const live = m.invitation ?? m.active;
   const lessons = m.lessons ?? [];
   if (!lessons.every(l => validLesson(s,l)) || !unique(lessons.map(l => l.season))

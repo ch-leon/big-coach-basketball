@@ -25,18 +25,18 @@ import { openCoachCallsScreen } from './coachCalls';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars } from '../../data/player';
-import { BENCH, ROTATIONS, type Rotation } from '../../match/league/bench';
-import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, type AttackPreset, type DefencePreset } from '../../match/league/presets';
+import { BENCH, ROTATIONS, type Rotation } from '../../match/club/plans';
+import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, type AttackPreset, type DefencePreset } from '../../match/club/plans';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { renderPlanFit, PLAN_FIT_CSS } from '../planFit';
 import { TACTIC_BLURB, styleLine } from '../tacticsBlurbs';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { playerRivalContext, rivalStyle } from '../../systems/rivalRound';
-import { kickerAndCaptain } from '../../match/league/sheets';
+import { sideCaptain } from '../../match/club/sheets';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
-  resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, learningProp, statsAt, swapSpots, validTactics, type Spot,
+  resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
@@ -606,8 +606,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     pointsByPlayer = new Map(playersWithSpendablePoints(s).map(p => [p.id, p.unspentPoints ?? 0]));
     showSquadPoints(points, pointsByPlayer.size);
     const lineup = s.lineup;
-    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
-    roles = kickerAndCaptain(nine, lineup);
+    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningCentre(s)) }] : []));
+    roles = sideCaptain(nine, lineup);
     const byId = new Map(s.squad.map((p) => [p.id, p] as const));
     const at = (id: string | null): Player | null => (id ? byId.get(id) ?? null : null);
 
@@ -917,7 +917,7 @@ export function openPlanScreen(): HTMLElement {
     const s = getState();
     const today = resolveLineup(s.lineup, selectionSquad(s), lineupAbsences(s));
     const lineup = s.lineup;
-    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
+    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningCentre(s)) }] : []));
     const tactics = validTactics(lineup.tactics);
     for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p);
     attack.set(tactics.attack);

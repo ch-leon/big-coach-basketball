@@ -22,7 +22,7 @@ import { isSelectable } from './lineup';
 import { shownStats } from '../data/player';
 import { hasTrait, traitBoost, traitLevel, withTrait } from '../data/traits';
 import { LESSON_MAX_PUPIL_AGE } from '../data/miniMissions';
-import { foldEvents, playerOfTheMatch } from './stats';
+import { foldBox, playerOfTheMatch } from './stats';
 import type { MatchResult, TeamSheet } from '../sim/events';
 
 /** Stats floor. Stats are clamped to [STAT_FLOOR, STAT_MAX] after each tick. */
@@ -246,19 +246,19 @@ export function awardAppearanceXp(p: Player, starter: boolean, facilities: Place
   return spendIfAuto(awardXp(p,base + performanceXp,facilities),focus,byHand);
 }
 
-/** Match XP uses the sheets and recorded moments, never the simulation RNG. */
+/** Match XP uses the sheets and box score, never the simulation RNG. */
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
-  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, opponent?: TeamSheet): Player[] {
+  facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, assistantCoach = false): Player[] {
   const starters = new Set((own.roster ?? []).map(p => p.id));
   const bench = new Set((own.bench ?? []).map(p => p.id));
-  const moments = foldEvents(result.events, own);
-  const potm = playerOfTheMatch(result, own.clubId === homeId ? own : (opponent ?? homeId),
-    own.clubId === awayId ? own : (opponent ?? awayId));
+  const box = foldBox(result.players, own);
+  const potm = playerOfTheMatch(result);
   return squad.map(p => {
     if (!starters.has(p.id) && !bench.has(p.id)) return p;
-    const tally = moments.get(p.id);
-    const performanceXp = (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
-      + (potm && potm.teamId === own.clubId && potm.playerId === p.id ? PROGRESSION.POTM_XP : 0);
+    const tally = box.get(p.id);
+    const performanceXp = (assistantCoach ? PROGRESSION.ASSISTANT_COACH_MULT : 1) * (Math.floor((tally?.points ?? 0) / 5) * PROGRESSION.SCORING_XP
+      + Math.floor(((tally?.rebounds ?? 0) + (tally?.assists ?? 0)) / 5) * PROGRESSION.PLAY_XP
+      + (potm && potm.teamId === own.clubId && potm.playerId === p.id ? PROGRESSION.POTM_XP : 0));
     return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp);
   });
 }

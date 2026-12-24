@@ -29,7 +29,7 @@ const refuse = (reason: string, message: string): Refusal => ({ ok: false, reaso
 const validMoney = (n: number): boolean => Number.isSafeInteger(n) && n >= 0;
 function fingerprint(p: Player): string {
   return JSON.stringify({ id: p.id, name: p.name, position: p.position, age: p.age,
-    stats: p.stats, ceilings: p.ceilings, learnedProp:p.learnedProp, deal: p.deal, contractWeeks: p.contractWeeks,
+    stats: p.stats, ceilings: p.ceilings, learnedCentre:p.learnedCentre, deal: p.deal, contractWeeks: p.contractWeeks,
     history: p.clubHistory, emergency: p.emergencyDealEndSeason });
 }
 function club(state: GameState, id: string): { squad: Player[]; cash: number; capAccount: CapAccount } | undefined {
@@ -140,8 +140,7 @@ export function transferBetweenClubs(state: GameState, sellerId: string, buyerId
     ...(ownSeller ? { lineup: { ...state.lineup,
       starters: state.lineup.starters.map(id => id === playerId ? null : id),
       bench: state.lineup.bench.filter(id => id !== playerId),
-      captain: state.lineup.captain === playerId ? null : state.lineup.captain,
-      kicker: state.lineup.kicker === playerId ? null : state.lineup.kicker } } : {}) };
+      captain: state.lineup.captain === playerId ? null : state.lineup.captain } } : {}) };
   if (ownSeller || ownBuyer) next = bookPlayerMovement(next, ownSeller ? fee : -fee, 'transfers', clock);
   const returned = returnDepartingGear(reconcileMiniMissionRoster(next), ownSeller ? [p] : []);
   return { ok: true, ...returned, offer };

@@ -41,7 +41,7 @@ export function curfewSwapProblem(s: GameState, t: CurfewTerms) {
   const i = s.miniMissions.invitation;
   if (i && [i.terms,...(i.alternatives ?? []),...(i.otherMentors ?? [])].some(o =>
     o.kind === 'veteranMentor' && o.people[1].id === id && o.skill === t.to))
-    return 'Offload King is also on offer in Pass it on. Answer that decision first.';
+    return 'Playmaker is also on offer in Pass it on. Answer that decision first.';
   return;
 }
 

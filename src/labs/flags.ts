@@ -11,18 +11,16 @@
 //
 // A release build (VITE_RELEASE, see releaseFrom) has no way in at all: ?labs=1, a
 // stored page, a playtest career's marker and the logo taps are all ignored, and every
-// experiment, override, field length and commentary choice reads as its default.
+// experiment and override reads as its default.
 // releaseBuild() is that one rule; main.ts and fx/pwa.ts ask it before booting #lab,
 // #artlab or the ?e2e hooks.
 /// <reference types="vite/client" />
 import { browserStorage } from '../core/storage/local';
 import { DEV_SETTINGS_UNLOCK_KEY, LABS_KEY } from '../core/storageKeys';
-import type { CommentaryMode } from '../fx/voiceCommentary';
-import { DEFAULT_FIELD_LENGTH, isFieldLength, type FieldLength } from './fieldLength';
 
 /** The playtest career in use on this browser (#519): what it was set up as, and the slot of the career put away. */
 export interface TestCareerMarker {
-  preset: 'block-play';
+  preset: 'club';
   /** True until the page that builds the preset has saved it. */
   fresh: boolean;
   /** The normal slot that was active, for the return. */
@@ -35,10 +33,6 @@ export interface LabsState {
   hintsSeen: string[];
   /** Developer overrides (#519), e.g. OPEN_SCREENS. Absent in a value from before them. */
   overrides?: Record<string, boolean>;
-  /** Physical field choice, applied by restarting between matches. Absent means DEFAULT_FIELD_LENGTH. */
-  fieldLength?: FieldLength;
-  /** Spoken match commentary, off when absent. */
-  commentary?: Exclude<CommentaryMode, 'off'>;
   /** Set while the playtest career is the one being played (#519). */
   testCareer?: TestCareerMarker;
 }
@@ -55,7 +49,7 @@ const flagMap = (x: unknown): x is Record<string, boolean> =>
 function readMarker(x: unknown): TestCareerMarker | undefined {
   if (!x || typeof x !== 'object') return undefined;
   const m = x as Partial<TestCareerMarker>;
-  if (m.preset !== 'block-play' || typeof m.fresh !== 'boolean' || typeof m.from !== 'number' || !Number.isInteger(m.from)) return undefined;
+  if (m.preset !== 'club' || typeof m.fresh !== 'boolean' || typeof m.from !== 'number' || !Number.isInteger(m.from)) return undefined;
   return { preset: m.preset, fresh: m.fresh, from: m.from };
 }
 export function readLabs(raw: unknown): LabsState {
@@ -68,8 +62,6 @@ export function readLabs(raw: unknown): LabsState {
     const out: LabsState = { visible: s.visible, on: { ...s.on }, hintsSeen: [...s.hintsSeen] };
     // The newer fields are read on their own: a bad one is dropped, never the rest.
     if (flagMap(s.overrides) && Object.keys(s.overrides).length) out.overrides = { ...s.overrides };
-    if (isFieldLength(s.fieldLength) && s.fieldLength !== DEFAULT_FIELD_LENGTH) out.fieldLength = s.fieldLength;
-    if (s.commentary === 'stock' || s.commentary === 'phone') out.commentary = s.commentary;
     const marker = readMarker(s.testCareer);
     if (marker) out.testCareer = marker;
     return out;
@@ -149,8 +141,7 @@ function state(): LabsState {
 }
 /**
  * What applies on this page. In a release build only the hints seen: every developer
- * field (page shown, experiments, overrides, field length, commentary, the playtest
- * career's marker) reads as unset, whatever is stored. Readers use this; the setters
+ * field (page shown, experiments, overrides, the playtest career's marker) reads as unset, whatever is stored. Readers use this; the setters
  * below refuse in a release build.
  */
 function applied(): LabsState {
@@ -199,52 +190,24 @@ export function setDevSettingsUnlocked(on: boolean): void {
  * career). Showing or hiding it writes nothing else.
  */
 export function devSettingsEntryVisible(): boolean { return (devSettingsBuildOn() && devSettingsUnlocked()) || labsVisible(); }
-/** What the page sets applies: this build, or the old unlock. Not the logo unlock, so hiding the entry changes nothing. */
-function devSettingsApply(): boolean { return devSettingsBuildOn() || labsVisible(); }
 export function experimentOn(id: string): boolean {
   const s = applied();
   // A stored experiment stays inert while the page is hidden and the build switch is off.
   return (s.visible || devSettingsBuildOn()) && s.on[id] === true;
 }
 export function setExperiment(id: string, on: boolean): void { if (releaseBuild()) return; state().on[id] = on; persist(); }
-export function commentaryMode(): CommentaryMode {
-  return devSettingsApply() ? applied().commentary ?? 'off' : 'off';
-}
-export function setCommentaryMode(mode: CommentaryMode): void {
-  if (releaseBuild()) return;
-  const s = state();
-  if (mode === 'off') delete s.commentary;
-  else s.commentary = mode;
-  persist();
-}
-export function fieldLengthPreference(): FieldLength {
-  const s = applied();
-  return (s.visible || s.testCareer !== undefined || devSettingsBuildOn()) ? s.fieldLength ?? DEFAULT_FIELD_LENGTH : DEFAULT_FIELD_LENGTH;
-}
-/** Roll back an unsaved choice: physics must agree with the setting after reload. */
-export function setFieldLengthPreference(length: FieldLength): boolean {
-  if (releaseBuild() || !isFieldLength(length)) return false;
-  const previous = state();
-  cached = { ...previous };
-  if (length === DEFAULT_FIELD_LENGTH) delete cached.fieldLength;
-  else cached.fieldLength = length;
-  if (persist()) return true;
-  cached = previous;
-  return false;
-}
 /** A developer override (#519): while the page is unlocked, or while this build shows it. Off until switched on. */
 export function overrideOn(id: string): boolean {
   const s = applied();
   return (labsVisible() || devSettingsBuildOn()) && s.overrides?.[id] === true;
 }
 
-/** An override, experiment, short field or playtest career is actually on. The entry being listed is not. */
+/** An override, experiment or playtest career is actually on. The entry being listed is not. */
 function developerChangesOn(): boolean {
   const s = applied();
   if (s.testCareer !== undefined) return true;
   if (Object.values(s.overrides ?? {}).some((v) => v === true)) return true;
-  if (Object.values(s.on).some((v) => v === true)) return true;
-  return fieldLengthPreference() !== DEFAULT_FIELD_LENGTH || commentaryMode() !== 'off';
+  return Object.values(s.on).some((v) => v === true);
 }
 
 /**
@@ -285,18 +248,14 @@ export function setTestCareer(marker: TestCareerMarker | null): boolean {
   if (releaseBuild()) return false;
   const s = state();
   if (marker) s.testCareer = { ...marker };
-  else {
-    delete s.testCareer;
-    // A hidden playtest-only field must not revive on a later ?labs=1 boot.
-    if (!s.visible) delete s.fieldLength;
-  }
+  else delete s.testCareer;
   return persist(true);
 }
 
 /**
  * The developer/test session marker (#519), for anything that must leave testing
  * out. Null on a normal career. With the build switch on, the entry being shown
- * is not a session: null until an override, experiment, short field or playtest
+ * is not a session: null until an override, experiment or playtest
  * career is on. With the switch off, non-null whenever the page has been shown.
  * Analytics uses `labsBlocksAnalytics` (and the `?labs=1` URL check), not this.
  * The contract is in docs/specs/developer-settings.md.
@@ -317,10 +276,7 @@ export function developerSession(): DeveloperSession | null {
   } else if (!labsVisible()) return null;
   const s = applied();
   const on = (m: Record<string, boolean> | undefined): string[] => Object.keys(m ?? {}).filter((k) => m![k] === true).sort();
-  const experiments = on(s.on);
-  if (commentaryMode() !== 'off') experiments.push('spoken-commentary');
-  if (fieldLengthPreference() !== DEFAULT_FIELD_LENGTH) experiments.push(`field-${fieldLengthPreference()}m`);
-  return { testCareer: s.testCareer !== undefined, overrides: on(s.overrides), experiments: experiments.sort() };
+  return { testCareer: s.testCareer !== undefined, overrides: on(s.overrides), experiments: on(s.on) };
 }
 
 /** Null restores browser state; an object supplies isolated test state. */

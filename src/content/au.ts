@@ -1,50 +1,17 @@
-// src/content/au.ts — the AU pack (GitHub #361): today's game, a Nines league of
-// invented Aussie clubs. Every value here is the one the game shipped with
-// before packs; config.ts, match/league/rules.ts and src/data/* re-export them
-// under their old names. Change a value here and its tuning-reference row with it.
+// src/content/au.ts — the league's own content: an invented Aussie competition. config.ts and
+// src/data/* re-export these values under their own names.
 //
-// The league, the rules and the words are exported on their own as well: the
-// match and art workers read only those (src/content/index.ts activeLeague and
-// friends), so the clubs, names and card text stay out of their bundles.
-import type { ContentPack, LeagueShape, MatchRules, Vocabulary } from './pack';
-
-/**
- * The Nines rules (tuning reference §13; match/league/rules.ts says how they
- * play and why the halves are 2:30). Re-exported as NINES, the object the
- * balance harness overrides by name (tuning.ts), so it is not frozen.
- */
-export const AU_RULES: MatchRules = {
-  /** Length of each half, minutes of sim time. Was 7. */
-  halfMinutes: 2.5,
-  /** Points for a try, a conversion (a drop kick in Nines) and a field goal (penalty goals come with 2e). */
-  tryPoints: 4,
-  /** A try grounded in the bonus zone, the in-goal between the posts (Nines; goals.ts). */
-  bonusTryPoints: 5,
-  conversionPoints: 2,
-  fieldGoalPoints: 1,
-  /** The half-time break on screen, ticks (3 s), before the second-half kick-off. */
-  halfTimeTicks: 60,
-  /** At half-time each player gets back this share of the legs he has lost (BAK-208 §8.2). */
-  halfTimeLegsBack: 0.5,
-  /** After the siren the half ends at the next dead ball, or after this many seconds whatever happens. */
-  playOnMaxS: 60,
-  /**
-   * Golden point (N9.4): a league round or final level at full time plays on this many minutes, next score wins (0 = no golden point).
-   * Was 5 of an 18-minute match. 5 × 7/9 ≈ 3.9; 4 keeps that share of a 14-minute match (4/14 against 5/18).
-   */
-  goldenPointMinutes: 4,
-  /** The break before golden point, ticks (2 s); no legs come back in it. */
-  goldenPointBreakTicks: 40,
-};
+// The league and the words are exported on their own as well: workers read only those, so the
+// clubs, names and card text stay out of their bundles.
+import type { ContentPack, LeagueShape, Vocabulary } from './pack';
 
 export const AU_LEAGUE: LeagueShape = {
   seasonRounds: 24,  // home & away vs 15 rivals + repeats
   finalsWeeks: 3,    // weeks 25-27 if qualified
-  onField: 9,        // Nines trial — BAK-206 / #1
-  setTackles: 5,     // Nines trial — BAK-206 / #1
-  forfeitScore: 24,
-  squadMin: 13,
-  squadCap: 30,
+  onField: 5,
+  forfeitScore: 20,
+  squadMin: 10,
+  squadCap: 12,
   // config.ts LEAGUE (N5, #140; #148) says what each of these does.
   rating: {
     MEAN: 55,
@@ -57,13 +24,13 @@ export const AU_LEAGUE: LeagueShape = {
 
 export const AU_VOCAB: Vocabulary = {
   iqStat: 'Hoops IQ',
-  sport: 'footy',
+  sport: 'hoops',
   stadiumSigns: {
     food: 'MEAT PIES',
-    sport: 'FOOTY',
+    sport: 'HOOPS',
     home: 'GO TEAM',
     snack: 'SNAGS',
-    score: 'TRY TIME',
+    score: 'FROM DOWNTOWN',
     away: 'WELCOME',
     cheer: 'GO HARD',
   },
@@ -72,10 +39,9 @@ export const AU_VOCAB: Vocabulary = {
 export const AU_PACK: ContentPack = {
   id: 'au',
   league: AU_LEAGUE,
-  rules: AU_RULES,
 
-  // The 15 fictional rival clubs (BAK-184, WU-7). Invented Aussie rugby-league
-  // flavour ONLY: no real NRL club names or trademarks, and no nickname another
+  // The 15 fictional rival clubs (BAK-184, WU-7). Invented Aussie
+  // flavour ONLY: no real club names or trademarks, and no nickname another
   // code's club is known by (#398: the Brumbies and the Mariners became the
   // Bushrangers and the Marlins; their ids stay, as saves and seeds key on them;
   // tests/content/names.test.ts blocks the NRL nicknames). Each club carries two hex
@@ -126,16 +92,16 @@ export const AU_PACK: ContentPack = {
       'Taj', 'Toby', 'Wiremu', 'Sully', 'Tama',
     ],
     last: [
-      'Pembrook', 'Tackleford', 'Mauafetu', 'Thornwell', 'Bumpus', 'Faleupolu',
-      'Gallagan', 'Chargeworth', 'Fonoti', 'Wexbury', 'Grubberton', 'Vaitohi',
-      'Cobbleton', 'Scrumworth', 'Tavaleosa', 'Brackenby', 'Kickworth', 'Lefaga',
+      'Pembrook', 'Dribbleford', 'Mauafetu', 'Thornwell', 'Bumpus', 'Faleupolu',
+      'Gallagan', 'Chargeworth', 'Fonoti', 'Wexbury', 'Rimmerton', 'Vaitohi',
+      'Cobbleton', 'Courtworth', 'Tavaleosa', 'Brackenby', 'Hoopworth', 'Lefaga',
       'Quartermaine', 'Bootle', 'Moengaroa', 'Radbourne', 'Steplock', 'Haumate',
       'Whitbread', 'Draymore', 'Whakarua', 'Yeomans', 'Muddock', 'Ngatoro',
-      'Wolstenby', 'Binnington', 'Tamihana', 'Iliffe', 'Fullbrook', 'Kahutia',
-      'Edmunds', 'Tryhorn', 'Hetaraka', 'Kestwick', 'Ironbark', 'Sefoleva',
+      'Wolstenby', 'Binnington', 'Tamihana', 'Iliffe', 'Fastbrook', 'Kahutia',
+      'Edmunds', 'Swisher', 'Hetaraka', 'Kestwick', 'Ironbark', 'Sefoleva',
       'Addison', 'Ballantry', 'Paewai', 'Ashgrove', 'Wingfield', 'Rewiti',
-      'Dunmore', 'Sidestepney', 'Faleolo', 'Bombscombe', 'Goalby', 'Fenuamea',
-      'Wardrop', 'Stampton', 'Penhallow', 'Leggett', 'Trylingham', 'Mudsworth',
+      'Dunmore', 'Sidestepney', 'Faleolo', 'Bombscombe', 'Bounceby', 'Fenuamea',
+      'Wardrop', 'Stampton', 'Penhallow', 'Leggett', 'Threelingham', 'Mudsworth',
     ],
   },
 

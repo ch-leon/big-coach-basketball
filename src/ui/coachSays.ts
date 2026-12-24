@@ -4,7 +4,7 @@ import type { CoachMood } from '../art/coachFace';
 import { FACILITY_CATALOG } from '../data/facility';
 import { worstObjective } from '../systems/board';
 import { isFieldable, LINEUP_SLOTS } from '../systems/lineup';
-import { BENCH } from '../match/league/bench';
+import { BENCH } from '../match/club/plans';
 import { isScreenOpen } from '../systems/unlocks';
 import { leagueSeasonView, nextSeasonFixture } from '../systems/leagueSeasonView';
 import { decisionViews } from './decisions';

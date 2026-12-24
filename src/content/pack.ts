@@ -21,11 +21,9 @@ export interface LeagueShape {
   finalsWeeks: number;
   /** Players on the field per side (config ON_FIELD). */
   onField: number;
-  /** Tackles per set before a last-tackle kick (config SET_TACKLES). */
-  setTackles: number;
   /** Points awarded to the non-forfeiting side (config FORFEIT_SCORE). */
   forfeitScore: number;
-  /** A full match-day side, nine and a bench of four (config SQUAD_MIN). Not enforced on the player's club; rivals are kept at or above it. */
+  /** A full match-day side, five and a bench of five (config SQUAD_MIN). Not enforced on the player's club; rivals are kept at or above it. */
   squadMin: number;
   /** Most players a squad may hold (config SQUAD_CAP). */
   squadCap: number;
@@ -39,26 +37,7 @@ export interface LeagueShape {
   };
 }
 
-/**
- * The match rules (tuning reference §13). match/league/rules.ts re-exports the
- * active pack's object as NINES, and the balance harness overrides its fields
- * by name (`rules.halfMinutes`), so it is mutable and its key order is the
- * order `npm run balance -- --list` prints.
- */
-export interface MatchRules {
-  halfMinutes: number;
-  tryPoints: number;
-  bonusTryPoints: number;
-  conversionPoints: number;
-  fieldGoalPoints: number;
-  halfTimeTicks: number;
-  halfTimeLegsBack: number;
-  playOnMaxS: number;
-  goldenPointMinutes: number;
-  goldenPointBreakTicks: number;
-}
-
-/** The text on the match stadium's hoardings (art/match/stadium.ts), by panel. The colours stay in the art. */
+/** The text on the match stadium's hoardings (the arena art), by panel. The colours stay in the art. */
 export interface StadiumSigns {
   /** The red panel: the food at the ground. */
   food: string;
@@ -109,7 +88,6 @@ export interface ContentPack {
   /** Stable id used in saves, such as 'au'. */
   id: string;
   league: LeagueShape;
-  rules: MatchRules;
   /** Optional catalogue; merely defining competitions does not activate them. */
   competitions?: readonly CompetitionDefinition[];
   /** The rival clubs a new game starts with (data/league.ts RIVAL_CLUBS). ids are `rival-` kebab-case and stable. */
@@ -124,7 +102,7 @@ export interface ContentPack {
   };
 }
 
-/** Fewest names a pool may hold: a 30-man squad and fifteen rival squads draw from them. */
+/** Fewest names a pool may hold: a 12-man squad and fifteen rival squads draw from them. */
 export const MIN_NAMES = 20;
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -148,10 +126,8 @@ export function validatePack(pack: ContentPack): string[] {
   if (!(league.seasonRounds > 0) || !Number.isInteger(league.seasonRounds)) problems.push(`seasonRounds must be a positive whole number (${league.seasonRounds})`);
   if (!(league.finalsWeeks >= 0) || !Number.isInteger(league.finalsWeeks)) problems.push(`finalsWeeks must be a whole number, 0 or more (${league.finalsWeeks})`);
   if (!(league.onField > 0)) problems.push(`onField must be positive (${league.onField})`);
-  if (!(league.setTackles > 0)) problems.push(`setTackles must be positive (${league.setTackles})`);
   if (league.squadMin < league.onField) problems.push(`squadMin ${league.squadMin} cannot field ${league.onField}`);
   if (league.squadCap < league.squadMin) problems.push(`squadCap ${league.squadCap} is below squadMin ${league.squadMin}`);
-  if (!(pack.rules.halfMinutes > 0)) problems.push(`rules.halfMinutes must be positive (${pack.rules.halfMinutes})`);
   const competitionIds = new Set<string>();
   for (const definition of pack.competitions ?? []) {
     const problem = validateCompetitionDefinition(definition);

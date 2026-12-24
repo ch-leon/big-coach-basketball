@@ -44,7 +44,7 @@ import { resolveKits } from '../../art/match/kitClash';
 import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName, summaryLines } from '../../match/view/commentary';
-import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/league/presets';
+import { PRESET_LABEL, isAttackPreset, isDefencePreset } from '../../match/club/plans';
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { honourIcon, honourStage, premiershipArtwork, type HonourCaptain } from '../honoursArt';

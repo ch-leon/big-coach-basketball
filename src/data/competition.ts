@@ -3,7 +3,7 @@
 import { validateAssignments, type CampRecord, type RunningCamp } from './playerAssignments';
 import { validateOpenCupEntry, type OpenCupEntryState } from './openCupEntry';
 import { validateLeagueCareer, type LeagueProgress } from './leagueCareer';
-import type { MatchRules } from '../content/pack';
+import type { MatchRules } from '../match/club/rules';
 import { validateCompetitionCalendar, type CompetitionCalendar } from './competitionCalendar';
 import { validateCompetitionWorld, type CompetitionWorldMetadata } from './competitionDivisions';
 
@@ -134,11 +134,8 @@ function format(v: unknown): v is CompetitionFormat {
   }
 }
 function matchRules(v: unknown): v is MatchRules {
-  if (!record(v) || !keys(v, ['halfMinutes', 'tryPoints', 'bonusTryPoints', 'conversionPoints', 'fieldGoalPoints', 'halfTimeTicks', 'halfTimeLegsBack', 'playOnMaxS', 'goldenPointMinutes', 'goldenPointBreakTicks'])) return false;
-  return number(v.halfMinutes, Number.MIN_VALUE) && integer(v.tryPoints, 1) && integer(v.bonusTryPoints, 1)
-    && integer(v.conversionPoints, 1) && integer(v.fieldGoalPoints, 1) && integer(v.halfTimeTicks)
-    && number(v.halfTimeLegsBack) && v.halfTimeLegsBack <= 1 && number(v.playOnMaxS, Number.MIN_VALUE)
-    && number(v.goldenPointMinutes, Number.MIN_VALUE) && integer(v.goldenPointBreakTicks);
+  return record(v) && keys(v, ['quarters', 'quarterSeconds', 'overtimeSeconds']) && integer(v.quarters, 1)
+    && number(v.quarterSeconds, Number.MIN_VALUE) && number(v.overtimeSeconds, Number.MIN_VALUE);
 }
 const REWARD_KEYS = ['id', 'stageId', 'round', 'kind'];
 

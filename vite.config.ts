@@ -8,7 +8,6 @@ import { formatBuildLabel } from './src/ui/buildInfo';
 import { claudeDirIgnored } from './src/utils/devWatch';
 import { minifyCssConsts } from './src/utils/cssMinify';
 import { PWA_MANIFEST, brandIndexHtml } from './src/brandBuild';
-import { resolveMatchPreview } from './src/match/preview';
 import { platformFromEnv } from './src/platform';
 
 // BAK-204 (WU-16): installable, offline-capable PWA via generateSW.
@@ -26,7 +25,6 @@ import { platformFromEnv } from './src/platform';
 const native = process.env.NRL_NATIVE === '1';
 // NRL_PLATFORM without NRL_NATIVE=1 throws, by design: a web build can't be labelled an app.
 const platform = platformFromEnv(process.env);
-const matchPreview = resolveMatchPreview(process.env.NRL_MATCH_PREVIEW_LENGTH);
 // Set before Vite loads .env files and snapshots import.meta.env (including whole-object reads).
 const closedTest = native && process.env.NRL_CLOSED_TEST === '1';
 if (closedTest) {
@@ -110,7 +108,6 @@ export default defineConfig(({ command }) => ({
     __NRL_NATIVE__: JSON.stringify(native),
     // web, android or ios (src/platform.ts): analytics, entitlements and the store rules.
     __NRL_PLATFORM__: JSON.stringify(platform),
-    __NRL_MATCH_PREVIEW__: JSON.stringify(matchPreview),
   },
   plugins: [
     // Emit these module workers in the page's graph. Rollup then shares the
@@ -176,7 +173,7 @@ export default defineConfig(({ command }) => ({
       // #89: no service worker in the native Android or iPhone build. The APK ships the build
       // directly, so a SW would only add a second, cache-first copy that could go
       // stale; src/fx/pwa.ts also skips registration when __NRL_NATIVE__ is set.
-      disable: native || matchPreview !== null,
+      disable: native,
       // 'prompt' (N7, #181): a new build waits for the player to tap Reload on
       // the update bar (src/fx/pwa.ts, src/ui/updatePrompt.ts) instead of
       // swapping itself in mid-session, which could reload a match in progress.

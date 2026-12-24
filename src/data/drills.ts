@@ -6,7 +6,7 @@ import type { ClubCurrency, FacilityDefId } from './facility';
 
 export type DrillId =
   | 'chaseTheUte' | 'hotPotato' | 'milkCrateMaxOut' | 'stairwellOfRegret'
-  | 'pauseItThereGaz' | 'puntItPastTheBins' | 'iceBaths';
+  | 'pauseItThereGaz' | 'shootPastTheBins' | 'iceBaths';
 
 /** What each chosen player gets: a stat gain before age and room, or weeks off an injury. */
 export type DrillEffect =
@@ -38,7 +38,7 @@ export const DRILLS: readonly DrillDef[] = [
   { id: 'milkCrateMaxOut', name: 'Milk Crate Max-Out', building: 'weightsRoom', cost: { electrolytes: 8 }, effect: { kind: 'stat', stat: 'strength', gain: 0.5 } },
   { id: 'stairwellOfRegret', name: 'The Stairwell of Regret', building: 'teamGym', cost: { electrolytes: 8 }, effect: { kind: 'stat', stat: 'stamina', gain: 0.5 } },
   { id: 'pauseItThereGaz', name: 'Pause It There, Gaz', building: 'videoRoom', cost: { smarts: 8 }, effect: { kind: 'stat', stat: 'hoopsIQ', gain: 0.5 } },
-  { id: 'puntItPastTheBins', name: 'Punt It Past the Bins', building: 'coachsOffice', cost: { smarts: 8 }, effect: { kind: 'stat', stat: 'shooting', gain: 0.5 } },
+  { id: 'shootPastTheBins', name: 'Shoot It Past the Bins', building: 'coachsOffice', cost: { smarts: 8 }, effect: { kind: 'stat', stat: 'shooting', gain: 0.5 } },
   { id: 'iceBaths', name: 'Ice baths', building: 'physioCentre', cost: { electrolytes: 8 }, effect: { kind: 'recovery', weeks: 1 } },
 ];
 

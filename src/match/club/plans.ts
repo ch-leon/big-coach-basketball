@@ -1,0 +1,50 @@
+// src/match/club/plans.ts — how the club game says what a side plays: the bench's size,
+// how much it is used, and the offence and defence it runs. The match owns the lists
+// (hoops/tactics.ts, hoops/sheets.ts); saves and screens read them through here.
+import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../hoops/tactics';
+import { ROTATIONS, type Rotation } from '../hoops/sheets';
+
+export { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, ROTATIONS };
+export type { Defence, Offence, Rotation };
+
+/** Five on the floor, five on the bench: one to cover each position. */
+export const BENCH = { size: 5 } as const;
+
+export const DEFAULT_ROTATION: Rotation = 'standard';
+export const isRotation = (s: unknown): s is Rotation => ROTATIONS.includes(s as Rotation);
+export const ROTATION_NAMES: Readonly<Record<Rotation, string>> = { tight: 'Tight', standard: 'Standard', deep: 'Deep' };
+
+/** What a side runs at each end. */
+export interface TeamTactics {
+  offence: Offence;
+  defence: Defence;
+}
+export const DEFAULT_TACTICS: TeamTactics = { offence: 'balanced', defence: 'man' };
+export const isOffence = (s: unknown): s is Offence => OFFENCES.includes(s as Offence);
+export const isDefence = (s: unknown): s is Defence => DEFENCES.includes(s as Defence);
+
+/** One line on what each choice does, for the pickers. */
+export const OFFENCE_BLURB: Readonly<Record<Offence, string>> = {
+  inside: 'Feed the big men. More posts and shots at the rim, fewer threes.',
+  balanced: 'A bit of everything. Take what the defence gives you.',
+  perimeter: 'Drive, kick and shoot. Lots of threes.',
+  gun: 'Run every chance you get. Early shots, tired legs.',
+  motion: 'Screens and cuts. More passes before the shot.',
+};
+export const DEFENCE_BLURB: Readonly<Record<Defence, string>> = {
+  man: 'Everyone picks up his own man.',
+  zone: 'Guard the paint and dare them to shoot from outside.',
+  press: 'Hound them the length of the court. More steals, more tired legs.',
+};
+export const ROTATION_BLURB: Readonly<Record<Rotation, string>> = {
+  tight: 'Starters play as long as their legs hold.',
+  standard: 'Starters rest a little each half.',
+  deep: 'All ten get a proper run.',
+};
+
+/** A change of plan during a match: the tick it takes effect and the side. */
+export interface PlanInput {
+  tick: number;
+  side: 'home' | 'away';
+  tactics: TeamTactics;
+}

@@ -5,7 +5,7 @@ import type { PositionGroup } from './player';
 export const MINI_MISSIONS = {
   unhappyTalk:     { title: 'Give me three games', mode: 'league', unit: 'league', goals: ['start', 'start', 'start'], budget: 4 },
   veteranMentor:   { title: 'Pass it on', mode: 'league', unit: 'training', goals: ['lesson', 'lesson'], budget: 2 },
-  rivalUnsettled:  { title: 'Make me a prop', mode: 'league', unit: 'league', goals: ['beside', 'prop', 'prop'], budget: 4 },
+  rivalUnsettled:  { title: 'Make me a centre', mode: 'league', unit: 'league', goals: ['beside', 'centre', 'centre'], budget: 4 },
   missedCurfew:    { title: 'Earn the jumper back', mode: 'league', unit: 'league', goals: ['out', 'bench', 'start'], budget: 3 },
   preseasonCamp:   { title: 'Find each other', mode: 'league', unit: 'league', goals: ['pair', 'pair'], budget: 3 },
   specialistCoach: { title: 'Two weeks on the stairs', mode: 'league', unit: 'league', goals: ['bench', 'bench'], budget: 3 },
@@ -30,9 +30,9 @@ export const miniMissionTickKey = (runKey: string, season: number, slot: number)
 export interface MiniMissionPerson { id: string; name: string }
 export const LESSON_MIN_TEACHER_AGE = 30;
 export const LESSON_MAX_PUPIL_AGE = 21;
-export const TEACHABLE_TRAITS = ['offloadKing', 'bigBoot', 'finisher'] as const;
+export const TEACHABLE_TRAITS = ['playmaker', 'brickWall', 'jets'] as const;
 export type LessonSkill = typeof TEACHABLE_TRAITS[number];
-export const CURFEW_EXCHANGES = { hothead:'brickWall', gambler:'lastLine', razzleDazzle:'offloadKing' } as const;
+export const CURFEW_EXCHANGES = { hothead:'brickWall', gambler:'lastLine', razzleDazzle:'playmaker' } as const;
 export type CurfewSource = keyof typeof CURFEW_EXCHANGES;
 export type CurfewTarget = typeof CURFEW_EXCHANGES[CurfewSource];
 type Pair = [MiniMissionPerson, MiniMissionPerson];
@@ -46,7 +46,7 @@ export interface MiniMissionHeader {
 export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot: number }
   | { kind: 'veteranMentor'; people: Pair; skill: LessonSkill; teacherLevel: TraitLevel }
-  | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'lock' | 'second-row'; deal: NonNullable<Player['deal']> }
+  | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'PF'; deal: NonNullable<Player['deal']> }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: CurfewSource; to: CurfewTarget; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }
   | { kind: 'specialistCoach'; people: [MiniMissionPerson]; stamina: number; ceiling: number }
@@ -75,7 +75,7 @@ export interface CurfewRecord {
   /** One voluntary omission on a particular League date. */
   omitAt?: number;
   /** The actual starter in his spot in the game he spent on the bench. */
-  replacement?: MiniMissionPerson & {tries:number; tackles:number; lineBreaks:number};
+  replacement?: MiniMissionPerson & {points:number; rebounds:number; assists:number};
   decision?: 'pending' | 'keep' | 'swap' | 'default' | 'left';
 }
 interface MiniMissionProgress {
@@ -105,7 +105,7 @@ export interface MiniMissionDiscovery {
 export type ConversionTerms = Extract<MiniMissionTerms, {kind: 'rivalUnsettled'}>;
 /** The earned role goes with the player. Keep the original bars so the coach
  * can still see the gain after training, annual entry and a change of clubs. */
-export interface LearnedProp {
+export interface LearnedCentre {
   runKey: string; season: number; week: number; teacher: MiniMissionPerson; rivalId: string;
   before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
 }
@@ -114,7 +114,7 @@ export type CurfewTerms = Extract<MiniMissionTerms, {kind: 'missedCurfew'}>;
 /** Permanent evidence for a trait exchange even after the story rolls off. */
 export interface CurfewExchange extends Pick<CurfewTerms,'runKey'|'season'|'from'|'to'|'level'> {
   week: number; player: MiniMissionPerson;
-  firstUse?: Extract<import('../sim/events').MissionEvidence,{skill:'brickWall'}> & {opponent:string};
+  firstUse?: import('../sim/events').MissionEvidence & { opponent: string };
 }
 /** Independent of the twelve most recent stories. Both names are signed snapshots. */
 export interface MiniMissionLesson {

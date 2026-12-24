@@ -6,7 +6,7 @@ import { MINI_MISSIONS, type MiniMissionPerson, type MiniMissionTerms } from '..
 import { lessonXp, xpText } from '../../systems/training';
 import { ROMAN, TRAITS } from '../../data/traits';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../systems/miniMissionCommit';
-import { propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
+import { centreGainText, centreUpgrade } from '../../systems/miniMissions/conversion';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { miniMissionRoster } from '../../systems/miniMissions/participants';
 import { currentMiniMissionPeople, miniMissionGoal, miniMissionView } from '../../systems/miniMissions/view';
@@ -24,7 +24,7 @@ function optionLabel(s: GameState, t: MiniMissionTerms) {
   }
   if (t.kind === 'rivalUnsettled') {
     const teacher = s.squad.find(p => p.id === t.people[1].id);
-    if (teacher) return `${teacher.name} ${effectiveRating(teacher,'prop')}`;
+    if (teacher) return `${teacher.name} ${effectiveRating(teacher,'C')}`;
   }
   if (t.kind === 'veteranMentor') {
     const p = s.squad.find(p => p.id === t.people[1].id);
@@ -114,7 +114,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
     }) : [];
     const people = currentMiniMissionPeople(s,terms);
     const teachers = terms.kind === 'rivalUnsettled' && choices.length
-      ? el('div',{attrs:{'data-mini-teachers':''}},el('h3',{text:`Choose 1 of ${choices.length} starters to teach prop`}),...choices) : null;
+      ? el('div',{attrs:{'data-mini-teachers':''}},el('h3',{text:`Choose 1 of ${choices.length} starters to teach centre`}),...choices) : null;
     const termsPanel = el('section',{class:'nrl-mini-panel'},
       ...(teachers ? [teachers] : []), el('p',{text:miniMissionGoal(terms,people)}),
       ...(teachers ? [] : choices), ...previewPeople(terms,people,preview));
@@ -159,17 +159,17 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
         const {deal} = terms;
         const {renewal} = deal;
         const [recruit,teacher] = preview.people.map(p => p.before);
-        const current = (position: 'prop' | 'second-row') => {
+        const current = (position: 'C' | 'PF') => {
           const incumbent = preview.starters[LINEUP_SLOTS.indexOf(position)];
           return incumbent ? `${incumbent.name} ${effectiveRating(incumbent,position)}` : 'Open spot';
         };
-        const fit = Math.round(100 * playerFit(recruit,'prop'));
-        termsPanel.prepend(el('strong',{class:'nrl-mini-reward',attrs:{'data-mini-prop-gain':''}},
-          `${recruit.name} · Prop ${effectiveRating(recruit,'prop')} → ${propUpgrade(recruit).rating}`,el('br'),
-          `Full fit · ${propGainText(recruit)}`));
+        const fit = Math.round(100 * playerFit(recruit,'C'));
+        termsPanel.prepend(el('strong',{class:'nrl-mini-reward',attrs:{'data-mini-centre-gain':''}},
+          `${recruit.name} · Centre ${effectiveRating(recruit,'C')} → ${centreUpgrade(recruit).rating}`,el('br'),
+          `Full fit · ${centreGainText(recruit)}`));
         termsPanel.append(el('strong',{attrs:{'data-mini-sacrifice':''},
-          text:`Prop ${effectiveRating(recruit,'prop')} · ${fit}% fit v ${current('prop')}. Second row ${effectiveRating(recruit,'second-row')} v ${current('second-row')}.`}),
-          el('p',{text:`${teacher.name} only needs to start beside him once. An early start at prop uses a game. ${recruit.name} keeps ${recruit.position}. If you stop, he stays signed and the fee stays spent.`}));
+          text:`Centre ${effectiveRating(recruit,'C')} · ${fit}% fit v ${current('C')}. Power forward ${effectiveRating(recruit,'PF')} v ${current('PF')}.`}),
+          el('p',{text:`${teacher.name} only needs to start beside him once. An early start at centre uses a game. ${recruit.name} is still a ${positionWord(recruit.position)}. If you stop, he stays signed and the fee stays spent.`}));
         details.append(el('h3',{text:`Fee ${fmtMoney(preview.cost)} · ${fmtMoney(preview.balanceAfter)} left`}),
           ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Mission fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
           el('strong',{attrs:{'data-mini-deal':''},text:`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`}),

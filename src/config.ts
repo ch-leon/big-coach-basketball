@@ -15,8 +15,8 @@ export const SEASON_ROUNDS = league.seasonRounds;  // AU: 24, home & away vs 15 
 export const FINALS_WEEKS = league.finalsWeeks;    // AU: 3, weeks 25-27 if qualified
 export const WEEKS_PER_SEASON = SEASON_ROUNDS + FINALS_WEEKS;
 export const SQUAD_CAP = league.squadCap;
-// A full match-day side (nine and a bench of four). NOT a rule for the player's club: there is no
-// minimum squad, a short club plays a man down. Rivals are kept at or above it so they stay playable.
+// A full match-day side (five and a bench of five). NOT a rule for the player's club: there is no
+// minimum squad, volunteers make up a short club's numbers. Rivals are kept at or above it so they stay playable.
 export const SQUAD_MIN = league.squadMin;
 /** Points awarded to the non-forfeiting side when a club has nobody fit to play. */
 export const FORFEIT_SCORE = league.forfeitScore;
@@ -24,10 +24,8 @@ export const FORFEIT_SCORE = league.forfeitScore;
 export const RETIRE_SOFT_AGE = 34;
 /** Hard retirement age — players at/above this always retire at season rollover. */
 export const RETIRE_HARD_AGE = 38;
-/** Players on the field per side in a match (Nines trial — BAK-206 / #1). */
+/** Players on the floor per side. */
 export const ON_FIELD = league.onField;
-/** Tackles per set before a last-tackle kick (Nines trial — BAK-206 / #1). */
-export const SET_TACKLES = league.setTackles;
 /** Unused in a League career, kept because historical ledger tests reconcile pre-v28 opening balances. */
 export const STARTING_MONEY = 200_000;
 export const STAT_MAX = 100;
@@ -56,9 +54,12 @@ export const PROGRESSION = {
   WEEKLY_XP: 10,
   STARTER_XP: 40,
   BENCH_XP: 20,
-  TRY_XP: 10,
-  LINE_BREAK_XP: 5,
+  /** For every 5 points, and for every 5 rebounds and assists together. */
+  SCORING_XP: 5,
+  PLAY_XP: 5,
   POTM_XP: 20,
+  /** × the XP for what a man does in a match, with an Assistant Coach. */
+  ASSISTANT_COACH_MULT: 2,
   XP_PER_LEVEL: 100,
   POINTS_PER_LEVEL: 1,
   FACILITY_XP_BONUS: 0.10,

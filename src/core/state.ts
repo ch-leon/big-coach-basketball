@@ -5,7 +5,7 @@
 import { awaitingCampReplay } from '../systems/parkedLeagueFixture';
 import type { PlayerCareerHistory, PlayerPopulation } from '../data/playerCareer';
 import { initialPlayerPopulation, installPlayerHistory } from '../systems/playerCareer';
-import type { TeamTactics } from '../match/league/presets';
+import type { TeamTactics } from '../match/club/plans';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
 import type { CareerCompletion } from '../systems/careerScore';
@@ -19,7 +19,7 @@ import type { OutreachDayId } from '../data/outreach';
 import { SPONSOR_QUEST_IDS, type SponsorId, type SponsorQuestId } from '../data/sponsors';
 import { activePack } from '../content';
 import { makeRng } from '../utils/rng';
-import { generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
+import { emptyTally, generateFreeAgent, generatePlayer, generatePlayerAround, POSITIONS, type PositionGroup } from '../data/player';
 import { STARTING_FACILITIES, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { BOARD, LEAGUE, DEFAULT_DIFFICULTY, difficultyMultipliers, type Difficulty } from '../config';
 import { FINANCE_STARTING_CASH } from '../data/financeRules';
@@ -31,9 +31,7 @@ export type TextSize = 'normal' | 'large' | 'larger';
 
 // ── §4 domain types (canonical definitions live here) ──────────────────────
 
-export type Position =
-  | 'fullback' | 'winger' | 'centre' | 'five-eighth' | 'halfback'
-  | 'hooker' | 'prop' | 'second-row' | 'lock';
+export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 
 /** Traits are levelled special skills (BAK-208 §3); the catalogue lives in data/traits.ts. */
 export type { TraitId, TraitInstance, TraitLevel } from '../data/traits';
@@ -46,7 +44,7 @@ export interface PlayerStats {
 }
 
 /** Event-derived individual tallies (GitHub #46). */
-export interface StatTally { games: number; tries: number; tackles: number; lineBreaks: number; sinBins?: number }
+export interface StatTally { games: number; points: number; rebounds: number; assists: number; steals: number; blocks: number; threes: number }
 
 /** Only the four shown stats have ceilings. Fixed at creation/load except for hidden talent (#1358). */
 export type PlayerCeilings = Readonly<Partial<PlayerStats>>;
@@ -59,7 +57,13 @@ export interface Player {
   name: string;
   age: number; // 17-36
   position: Position;
-  learnedProp?: import('../data/miniMissions').LearnedProp;
+  /** In socks, cm. Fixed when he is made. */
+  heightCm: number;
+  /** Fills an import spot. Nothing sets it yet. */
+  imported?: boolean;
+  /** Room for how he grows. Nothing sets it yet. */
+  growth?: { potential?: number; curve?: string };
+  learnedCentre?: import('../data/miniMissions').LearnedCentre;
   stats: PlayerStats;
   readonly ceilings: PlayerCeilings;
   /** XP towards the next level. Absent only on pre-progression format-24 players. */
@@ -281,50 +285,36 @@ export interface LeagueState {
   ladder: LadderRow[];
 }
 
-// WeatherKind is canonically owned by src/sim/weather.ts (WU-6, not yet built).
-// GameState.weather references it; define it here so state.ts compiles
-// standalone. WU-6 will import from here or re-export to keep a single source.
-// TODO(WU-6): reconcile WeatherKind ownership with src/sim/weather.ts
-export type WeatherKind = 'clear' | 'rain' | 'wind';
-
 /** Basketball saves start at 1 (24 December 2026). A change to the saved shape bumps this and adds a step to MIGRATIONS in save.ts. */
 export const SAVE_VERSION = 1;
 
-/** The hires the facilities don't cover (N14.5), and the attack coach who opens set plays to buy (#326). */
-export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare' | 'attackCoach';
-export type StaffCardSource = Extract<StaffRole, 'welfare' | 'attackCoach' | 'assistantCoach' | 'analyst'>;
-/** The attack coach's speciality: the family of set plays he opens to buy (#326, plan §2.2). */
-export type AttackCoachSpeciality = import('../data/plays').PlayFamily;
+/** The hires the facilities don't cover (N14.5). */
+export type StaffRole = 'assistantCoach' | 'analyst' | 'welfare';
+export type StaffCardSource = StaffRole;
 export interface StaffMember {
   role: StaffRole;
   name: string;
   wage: number;
   hiredSeason: number;
-  /** The attack coach's speciality (#326); absent on every other role. */
-  speciality?: AttackCoachSpeciality;
 }
 
 /** A squad training focus (N11): one stat trained harder, the rest a little less, or Balanced. */
 export type TrainingFocus = keyof PlayerStats | 'balanced';
 
 /**
- * The coach's team selection (GitHub #69, systems/lineup.ts): nine starters by
- * formation slot (LINEUP_SLOTS order; null = nobody picked), the interchange
- * bench (up to BENCH.size squad ids, in order) and how hard it is rotated
- * (BAK-207 2b). Matchday resolves it against the squad on the day: an injured
- * starter is covered for the match, a man who has left the club is replaced.
+ * The coach's team selection (systems/lineup.ts): five starters by position (LINEUP_SLOTS
+ * order; null = nobody picked), the bench (up to BENCH.size squad ids, in order) and how much
+ * it plays. Matchday resolves it against the squad on the day: an injured starter is covered
+ * for the match, a man who has left the club is replaced.
  */
 export interface Lineup {
   starters: (string | null)[];
   bench: string[];
-  rotation: import('../match/league/bench').Rotation;
-  /** The side's attack and defence presets (N11, BAK-208 §5): Balanced / Slide unless the coach picks. */
-  tactics: import('../match/league/presets').TeamTactics;
-  /** The goal-kicker and the captain the coach picked (N11, player ids); null, or a man not in the nine, = the default (sheets.ts). */
-  kicker: string | null;
+  rotation: import('../match/club/plans').Rotation;
+  /** What the side runs: Balanced and Man unless the coach picks. */
+  tactics: TeamTactics;
+  /** The captain the coach picked (a player id); null, or a man not starting, = the default (club/sheets.ts). */
   captain: string | null;
-  /** The set plays taken into the match (#326), in order, at most PLAYS.takeMax: the half calls them himself. Only plays the club owns are run (systems/playbook.ts validPlays). */
-  plays: import('../data/plays').PlayId[];
 }
 
 /**
@@ -380,7 +370,7 @@ export interface SeasonRecord {
   season: number; ladderPosition: number; premiership: boolean;
   wins?: number; losses?: number; draws?: number;
   pointsFor?: number; pointsAgainst?: number;
-  topScorer?: { name: string; tries: number };
+  topScorer?: { name: string; points: number };
   /** The season review (v12+, #190). */
   review?: SeasonReview;
   league?: import('../data/leagueCareer').LeagueHistoryFacts;
@@ -477,7 +467,6 @@ export interface GameState {
   league: LeagueState;
   /** Dormant, opt-in competition metadata (#570); absent keeps the legacy path. */
   competitions?: CompetitionCareerState;
-  weather?: WeatherKind; // set for current round by fixtures system
   /**
    * coachCalls: the call chips during your matches (#73); on when absent.
    * liveRivals: rival-v-rival matches on the live sim (N9.2); off when absent.
@@ -518,8 +507,6 @@ export interface GameState {
   finance: SeasonFinance[];
   /** The coach's nine, bench and rotation (#69); old saves get today's auto pick. */
   lineup: Lineup;
-  /** Kick-off plans from played league matches, newest first, at most three. */
-  recentPlans: TeamTactics[];
   /** What the squad trains hardest (N11): one stat, or Balanced (every stat as it always trained). */
   training: { focus: TrainingFocus };
   /** What the club owes the board (N14.3). New careers do not borrow. */
@@ -528,8 +515,6 @@ export interface GameState {
   capAccount: CapAccount;
   /** The club's hires (N14.5): at most one of each role, none at the start. */
   staff: StaffMember[];
-  /** The set plays bought (#326, systems/playbook.ts): kept when the attack coach who opened them leaves. */
-  playbook: { owned: import('../data/plays').PlayId[] };
   /** Player-of-the-match awards this season (#190), kept by the full-time card; absent until the first. */
   potmTally?: PotmTally;
   rngSeed: number; // advanced state of the seeded RNG
@@ -604,12 +589,9 @@ export function buildNewGameState(
   const difficulty = options.difficulty ?? DEFAULT_DIFFICULTY;
   const rng = makeRng(seed);
 
-  // The 20 starting players (#140): LEAGUE.START_STARS stars for a hero, a
-  // first-grader per position around LEAGUE.START_FIRST_GRADE (plus the
-  // difficulty's startRating), a depth player per position START_DEPTH_GAP
-  // below, and depth spares to fill the squad. So the best nine lands a couple of
-  // points above the rival mean. Shuffled through rng so the order is
-  // deterministic per seed but not sorted by quality.
+  // The starting ten: a hero, a first-grader per position around START_FIRST_GRADE (plus the
+  // difficulty's startRating) and a depth player per position START_DEPTH_GAP below. The hero is
+  // an eleventh. Shuffled through rng, so the order says nothing about quality.
   const firstGrade = LEAGUE.START_FIRST_GRADE + difficultyMultipliers(difficulty).startRating;
   const depth = firstGrade - LEAGUE.START_DEPTH_GAP;
   const plan: { target?: number; position?: Position }[] = [
@@ -617,12 +599,11 @@ export function buildNewGameState(
     ...POSITIONS.map((position) => ({ target: firstGrade, position })),
     ...POSITIONS.map((position) => ({ target: depth, position })),
   ];
-  while (plan.length < 20) plan.push({ target: depth });
-  const generated: Player[] = rng.shuffle(plan.slice(0, 20)).map((slot) => ({
+  const generated: Player[] = rng.shuffle(plan).map((slot) => ({
     ...(slot.target === undefined
       ? generatePlayer(rng, { quality: 'star' })
       : generatePlayerAround(rng, slot.target, slot.position ? { position: slot.position } : {})),
-    career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 },
+    career: emptyTally(),
     joinedSeason: 1,
   }));
   const capAccount = freshCapAccount(SINGLE_LEAGUE_TIER);
@@ -633,7 +614,7 @@ export function buildNewGameState(
   // and the baseline reputation, so freeagency.poolTarget is MEAN − POOL_BELOW.
   const freeAgents: Player[] = Array.from({ length: 12 }, () => ({
     ...generateFreeAgent(rng, LEAGUE.MEAN - LEAGUE.POOL_BELOW),
-    career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 },
+    career: emptyTally(),
     joinedSeason: 1,
   }));
 
@@ -668,14 +649,12 @@ export function buildNewGameState(
     matchIncome: [],
     competitionRewards: [],
     finance: [emptyFinance(1)],
-    // The opening side: today's best nine by slot and the next four (#69). No dice: the squad is unchanged.
+    // The opening side: today's best five by slot and the next five (#69). No dice: the squad is unchanged.
     lineup: autoPick(squad),
-    recentPlans: [],
     training: { focus: 'balanced' },
     boardLoan: { owed: 0 },
     capAccount,
     staff: [],
-    playbook: { owned: [] },
     clubLoop: openClubLoop(1),
     miniMissions: openMiniMissions(1),
     rngSeed: rng.state(),

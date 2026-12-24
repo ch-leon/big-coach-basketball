@@ -88,7 +88,7 @@ function runUpdate(s: GameState, run: MiniMissionProgress): MiniMissionUpdate {
   }
   if (run.terms.kind === 'rivalUnsettled') {
     const note = v.outcome ?? (v.last?.proof === 'beside' ? `Learned beside ${v.people[1].name}`
-      : v.last?.proof === 'pause' || v.last?.proof === 'miss' ? v.last.reason : 'Started at prop');
+      : v.last?.proof === 'pause' || v.last?.proof === 'miss' ? v.last.reason : 'Started at centre');
     const next = v.outcome ? v.status : `${miniMissionTime(v)} · ${v.instruction}`;
     return {key:run.terms.runKey,text:`${note} · ${progress} · ${next}`};
   }

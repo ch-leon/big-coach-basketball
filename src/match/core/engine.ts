@@ -9,10 +9,7 @@
 //
 // The engine knows nothing of the sport. It is generic over the snapshot a sim
 // hands out and reads only that snapshot's `events`. Each type parameter
-// defaults to rugby league's Snapshot so the existing callers keep writing
-// `Runner`, `MatchSim` and `SimFactory` bare; a second sim names its own (#1595).
-// The import is type-only: nothing of snapshot.ts runs from here.
-import type { Snapshot } from './snapshot';
+// is the sim's own snapshot.
 
 /** Sim tick length. 20 Hz: decisions and physics run this often. */
 export const TICK_MS = 50;
@@ -27,7 +24,7 @@ export interface EngineSnapshot {
 /** The event type a snapshot carries. */
 export type EventOf<S extends EngineSnapshot> = S['events'][number];
 
-export interface MatchSim<S extends EngineSnapshot = Snapshot> {
+export interface MatchSim<S extends EngineSnapshot> {
   readonly tick: number;
   readonly finished: boolean;
   /** Advance exactly one tick. */
@@ -36,7 +33,7 @@ export interface MatchSim<S extends EngineSnapshot = Snapshot> {
   snapshot(): S;
 }
 
-export type SimFactory<S extends EngineSnapshot = Snapshot> = (seed: number) => MatchSim<S>;
+export type SimFactory<S extends EngineSnapshot> = (seed: number) => MatchSim<S>;
 
 /** Playback speeds the lab and match offer. */
 /** ×8 is the live match screen's fastest (BAK-207 2g); the lab offers up to ×4. */
@@ -64,7 +61,7 @@ const MAX_TICKS_PER_UPDATE = 200;
 /** Recent events kept for the lab log. */
 const RECENT_EVENTS = 60;
 
-export class Runner<S extends EngineSnapshot = Snapshot> {
+export class Runner<S extends EngineSnapshot> {
   private readonly factory: SimFactory<S>;
   private sim: MatchSim<S>;
   private _seed: number;
@@ -283,7 +280,7 @@ export class Runner<S extends EngineSnapshot = Snapshot> {
 }
 
 /** The snapshot a fresh sim on `seed` shows at `tick` (what a Flag code points at). */
-export function replayTo<S extends EngineSnapshot = Snapshot>(factory: SimFactory<S>, seed: number, tick: number): S {
+export function replayTo<S extends EngineSnapshot>(factory: SimFactory<S>, seed: number, tick: number): S {
   const sim = factory(seed);
   for (let i = 0; i < tick && !sim.finished; i++) sim.step();
   return sim.snapshot();
@@ -297,7 +294,7 @@ export function replayTo<S extends EngineSnapshot = Snapshot>(factory: SimFactor
  * sport knows its snapshot's shape, so it supplies the copy (rugby league's is
  * `copySnapshot` in snapshot.ts).
  */
-export function replayRange<S extends EngineSnapshot = Snapshot>(
+export function replayRange<S extends EngineSnapshot>(
   factory: SimFactory<S>,
   seed: number,
   from: number,

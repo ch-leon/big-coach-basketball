@@ -1,7 +1,7 @@
 import { profileAppearanceKey } from '../../data/playerAppearance';
 import { difficultyMultipliers, WEEKS_PER_SEASON, type Difficulty } from '../../config';
 import type { Player, Position } from '../../core/state';
-import { generateFreeAgent, marketWage, overallRating, POSITIONS } from '../../data/player';
+import { emptyTally, generateFreeAgent, marketWage, overallRating, POSITIONS } from '../../data/player';
 import { admitOpeningSquad, freshCapAccount, publishedCap, salaryDemand, tierCap, tierForRank } from '../../systems/cap';
 import { LINEUP_SLOTS } from '../../systems/lineup';
 import { hashString, RIVAL_DEPTH_GAP, RIVAL_SQUAD_SIZE } from '../../systems/rivals';
@@ -9,7 +9,6 @@ import { makeRng, type Rng } from '../../utils/rng';
 import { AU_PACK } from '../au';
 import { AU_CAREER_PROFILE } from './au';
 import { BIG_THREE_CAP, BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from './bigThree';
-import { pinnedOpeningV1 } from './pinnedOpening.v1';
 import { CAPTAIN_ID, OPENING_CATALOGUE, RIVAL_REGULARS, type CanonicalPlayer } from './playerCatalogue';
 
 interface RatedProfile {
@@ -67,6 +66,9 @@ for (const division of profile.divisions) {
   }
 }
 
+/** The new club's bench sits this far under its starters. */
+const LOCAL_DEPTH_GAP = 4;
+
 function localSlots(difficulty: Difficulty, rng: Rng): { fixed: RatedProfile[]; slots: Slot[] } {
   const firstGrade = profile.startingSquad.firstGrade + difficultyMultipliers(difficulty).startRating;
   const captain = byId.get(CAPTAIN_ID)!;
@@ -78,8 +80,9 @@ function localSlots(difficulty: Difficulty, rng: Rng): { fixed: RatedProfile[]; 
     positions.splice(index, 1);
   }
   const eligible = stock.filter(p => p.profile.cohort === 'local' && !regulars.has(p.profile.id) && Math.abs(p.rating - firstGrade) <= 3.75);
+  const depth = stock.filter(p => p.profile.cohort === 'local' && !regulars.has(p.profile.id) && Math.abs(p.rating - (firstGrade - LOCAL_DEPTH_GAP)) <= 3.75);
   return { fixed: [captain, standout], slots: [...positions.map(position => slot('player', firstGrade, position, eligible)),
-    slot('player', firstGrade, undefined, eligible)] };
+    ...LINEUP_SLOTS.map(position => slot('player', firstGrade - LOCAL_DEPTH_GAP, position, depth))] };
 }
 
 /** Find a complete deal. A later slot may move an earlier assignment along a chain of eligible alternatives. */
@@ -113,11 +116,11 @@ function makePerson(entry: CanonicalPlayer, seed: number, owner: string): Openin
   const rng = makeRng((seed ^ hashString(`opening-contract:${entry.id}`)) >>> 0);
   return { profile: entry, player: {
     id: `opening:${seed.toString(36)}:${entry.id}`, catalogueId: entry.id, appearanceKey: profileAppearanceKey(entry.id),
-    name: entry.name, age: entry.age, position: entry.position,
+    name: entry.name, age: entry.age, position: entry.position, heightCm: entry.heightCm,
     stats: { ...entry.stats }, ceilings: { ...entry.ceilings }, traits: entry.traits.map(trait => ({ ...trait })),
     morale: owner !== 'player' && owner !== 'unsigned' ? 50 : rng.int(55, 85), injuryRisk: entry.injuryRisk, injuredWeeks: 0,
     xp: 0, level: 1, unspentPoints: 0, wage: marketWage(entry), contractWeeks: rng.int(1, 3) * WEEKS_PER_SEASON,
-    career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 }, joinedSeason: 1,
+    career: emptyTally(), joinedSeason: 1,
   } };
 }
 
@@ -178,34 +181,4 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty,
     return { squad, rivals: Object.fromEntries(signed), freeAgents: openingMarket(seed, targets, occupied) };
   }
   throw new Error(`Opening catalogue cannot supply a ${difficulty} career for seed ${seed}`);
-}
-
-export function pinnedOpeningScenario(key: keyof typeof pinnedOpeningV1): { seed: number; version: 1 } {
-  const { seed, version } = pinnedOpeningV1[key];
-  return { seed, version };
-}
-
-function signPinnedPeople(ids: readonly string[], seed: number, owner: string): OpeningPerson[] {
-  const people = ids.map(id => makePerson(byId.get(id)!.profile, seed, owner));
-  if (owner === 'unsigned') return people;
-  const signed = admitOpeningSquad(people.map(person => person.player), capByClub.get(owner)!);
-  if (!signed) throw new Error(`Pinned roster for ${owner} exceeds its cap`);
-  return people.map(({ profile }, index) => ({ profile, player: signed[index]! }));
-}
-
-/** A detached team from the fixed AU world, without installing the rest of a career. */
-export function pinnedRivalSquad(club: keyof typeof pinnedOpeningV1.playtest.rivals): Player[] {
-  const { rivals, seed } = pinnedOpeningV1.playtest;
-  return signPinnedPeople(rivals[club], seed, club).map(person => person.player);
-}
-
-export function usePinnedOpening(key: keyof typeof pinnedOpeningV1, cover?: 'ready' | 'thin'): OpeningAllocation & { referenceSquad?: Player[] } {
-  const pinned = pinnedOpeningV1[key];
-  const squad = cover && key === 'silverCity' ? pinnedOpeningV1.silverCity[cover] : pinned.squad;
-  return {
-    squad: signPinnedPeople(squad, pinned.seed, 'player'),
-    ...(cover ? { referenceSquad: signPinnedPeople(pinned.squad, pinned.seed, 'player').map(person => person.player) } : {}),
-    rivals: Object.fromEntries(Object.entries(pinned.rivals).map(([club, roster]) => [club, signPinnedPeople(roster, pinned.seed, club)])),
-    freeAgents: signPinnedPeople(pinned.freeAgents, pinned.seed, 'unsigned'),
-  };
 }

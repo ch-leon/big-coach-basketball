@@ -14,6 +14,7 @@ export interface CanonicalPlayer {
   readonly name: string;
   readonly age: number;
   readonly position: Position;
+  readonly heightCm: number;
   readonly cohort: OpeningCohort;
   readonly stats: Readonly<PlayerStats>;
   readonly ceilings: Readonly<PlayerStats>;
@@ -51,8 +52,8 @@ export function validatePlayerCatalogue(players: readonly CanonicalPlayer[]): st
     if (!cohorts.includes(player.cohort) || !new RegExp(`^v[1-9][0-9]*-${player.cohort}-[a-z0-9-]+$`).test(player.id)) {
       problems.push(`${player.id}: invalid catalogue key`);
     }
-    if (!POSITIONS.includes(player.position) || !wholeBetween(player.age, 17, 36) || !wholeBetween(player.injuryRisk, 1, 100)) {
-      problems.push(`${player.id}: invalid age, position or injury risk`);
+    if (!POSITIONS.includes(player.position) || !wholeBetween(player.age, 17, 36) || !wholeBetween(player.injuryRisk, 1, 100) || !wholeBetween(player.heightCm, 160, 230)) {
+      problems.push(`${player.id}: invalid age, position, height or injury risk`);
     }
     for (const stat of statKeys) {
       const entry = player.stats[stat];

@@ -46,21 +46,18 @@ function materialise(sample: Player, source: SpecialRecruitSource, id: string, e
   const low = bound(entry.target - entry.spread);
   const high = bound(entry.target + entry.spread);
   const iq = entry.iq ?? Math.max(low, Math.min(high, Math.round(entry.rating) + rng.int(-2, 2)));
-  const paired = shown.includes('shooting');
   const stats = { ...base.stats, hoopsIQ: iq };
   let remaining = shown.length - 1;
   let points = entry.rating * shown.length - iq;
   for (const stat of shown) {
-    if (stat === 'shooting' || stat === 'hoopsIQ') continue;
-    const weight = paired && stat === 'handling' ? 2 : 1;
-    remaining -= weight;
-    const min = Math.max(low, (points - remaining * high) / weight);
-    const max = Math.min(high, (points - remaining * low) / weight);
+    if (stat === 'hoopsIQ') continue;
+    remaining -= 1;
+    const min = Math.max(low, points - remaining * high);
+    const max = Math.min(high, points - remaining * low);
     stats[stat] = remaining === 0 ? bound(points) : bound(Math.ceil(min) <= Math.floor(max)
       ? rng.int(Math.ceil(min), Math.floor(max)) : min + (max - min) * rng.next());
-    points -= stats[stat] * weight;
+    points -= stats[stat];
   }
-  if (paired) stats.shooting = stats.handling;
   const ceilings = { ...createCeilings({ id, age, position, stats }) };
   if (source === 'emergency') {
     for (const stat of shown) ceilings[stat] = Math.max(stats[stat], 45);
@@ -85,14 +82,14 @@ export function selectSpecialRecruitV1(sample: Player, source: SpecialRecruitSou
   const ceiling = averageCeiling(sample);
   // Entry skills can determine whether a card forms the same on-field pairing.
   const traitCode = sample.traits.map(trait => TRAIT_IDS.indexOf(trait.id).toString(36) + trait.level).join('') || '0';
-  const exactEntry = source === 'emergency' || position === 'halfback';
+  const exactEntry = source === 'emergency';
   const stockAge = exactEntry ? age : (CARD_STOCK_AGES[age - 17] ?? age);
   const stockRating = exactEntry ? rating : Math.round(rating);
   const stockId = `v1-${source}-stock-${position}-${stockAge}-${encode(stockRating)}-${traitCode}`;
   if (Number.isInteger(stockRating * 4) && stockRating > floor && !unavailable.has(stockId)
     && starsForOverall(stockRating) === starsForOverall(rating)) {
     const candidate = materialise(sample, source, stockId, { rating: stockRating, target: stockRating, spread: 3, age: stockAge });
-    const iqTolerance = position === 'halfback' ? 0 : 2;
+    const iqTolerance = 2;
     const inRange = shownStats(position).every(stat => candidate.stats[stat] >= bound(target - AROUND_SPREAD)
       && candidate.stats[stat] <= bound(target + AROUND_SPREAD));
     const potential = averageCeiling(candidate);

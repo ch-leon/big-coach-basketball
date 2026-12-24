@@ -49,14 +49,14 @@ import { wornGear } from '../../systems/gear';
 import { gearIcon } from '../clubLoop';
 import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
 import { openSquadScreen } from './squad';
-import { formerClubStart, propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
+import { formerClubStart, centreGainText, centreUpgrade } from '../../systems/miniMissions/conversion';
 import { conditioningStamina, conditioningTrainingText } from '../../systems/miniMissions/conditioning';
 import { promiseWords, startsPromise } from '../../systems/miniMissions/promises';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { firstUseText } from '../../systems/miniMissions/evidence';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
-import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningProp, statsAt } from '../../systems/lineup';
-import { kickerAndCaptain } from '../../match/league/sheets';
+import { LINEUP_SLOTS, commitLineup, effectiveRating, resolveLineup, setCaptain, setKicker, learningCentre, statsAt } from '../../systems/lineup';
+import { sideCaptain } from '../../match/club/sheets';
 import { potentialText } from '../../systems/potential';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
@@ -284,8 +284,8 @@ export function squadNumbers(state: GameState): Map<string, number> {
  */
 export function sideRoles(state: GameState): { starters: Set<string>; kicker?: string; captain?: string } {
   const side = resolveLineup(state.lineup, state.squad, lineupAbsences(state));
-  const nine = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(state)) }] : []));
-  return { starters: new Set(nine.map((p) => p.id)), ...kickerAndCaptain(nine, state.lineup) };
+  const nine = side.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningCentre(state)) }] : []));
+  return { starters: new Set(nine.map((p) => p.id)), ...sideCaptain(nine, state.lineup) };
 }
 
 /** One man's jobs from {@link sideRoles}. */
@@ -798,7 +798,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
     const line = (label: string, text: string, attrs: Record<string, string> = {}): HTMLElement =>
       el('div', { class: 'nrl-player-line', attrs }, el('b', { text: `${label}: ` }), text);
 
-    const learned = p.learnedProp;
+    const learned = p.learnedCentre;
     const role = learned ? [line('Learned position',
       `Prop ${effectiveRating(p,'prop')} · 100% fit · Taught by ${learned.teacher.name} · S${learned.season} Week ${learned.week}`,
       {'data-learned-prop':p.id})] : [];
@@ -971,7 +971,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       panel.append(
         ...role,
         ...(learned ? [line('At completion',
-          `Prop ${effectiveRating(learned.before,'prop')} → ${propUpgrade(learned.before).rating} · ${propGainText(learned.before)}`,
+          `Prop ${effectiveRating(learned.before,'prop')} → ${centreUpgrade(learned.before).rating} · ${centreGainText(learned.before)}`,
           {'data-player-prop-gain':''})] : []),
         ...(first ? [el('div',{class:'nrl-player-line',text:first,attrs:{'data-player-old-club':''}})] : []),
         ...(block ? [line('Two weeks on the stairs',`S${block.season} · Week ${block.week} · ${conditioningStamina(block).text}`,

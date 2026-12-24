@@ -25,7 +25,7 @@ export function curfewComparison(t: CurfewTerms) {
   const gain = {
     brickWall:'With a teammate in the tackle he cuts down busts and offloads.',
     lastLine:'Quicker chasing a break and harder to beat one on one.',
-    offloadKing:'Safer offloads in the tackle, with a smaller boost.',
+    playmaker:'Smarter passes and a surer dribble, with a smaller boost.',
   };
   return el('div',{},el('p',{text:`Keep ${from} · ${edge[t.from]}`}),
     el('p',{class:'nrl-mini-reward',text:`Trade it for ${to} · ${gain[t.to]}`}));

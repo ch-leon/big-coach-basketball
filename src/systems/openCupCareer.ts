@@ -3,7 +3,8 @@ import type { GameState } from '../core/state';
 import type { ContentPack } from '../content/pack';
 import type { RegionalCareerProfile } from '../data/divisions';
 import { validateCompetitions, type CompetitionDefinition, type CompetitionInstance } from '../data/competition';
-import { BENCH } from '../match/league/bench';
+import { BENCH } from '../match/club/plans';
+import { clubMatchRules } from '../match/club/rules';
 import { advanceOpenCup, drawOpenCup, isOpenCupInstance } from './openCup';
 
 /** Only dates left free by every division are available for a cross-tier cup. */
@@ -26,7 +27,7 @@ export function structuralOpenCup(profile: RegionalCareerProfile, pack: ContentP
     id: `${profile.id}:open-cup`, version: profile.version, pack: pack.id, name: 'Open Cup',
     format: { kind: 'knockout' }, minEntrants: 2, maxEntrants: 2 ** rounds, slotCount: profile.slotCount,
     stages: [{ id: 'cup', name: 'Open Cup', kind: 'knockout', rounds, slotIds: slots.slice(-rounds) }],
-    matchRules: { ...pack.rules }, lineup: { onField: pack.league.onField, benchSize: BENCH.size, minSquad: pack.league.squadMin, maxSquad: pack.league.squadCap },
+    matchRules: clubMatchRules(), lineup: { onField: pack.league.onField, benchSize: BENCH.size, minSquad: pack.league.squadMin, maxSquad: pack.league.squadCap },
     eligibility: { kind: 'open' }, venues: { rounds: 'drawn-home', final: 'neutral' }, drawnKnockout: 'seeded-draw',
     // Structural experiments have no effective prize and cannot become a
     // retroactive financial claim when the settlement system ships.

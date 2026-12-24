@@ -1,15 +1,13 @@
-import { coachsOfficeLevel, playerMatchSheet } from './playerMatchSheet';
+import { playerMatchSheet } from './playerMatchSheet';
 import { leagueFixtureView } from './leagueSeasonView';
 import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchEffects } from './matchIncome';
 // Orchestrator-owned: the PLAYER's match of the round (rival-vs-rival matches
 // are handled by fixtures.ts's own hook). The match is played on the live sim
 // (BAK-207): the week holds at kick-off, 'match:started' hands the Match scene
-// the seed, and the result — what the player watched and called — lands with
+// the seed, and the result — what the player watched — lands with
 // the rest of the week at 'match:finished'. Fast-forward plays it headless.
 import { isChampionsSeries } from '../data/championsSeries';
 import { spendsPointsMyself, applyMatchXp, xpBonusFacilities } from './training';
-import { DEFAULT_TACTICS } from '../match/league/presets';
-import type { RivalPlanContext } from '../match/league/ai';
 import { bus, type LiveMatchData } from '../core/events';
 import { getState, setState, type Fixture, type GameState, type RivalClub } from '../core/state';
 import { miniMissionKickoff, type MiniMissionMatch } from './miniMissions/facts';
@@ -17,41 +15,25 @@ import { firstLessonUses, lessonFixture } from './miniMissions/evidence';
 import { recordLeagueLessonUses, recordLeagueMatchGear, recordLeagueMiniMissionMatch, registerTickHook, weekHeld, TICK_ORDER, type WeekRelease } from '../core/time';
 import { belongsToFixture, liveMatchSameRules, openLiveMatchWriter, readLiveMatch, type LiveMatchRecord } from './liveMatchRecord';
 import { matchEngineIdentity } from './matchEngineIdentity';
-import { NINES } from '../match/league/rules';
 import { FORFEIT_SCORE, SEASON_ROUNDS, difficultyMultipliers } from '../config';
 import { applyResult, getCurrentFixture, isFinalsRound, PLAYER_ID } from './fixtures';
 import type { MatchInjury, MatchResult, TeamSheet } from '../sim/events';
 import { makeRng } from '../utils/rng';
-import { runMatch } from '../match/league/match';
-import { rivalEdge } from '../match/league/spread';
+import { runMatch } from '../match/club/match';
+import { rivalEdge } from '../match/club/sheets';
+import { clubMatchRules } from '../match/club/rules';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
-import { aiCoachSides, unlockedCalls } from '../match/league/calls';
 import { hasStaff } from './staff';
-import { applyMatchStats, emptyTally, foldEvents, recordMatchAward } from './stats';
+import { applyMatchStats, emptyTally, foldBox, recordMatchAward } from './stats';
 import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
-import { playerRivalContext, rivalSheet } from './rivalRound';
+import { rivalSheet } from './rivalRound';
 import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
 import { curfewOmitted, lineupAbsences } from './playerAvailability';
 import { autoPick, describeFills, resolveLineup } from './lineup';
-import { calendarFixtureContext, calendarGoldenPoint, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
-
-/**
- * Who changes plan at the breaks. The rival always. The player's side too when
- * an Assistant Coach is hired and the match is fast-forwarded (N14). A watched
- * match, and Skip from it, stay on the plan the player set.
- */
-export function breakRuleSidesFor(
-  state: Pick<GameState, 'staff'>,
-  rivalSide: 'home' | 'away',
-  fastForward: boolean,
-): ('home' | 'away')[] {
-  const sides: ('home' | 'away')[] = [rivalSide];
-  if (fastForward && hasStaff(state, 'assistantCoach')) sides.push(rivalSide === 'home' ? 'away' : 'home');
-  return sides;
-}
+import { calendarFixtureContext, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /**
  * The live match the player left with Save & exit (or is watching). The week
@@ -83,7 +65,7 @@ export function playerMatchPending(): boolean {
 }
 
 /** Said once per incompatible fixture, through the existing match toast lane. */
-export const MATCH_RESTARTED_TEXT = 'An update requires this match to restart from kick-off. Your career is safe. Progress in this fixture, including coach calls and plan changes, has been reset; this can lose nearly the whole watched match.';
+export const MATCH_RESTARTED_TEXT = 'An update requires this match to restart from kick-off. Your career is safe. Progress in this fixture, including plan changes, has been reset; this can lose nearly the whole watched match.';
 
 function explainRestart(): void {
   bus.emit('ui:notify', { text: MATCH_RESTARTED_TEXT, kind: 'info', match: true, ms: 16000 });
@@ -101,34 +83,25 @@ export function resumePlayerMatch(): boolean {
   const rec = readLiveMatch();
   const live = parked.live;
   // Prefer the stored record (a kill, or a write newer than this page). A missing
-  // or other match's record keeps the calls and tick already on the parked match.
+  // or other match's record keeps the plans and tick already on the parked match.
   if (rec && rec.season === parked.record.season && rec.week === parked.record.week
     && rec.round === parked.fixture.round && rec.homeId === parked.fixture.homeId
     && rec.awayId === parked.fixture.awayId && rec.seed === live.seed
     && rec.competitionId === parked.record.competitionId && rec.fixtureId === parked.record.fixtureId && rec.slot === parked.record.slot) {
     if (!liveMatchSameRules(rec) || rec.engineId !== parked.record.engineId) {
-      live.calls = [];
       live.plans = [];
-      delete live.controls;
       delete live.resumeAt;
       delete live.playbackSpeed;
-      const restarted = { ...parked.record, calls: [], plans: [], tick: 0 };
-      delete restarted.controls;
+      const restarted = { ...parked.record, plans: [], tick: 0 };
       delete restarted.playbackSpeed;
       // The held week and its sheets/options already exist; no week hook reruns.
       Object.assign(parked.record, restarted);
-      delete parked.record.controls;
       delete parked.record.playbackSpeed;
       parked.writer.write(restarted);
       if (!parked.restartExplained) explainRestart();
       parked.restartExplained = true;
     } else {
-      live.calls = [...rec.calls];
-      live.plans = rec.plans ? [...rec.plans] : [];
-      if (rec.scuffles) live.scuffles = parked.record.scuffles = rec.scuffles;
-      else { delete live.scuffles; delete parked.record.scuffles; }
-      if (rec.controls?.length) live.controls = [...rec.controls];
-      else delete live.controls;
+      live.plans = [...rec.plans];
       if (rec.tick > 0) live.resumeAt = rec.tick;
       else delete live.resumeAt;
       if (rec.playbackSpeed !== undefined) live.playbackSpeed = rec.playbackSpeed;
@@ -179,14 +152,12 @@ function applyMatchInjuries(injuries: readonly MatchInjury[], sheet: TeamSheet):
 /**
  * The sheet a rival plays the player's club with. Rivals with a squad (#74) field
  * their own players through the same sheet builder as the player's club: their coach
- * auto-picks his nine by slot with the same positional fit (#69), so both sides pay
- * for a man out of position. Too few fit players (or an old rival with none) falls
- * back to the strength-based sheet. Player-match callers and previews pass the same
- * habit context; omitted context retains rival-v-rival styles. The difficulty
- * edge is applied after the rating spread (N12.2, `rivalEdge`).
+ * auto-picks his five by slot with the same positional fit (#69), so both sides pay
+ * for a man out of position. Too few fit players falls back to the strength-based
+ * sheet. The difficulty edge is applied as the match is built (N12.2, `rivalEdge`).
  */
-export function rivalMatchSheet(rival: RivalClub, context?: RivalPlanContext): TeamSheet {
-  return rivalSheet(rival, context);
+export function rivalMatchSheet(rival: RivalClub): TeamSheet {
+  return rivalSheet(rival);
 }
 
 /** Fit (non-injured) squad size. */
@@ -208,7 +179,7 @@ export function forfeitResult(
     : { homeScore: FORFEIT_SCORE, awayScore: 0 };
 }
 
-/** The best Coach's Office built (0 = none): it unlocks the coach's calls (N9.6). */
+/** The best Coach's Office built (0 = none). */
 export { coachsOfficeLevel } from './playerMatchSheet';
 
 export function roundLabel(round: number): string {
@@ -232,7 +203,6 @@ function fixtureNoticeLabel(state: GameState, fixture: Fixture): string {
  * rival's). Returns the toast to show when the player sees the final score.
  */
 function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, sim: MatchResult, missionMatch: MiniMissionMatch | undefined, presentation = false): () => void {
-  // Finals draws still stamp as-is; knockoutWinner favours home (higher seed).
   const ownSheet = fixture.homeId === PLAYER_ID ? home : away;
   const before = getState();
   const accepted = fixture.competitionId
@@ -240,7 +210,6 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     : before.league.fixtures.find(f => sameFixtureIdentity(f, fixture))?.result;
   if (accepted) { commitMatchState(reconcileMatchEffects(before)); return () => {}; }
   const structural = hasStructuralCalendar(before);
-  const knockout = structural ? calendarKnockout(before, fixture) : isFinalsRound(fixture.round);
   const context = structural ? calendarFixtureContext(before, fixture) : undefined;
   const applied = applyResult(before, fixture, {
     homeScore: sim.homeScore,
@@ -251,22 +220,21 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     const id = ownSheet.mission?.coverId;
     const cover = id && ownSheet.roster?.find(p => p.id === id);
     if (id && cover) {
-      const {tries,tackles,lineBreaks} = foldEvents(sim.events, ownSheet).get(id) ?? emptyTally();
-      missionMatch = {...missionMatch,replacement:{id,name:cover.name,tries,tackles,lineBreaks}};
+      const {points,rebounds,assists} = foldBox(sim.players, ownSheet).get(id) ?? emptyTally();
+      missionMatch = {...missionMatch,replacement:{id,name:cover.name,points,rebounds,assists}};
     }
     recordLeagueMiniMissionMatch(applied, missionMatch);
   }
-  if (ownSheet.mission) recordLeagueLessonUses(applied, firstLessonUses(applied, fixture, ownSheet, ownSheet === home ? away : home, sim.missionEvidence));
+  if (ownSheet.mission) recordLeagueLessonUses(applied, firstLessonUses(applied, fixture, ownSheet, ownSheet === home ? away : home, sim.events));
   if (context?.instance.definition.format.kind === 'league') {
-    const gear = readLeagueMatchGear(before, ownSheet, sim.events, fixture.homeId === before.clubId && !context.fixture.neutral);
+    const gear = readLeagueMatchGear(before, ownSheet, sim.players, fixture.homeId === before.clubId && !context.fixture.neutral);
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
   }
-  const squad = applyMatchStats(before.squad, sim.events, ownSheet, before.season);
+  const squad = applyMatchStats(before.squad, sim.players, ownSheet, before.season);
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   commitMatchState(applied, {
-    ...((structural ? context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind === 'league' : fixture.round > 0) ? { recentPlans: [{ ...(ownSheet.tactics ?? DEFAULT_TACTICS) }, ...getState().recentPlans].slice(0, 3) } : {}),
     squad: seriesDecider ? squad : applyMatchXp(squad,
-      ownSheet, sim, fixture.homeId, fixture.awayId, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), ownSheet === home ? away : home),
+      ownSheet, sim, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), hasStaff(before, 'assistantCoach')),
   });
 
   // GitHub #7: engine emits injuries; matchday owns squad mutation + notify.
@@ -286,22 +254,14 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
   const [us, them] = playerHome
     ? [sim.homeScore, sim.awayScore]
     : [sim.awayScore, sim.homeScore];
-  // A match level at full time goes to golden point (N9.4); a final still level after it is decided on
-  // seeding (home = higher seed advances), so say
-  // which way it went rather than leaving the player guessing.
   const savedResult = before.competitions?.leagueCareer ? applied.competitions!.instances.find(i => i.id === fixture.competitionId)!.fixtures.find(f => f.id === fixture.id)!.result : undefined;
   const verdict = savedResult?.winnerId ? savedResult.winnerId === PLAYER_ID ? 'WIN' : 'LOSS' : us > them ? 'WIN' : us < them ? 'LOSS' : 'DRAW';
-  const goldenPoint = sim.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
-  const decidedWinner = structural ? applied.competitions!.instances.find(i => i.id === fixture.competitionId)!.fixtures.find(f => f.id === fixture.id)!.result!.winnerId : undefined;
-  const seedingNote = us === them && knockout
-    ? (savedResult && isChampionsSeries(context?.instance) ? ' on the published tie draw'
-      : savedResult ? ` — ${savedResult.winnerId === PLAYER_ID ? 'through' : 'out'} on ${savedResult.decider.replace(/-/g, ' ')}` : structural ? (decidedWinner === PLAYER_ID ? ' — through on the published tie draw' : ' — out on the published tie draw') : playerHome ? ' — through on seeding' : ' — out on seeding')
-    : goldenPoint ? ' in golden point'
-    // A league round still level after golden point (its whistle is the second half-time) stands as a draw.
-    : us === them && sim.events.filter((e) => e.kind === 'half-time').length > 1 ? ' after golden point' : '';
+  // There are no draws: a level match plays overtime until somebody is in front.
+  const extra = sim.periods.home.length - clubMatchRules().quarters;
+  const overtimeNote = extra > 1 ? ` after ${extra} overtimes` : extra === 1 ? ' in overtime' : '';
   return (): void => {
     bus.emit('ui:notify', {
-      text: `${before.competitions?.leagueCareer ? fixtureNoticeLabel(before, fixture) : context ? `${context.instance.definition.name}, ${context.fixture.round}` : roundLabel(fixture.round)}: ${verdict} ${us}–${them}${seedingNote}`,
+      text: `${before.competitions?.leagueCareer ? fixtureNoticeLabel(before, fixture) : context ? `${context.instance.definition.name}, ${context.fixture.round}` : roundLabel(fixture.round)}: ${verdict} ${us}–${them}${overtimeNote}`,
       // A loss is news, not a problem (#339): red is kept for injuries, debt and errors.
       kind: verdict === 'WIN' ? 'success' : 'info',
     });
@@ -364,26 +324,16 @@ export function registerPlayerMatchSystem(): void {
     const player = playerMatchSheet(matchState, picked, omitted, fixture);
     const rivalId = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
-    const opponent = rivalMatchSheet(rival, playerRivalContext(state, player.roster ?? []));
+    const opponent = rivalMatchSheet(rival);
     const rivalSide = fixture.homeId === PLAYER_ID ? 'away' as const : 'home' as const;
     // The difficulty's edge to the rival, after the rating spread (N12.2); none on Normal.
     const edge = rivalEdge(rivalSide, state.settings.difficulty);
-    // The rival changes plan at the breaks (N13.5, N14.1), on every difficulty.
-    // An Assistant Coach adds the player's side, and only on a fast-forward.
-    // Hard's rival also has an AI coach (Assumed: the break rule alone won 50.2%,
-    // not the 8 points N12.2 used). Normal and Easy stay off. The global knob stays 0.
     const structural = hasStructuralCalendar(state);
     const knockout = structural ? calendarKnockout(state, fixture) : isFinalsRound(fixture.round);
     const matchOpts = {
       seed,
       injuryRate: difficultyMultipliers(state.settings.difficulty).injuryRate,
       ...(edge ? { difficultyEdge: edge } : {}),
-      ...(state.weather ? { weather: state.weather } : {}),
-      aiCoach: aiCoachSides([rivalSide], state.settings.difficulty === 'hard'),
-      aiRival: { side: rivalSide, difficulty: state.settings.difficulty },
-      breakRuleSides: breakRuleSidesFor(state, rivalSide, !!ctx.fastForward),
-      // A drawn league round or final goes to golden point (N9.4); a trial can still end level.
-      ...((structural ? calendarGoldenPoint(state, fixture) : fixture.round > 0) ? { goldenPoint: true } : {}),
     };
     // A live match the app was closed in the middle of (#73): this is the same match.
     const prior = readLiveMatch();
@@ -396,28 +346,24 @@ export function registerPlayerMatchSystem(): void {
       ? freshMatch.sheet.starters[run.curfew.slot] : undefined;
     const mission = lessonFixture(matchState,fixture,player,coverId);
     if (mission) player.mission = mission;
-    // Never replay incompatible inputs, even a call queued at tick zero.
-    const stale = !!sameFixture && (!liveMatchSameRules(sameFixture) || sameFixture.seed !== seed
-      || (!!sameFixture.sheets));
+    // Never replay incompatible inputs, even a plan change at tick zero.
+    const stale = !!sameFixture && (!liveMatchSameRules(sameFixture) || sameFixture.seed !== seed);
     const resumed = stale ? null : sameFixture;
     const home = (fixture.homeId === PLAYER_ID ? player : opponent);
     const away = (fixture.awayId === PLAYER_ID ? player : opponent);
     const missionMatch = freshMatch;
-    // The match on screen is the match (BAK-207; coach calls #73). The week
+    // The match on screen is the match (BAK-207). The week
     // holds here; the result and the rest of the week come at full time, from
-    // what the player watched (and called).
+    // what the player watched.
     if (!ctx.fastForward && ctx.hold) {
       const release = ctx.hold();
       const writer = openLiveMatchWriter();
       const record: LiveMatchRecord = {
         season: state.season, week: state.week, round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, seed,
-        calls: resumed ? [...resumed.calls] : [],
-        ...(resumed?.controls?.length ? { controls: [...resumed.controls] } : {}),
-        plans: resumed?.plans ? [...resumed.plans] : [], tick: resumed?.tick ?? 0,
+        plans: resumed ? [...resumed.plans] : [], tick: resumed?.tick ?? 0,
         ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
-        halfMinutes: NINES.halfMinutes, engineId: matchEngineIdentity(false),
+        engineId: matchEngineIdentity(),
       };
-      if (resumed?.scuffles) record.scuffles = structuredClone(resumed.scuffles);
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
       if (release.checkpointed) bus.bindLeaguePlayback(fixture, writer.current);
       const off = bus.on('match:finished', ({ fixture: done, result }) => {
@@ -442,36 +388,20 @@ export function registerPlayerMatchSystem(): void {
       });
       const live: LiveMatchData = {
         seed,
-        weather: state.weather ?? 'clear',
         injuryRate: matchOpts.injuryRate,
         ...(matchOpts.difficultyEdge ? { difficultyEdge: matchOpts.difficultyEdge } : {}),
-        ...(matchOpts.goldenPoint ? { goldenPoint: true } : {}),
         ...(knockout ? { knockout: true } : {}),
-        calls: record.calls,
-        plans: record.plans ?? [],
-        ...(record.scuffles ? { scuffles:record.scuffles } : {}),
-        ...(record.controls?.length ? { controls: record.controls } : {}),
+        plans: record.plans,
         ...(record.tick > 0 ? { resumeAt: record.tick } : {}),
         ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),
         planSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const),
-        ...(state.settings.coachCalls !== false ? { coachSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const), unlockedCalls: unlockedCalls(coachsOfficeLevel(state)) } : {}),
-        ...(matchOpts.aiCoach.length ? { aiCoach: matchOpts.aiCoach } : {}),
-        breakRuleSides: matchOpts.breakRuleSides,
-        aiRival: matchOpts.aiRival,
       };
       // Keep the tick on the parked match too, so Resume still has it if the
       // stored record is later missing or unreadable.
-      live.onProgress = (calls, tick, plans, controls = [], playbackSpeed = live.playbackSpeed) => {
+      live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed) => {
         if (!writer.current() || !release.current()) return false;
-        const progress = { ...record, calls: [...calls], plans: [...plans], tick };
+        const progress = { ...record, plans: [...plans], tick };
         if (playbackSpeed !== undefined) progress.playbackSpeed = playbackSpeed;
-        if (controls.length) {
-          progress.controls = [...controls];
-          live.controls = progress.controls; // Keep parked inputs even if storage becomes unavailable.
-        } else {
-          delete progress.controls;
-          delete live.controls;
-        }
         const wrote = writer.write(progress);
         if (wrote) {
           if (tick > 0) live.resumeAt = tick;

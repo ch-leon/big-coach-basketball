@@ -68,10 +68,9 @@ export function knobsText(knobs: Readonly<Record<string, number>>): string {
  * Drives one Runner for a lab, DOM-free. The sport's lab extends it and builds the
  * factory from its own options; seeking to a loaded tick is left to that subclass,
  * so its own state is ready before the first replay. Generic over the sim's snapshot,
- * like the Runner; left out, it is the engine's default (`Runner['cur']`), so the
- * rugby league lab names no type here and this file imports none (#1609).
+ * like the Runner.
  */
-export class RunControl<S extends EngineSnapshot = Runner['cur']> {
+export class RunControl<S extends EngineSnapshot> {
   readonly runner: Runner<S>;
   private readonly teams: { home: string; away: string };
 

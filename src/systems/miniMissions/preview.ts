@@ -47,7 +47,7 @@ function acceptDecision(s: GameState, t: MiniMissionTerms, variant: MiniMissionV
 }
 
 // Compare the suggested saved-seat edit against the actual paid kick-off
-// forecast. A substitute already pulled into the nine needs a different cover.
+// forecast. A substitute already pulled into the five needs a different cover.
 function benchCover(s: GameState, side: MiniMissionSelection, id: string) {
   if (side.bench.includes(id)) return 'Already on the bench. Nobody moves.';
   const swap = miniMissionBenchSwap(s,side,id);
