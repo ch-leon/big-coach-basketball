@@ -11,6 +11,7 @@ import { WatchBar } from '../highlights/bar';
 import type { Watch } from '../highlights/watch';
 import type { HoopsLayout } from '../view/layout';
 import { PLAY_IDS, PLAYS, type PlayId } from '../plays/book';
+import { slowMotion } from '../view/moment';
 import { parseTeamId } from '../sheets';
 import { LAB_TEAMS, withTeam } from '../words/clubs';
 
@@ -37,6 +38,7 @@ export class HoopLabPanel {
   private readonly playBtn: HTMLButtonElement;
   private readonly readout: HTMLElement;
   private readonly muteBtn: HTMLButtonElement;
+  private readonly slowBtn: HTMLButtonElement;
   private readonly scrub: HTMLInputElement;
   private readonly speedBtns: HTMLButtonElement[];
   private readonly hint: HTMLElement;
@@ -74,6 +76,11 @@ export class HoopLabPanel {
     }, { class: 'hl-btn' });
     this.muteBtn.setAttribute('aria-label', 'Mute');
     this.showMute();
+    this.slowBtn = button('🎬', () => {
+      slowMotion.toggle();
+      this.showSlow();
+    }, { class: 'hl-btn' });
+    this.showSlow();
     this.scrub = el('input', { class: 'hl-scrub', attrs: { type: 'range', min: '0', max: '1', value: '0', step: '1', title: 'Scrub' } });
     this.scrub.addEventListener('pointerdown', () => (this.scrubbing = true));
     this.scrub.addEventListener('input', () => {
@@ -155,7 +162,7 @@ export class HoopLabPanel {
       this.feed,
       (this.watchBar = new WatchBar(hooks.watch)).root,
       el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns),
-      el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.muteBtn),
+      el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.slowBtn, this.muteBtn),
       el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away'), plays),
       el('div', { class: 'hl-row hl-line1' }, el('span', { class: 'hl-word', text: 'Seed' }), seed, go, dice, flag),
       el('div', { class: 'hl-row hl-line1' }, codeIn, load, reel),
@@ -199,6 +206,15 @@ export class HoopLabPanel {
       this.feed.replaceChildren(...lines.map((l, i) => el('div', { class: `hl-line hl-${l.side}${i === 0 ? ' hl-new' : ''}`, text: l.text })));
     }
     return r;
+  }
+
+  private showSlow(): void {
+    const { on, barred } = slowMotion;
+    this.slowBtn.disabled = barred;
+    this.slowBtn.title = barred ? 'Slow motion is off: this device asks for less motion' : `Slow motion on big moments is ${on ? 'on' : 'off'}`;
+    this.slowBtn.setAttribute('aria-label', 'Slow motion');
+    this.slowBtn.setAttribute('aria-pressed', String(on));
+    this.slowBtn.toggleAttribute('data-active', on);
   }
 
   private showMute(): void {

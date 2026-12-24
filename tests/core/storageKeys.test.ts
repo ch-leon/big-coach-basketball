@@ -3,6 +3,7 @@ import {
   LAST_SEEN_VERSION_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
   coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
   IOS_LOOKUP_KEY, UPDATE_DISMISSED_KEY, SOUND_PREFS_KEY,
+  SLOW_MOTION_KEY,
 } from '../../src/core/storageKeys';
 import { CORRUPT_KEY, SAVE_KEY, slotKey as saveSlotKey } from '../../src/core/save';
 import { liveMatchKey as recordKey } from '../../src/systems/liveMatchRecord';
@@ -15,6 +16,7 @@ describe('frozen storage keys (#360)', () => {
   it('pins every key string', () => {
     expect(LAST_SEEN_VERSION_KEY).toBe('hoops-sim.lastSeenVersion');
 
+    expect(SLOW_MOTION_KEY).toBe('hoops-sim.slowMotion');
     expect(LABS_KEY).toBe('hoops-sim-labs');
     expect(DEV_SETTINGS_UNLOCK_KEY).toBe('hoops-sim-dev-settings-unlocked');
     expect(DEV_TEST_PREFIX).toBe('hoops-sim-devtest:');

@@ -65,8 +65,8 @@ interface Hand {
   layer?: Arm['layer'];
 }
 interface Key {
-  /** Sat on the floor, whatever his height. */
-  sat?: boolean;
+  /** Sat with his hips this far off the floor, whatever his height. */
+  sat?: number;
   /** Hips down (+) and along, the collar ahead of the hips, the spine's stretch. */
   dip?: number;
   shift?: number;
@@ -112,7 +112,7 @@ function solve(a: ChibiLook, view: View, k: Key): Pose {
   const w = girth(a);
   const back = view === 'back';
   const side = view === 'side';
-  const hip: P = [CENTRE + (k.shift ?? 0), k.sat ? FLOOR - 15 : FLOOR - 50 - 2 * a.stature + (k.dip ?? 0)];
+  const hip: P = [CENTRE + (k.shift ?? 0), k.sat !== undefined ? FLOOR - k.sat : FLOOR - 50 - 2 * a.stature + (k.dip ?? 0)];
   const neck = sum(hip, k.lean ?? 3, -39 - (k.stretch ?? 0));
   const roll = k.tilt ?? 0;
   const shoulder = (near: boolean): P => sum(neck, near ? (side ? -8 : -19 - w) : side ? 9 : 18 + w, 10 + (near ? -1 : 1) * roll * 0.3);
@@ -181,6 +181,9 @@ const TIMING: Readonly<Partial<Record<HoopsAnim, readonly number[]>>> = {
   cower: [0, 1],
   floored: [0, 1, 2, 3],
   swagger: [0, 1, 2, 3, 4, 5, 6, 7],
+  spent: [0, 0.5, 1, 0.5],
+  lane: [0, 1, 2, 3],
+  seat: [0, 1, 2, 3],
 };
 
 /** The key poses of each action, for one view. `v` picks a number by view: front, side, back. */
@@ -361,8 +364,8 @@ function keys(anim: HoopsAnim, view: View): readonly Key[] {
     case 'floored':
       return [
         { dip: 14, lean: -20, near: [30, 26, -40], far: [36, 12, -30], tilt: v(-8, -8, 0), nearArm: { to: [-34, -8], hand: 'open', bend: [-0.4, 1], ...(back && { layer: 'over' as const }) }, farArm: farUp([30, -26]), mouth: 'parted' },
-        { sat: true, lean: -11, near: [30, 1, -55], far: [40, 3, -60], head: v(6, 6, 0), nearArm: { to: [-24, 32], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { to: [14, 34], hand: 'palm' }, mouth: 'parted' },
-        { sat: true, lean: -9, near: [30, 1, -55], far: [40, 3, -60], head: v(-6, -6, 0), nearArm: { to: [-24, 32], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { ...farUp([v(12, 14, 12), -26]) }, mouth: 'parted' },
+        { sat: 15, lean: -11, near: [30, 1, -55], far: [40, 3, -60], head: v(6, 6, 0), nearArm: { to: [-24, 32], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { to: [14, 34], hand: 'palm' }, mouth: 'parted' },
+        { sat: 15, lean: -9, near: [30, 1, -55], far: [40, 3, -60], head: v(-6, -6, 0), nearArm: { to: [-24, 32], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { ...farUp([v(12, 14, 12), -26]) }, mouth: 'parted' },
         { dip: 24, lean: 18, near: [-24, 0, 14], far: [26, 0, 0], nearArm: { to: [-10, 36], hand: 'palm', ...(back && { layer: 'over' as const }) }, farArm: { to: [18, 32], hand: 'palm' }, mouth: 'parted' },
       ];
     // Two frames each of flexing, thumping his chest, pointing, and a hand to his ear for the crowd.
@@ -379,6 +382,32 @@ function keys(anim: HoopsAnim, view: View): readonly Key[] {
         { ...stance, dip: 8, lean: 9, head: v(8, 8, 0), nearArm: hip, farArm: { ...farUp([v(18, 20, 18), -28]), bend: [1, 0.4] } },
         { ...stance, dip: 11, lean: 12, head: v(12, 12, 0), nearArm: hip, farArm: { ...farUp([v(17, 19, 17), -30]), bend: [1, 0.4] } },
       ];
+    }
+    // Bent over with his hands on his knees, getting his breath.
+    case 'spent':
+      return [0, 1].map((u): Key => ({
+        dip: 13 + 2 * u, lean: 19, stretch: -7 - 2 * u, nod: 5 + u, near: [-22, 0, 0], far: [23, 0, 0], mouth: 'parted',
+        nearArm: { to: [v(-13, 0, -13), 32 - u], half: 17.5, bend: [-1, 0], ...(back && { layer: 'over' as const }) }, farArm: { to: [v(4, 4, 8), 33 - u], half: 17.5, bend: [1, 0], ...(back && { layer: behind }) },
+      }));
+    // Along the key for a free throw: two frames waiting, down and wide as the shooter sets himself, and up on his toes for it.
+    case 'lane': {
+      const wait = (u: number): Key => ({
+        dip: 11 + u, shift: 2 * u - 1, lean: 11, near: [-25, 0, 0], far: [27, 0, 0],
+        nearArm: { to: [v(-16, 8, -16), 21 - u], hand: 'open', bend: [-1, 0.3], ...(back && { layer: 'over' as const }) }, farArm: { to: [v(20, 26, 20), 18 - u], hand: 'open', bend: [1, 0.3] },
+      });
+      return [
+        wait(0), wait(1),
+        { dip: 19, lean: 13, near: [-31, 0, 0], far: [33, 0, 0], nearArm: { to: [-29, 9], hand: 'open', bend: [-0.6, 1], ...(back && { layer: 'over' as const }) }, farArm: { to: [32, 7], hand: 'open', bend: [0.6, 1] } },
+        { dip: 5, lean: 9, near: [-25, 0, 22], far: [27, 3, 18], nearArm: nearUp([-24, -20]), farArm: farUp([27, -24]), mouth: 'parted' },
+      ];
+    }
+    // On the bench: sat up watching, two frames, then slumped over his knees.
+    case 'seat': {
+      const sat = (u: number, slump: boolean): Key => ({
+        sat: 33, near: [-14, 0, 0], far: [16, 0, 0], lean: slump ? 13 : 4, stretch: (slump ? -10 : -2) - u, nod: slump ? 6 : 0,
+        nearArm: { to: [v(-7, 14, -11), slump ? 24 : 27], half: 17, bend: [-1, 0.2], ...(back && { layer: 'over' as const }) }, farArm: { to: [v(10, 18, 11), slump ? 24 : 27], half: 17, bend: [1, 0.2], ...(back && { layer: behind }) },
+      });
+      return [sat(0, false), sat(1, false), sat(0, true), sat(1.5, true)];
     }
     default:
       return [{ nearArm: HANG_NEAR, farArm: HANG_FAR }];
@@ -427,6 +456,19 @@ function run(a: ChibiLook, view: View, beat: number): Pose {
   };
 }
 
+/** The same stride with nothing left in it: bent over it, head down, the arms hanging and hardly swinging. */
+function trudge(a: ChibiLook, view: View, beat: number): Pose {
+  const q = run(a, view, beat);
+  const [dx, dy] = [7, 6];
+  const hang = (arm: Arm): Arm => {
+    const shoulder = sum(arm.shoulder, dx, dy);
+    const wrist = sum(shoulder, (arm.wrist[0] - arm.shoulder[0]) * 0.4, 31);
+    const elbow = joint(shoulder, wrist, 17.5, [-1, 0.2]);
+    return { ...arm, shoulder, elbow, wrist, aim: along(elbow, wrist) };
+  };
+  return { ...q, neck: sum(q.neck, dx, dy), nearArm: hang(q.nearArm), farArm: hang(q.farArm), headLift: q.headLift + 5, mouth: 'parted' };
+}
+
 /** The bounce over the twelve beats: 0 in the hand, 1 on the floor. It leaves the hand pushed and comes back slowing. */
 export function bounce(beat: number): number {
   const u = (((beat % 12) + 12) % 12) / 12;
@@ -461,6 +503,7 @@ function dribble(a: ChibiLook, view: View, beat: number, moving: boolean): Pose 
 export function hooperPose(a: ChibiLook, p: HooperPicture): Pose {
   const f = reel(p.anim, p.frame);
   if (p.anim === 'run') return run(a, p.view, f);
+  if (p.anim === 'trudge') return trudge(a, p.view, f);
   if (p.anim === 'dribble') return dribble(a, p.view, f, p.moving);
   if (p.anim === 'defend') return defend(a, p.view, f, p.moving);
   const t = TIMING[p.anim]?.[f] ?? 0;
