@@ -102,7 +102,9 @@ describe('rival rounds on the live sim (N9.2)', () => {
     const ptsPer14Minutes = points / games * 7 / NINES.halfMinutes;
     expect(ptsPer14Minutes).toBeGreaterThan(12);
     // Projected running lines (#1262, accepted by Leon on 12 Dec for more exciting games) raise scoring.
-    expect(ptsPer14Minutes).toBeLessThan(70);
+    // The kick-off and drop-out chase (#1796, restartChaseNarrow 0.3) raises it further (about 81.7);
+    // Leon accepted raising this ceiling from 70 to 90 on 23 Dec 2026.
+    expect(ptsPer14Minutes).toBeLessThan(90);
   }, 60_000);
 
   it('off (the default) and fast-forward: the cheap sim', () => {

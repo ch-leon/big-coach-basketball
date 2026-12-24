@@ -1,12 +1,15 @@
 // Launch acceptance (#1328). Fix only the prologue and Local seeds. No score,
 // draw, transfer, building, eligibility or save edits. Use the test store.
+// Nobody starts the five days any more (#1321, finalsTrial.mjs). These routes play
+// a week an older version left behind, which still has to work to its end.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   IPHONE_UA, OUT_ROOT, advanceOnce, closeWeekSummary, leaveFullTimeForClub,
-  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer,
+  log, openNav, openLeaguePanel, playSkippedWeek, skipFromPill, startServer, watchPage,
 } from '../common.mjs';
+import { playFinalsTrial } from './finalsTrial.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
 const SLOT = 'nrl-sim-save-slot-1';
@@ -17,9 +20,10 @@ export async function runGrandFinalWeek(browser) {
     ? [{ width: 568, height: 320, seed: 3, option: 1, path: 'normal' }]
     : [{ width: 844, height: 390, seed: 28, option: 0, path: 'fast' },
        // The skip has to lose, so the loss board stays covered. Revision 48 (dummy-half cover, #1762)
-       // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's; seed 10 loses.
-       { width: 568, height: 320, seed: 10, option: 1, path: 'skip' }];
-  let failures = 0;
+       // turned seed 4's skip into a 32–16 win, as revision 46 did seed 2's. Revision 50 (morale on match
+       // day: this route goes on the radio, so the Reapers play at 57) did the same to seed 10's; seed 12 loses.
+       { width: 568, height: 320, seed: 12, option: 1, path: 'skip' }];
+  let failures = await playFinalsTrial(browser, url);
   for (const route of runs) {
     const { width, height, seed, option, path } = route;
     const dir = join(OUT_ROOT, 'webkit', 'grand-final-week', path);
@@ -27,6 +31,7 @@ export async function runGrandFinalWeek(browser) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true,
       isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
     const page = await context.newPage();
+    const pageState = watchPage(browser, page);
     const errors = [];
     const timeline = [];
     const evidence = { ...route, timeline, errors };
@@ -162,13 +167,9 @@ export async function runGrandFinalWeek(browser) {
       assert.match(await free.innerText(), /free.*pay once/i);
       assert.ok(await free.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
       await page.fill('[data-nrl-prologue-name]', 'Sam');
-      await nrl('prologue-start');
-      await visible('[data-nrl-radio-0]');
-      await page.evaluate(([key, seed]) => {
-        const s = JSON.parse(localStorage.getItem(key));
-        s.id = seed.toString(16).padStart(8, '0').padEnd(32, '0');
-        localStorage.setItem(key, JSON.stringify(s));
-      }, [RUN, seed]);
+      await page.evaluate(([key, seed]) => localStorage.setItem(key, JSON.stringify({
+        version: 1, id: seed.toString(16).padStart(8, '0').padEnd(32, '0'), coachName: 'Sam', replay: false, choices: [],
+      })), [RUN, seed]);
       await resume();
       for (let day = 0; day < 5; day++) {
         await visible('[data-nrl-gf-day="' + day + '"]');
@@ -263,7 +264,7 @@ export async function runGrandFinalWeek(browser) {
         await snap('09-penalty');
         await gf(option ? 'goal' : 'tap');
       }
-      await visible('[data-nrl-gf-answer]', path === 'skip' ? 90000 : 420000);
+      await visible('[data-nrl-gf-board]', path === 'skip' ? 90000 : 420000);
       assert.equal(await club(), null);
       const result = (await run()).result;
       assert.ok(result);
@@ -272,8 +273,10 @@ export async function runGrandFinalWeek(browser) {
       // (quick play-the-ball edge, #1630): fast was 15–10, skip was seed 2 at 8–10. Revision 44
       // (goal-line hold, #1629): fast was 34–18 and skip 0–39 (0–33 before #1634's late-lead tighten).
       // Revision 48 (dummy-half cover, #1762): fast was 22–10, skip was seed 4 at 8–24.
-      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [23, 14]);
-      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [12, 22]);
+      // Revision 50 (morale on match day): fast stays at 50 and is unchanged, skip was seed 10 at 12–22.
+      // Revision 51 (kick-off and drop-out chase, #1796): fast was 23–14, skip 4–14. Fast still wins and skip still loses.
+      if (path === 'fast') assert.deepEqual([result.scored, result.conceded], [42, 18]);
+      if (path === 'skip') assert.deepEqual([result.scored, result.conceded], [6, 26]);
       if (result.won) {
         assert.ok(await page.locator('.gf-cup').evaluate(cup => {
           const copy = document.querySelector('.gf-poster-copy');
@@ -283,6 +286,8 @@ export async function runGrandFinalWeek(browser) {
       await snap('10-board');
       await resume();
       assert.deepEqual((await run()).result, result);
+      await gf('board');
+      await snap('10-kev');
       await gf('answer');
       await snap('11-mick');
       // As in openCupEntry.mjs. Both seeds draw the Reapers in Week 7,
@@ -318,6 +323,11 @@ export async function runGrandFinalWeek(browser) {
           assert.deepEqual(await club(), saved);
         }
       }
+      // Nothing is offered until the coach asks to play on, straight away or after a reload.
+      await visible('[data-nrl-local-play-on]');
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      await snap('14-ready');
+      await nrl('local-play-on');
       await visible('[data-nrl-paywall]');
       const waiting = await club();
       assert.equal(waiting.club, 'Toowoomba Bandits');
@@ -332,17 +342,22 @@ export async function runGrandFinalWeek(browser) {
       assert.ok(await later.evaluate(el => {
         const r = el.getBoundingClientRect();
         return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
-      }), 'Later should be visible without a scroll');
+      }), 'Not now should be visible without a scroll');
       await nrl('paywall-later');
+      await visible('[data-nrl-local-play-on]');
+      assert.equal(await page.locator('[data-nrl-paywall]').count(), 0);
+      await nrl('local-exit');
       await nrl('continue-1');
+      await nrl('local-play-on');
       await visible('[data-nrl-paywall]');
       assert.deepEqual(await club(), waiting);
       await nrl('paywall-replay');
       await nrl('prologue-start');
-      await gf('choice-' + (1 - option));
+      await visible('[data-nrl-finals-guide]:not([hidden])');
       assert.equal((await run()).replay, true);
       await loadClub();
       assert.deepEqual(await club(), waiting);
+      await nrl('local-play-on');
       await nrl('paywall-restore');
       await visible('.nrl-paywall-status:not(:empty)');
       assert.deepEqual(await club(), waiting);
@@ -379,7 +394,7 @@ export async function runGrandFinalWeek(browser) {
         await playSkippedWeek(page);
         assert.equal((await club()).week, 7);
         await openNav(page, 'news');
-        const line = result.won ? 'won them a premiership' : 'board that sacked you';
+        const line = result.won ? 'won them a premiership' : 'old board will be watching';
         const news = page.locator('.nrl-news-item').filter({ hasText: line });
         await news.first().waitFor({ state: 'visible' });
         assert.equal(await news.count(), 1);
@@ -416,9 +431,10 @@ export async function runGrandFinalWeek(browser) {
       log(`ok Grand Final Week ${path} ${width}×${height}, seed ${seed}, ${result.scored}–${result.conceded}, ${waiting.story.ending}, saved Week ${(await club()).week}`);
     } catch (error) {
       failures++;
-      evidence.failure = String(error);
+      const state = await pageState();
+      evidence.failure = `${error} ${state}`;
       await snap('error').catch(() => {});
-      log(`FAIL Grand Final Week ${path} after ${timeline.at(-2)?.stage || 'start'}`, error, errors);
+      log(`FAIL Grand Final Week ${path} after ${timeline.at(-2)?.stage || 'start'} ${state}`, error, errors);
     } finally {
       writeFileSync(join(dir, 'journey.json'), JSON.stringify(evidence, null, 2));
       await context.close();

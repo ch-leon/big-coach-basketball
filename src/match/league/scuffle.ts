@@ -5,7 +5,8 @@ import { makeRng } from '../../utils/rng';
 
 export type ScuffleWinner = Side | 'draw';
 export interface ScuffleRecord {
-  mode: 'occasional' | 'scripted';
+  /** `certain` (the launch demo's semi, #1321) skips the roll: the first real opening after `settle` goes up. */
+  mode: 'occasional' | 'scripted' | 'certain';
   decision?: { tick: number; winner: ScuffleWinner };
 }
 export interface Fighter {
@@ -27,12 +28,13 @@ export const SCUFFLE = {
   // Only for bare simulations without a fixture log. Preserve legacy replays.
   on: 0, high: .14, bigHit: .03, ruck: .003, hothead: .55, hitman: .25, tight: .25,
   draw: .14, strength: .004, legs: .14, carry: .025,
+  settle: 40,
 };
 
 export function isScuffleRecord(input: unknown): input is ScuffleRecord {
   if (!input || typeof input !== 'object') return false;
   const {mode, decision} = input as ScuffleRecord;
-  if (mode !== 'occasional' && mode !== 'scripted') return false;
+  if (!['occasional', 'scripted', 'certain'].includes(mode)) return false;
   return decision === undefined || !!decision && Number.isSafeInteger(decision.tick) && decision.tick >= 0
     && ['home','away','draw'].includes(decision.winner);
 }

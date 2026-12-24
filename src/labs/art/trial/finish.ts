@@ -154,7 +154,8 @@ export function finishPose(a: ChibiLook, p: PitchPicture, q: CarryPose, entry?: 
 type Cheer = 'fistPump' | 'celebrate' | 'point' | 'kneeSlide';
 
 /** Arm joints are offsets from the free shoulder. Body shifts are relative to the standing carry.
- * `bow` drops the collar and the head below the hips' own drop: a bow from the waist. */
+ * `bow` drops the collar and the head below the hips' own drop: a bow from the waist.
+ * From behind it drops less, see BOW_BEHIND. */
 interface CheerBeat {
   tick: number;
   elbow: P;
@@ -251,6 +252,10 @@ const twinCheer = {
   ],
 } satisfies Record<TryCheer, readonly CheerBeat[]>;
 
+/** Take a bow only: from behind, a full one puts his hair over the number. The collar drops this much of it, his knees
+ * give by as much again, and the head only follows: he still dips, and the back stays long enough to read. */
+const BOW_BEHIND = .4;
+
 export function isCheer(action: PitchPicture['action']): action is Cheer {
   return Object.prototype.hasOwnProperty.call(posedCheer, action);
 }
@@ -279,9 +284,10 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
   const a = beats[next - 1]!, b = beats[next]!;
   const t = (age - a.tick) / (b.tick - a.tick);
   const [dx, body] = between(a.body ?? [0, 0], b.body ?? [0, 0], t);
-  const dy = body + chop(style, age, !!p.reducedDive);
   const lean = (a.lean ?? 0) * (1 - t) + (b.lean ?? 0) * t;
-  const bow = (a.bow ?? 0) * (1 - t) + (b.bow ?? 0) * t;
+  const behind = style === 'bow' && p.facing === 'back';
+  const bow = ((a.bow ?? 0) * (1 - t) + (b.bow ?? 0) * t) * (behind ? BOW_BEHIND : 1);
+  const dy = body + chop(style, age, !!p.reducedDive) + (behind ? bow : 0);
   const slide = style === 'kneeSlide';
   const jump = style === 'celebrate' ? Math.min(0, dy) : 0;
   const drop = slide ? dy / 24 : 0;
@@ -296,7 +302,7 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
     joint[0] += dx + lean;
     joint[1] += dy + bow;
   }
-  if (bow) q.headLift = (q.headLift ?? 0) + Math.round(bow * .75);
+  if (bow && !behind) q.headLift = (q.headLift ?? 0) + Math.round(bow * .75);
 
   for (const [i, leg] of [q.near, q.far].entries()) {
     leg.hip = sum(leg.hip, dx, dy);
@@ -322,8 +328,8 @@ function celebrate(q: CarryPose, p: PitchPicture, age: number): CarryPose {
   if (style === 'celebrate' && age >= 3 && age <= 26) q.farHand = 'palm';
   if (style === 'cupEar' && age >= 4 && age <= 23) q.farHand = 'signal';
   if (style === 'bow' && age >= 2 && age <= 25) q.farHand = 'palm';
-  // The sweeping hand crosses in front of the shirt; the throttle hand twists on the chop.
-  if (style === 'bow' && age >= 5 && age <= 21) q.freeArmOverShirt = true;
+  // The sweeping hand crosses his belly, so from behind the shirt hides it; the throttle hand twists on the chop.
+  if (style === 'bow' && !behind && age >= 5 && age <= 21) q.freeArmOverShirt = true;
   if (style === 'jetSki') q.freeAngle += chop(style, age, !!p.reducedDive) * 6;
   return q;
 }

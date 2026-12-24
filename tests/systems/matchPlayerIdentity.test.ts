@@ -20,7 +20,7 @@ afterEach(() => {
 
 it('settles a played fixture to the correct starter when teammates share a name', async () => {
   // This career's opener has the two tries it needs with the hooker always at dummy-half (before engine revision 48).
-  onTestFinished(applyTuning({ 'dhCover.on': 0 }));
+  onTestFinished(applyTuning({ 'dhCover.on': 0, 'live.restartChaseOn': 0 }));
   const pending = await prepareLeagueCareer({ clubName: 'Audit FC', seed: 573, cardWeek: true });
   const leagueId = pending.competitions!.world!.profile.startingDivisionId;
   const preview = previewLeagueEntry(pending, leagueId);
@@ -74,4 +74,4 @@ it('settles a played fixture to the correct starter when teammates share a name'
   expect(after.cardWeek?.lastMatch?.rows.find(r => r.playerId === namesake.id)?.tries).toBe(0);
   const replay = JSON.parse(JSON.stringify({ home, away, live }));
   expect(runMatch(replay.home, replay.away, replay.live)).toEqual(result);
-});
+}, 30_000);

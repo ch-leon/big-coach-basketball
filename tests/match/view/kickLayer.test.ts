@@ -15,6 +15,7 @@ import {
   TRAIL_FADE_MS,
   contestants,
   framingHeld,
+  kickCaught,
   cameraFrame,
   kickFrame,
   kickPoints,
@@ -494,4 +495,30 @@ describe('the perf probe', () => {
     expect(PROBE).toContain('weekly notice held behind a prompt');
     expect(PROBE).not.toContain("waitFor({ state: 'attached', timeout: 10000 })");
   });
+});
+
+describe('kickCaught: the sound of a catch', () => {
+  it('hears every kick-off taken on the full once, and no scoop, pass or restart', () => {
+    let kickoffs = 0;
+    let caught = 0;
+    for (const seed of [1, 2]) {
+      const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), seed, { length: { halves: 2, halfMinutes: 7 } });
+      let up = false; // a kick is in the air, not yet bounced or taken
+      while (!sim.finished) {
+        sim.step();
+        const s = sim.snapshot();
+        const takes = s.events.filter((e) => kickCaught(e, s));
+        expect(takes.length).toBeLessThanOrEqual(1);
+        if (takes.length) {
+          expect(up, `a catch with no kick up, tick ${s.tick}`).toBe(true);
+          caught += 1;
+          up = false;
+        }
+        if (s.events.some((e) => e.kind === 'kickoff')) kickoffs += 1;
+        if (s.events.some((e) => ['kick', 'kickoff', 'drop-out'].includes(e.kind))) up = true;
+      }
+    }
+    expect(kickoffs).toBeGreaterThan(4);
+    expect(caught).toBeGreaterThan(kickoffs / 2);
+  }, 30_000);
 });

@@ -4,7 +4,7 @@ import '../helpers/onField100';
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // Stored ceilings and weekly player-page reads preserve the season RNG stream.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { getState, setState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { initLeague } from '../../src/systems/fixtures';
@@ -70,7 +70,10 @@ import { contractsEndingSoon } from '../../src/systems/contracts';
 // BIFF (#329) changes match results and later season draws. Keep all pre-BIFF
 // reference seasons on the original rules by suppressing those incidents.
 // Goal-line defence (#1629, revision 44) moves it again with BIFF on.
-const MAIN_SEED_AFTER_SEASON = 1950957202;
+// Morale on match day (revision 50) moves the main stream to 3782523015; with morale.swing
+// at 0 the earlier pin still holds, and so do the pins under it.
+const MAIN_SEED_AFTER_SEASON = 3782523015;
+const BEFORE_MORALE = 1950957202;
 const BEFORE_BIFF = 3782523015;
 const NO_BIFF = { 'scuffle.high': 0, 'scuffle.bigHit': 0, 'scuffle.ruck': 0 };
 // Golden point in league rounds (revision 29) moves the scrum-off and corner-off seasons
@@ -114,6 +117,9 @@ describe('the rng stream (#369)', () => {
       expect(viewed.seed).toBe(control.seed);
       if (ai === 0) {
         expect(viewed.seed).toBe(MAIN_SEED_AFTER_SEASON);
+        const noMorale = applyTuning({ 'morale.swing': 0 });
+        onTestFinished(noMorale);
+        expect(season(false).seed).toBe(BEFORE_MORALE);
         const noBiff = applyTuning(NO_BIFF);
         try {
           expect(season(false).seed).toBe(BEFORE_BIFF);

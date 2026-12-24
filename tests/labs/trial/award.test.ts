@@ -23,7 +23,7 @@ function record({ seed, tick }: { seed: number; tick: number }) {
   let ticks = recorded.get(seed);
   if (!ticks) {
     // The tries were found with the hooker always at dummy-half (before engine revision 48).
-    const restore = applyTuning({ 'dhCover.on': 0 });
+    const restore = applyTuning({ 'dhCover.on': 0, 'live.restartChaseOn': 0 });
     const sim = new LiveSim(sheets.home, sheets.away, seed, { touchJudges: true, scuffles: { mode: 'occasional' } });
     ticks = [];
     while (sim.snapshot().tick < tick + 52) {

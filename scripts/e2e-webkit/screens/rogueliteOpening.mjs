@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { checkRogueliteSpecialists } from './rogueliteSpecialists.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, confirmStartingLeague, holdDate, setupStep, toGrounds } from '../common.mjs';
 
 export async function skipOpeningReveal(page) {
   await page.locator('[data-roguelite-opening]').getByRole('button', { name: 'Skip', exact: true }).tap();
@@ -163,7 +163,7 @@ export async function runRogueliteOpening(browser, url = BASE) {
 
   try {
     // Replay the same real deal across portrait modes.
-    await page.clock.setFixedTime(new Date(552321272));
+    await holdDate(page, 552321272);
     await page.goto(url);
     await setupStep(page);
     await page.locator('[data-nrl-roguelite]').check();

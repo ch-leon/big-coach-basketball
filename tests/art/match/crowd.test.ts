@@ -120,15 +120,23 @@ describe('crowd', () => {
       for (const frame of CROWD_FRAMES) {
         const fan = drawSpectator(0xffffff, who, 'front', frame, 0xffffff);
         expect([fan.w, fan.h]).toEqual([FAN_W, FAN_H]);
+        // Every pixel is looked at, but asserted a frame at a time: an expect() for each took seconds on CI (#1810).
+        let faint = 255;
+        let darkest = Infinity;
+        let brightest = -Infinity;
         for (let y = 0; y < fan.h; y++) {
           for (let x = 0; x < fan.w; x++) {
             const p = fan.get(x, y);
             if (!p.alpha) continue;
-            expect(p.alpha).toBe(255);
-            expect(luminance(p.color)).toBeGreaterThan(30);
-            expect(luminance(p.color)).toBeLessThan(236);
+            const l = luminance(p.color);
+            faint = Math.min(faint, p.alpha);
+            darkest = Math.min(darkest, l);
+            brightest = Math.max(brightest, l);
           }
         }
+        expect(faint, `fan ${who} frame ${frame}`).toBe(255);
+        expect(darkest, `fan ${who} frame ${frame}`).toBeGreaterThan(30);
+        expect(brightest, `fan ${who} frame ${frame}`).toBeLessThan(236);
       }
     }
   });

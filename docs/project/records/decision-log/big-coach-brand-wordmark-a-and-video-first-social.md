@@ -19,4 +19,4 @@
 - The brand book, tokens, CSS, component guidelines, wordmark SVGs and the social and video guides live in `docs/design/big-coach/`. Their visual version is the Big Coach design system on claude.ai; keep the two in step.
 - The title screen's parent line becomes "A STRAIGHT COOKED GAME" (`parentBrand` in `src/brand.ts`), in its own PR.
 - The brand's pictures (family icons, game captures for social) live in `docs/design/big-coach/assets/`, an agreed exception to the no-screenshots rule in `CLAUDE.md`.
-- Videos may use the anthem only once its licence is settled ([Anthem music plays only at the big moments](anthem-music-plays-only-at-the-big-moments.md)); until then, Leon clears each use.
+- Leon clears each use of the anthem in a video. He cleared it for the game on 23 Dec 2026, not yet for videos or ads ([Anthem music plays only at the big moments](anthem-music-plays-only-at-the-big-moments.md)).

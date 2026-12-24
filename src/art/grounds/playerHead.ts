@@ -1,8 +1,12 @@
 import { PixelBuffer, mix, shade } from '../pixel';
 import type { HeadLook } from '../prototype/head';
 import { cutOf, type Cut, type FaceDetails } from '../prototype/details';
-import { complexion, dye } from '../../labs/art/chibi/ink';
+import { complexion, dye, palette } from '../../labs/art/chibi/ink';
 import { littleHead } from '../../labs/art/chibi/mini';
+import { head } from '../../labs/art/chibi/head';
+import { reduce } from '../../labs/art/chibi/scale';
+import { buildKit } from '../match/kit';
+import type { Flair } from '../prototype/flair';
 import { CHAR_W } from './figure';
 import { OUTLINE } from './palette';
 
@@ -440,10 +444,36 @@ function paintDetails(out: PixelBuffer, look: HeadLook & FaceDetails, front: boo
 }
 
 /**
+ * His hat, glasses, piercings or paint. Shrink the match head with and without them, and stamp whatever
+ * they change onto the crisper small head. The match head is 60 × 64, four times this one.
+ */
+function paintFlair(
+  out: PixelBuffer, look: HeadLook & FaceDetails & { flair?: Flair }, front: boolean, blink: boolean,
+  club: { jersey: number; trim: number },
+): void {
+  const { flair, ...bare } = look;
+  if (!flair) return;
+  const body = { build: 'athletic', tape: false, boots: 0, stature: 0 } as const;
+  const colour = palette({ ...bare, ...body }, buildKit(club.jersey, club.trim, 'plain'));
+  const view = front ? 'front' : 'back';
+  const before = reduce(head({ ...bare, ...body }, colour, view, 0, blink), 4);
+  const after = reduce(head({ ...bare, ...body, flair }, colour, view, 0, blink), 4);
+  for (let y = 0; y < after.h; y++) for (let x = 0; x < after.w; x++) {
+    const was = before.get(x, y), now = after.get(x, y);
+    if (was.alpha === now.alpha && (!now.alpha || was.color === now.color)) continue;
+    if (now.alpha) out.set(x + 1, y, now.color);
+    else erase(out, x + 1, y);
+  }
+}
+
+/**
  * The match's small head at the grounds' scale: the same hair, brows, eyes and beard, facing
  * three quarters toward or away from the camera. It is mirrored for the other two directions.
  */
-export function groundsHead(look: HeadLook & FaceDetails, front: boolean, blink: boolean, cap?: PeakedCap): PixelBuffer {
+export function groundsHead(
+  look: HeadLook & FaceDetails & { flair?: Flair }, front: boolean, blink: boolean, cap?: PeakedCap,
+  club = { jersey: 0x4a769b, trim: 0xf2efe4 },
+): PixelBuffer {
   const out = new PixelBuffer(CHAR_W, 16);
   // A topknot replaces the ponytail, as it does in the match, so the tail and its tie are never drawn.
   // Cornrows drop the braid and its tie, and a perm drops the mullet tail, the same way.
@@ -454,6 +484,7 @@ export function groundsHead(look: HeadLook & FaceDetails, front: boolean, blink:
     : look;
   out.blit(littleHead(base, complexion(look), front ? 'front' : 'back', blink), 1);
   if (!cap) paintDetails(out, look, front);
+  paintFlair(out, look, front, blink, club);
   if (cap) {
     // A cap sits a row lower than hair, with its peak over the brow.
     out.sprite(front ? CAP_FRONT : CAP_BACK, {

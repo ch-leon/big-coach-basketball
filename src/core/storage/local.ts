@@ -10,7 +10,7 @@
 // fails (storage full) can never undo or block the slot write before it. Reading a
 // slot's meta sees the queued one at once.
 
-import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
+import { CORRUPT_SAVE_KEY, DEVICE_ID_KEY, FINALS_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, saveMetaKey, slotKey } from '../storageKeys';
 import { factsFromSource, metaFor, newDeviceId, parseMeta } from './meta';
 import type { SaveMeta, SlotListing, SyncSaveStore } from './types';
 
@@ -106,6 +106,11 @@ export function setCareerNamespace(prefix: string | null): void {
 /** The career prefix in use, or null for the normal keys. */
 export function careerNamespace(): string | null {
   return careerPrefix;
+}
+
+/** Whether a player's own League career rules apply: a career slot, or the launch demo's finals club (#1321). */
+export function playerCareer(): boolean {
+  return careerPrefix === null || careerPrefix === FINALS_PREFIX;
 }
 
 /** `base` as the career code must see it: itself, or its view under the career prefix. */

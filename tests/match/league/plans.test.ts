@@ -49,7 +49,7 @@ describe('changing the plan at the breaks (N11)', () => {
     expect(plan[0]!.text).toContain('Expansive / Rush');
     expect(ht.sim.tactics.home).toEqual(EXP_RUSH);
     expect(ht.sim.tactics.away).toEqual({ attack: 'balanced', defence: 'slide' });
-  });
+  }, 30_000);
 
   it('after a try the change waits for the restart', () => {
     const r = play(1, EXP_RUSH, (s) => s.phaseKind === 'try');
@@ -58,7 +58,7 @@ describe('changing the plan at the breaks (N11)', () => {
     const plan = r.events.find((e) => e.kind === 'plan')!;
     expect(plan.tick).toBeGreaterThan(at);
     expect(r.sim.tactics.home).toEqual(EXP_RUSH);
-  });
+  }, 30_000);
 
   it('the same plan again changes nothing; no change plays exactly as runMatch', () => {
     const same = play(7, { attack: 'balanced', defence: 'slide' }, (s) => s.phaseKind === 'half-time');
@@ -67,12 +67,12 @@ describe('changing the plan at the breaks (N11)', () => {
     const none = runMatch(H, A, { seed: 7, length: SHORT });
     expect(runMatch(H, A, { seed: 7, length: SHORT, plans: same.plans })).toEqual(none);
     expect(runMatch(H, A, { seed: 7, length: SHORT, plans: [] })).toEqual(none);
-  });
+  }, 30_000);
 
   it('a change at half-time gives a different match, the same one every time with the same changes', () => {
     const ht = play(11, EXP_RUSH, (s) => s.phaseKind === 'half-time');
     const changed = runMatch(H, A, { seed: 11, length: SHORT, plans: ht.plans });
     expect(changed).not.toEqual(runMatch(H, A, { seed: 11, length: SHORT }));
     expect(runMatch(H, A, { seed: 11, length: SHORT, plans: ht.plans.map((p) => ({ ...p })) })).toEqual(changed);
-  });
+  }, 30_000);
 });

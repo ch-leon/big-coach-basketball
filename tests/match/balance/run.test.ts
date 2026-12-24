@@ -2,13 +2,17 @@
 // fake sport through the variant and sweep expansion and the run loop, in a
 // temp directory: a fresh run, --resume skipping the cells already done, a
 // worker's shard, --check and --list, and the report written after each cell.
+// Crashes (#1608) run crashSport.ts as its own process, to read the exit code.
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runBalance, type Sport } from '../../../src/match/balance/run';
 import { cellKey, cellsOf, expandVariants, type Cell, type SweepPlan } from '../../../src/match/balance/sweep';
 import { stat } from '../../../src/match/balance/stats';
+import type { CrashPlan } from './crashSport';
 
 interface Scenario { name: string; level: number }
 type FakePlan = SweepPlan<Scenario>;
@@ -110,6 +114,16 @@ describe('the run loop, any sport', () => {
     expect(worker.reports).toEqual([]);
   });
 
+  it('workers that start after others have finished still play every cell between them', async () => {
+    const first = fakeSport();
+    await runBalance(first.sport, ['--plan', join(tmp, 'plan.json'), '--out', join(tmp, 'out')]);
+    const dir = runDir();
+    rmSync(join(dir, 'results.jsonl'));
+    const { sport, measured } = fakeSport();
+    for (const i of [0, 1, 2]) expect(await runBalance(sport, ['--resume', dir, '--shard', `${i}/3`])).toBe(0);
+    expect([...measured].sort()).toEqual(cellsOf(PLAN).map(cellKey).sort());
+  });
+
   it('--check and --list play nothing; a bad plan fails', async () => {
     const { sport, measured } = fakeSport();
     expect(await runBalance(sport, ['--check', '--plan', join(tmp, 'plan.json')])).toBe(0);
@@ -123,4 +137,37 @@ describe('the run loop, any sport', () => {
     err.mockRestore();
     expect(measured).toEqual([]);
   });
+});
+
+describe('a cell that throws', () => {
+  const script = fileURLToPath(new URL('./crashSport.ts', import.meta.url));
+  const play = (...args: string[]) => spawnSync(join('node_modules', '.bin', 'vite-node'), [script, '--', ...args], { encoding: 'utf8' });
+  const plan: CrashPlan = {
+    name: 'Crash',
+    seeds: 1,
+    scenarios: [{ name: 'dry' }, { name: 'wet', crashOn: 'a' }],
+    variants: [{ name: 'a', tuning: { 'x.k': 1 } }, { name: 'b', tuning: { 'x.k': 2 } }],
+  };
+
+  it.each([['on its own', []], ['with --jobs', ['--jobs', '2']]])('%s: exits 1, names the cell, and --resume finishes the run', (_, jobs) => {
+    writeFileSync(join(tmp, 'plan.json'), JSON.stringify(plan));
+    const crashed = play('--plan', join(tmp, 'plan.json'), '--out', join(tmp, 'out'), ...jobs);
+    expect(crashed.status).toBe(1);
+    expect(crashed.stderr).toContain('Cell failed: a | wet');
+    expect(crashed.stderr).toContain('ball burst');
+    expect(crashed.stderr).toMatch(/Run incomplete: \d of 6 cells have no result:\n(?: {2}.*\n)*? {2}a \| wet\n/);
+    const dir = runDir();
+    const played = (): string[] => readdirSync(dir).filter((f) => f.startsWith('results')).flatMap((f) => rows(dir, f)).map((r) => `${r.variant} | ${r.scenario}`);
+    const before = played();
+    expect(before).toContain('baseline | dry');
+    expect(before).not.toContain('a | wet');
+
+    // The cause fixed, the same run carries on: every cell once, none played again.
+    writeFileSync(join(dir, 'plan.json'), JSON.stringify({ ...plan, scenarios: [{ name: 'dry' }, { name: 'wet' }] }));
+    const resumed = play('--resume', dir, ...jobs);
+    expect(resumed.status).toBe(0);
+    expect(resumed.stdout).toContain(`${6 - before.length} to run`);
+    expect(played().sort()).toEqual(cellsOf(plan).map(cellKey).sort());
+    expect(readFileSync(join(dir, 'report.md'), 'utf8')).toBe('6 cells\n');
+  }, 60_000);
 });

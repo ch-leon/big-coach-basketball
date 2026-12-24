@@ -43,10 +43,13 @@ export abstract class LivePenalties extends LiveRestarts {
 
   protected offerScuffle(offender: Player, victim: Player, cause: Scuffle['cause'], scripted = false): boolean {
     if (!this.scuffles || this.hadScuffle || this.siren || this.golden || this.advantage || this.errorAdvantage
-      || this.scuffles.mode !== (scripted ? 'scripted' : 'occasional')
+      || scripted !== (this.scuffles.mode === 'scripted')
       || offender.hurt || victim.hurt || offender.side === victim.side
       || this.binnedOf('home') >= BIN.maxOut || this.binnedOf('away') >= BIN.maxOut) return false;
-    if (!scripted) {
+    if (this.scuffles.mode === 'certain') {
+      // A gang tackle is cause enough only after the break, for a first half with no big hit or high shot.
+      if (this.matchSeconds < SCUFFLE.settle || (cause === 'ruck' && this.half === 1)) return false;
+    } else if (!scripted) {
       const chance = scuffleChance(cause, traitBoost(offender.traits,'hothead') + traitBoost(victim.traits,'hothead'),
         traitBoost(offender.traits,'hitman'), this.points.home - this.points.away);
       // Its own stream. Declining a scuffle must not change the next tackle.

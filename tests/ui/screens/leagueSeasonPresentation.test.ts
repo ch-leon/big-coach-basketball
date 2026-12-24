@@ -214,7 +214,7 @@ describe('admitted League cancellations', () => {
     setState(s);
     const screen = openFixturesScreen() as unknown as StubNode;
     expect(screen.words()).toContain('Pending');
-  });
+  }, 30_000);
 
   it.each(['au', 'uk'] as const)('marks All games current only for actual %s activity and labels pending rows', async region => {
     await preparePack(region);

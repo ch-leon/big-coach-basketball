@@ -19,6 +19,7 @@ import { LabPanel } from './panel';
 import { LabScene, type LabSceneData } from './scene';
 import { DEFAULT_AWAY, DEFAULT_HOME, LAB_CLUBS, labSheet, withPlays } from './sheets';
 import { DEFAULT_TACTICS, tacticsLabel } from '../league/presets';
+import { withMorale } from '../../data/morale';
 import { LEGS_ENERGY } from '../league/fatigue';
 
 const SCENE_KEY = 'Lab';
@@ -62,7 +63,7 @@ export function bootLab(art?: PlayerArt): void {
     const scuffles: ScuffleRecord | undefined = params.knobs?.['scuffle.on'] === 0 ? undefined : { mode: 'occasional' };
     const ctrl = new LabController(
       (h, a, seed, traits, tactics, legs, bench, weather, calls) => {
-        return new Match(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) });
+        return new Match(withMorale(withPlays({ ...labSheet(h, traits, tactics.home), rotation: bench }, params.plays), () => params.morale?.home), withMorale(withPlays({ ...labSheet(a, traits, tactics.away), rotation: bench }, params.plays), () => params.morale?.away), seed, { touchJudges: true, ...(scuffles ? {scuffles} : {}), energy: LEGS_ENERGY[legs], weather, calls, ...(params.ai ? { aiCoach: ['home', 'away'] as ('home' | 'away')[] } : {}), ...(params.final ? { goldenPoint: true } : {}) });
       },
       params,
       art?.onStep, scuffles,

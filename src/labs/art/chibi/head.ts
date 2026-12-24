@@ -6,12 +6,14 @@ import { jawTools, drawBrows, finishHead, facialHair, capColours, capPattern } f
 import { PixelBuffer, tools, ink, chalk, cloth, dye, mix, studyBand, type Colour } from './ink';
 import { crownCut, hairBehind, newCut, underCap } from './cuts';
 import { eyelids, finishFace, noseFront, partBeard } from './face';
+import { baseLook, wearFlair } from './flair';
 import { rearColour } from './rearHair';
 import { otherHair, profile, rear, rearCap } from './turns';
 
 export function head(look: ChibiLook, colour: Colour, facing: Facing = 'front', sway = 0, blink = false, brace = false, mouth?: Mouth): PixelBuffer {
   const b = new PixelBuffer(60, 64);
-  const a: ChibiLook = look.headwear?.kind === 'cap' ? { ...look, head: 'headgear' } : look;
+  const worn = baseLook(look);
+  const a: ChibiLook = worn.headwear?.kind === 'cap' ? { ...worn, head: 'headgear' } : worn;
   const col = facing === 'back' && !a.reference ? rearColour(colour) : colour;
   const resting = mouth ?? (a.reference || brace ? undefined : a.restingMouth);
   if (facing === 'front') front(b, a, col, blink, brace, a.reference ? 0 : sway, resting);
@@ -23,6 +25,7 @@ export function head(look: ChibiLook, colour: Colour, facing: Facing = 'front', 
     underCap(b, a, col, sway, 'back');
   }
   finishHead(b, a, col, facing);
+  wearFlair(b, a, col, facing, sway, blink);
   b.outline(ink);
   return b;
 }

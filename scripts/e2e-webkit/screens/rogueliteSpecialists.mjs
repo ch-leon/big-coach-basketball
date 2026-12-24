@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, confirmStartingLeague, setupStep, toGrounds } from '../common.mjs';
+import { BASE, IPHONE_UA, confirmStartingLeague, holdDate, setupStep, toGrounds } from '../common.mjs';
 
 const specialists = [
   'link-man', 'gatekeeper', 'impact-prop', 'apprentice', 'dummy-half-sniper', 'pocket-picker', 'wide-forward',
@@ -87,7 +87,7 @@ export async function checkRogueliteSpecialists(browser, out) {
       page.setDefaultTimeout(20000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.clock.setFixedTime(new Date(573 * 4294967296 + seed));
+      await holdDate(page, 573 * 4294967296 + seed);
       await page.goto(BASE);
       await setupStep(page);
       await page.locator('[data-nrl-roguelite]').check();

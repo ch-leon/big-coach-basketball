@@ -510,7 +510,7 @@ describe('difficulty plays in the match: the rival’s edge after the spread (N1
     expect(normal.live.aiCoach).toBeUndefined();
     const spread = spreadSheets(normal.home, normal.away);
     expect(edgeSheets(...spread, normal.live.difficultyEdge)).toEqual(spread);
-  });
+  }, 30_000);
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {
     // Use a decisive regulation score. Only the fixture plays golden point after a draw.

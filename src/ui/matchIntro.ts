@@ -1,21 +1,36 @@
-// src/ui/matchIntro.ts — the match intros on screen (docs/specs/match-intros.md): the cards before
-// kick-off and the slab before the second half. MatchScene runs them; matchIntroView.ts writes the
-// words. A tap anywhere, Skip, Back, Escape, Enter or Space ends them early. DOM only, no Phaser.
+// src/ui/matchIntro.ts — the match intros on screen (docs/specs/match-intros.md): one of the three animated
+// openers (src/ui/openers/) before kick-off, and the same one, shorter, before the second half. Under reduced
+// motion, or where there is no canvas, the same words come up as still cards. MatchScene runs them;
+// matchIntroView.ts writes the words. A tap anywhere, Skip, Back, Escape, Enter or Space ends them early.
 import { colorsContrast } from '../config';
-import { MATCH_INTRO_KEY } from '../core/storageKeys';
+import { MATCH_INTRO_KEY, MATCH_OPENER_KEY } from '../core/storageKeys';
 import type { TeamSheet } from '../sim/events';
 import { sheetPortrait } from '../match/view/specialCard';
 import { setBackLayer } from './back';
 import { coachLine } from './coachVoice';
 import { button, el, mount } from './dom';
-import { INTRO_MS, type IntroMan, type IntroSide, type IntroView } from './matchIntroView';
+import type { IntroMan, IntroSide, IntroView } from './matchIntroView';
+import { beatsFor, cardAt, nextOpener, type Beats, type IntroCard, type IntroKind, type Opener } from './openers/beats';
+import { heldAt, playOpener, type OpenerRun } from './openers/play';
+import type { Show, ShowSide } from './openers/show';
 
 /** The tap that started the match (or the half) may be a double: nothing skips this soon. */
 export const INTRO_GUARD_MS = 350;
+/** While the phone check holds the still cards (`heldAt`), how often they look for it to move or let go. */
+const HELD_LOOK_MS = 16;
 
 export interface IntroHandle {
-  /** Take it down without calling `onDone` (the scene is going, or has taken over). */
+  /** The sides are running out: burst into the live pitch (taps go to it from here), then come down. */
+  open(): void;
+  /** Take it down without calling `onDone` (the scene is going). */
   close(): void;
+}
+
+export interface IntroOptions {
+  /** Is the ground painted behind the cards yet? */
+  ground: () => boolean;
+  /** The cards have had their time (`skipped`: they were cut short). They stay up until `open`. */
+  onDone: (skipped: boolean) => void;
 }
 
 /**
@@ -32,29 +47,48 @@ export function introsOn(nav: { webdriver?: boolean } | undefined = typeof navig
   }
 }
 
-/** How long the cards of this intro run before the teams come out. */
-export function introMs(view: Pick<IntroView, 'full' | 'keyMen'>): number {
-  if (!view.full) return INTRO_MS.short;
-  return INTRO_MS.matchup + (view.keyMen ? INTRO_MS.keyMen : 0) + INTRO_MS.keys;
+/** How long the cards of this intro run before the teams come out (ms). */
+export function introMs(view: Pick<IntroView, 'full' | 'final' | 'keyMen'>): number {
+  return beatsOf(view).go * 1000;
+}
+export const HALF_INTRO_MS = beatsFor('half').go * 1000;
+
+const beatsOf = (view: Pick<IntroView, 'full' | 'final' | 'keyMen'>): Beats => beatsFor(view.full ? 'full' : 'short', { final: view.final, keyMen: !!view.keyMen });
+
+/** The opener on now, for its second half. */
+let playing: Opener | null = null;
+/** Takes the next opener in turn, and remembers it for the match after. */
+function takeOpener(): Opener {
+  let last: string | null = playing;
+  try { last = localStorage.getItem(MATCH_OPENER_KEY) ?? last; } catch { /* storage off: in turn until the page goes */ }
+  playing = nextOpener(last);
+  try { localStorage.setItem(MATCH_OPENER_KEY, playing); } catch { /* as above */ }
+  return playing;
 }
 
-/** Shows `cards` one after another, then calls `onDone(false)`; a skip calls `onDone(true)`. The last card stays up until `close`. */
-function run(root: HTMLElement, cards: { node: HTMLElement; ms: number }[], onDone: (skipped: boolean) => void): IntroHandle {
+const stillPlease = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+interface Card { name: IntroCard; node: HTMLElement }
+
+/**
+ * Puts the intro up. `cards` say it in words: seen when it is still, heard by a screen reader when it is
+ * animated, and changed on the same beats either way. `animate` starts the opener, or throws if it can't.
+ */
+function run(root: HTMLElement, kind: IntroKind, beats: Beats, cards: Card[], o: IntroOptions,
+  animate: ((onCard: (card: IntroCard) => void, onDue: () => void, onOver: () => void) => OpenerRun) | null): IntroHandle {
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let over = false;
-  const opened = performance.now();
+  let done = false; let gone = false;
+  let opener: OpenerRun | null = null;
+  const began = performance.now();
   const stop = (): void => { if (timer) clearTimeout(timer); timer = null; };
   const finish = (skipped: boolean): void => {
-    if (over) return;
-    over = true;
+    if (done || gone) return;
+    done = true;
     stop();
-    onDone(skipped);
+    o.onDone(skipped);
   };
-  const show = (i: number): void => {
-    cards.forEach((c, j) => { c.node.hidden = j !== i; });
-    timer = setTimeout(() => (i + 1 < cards.length ? show(i + 1) : finish(false)), cards[i]!.ms);
-  };
-  const skip = (): void => { if (performance.now() - opened >= INTRO_GUARD_MS) finish(true); };
+  const show = (name: IntroCard): void => { for (const c of cards) c.node.hidden = c.name !== name; };
+  const skip = (): void => { if (performance.now() - began >= INTRO_GUARD_MS) finish(true); };
   const skipBtn = button('Skip ▸', skip, { class: 'nrl-intro-skip' });
   skipBtn.setAttribute('data-intro-skip', '');
   root.append(...cards.map((c) => c.node), skipBtn);
@@ -70,15 +104,52 @@ function run(root: HTMLElement, cards: { node: HTMLElement; ms: number }[], onDo
   mount(root);
   root.tabIndex = -1;
   root.focus({ preventScroll: true }); // so a screen reader says who is playing
-  setBackLayer(root, skip);
-  show(0);
+  const popBack = setBackLayer(root, skip);
+  const close = (): void => {
+    if (gone) return;
+    gone = true;
+    stop();
+    opener?.close();
+    document.removeEventListener('keydown', key, true);
+    root.remove();
+  };
+  if (animate) {
+    try {
+      root.classList.add('nrl-intro-live');
+      opener = animate(show, () => finish(false), close);
+    } catch (err) {
+      console.warn('still match intro', err);
+      root.classList.remove('nrl-intro-live');
+    }
+  }
+  if (!opener) {
+    let from = began; // the cards' own start, so a hold never moves the guard on Skip
+    const step = (): void => {
+      const now = performance.now(); const held = heldAt();
+      if (held !== undefined) from = now - held * 1000;
+      const t = (now - from) / 1000;
+      show(cardAt(kind, beats, t));
+      if (held !== undefined) { timer = setTimeout(step, HELD_LOOK_MS); return; }
+      const next = [beats.men, beats.keys, beats.go].find((at) => at > t + 0.005);
+      if (next === undefined) finish(false);
+      else timer = setTimeout(step, (next - t) * 1000);
+    };
+    step();
+  }
   return {
-    close: () => {
-      over = true;
+    open: () => {
+      done = true;
       stop();
+      if (!opener) { close(); return; }
       document.removeEventListener('keydown', key, true);
-      root.remove();
+      popBack();
+      root.replaceChildren(root.firstElementChild!); // the opener's canvas
+      root.setAttribute('data-match-intro', 'burst');
+      root.classList.remove('nrl-intro-over'); // Skip has gone: the match's own controls come back
+      for (const a of ['role', 'aria-modal', 'aria-label', 'tabindex']) root.removeAttribute(a);
+      opener.open();
     },
+    close,
   };
 }
 
@@ -92,10 +163,23 @@ function face(sheet: TeamSheet, man: IntroMan): HTMLElement {
   return img;
 }
 
+/** Two clubs in much the same colour: the visitors take their second. */
+const sideColours = (home: readonly [string, string], away: readonly [string, string]): Record<'home' | 'away', string> =>
+  ({ home: home[0], away: colorsContrast(home[0], away[0]) ? away[0] : away[1] });
+
+/** "Port Augusta Dust Devils" over two lines, as even as its words allow. */
+export function twoLines(name: string): [string, string] {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 2) return ['', name.trim()];
+  let best = 1;
+  const width = (n: number): number => Math.max(words.slice(0, n).join(' ').length, words.slice(n).join(' ').length);
+  for (let n = 2; n < words.length; n++) if (width(n) < width(best)) best = n;
+  return [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+}
+
 /** The cards before kick-off. */
-export function showMatchIntro(view: IntroView, sheets: { home: TeamSheet; away: TeamSheet }, onDone: (skipped: boolean) => void): IntroHandle {
-  // Two clubs in much the same colour: the visitors take their second.
-  const colour = { home: view.home.colors[0], away: colorsContrast(view.home.colors[0], view.away.colors[0]) ? view.away.colors[0] : view.away.colors[1] };
+export function showMatchIntro(view: IntroView, sheets: { home: TeamSheet; away: TeamSheet }, o: IntroOptions): IntroHandle {
+  const colour = sideColours(view.home.colors, view.away.colors);
   const split = `--intro-home:${colour.home};--intro-away:${colour.away}`;
   const half = (side: 'home' | 'away', s: IntroSide): HTMLElement => el('div', { class: 'nrl-intro-half', attrs: { 'data-side': side, style: `background:${colour[side]}` } },
     el('div', { class: 'nrl-intro-plate' },
@@ -105,7 +189,7 @@ export function showMatchIntro(view: IntroView, sheets: { home: TeamSheet; away:
   const matchup = el('section', { class: 'nrl-intro-card', attrs: { 'data-intro-card': 'matchup' } },
     half('home', view.home), half('away', view.away),
     el('span', { class: 'nrl-intro-occasion', text: view.occasion }), el('span', { class: 'nrl-intro-v', text: 'v' }));
-  const cards: { node: HTMLElement; ms: number }[] = [{ node: matchup, ms: view.full ? INTRO_MS.matchup : INTRO_MS.short }];
+  const cards: Card[] = [{ name: 'matchup', node: matchup }];
   if (view.full) {
     if (view.keyMen) {
       const men = view.keyMen;
@@ -116,25 +200,37 @@ export function showMatchIntro(view: IntroView, sheets: { home: TeamSheet; away:
           el('b', { text: men[side].surname }),
           el('span', { text: [men[side].position, String(men[side].rating)].join(' · ') }),
           ...(men[side].trait ? [el('span', { text: men[side].trait })] : [])));
-      cards.push({ node: el('section', { class: 'nrl-intro-card nrl-intro-split', attrs: { 'data-intro-card': 'key-men', style: split } },
-        el('h2', { text: 'Key men' }), el('div', { class: 'nrl-intro-men' }, man('home'), man('away'))), ms: INTRO_MS.keyMen });
+      cards.push({ name: 'key-men', node: el('section', { class: 'nrl-intro-card nrl-intro-split', attrs: { 'data-intro-card': 'key-men', style: split } },
+        el('h2', { text: 'Key men' }), el('div', { class: 'nrl-intro-men' }, man('home'), man('away'))) });
     }
-    cards.push({ node: el('section', { class: 'nrl-intro-card nrl-intro-split', attrs: { 'data-intro-card': 'keys', style: split } },
+    cards.push({ name: 'keys', node: el('section', { class: 'nrl-intro-card nrl-intro-split', attrs: { 'data-intro-card': 'keys', style: split } },
       el('div', { class: 'nrl-intro-board' }, el('h2', { text: 'Keys to the game' }), el('ul', {}, ...view.keys.map((k) => el('li', { text: k }))),
-        coachLine(view.mick, { mood: 'straight' }))), ms: INTRO_MS.keys });
+        coachLine(view.mick, { mood: 'straight' }))) });
   }
   const root = el('div', { class: 'nrl-intro', attrs: { 'data-match-intro': view.full ? 'full' : 'short', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${view.home.name} v ${view.away.name}` } });
-  return run(root, cards, onDone);
+  const kind = view.full ? 'full' : 'short'; const beats = beatsOf(view);
+  const side = (d: IntroSide, c: string): ShowSide => { const [first, last] = twoLines(d.name); return { first, last, place: d.place, form: d.form, colour: c }; };
+  const star = (m: IntroMan) => ({ surname: m.surname, about: [m.position, m.trait].filter(Boolean).join(' · '), rating: m.rating });
+  const show: Show = { kind, beats, occasion: view.occasion, home: side(view.home, colour.home), away: side(view.away, colour.away),
+    men: view.keyMen && { home: star(view.keyMen.home), away: star(view.keyMen.away) }, keys: view.keys, mick: view.mick, score: null, line: '' };
+  const keyMen = view.keyMen && { home: view.keyMen.home.key, away: view.keyMen.away.key };
+  return run(root, kind, beats, cards, o, stillPlease() ? null
+    : (onCard, onDue, onOver) => playOpener(root, { look: takeOpener(), show, sheets, keyMen, ground: o.ground, onCard, onDue, onOver }));
 }
 
-/** The slab before the second half: the score, and one thing to say. The empty field shows round it. */
-export function showHalfIntro(v: { home: string; away: string; score: { home: number; away: number }; line: string }, onDone: (skipped: boolean) => void): IntroHandle {
+/** Before the second half: the first half's opener again, with the score and one thing to say. */
+export function showHalfIntro(v: { home: string; away: string; score: { home: number; away: number }; line: string }, sheets: { home: TeamSheet; away: TeamSheet }, o: IntroOptions): IntroHandle {
+  const score = `${v.score.home}–${v.score.away}`;
   const root = el('div', { class: 'nrl-intro nrl-intro-over', attrs: { 'data-match-intro': 'half', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Second half' } });
   const slab = el('section', { class: 'nrl-intro-slab', attrs: { 'data-intro-card': 'half' } },
     el('h2', { text: 'Second half' }),
-    el('div', { class: 'nrl-intro-score' }, el('span', { text: v.home }), el('b', { text: `${v.score.home}–${v.score.away}` }), el('span', { text: v.away })),
+    el('div', { class: 'nrl-intro-score' }, el('span', { text: v.home }), el('b', { text: score }), el('span', { text: v.away })),
     el('p', { text: v.line }));
-  return run(root, [{ node: slab, ms: INTRO_MS.half }], onDone);
+  const beats = beatsFor('half'); const colour = sideColours(sheets.home.colors, sheets.away.colors);
+  const side = (name: string, c: string): ShowSide => ({ first: '', last: name, place: '', form: [], colour: c });
+  const show: Show = { kind: 'half', beats, occasion: 'Second half', home: side(v.home, colour.home), away: side(v.away, colour.away), men: null, keys: [], mick: '', score, line: v.line };
+  return run(root, 'half', beats, [{ name: 'half', node: slab }], o, stillPlease() ? null
+    : (onCard, onDue, onOver) => playOpener(root, { look: playing ?? takeOpener(), show, sheets, keyMen: null, ground: o.ground, onCard, onDue, onOver }));
 }
 
 const STYLE_ID = 'nrl-intro-styles';
@@ -150,6 +246,12 @@ const INTRO_CSS = `
 .nrl-intro { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: auto; cursor: pointer; background: var(--nrl-ink); color: var(--nrl-text); font-family: var(--nrl-f-body, sans-serif); }
 .nrl-intro:focus { outline: none; }
 .nrl-intro-over { background: rgba(5, 7, 13, 0.45); }
+/* The opener's canvas has the screen; the cards under it are for a screen reader. Its padding tells the canvas where the notch is. */
+.nrl-intro-live { background: none; padding: 0 var(--nrl-safe-r, 0px) 0 var(--nrl-safe-l, 0px); box-sizing: border-box; }
+.nrl-intro-stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nrl-intro-live [data-intro-card] { inset: auto; left: 0; top: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+/* Burst into the live pitch: the taps are the match's again. */
+.nrl-intro[data-match-intro="burst"] { pointer-events: none; }
 /* One Skip on screen: the match's own controls wait until the slab is gone. */
 body:has(.nrl-intro-over) .nrl-mo-bar { visibility: hidden; }
 .nrl-intro [hidden] { display: none !important; }

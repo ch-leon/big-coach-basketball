@@ -1,13 +1,14 @@
 // tests/ui/screens/player.test.ts — the player page (N7, #185).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  fmtTally, lineupSlotText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
+  fmtTally, lineupSlotText, moraleMatchText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
 } from '../../../src/ui/screens/player';
 import { createNewGame, getState, loadState, setState, type Player } from '../../../src/core/state';
 import { initLeague } from '../../../src/systems/fixtures';
 import { bus } from '../../../src/core/events';
 import { marketWage, overallRating, shownStats } from '../../../src/data/player';
 import { headlineTrait } from '../../../src/data/traits';
+import { activePack } from '../../../src/content';
 import { MORALE, SQUAD_CAP, SQUAD_MIN } from '../../../src/config';
 import { signingFee } from '../../../src/systems/freeagency';
 import { releaseTerms, renewalAsk } from '../../../src/systems/cap';
@@ -228,6 +229,19 @@ describe('playerPageModel', () => {
     expect(acts[2]!.enabled).toBe(true);
     const broke = playerActions(p, { kind: 'squad' }, { ...s, money: 0 })[2]!;
     if (terms.payout > 0) expect(broke.enabled).toBe(false);
+  });
+
+  it('says what morale does to him in a match, for your own players outside Card Week', () => {
+    const p = getState().squad[0]!;
+    const man = (morale: number) => ({ ...p, position: 'winger' as const, morale, stats: { ...p.stats, handling: 60, footyIQ: 60 } });
+    expect(moraleMatchText(man(30))).toBe(`−4 Handling, −4 ${activePack().vocab.iqStat} in matches`);
+    expect(moraleMatchText(man(70))).toBe(`+4 Handling, +4 ${activePack().vocab.iqStat} in matches`);
+    expect(moraleMatchText(man(50))).toBeNull();
+    // A prop's Handling is not on his page, so neither is what morale does to it.
+    expect(moraleMatchText({ ...man(30), position: 'prop' })).toBe(`−4 ${activePack().vocab.iqStat} in matches`);
+    const cranky = man(30);
+    expect(playerPageModel(cranky, { kind: 'squad' }, getState()).morale.match).toBe(moraleMatchText(cranky));
+    expect(playerPageModel(cranky, { kind: 'freeAgent' }, getState()).morale.match).toBeNull();
   });
 
   it('explains low morale: under the market, a contract running down, injured', () => {

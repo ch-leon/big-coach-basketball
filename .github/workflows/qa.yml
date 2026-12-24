@@ -14,9 +14,9 @@ on:
         description: Playthrough sizes, space-separated (WxH)
         default: 844x390 1280x800
       only:
-        description: Run one group (qa = soak, career agency and playthroughs; perf = the budget)
+        description: Run one group (qa = soak, career agency and playthroughs; perf = the budget; strategies = the spending comparison, only when asked for)
         type: choice
-        options: [all, qa, perf]
+        options: [all, qa, perf, strategies]
         default: all
 
 permissions:
@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   career-agency:
-    if: ${{ inputs.only != 'perf' }}
+    if: ${{ inputs.only != 'perf' && inputs.only != 'strategies' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: error
 
   qa:
-    if: ${{ inputs.only != 'perf' }}
+    if: ${{ inputs.only != 'perf' && inputs.only != 'strategies' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -139,7 +139,7 @@ jobs:
   # scripts/perf-budget.json fails this job. Nightly and on demand, not on PRs. On a
   # failure the artifact also holds failure-<moment>.png and failure-<moment>-modals.html.
   perf:
-    if: ${{ inputs.only != 'qa' }}
+    if: ${{ inputs.only != 'qa' && inputs.only != 'strategies' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -174,3 +174,29 @@ jobs:
             e2e-output/perf
           retention-days: 7
           if-no-files-found: warn
+
+  # The same coach with five ways to spend, on the same seeds and moving up leagues (#562).
+  strategies:
+    if: ${{ inputs.only == 'strategies' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Five spending strategies (30 seeds, five seasons, AU Normal)
+        run: |
+          mkdir -p e2e-output/strategies
+          npm run soak -- --personas strategies --career-mode league --climb --pack au --difficulties normal --seasons 5 --seeds 30 --jobs "$(nproc)" --json e2e-output/strategies/results.json --report e2e-output/strategies/report.md 2>&1 | tee e2e-output/strategies/soak.log
+          sed -n '/^## Coaches compared/,/^## Spending/p' e2e-output/strategies/report.md | sed '$d' >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the careers and the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategies
+          path: e2e-output/strategies
+          retention-days: 30
+          if-no-files-found: error

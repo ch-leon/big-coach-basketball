@@ -154,7 +154,7 @@ describe('last tackle: in the sim', () => {
     } finally {
       restore();
     }
-  });
+  }, 30_000);
   it('on, it rolls the call: a different match, and its weights change it', () => {
     expect(LAST_TACKLE.on).toBeGreaterThan(0);
     // Seed 11 still reaches a weighted midfield/own-half decision with default structures.

@@ -20,7 +20,10 @@ import { releasePlayer, signPlayer, signingFee } from '../../systems/freeagency'
 import { renewEarly } from '../../systems/contracts';
 import { capRoomFor, contractActionView, salaryDemand } from '../../systems/cap';
 import { attackCoach, ATTACK_SPECIALITIES, hasStaff, hireAttackCoach, hireStaff, razzleCoachOpen } from '../../systems/staff';
-import { STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
+import { capUpgradePrice, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
+import { CAP_UPGRADE_TIERS } from '../../data/economySinks';
+import { captureCapUpgradePreview, confirmCapUpgrade } from '../../systems/capUpgrade';
+import { careerActionClock } from '../../core/season';
 import { buyPlay, ownedPlays, takePlay } from '../../systems/playbook';
 import { autoPick, autoPickKeepingPlan, commitLineup, effectiveRating, isFieldable, isSelectable, LINEUP_SLOTS, setTactics } from '../../systems/lineup';
 import { rivalMatchSheet } from '../../systems/matchday';
@@ -197,6 +200,33 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
   /** Over the cash in hand, or only over what the coach is willing to spend. */
   const shortOf = (price: number): SkippedSpend['reason'] => (price > getState().money ? 'cannot afford' : 'saving');
 
+  /** The next cap upgrade's price, or why none is on sale. */
+  function capOffer(): number | 'locked' | 'nothing left' {
+    const s = getState();
+    const { tier, purchasedLevel, lastPurchaseSeason } = s.capAccount;
+    if (!CAP_UPGRADE_TIERS.includes(tier)) return 'locked';
+    if (lastPurchaseSeason === careerActionClock(s).season) return 'nothing left';
+    // Card Week's held cap cards count towards the limit of three, as they do on the game's own offer.
+    if (purchasedLevel + (s.cardWeek?.hand.filter(c => c.offered.kind === 'capBoost').length ?? 0) >= 3) return 'nothing left';
+    return capUpgradePrice(tier, purchasedLevel) ?? 'nothing left';
+  }
+  /** Cash a cap-first coach keeps back from signings and buildings while an upgrade is on sale. Staff and plays can still spend it. */
+  const heldForCap = (): number => {
+    const price = config.capUpgrade?.policy === 'first' ? capOffer() : 0;
+    return typeof price === 'number' ? price : 0;
+  };
+  function upgradeCap(): void {
+    if (!config.capUpgrade) return;
+    const price = capOffer();
+    const target = 'cap upgrade';
+    if (typeof price !== 'number') return skipped('cap', price, target);
+    const before = getState().money;
+    if (before - price < config.capUpgrade.reserve) return skipped('cap', shortOf(price), target, price);
+    const quote = captureCapUpgradePreview();
+    if (!quote.ok || !confirmCapUpgrade(quote.preview).ok) return skipped('cap', 'refused', target, price);
+    bought('cap', `${target} L${getState().capAccount.purchasedLevel}`, before - getState().money);
+  }
+
   /** Build or upgrade the first thing on the coach's list that is open, wanted and within the reserve. */
   function build(missed: boolean): void {
     // Neglect deliberately leaves facilities as they are; the API has no upkeep toggle.
@@ -223,7 +253,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
         if (!home || !homeGate(s, home).soldOut) { held ??= { reason: 'hill not full', target }; continue; }
       }
       const price = buildPrice(s, def, level);
-      if (s.money - price < config.facilities.reserve) { short ??= { reason: shortOf(price), target, price }; continue; }
+      if (s.money - price < config.facilities.reserve + heldForCap()) { short ??= { reason: shortOf(price), target, price }; continue; }
       if (!(built ? upgradeFacility(built.id) : ops.buildFirstFree(id))) { held ??= { reason: built ? 'refused' : 'no room', target }; continue; }
       log.facilities.push(built ? `upgraded ${def.name} to L${level}` : `built ${def.name}`);
       return bought('building', target, s.money - getState().money);
@@ -259,7 +289,9 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     for (let n = 0; n < SQUAD_CAP; n++) {
       const s = getState();
       if (s.squad.length >= SQUAD_CAP) { held = { reason: 'squad full' }; break; }
-      const short = s.squad.length < config.recruits.floor || s.squad.filter(isFieldable).length < MATCH_DAY;
+      const cover = s.squad.filter(isFieldable).length < MATCH_DAY;
+      const short = s.squad.length < config.recruits.floor || cover;
+      const reserve = cover ? config.recruits.coverReserve ?? config.recruits.reserve + heldForCap() : config.recruits.reserve + heldForCap();
       if (!short && !['improve', 'stars'].includes(config.recruits.policy)) { held = { reason: 'enough players' }; break; }
       const pool = discoveredFreeAgents(s).filter(p => !p.junior && isFieldable(p));
       let wanted = pool.sort(config.recruits.policy === 'minimum' ? (a, b) => a.wage - b.wage || byRating(a, b) : byRating);
@@ -272,7 +304,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
           .sort((a, b) => starts(b) - starts(a) || signingFee(s, a) - signingFee(s, b) || byRating(a, b));
       }
       const underCap = wanted.filter(p => capRoomFor(s.squad, s.capAccount, s.season, salaryDemand(p)));
-      const p = underCap.find(p => s.money - signingFee(s, p) >= config.recruits.reserve);
+      const p = underCap.find(p => s.money - signingFee(s, p) >= reserve);
       if (!p) {
         const first = underCap[0] ?? wanted[0];
         held = !first ? { reason: 'no better player' }
@@ -317,6 +349,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
     // Both slips roll before either job runs, in a fixed order, so the order of the jobs costs no dice.
     const buildMissed = slip();
     const signingMissed = slip() && config.recruits.policy !== 'stars';
+    upgradeCap();
     // A coach out to improve the side, and short of a match-day squad, gets first use of the cash for players.
     const shortHanded = config.recruits.policy === 'improve' && getState().squad.filter(isFieldable).length < MATCH_DAY;
     if (!shortHanded) build(buildMissed);

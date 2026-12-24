@@ -19,6 +19,13 @@ export function localStore() {
   return storage;
 }
 
+/** A five-day week from before #1321, just started. Nothing starts one now, but saved ones still play. */
+export function oldWeek(coachName = 'Sam', replay = false): Prologue {
+  const run: Prologue = { version: 1, id: 'a'.repeat(32), coachName, replay, choices: [] };
+  localStorage.setItem(PROLOGUE_KEY, JSON.stringify(run));
+  return run;
+}
+
 export function finished(won = false): Prologue {
   return {
     id: 'b'.repeat(32), version: 1, coachName: 'Sam', choices: [0, 1, 0, 1, 0],

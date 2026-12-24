@@ -11,6 +11,7 @@
 // summary in the ticker's voice (N15.2, match/view/commentary.ts), the plan
 // changes (#351 P0), and "The numbers": five rows, the rest a tap away. A match
 // finished with no match screen up (the soak) opens the report on its own.
+import { inFinalsTrial } from '../../prologue/finalsTrial';
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
@@ -597,7 +598,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
         el('span', { class: 'nrl-ft-potm-line', text: r.potm.line })));
   }
 
-  const exitLabel = (): string => r.finals?.endsSeason ? 'Season review ▸'
+  const exitLabel = (): string => r.finals?.endsSeason && !inFinalsTrial() ? 'Season review ▸'
     : mine && preferredCardOffer(getState()) ? 'Pick cards ▸' : 'Back to club ▸';
   const openImpact = (): void => {
     openLastMatchImpact({ round: r.round, us: first.score, them: second.score, opponent: second.name, ladder }, () => {

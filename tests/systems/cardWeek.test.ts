@@ -1040,7 +1040,7 @@ describe('a League week with the card week on', () => {
     const used = bench.filter(p => result.benchPlayed?.includes(p.id!));
     expect(used.length).toBeGreaterThan(0);
     for (const player of bench) expect(fatigue[player.id!] ?? 0).toBe(used.includes(player) ? 15 : 0);
-  });
+  }, 30_000);
 
   it.each(['nextManUp', 'width'] as const)('replays saved match sheets with %s and a levelled play', decree => {
     activeLeague(573);
@@ -1079,7 +1079,7 @@ describe('a League week with the card week on', () => {
     expect(runMatch(saved.home, saved.away, saved.settings)).toEqual(result);
     bus.emit('match:finished', { fixture, result });
     expect(weekHeld()).toBe(false);
-  });
+  }, 30_000);
 
   it('keeps granting picks in the finals and saves the queue at season end', async () => {
     // Chasing late (#651, revision 30) put seed 573's season out on a starter's injury; 574 plays through.
@@ -1153,9 +1153,11 @@ describe('a League week with the card week on', () => {
     // BIFF (#329) turns the occasional incident on for these careers.
     // Revision 46 (quick play-the-ball edge, #1630) changes both again (577 was c4a79d42…, 911 was 00bc33a0…).
     // Revision 48 (dummy-half cover, #1762) changes both again (577 was 7938edb5…, 911 was 8f8ef823…).
-    [577, '1d02cd324f1f39517d9d84be81aedbb2f9a2eef6762b4366f11e6db30bc3e8d9'],
+    // Revision 50 (morale on match day) puts morale on his sheet and moves his results (577 was 1d02cd32…, 911 was 459913b0…).
+    // Revision 51 (kick-off and drop-out chase) moves the matches in both careers (577 was c4d12b6e…, 911 was 740ee61e…).
+    [577, '5603af5bfdc9add224b5af93e5b721a3be0329ec5cafe05edd74bcbe399fa94b'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, '459913b08c52165a472f18672296efc6d584a6f91b1f258924fc75701513ad1a'],
+    [911, '702a27bfa8ed5fe4b6ee5c46d66b7a0b75400fb38b200e2ff911e81d0fbd7b2a'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.

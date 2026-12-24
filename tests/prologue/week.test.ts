@@ -1,3 +1,4 @@
+import { oldWeek } from './local';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setCommercial } from '../../src/commercial/flags';
 import { slotKey } from '../../src/core/storageKeys';
@@ -74,6 +75,7 @@ describe('Mick keeps the next decision available', () => {
     __setCommercial(true);
     const storage = stubLocalStorage();
     stubDocument();
+    oldWeek(); // Saved before #1321; new runs go to the finals club.
     const faces: (string | null)[][] = [[], []]; // Mick's, over each question and each answer (#1726)
     for (let day = 0; day <= 5; day++) {
       const root = new StubNode('div');

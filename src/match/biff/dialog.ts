@@ -1,11 +1,13 @@
 import { AudioEngine, type SfxName } from '../../fx/audio';
 import { drawBust } from '../../labs/art/chibi/portrait';
 import { makeRng } from '../../utils/rng';
+import { haptic } from '../../ui/haptics';
 import { ROTATE_ON_CLASS, showLandscapeDialog } from '../../ui/orientation';
 import { hashString } from '../../art/match/kit';
 import { BIFF_GUIDE_KEY } from '../../core/storageKeys';
 import type { ScuffleWinner } from '../league/scuffle';
 import { attack, blocking, chargeTime, step, type Move } from './fight';
+import { buzzFor } from './buzz';
 import { bout, spark, type Fixture } from './fixture';
 import { pitch } from './pitch';
 import styles from './dialog.css?inline';
@@ -26,6 +28,11 @@ function guideSeen() {
 function rememberGuide() {
   try { localStorage.setItem(BIFF_GUIDE_KEY, '1'); }
   catch { /* The controls show again next time. */ }
+}
+
+/** Write text only when it changes: the HUD runs every frame, and a rewrite can make a screen reader repeat the call. */
+function setText(node:Element, text:string) {
+  if (node.textContent !== text) node.textContent = text;
 }
 
 export function showBiff(opts: Options): BiffHandle {
@@ -361,23 +368,23 @@ export function showBiff(opts: Options): BiffHandle {
       meters[index].balance.style.transform = 'scaleX(' + p.balance / 100 + ')';
       meters[index].legs.style.transform = 'scaleX(' + p.stamina / 100 + ')';
     }
-    get('clock').textContent = String(Math.ceil(fight.time));
+    setText(get('clock'), String(Math.ceil(fight.time)));
     get('clock').style.color = fight.time < 3 ? 'var(--red)' : '';
     const opening = fight.you.counter > 0;
     const protectedRival = blocking(fight.cpu);
-    get('feedback').textContent = mode === 'ready' ? 'Ready?' : opening ? 'Open!' : messageTime > 0 ? message : '';
+    setText(get('feedback'), mode === 'ready' ? 'Ready?' : opening ? 'Open!' : messageTime > 0 ? message : '');
     const charged = chargingSince !== null && performance.now() - chargingSince >= chargeTime * 1000;
     get('punch').classList.toggle('charged', charged);
     get('pad').classList.toggle('recovering', fight.you.tugCooldown > 0);
     get('punch').classList.toggle('counter', opening);
-    get('punch').querySelector('small')!.textContent = charged ? 'Release!' : opening ? 'Counter!' : 'Hold heavy';
+    setText(get('punch').querySelector('small')!, charged ? 'Release!' : opening ? 'Counter!' : 'Hold heavy');
     get('pad').classList.toggle('break', protectedRival && !fight.you.tugCooldown);
     let hint = 'Block late to counter';
     if (fight.cpu.action?.kind === 'heavy') hint = 'Lean back to dodge';
     if (protectedRival) hint = fight.you.tugCooldown ? 'Let them swing' : 'Tug to break guard';
     if (fight.you.stamina < 18) hint = 'Rest to refill stamina';
     if (opening) hint = 'Punch to counter!';
-    get('hint').textContent = hint;
+    setText(get('hint'), hint);
   }
 
   let previous = performance.now();
@@ -410,6 +417,8 @@ export function showBiff(opts: Options): BiffHandle {
             freeze = strong ? .083 : effect === 'Miss' ? 0 : .045;
             notice(effect === 'Hit' ? (side ? 'Nice!' : 'Ouch!') : effect);
             sound(effect === 'Miss' ? 'whoosh' : strong ? 'tackleBig' : 'tackle');
+            const buzz = buzzFor(fight);
+            if (buzz) haptic(buzz);
             if (!fight.you.charging && chargingSince !== null) releasePunch(true);
           }
           if (fight.result) finish(winner(fight.result));

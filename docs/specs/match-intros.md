@@ -1,17 +1,17 @@
-# Match intros (#1766)
+# Match intros (#1766, #1784)
 
-A broadcast opening for each half: cards, then both sides run out of the tunnel to their spots for the
+A broadcast opening for each half: an animated opener, then both sides run out of the tunnel to their spots for the
 kick-off. Leon asked for it on 23 Dec 2026 ("a little cinematic intro … almost like in NBA games or NRL
 games", and "2nd half needs something similar. At the moment players just appear and it starts").
 Presentation only: the match sim, its dice and its results are untouched.
 
 ## What plays
 
-| When | Cards | Run |
+| When | Opener | Run |
 | --- | --- | --- |
-| A big game | Matchup 3.4 s, key men 3.6 s, keys to the game 4.8 s | 3.7 s |
-| Any other match | Matchup 2.6 s | 3.7 s |
-| The second half | A slab with the score and one line, 2.6 s, while the break plays out | 3.2 s |
+| A big game | 13.4 s: matchup, key men, keys to the game, a quiet moment, then the burst | 3.7 s |
+| Any other match | 3 s: matchup, then the burst | 3.7 s |
+| The second half | 3.3 s: the score and one line, then the burst, while the break plays out | 3.2 s |
 | Either half at ×4 or ×8 | Before the match as above; none at half-time | 1.5 s |
 
 **Big games** (Leon, 23 Dec 2026: "big games only"): finals, round 1, and the first time the club meets
@@ -27,13 +27,30 @@ draw is therefore new clubs, and gets the full intro.
 No intro: a match resumed part-way through (its second half still gets one), the prologue's reunion, the lab,
 and golden point, which keeps its huddle. A match left before the kick-off was taken starts again from its intro.
 
+## The three openers
+
+Leon tried a mock-up of three on 23 Dec 2026 and liked them all ("let's do all three. We can just randomize them or
+rotate them"), with the doors and the zigzag drawn crisper and the fire kept. They play in turn, so none comes up
+twice running; the last one is remembered on the device (`nrlsim.matchOpener`). The second half uses its first half's.
+
+- **Shed doors** (`shed.ts`): two steel doors in the clubs' colours slam shut on the beat, open on the key men in the
+  shed, shut again for the keys, then blow open.
+- **Lights out** (`night.ts`): the ground goes dark, spotlights find each side, then the light towers bang on one by one.
+- **Head-on** (`clash.ts`): both packs charge in and meet on a bolt down the middle, which cracks and shatters.
+
+All three end the same way: fire and sparks over the live pitch for 3.2 s as the sides run out. Taps go through to the match.
+
+They are drawn in code in `src/ui/openers/`. The art is on a grid of whole pixels, about 422 × 195, scaled by a
+whole number so edges stay hard; words go over it at the screen's own sharpness. The players are the match's own, painted
+off the main thread. Every beat is in `beats.ts`, in seconds, and sits on the music.
+
 ## Getting out of it
 
-A tap anywhere, Skip, Back, Escape, Enter or Space ends the cards and the sides run out. A tap on the
+A tap anywhere, Skip, Back, Escape, Enter or Space ends the opener and the sides run out. A tap on the
 pitch during the run puts them on their spots. The first 350 ms ignore taps, so a double tap on Play Week does not skip it.
 
-The cards also cover the "Kick-off…" wait while the ground is painted; the last one stays up if the
-paint is slower than the cards.
+The opener also covers the "Kick-off…" wait while the ground is painted, and holds on its last moment if the
+paint is slower.
 
 ## How it holds the match
 
@@ -42,17 +59,21 @@ tunnel on halfway (`runOn.ts`, a pure function of the snapshot and the time), th
 half `armRunOn` waits for the break to finish and holds its first tick; the coach's kick-off choice and the Plan chip
 wait too. `tests/match/view/runOn.test.ts` plays a match with and without it and compares every event.
 
-With reduced motion the cards don't slide and the players fade in on their spots.
+With reduced motion, or where a canvas can't be had, the same words come up as still cards on the same beats, and the
+players fade in on their spots. A screen reader gets those cards either way.
 
 ## Music
 
-Each intro has a cue whose band comes in as the sides run out (`hit` in `MUSIC_CUES`). The file
-starts part-way through for short cards and jumps to the hit on a skip. "Scrum Call" plays before the match and
-at the second half; finals keep the anthem's riff. Cuts: `scripts/music-cuts.sh`. The cut points were picked
-from volume levels, not by ear.
+The band is already in when the opener starts (Leon, 23 Dec 2026: "the music doesn't start quick enough … start the
+music at a later point so it's already at a higher beat"), and the big riff lands as the sides run out (`hit` in
+`MUSIC_CUES`). An ordinary match plays the last 3 s before the riff; a skip jumps to it. "Scrum Call" plays before the
+match and at the second half; finals keep the anthem, also with the band in. The next match's track is loaded while
+the player is still in the club, so it starts on time. Cuts: `scripts/music-cuts.sh`. The cut points and beats were
+picked from volume levels, not by ear. Move a cut and move `beats.ts` with it: `tests/ui/openers.test.ts` checks the hits agree.
 
 ## Automation
 
 A browser driven by automation goes without the intros unless `localStorage['nrlsim.matchIntro']` is
 `on`, so every existing walk still starts at the pitch. `npm run e2e:webkit -- --match-intro-only` turns them on and
-checks the full, skipped, short and reduced-motion versions on phone sizes.
+checks each opener, with and without a notch, the skip, the short version and the reduced-motion cards on phone sizes. The
+check holds each card at a second (`window.nrlOpenerAt`), animated or still, so a slow machine can't miss one (#1801).

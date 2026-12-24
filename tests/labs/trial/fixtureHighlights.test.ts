@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { applyTuning } from '../../../src/match/league/tuning';
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' } } } }));
 
 import { requestedPlayerArt } from '../../../src/labs/playerArt';
@@ -15,6 +16,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+// Found with the kick-off chase as it was before engine revision 51.
+let restoreChase = (): void => {};
+beforeAll(() => { restoreChase = applyTuning({ 'live.restartChaseOn': 0 }); });
+afterAll(() => restoreChase());
 
 it('rebuilds a naturally selected tackle bag on seek and respects reduced motion in a normal fixture', () => {
   const team = (id: string) => withPlays({ ...labSheet(id), rotation: DEFAULT_ROTATION }, undefined);

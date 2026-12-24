@@ -10,6 +10,18 @@ export function enableCardWeek() {
 }
 
 /**
+ * Hold the page's date at `now`, from its next load on, so a new career draws the same deal every run.
+ * Not page.clock (#1751): that fakes the timers and frames too, and replays the ones it missed in one go. On a slow
+ * machine the page then has no time left to draw, and Playwright's wait for a still element runs out.
+ */
+export function holdDate(page, now) {
+  return page.addInitScript((now) => {
+    const Real = Date;
+    window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
+  }, now);
+}
+
+/**
  * The weekly summary card (#368) opens after each advance once the club is back.
  * Probes using this helper close that card, take the default kick and auto-resolve BIFF.
  */
@@ -91,6 +103,17 @@ export function stopServer() {
   for (const server of servers.splice(0)) try { process.kill(-server.pid); } catch { /* gone */ }
 }
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); process.exit(130); });
+
+// ── A page that goes away ────────────────────────────────────────────────────
+/** What took a page away, for a failure line: Playwright says "has been closed" for a crash, a close and a lost browser alike (#1343). */
+export function watchPage(browser, page) {
+  const gone = [];
+  for (const event of ['crash', 'close']) page.on(event, () => gone.push(event));
+  return async () => {
+    await new Promise((r) => setTimeout(r, 250)); // The error can land before its event.
+    return `[page ${gone.join(' then ') || 'open'}, browser ${browser.isConnected() ? 'connected' : 'gone'}]`;
+  };
+}
 
 // ── In-page probes ───────────────────────────────────────────────────────────
 /**
@@ -390,7 +413,15 @@ export async function advanceOnce(page) {
     if (`${s.season}:${s.week}:${s.preseason}` !== b
       && document.querySelector('body:not(.nrl-match-active) [data-hud="advance"]')) return 'week';
     return null;
-  }, before, { timeout: 30000 }).then((h) => h.jsonValue());
+  }, before, { timeout: 30000 }).then((h) => h.jsonValue(), async (err) => {
+    // Say what the club was showing: "waitForFunction timed out" alone can't be traced from a CI log.
+    const seen = await page.evaluate(() => {
+      const s = window.__nrlState(), words = (sel) => [...document.querySelectorAll(sel)].map((n) => n.textContent.trim().slice(0, 120));
+      return { week: `${s.season}:${s.week}:${s.preseason}`, button: words('.nrl-dock [data-hud="advance"]')[0], off: document.querySelector('.nrl-dock [data-hud="advance"]')?.disabled,
+        match: document.body.classList.contains('nrl-match-active'), dialogs: words('.nrl-modal, [role="dialog"]'), toasts: words('.nrl-toast') };
+    }).catch((e) => e.message);
+    throw new Error(`Play Week from ${before} led nowhere in 30 s: ${JSON.stringify(seen)} (${err.message.split('\n')[0]})`);
+  });
   let next = await outcome();
   for (let i = 0; i < 4 && (next === 'events' || next === 'ask'); i++) {
     const sel = next === 'events' ? '[data-skip-events]' : '[data-ask-proceed], [data-confirm-advance]';

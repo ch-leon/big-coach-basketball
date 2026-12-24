@@ -47,9 +47,9 @@ export function isRestartLane(value: unknown): value is RestartLane {
   return value === 'left' || value === 'middle' || value === 'right';
 }
 
-/** The same width as an unaimed restart, with left and right facing upfield. */
+/** The same width as an unaimed restart. Left and right as the kicking side sees them, facing downfield toward the receivers. */
 export function restartAim(lane: RestartLane, dir: 1 | -1): number {
-  return lane === 'middle' ? 0.5 : (lane === 'left') === (dir > 0) ? 1 : 0;
+  return lane === 'middle' ? 0.5 : (lane === 'left') === (dir > 0) ? 0 : 1;
 }
 
 /** Where the kick-off comes down on the receivers' side of halfway, in metres from their own try line, by the kicker's Kicking. */

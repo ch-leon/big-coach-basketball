@@ -49,7 +49,7 @@ import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commenta
 import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
-import { FRAME_MARGIN, KickLayer, KickWatch, framingHeld, kickFrame, kickPoints, type Frame } from './kickLayer';
+import { FRAME_MARGIN, KickLayer, KickWatch, framingHeld, kickCaught, kickFrame, kickPoints, type Frame } from './kickLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from './traitLayer';
 import { ContestLayer } from './contestLayer';
 import { SetPlayLayer } from './setPlayLayer';
@@ -1308,6 +1308,7 @@ export class LivePlayback {
       if (e.side !== undefined && e.slot !== undefined && e.kind !== 'call-paid' && e.kind !== 'coach-call' && e.kind !== 'goal-line-stand') this.lastActor[e.side] = e.slot;
       // The whoosh and the crowd (audio); a skipped or resumed stretch is not heard.
       if (!this.skipping && e.kind === 'line-break' && e.detail !== HALF_BREAK) bus.emit('match:clean-break', { tick: e.tick });
+      if (!this.skipping && kickCaught(sim, cur)) bus.emit('match:kick-caught', { tick: e.tick });
       // A kick struck or brought down (N15.3); a skipped or resumed stretch shows none.
       if (this.skipping) {
         if (!restoring) {

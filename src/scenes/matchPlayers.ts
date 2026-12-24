@@ -113,6 +113,9 @@ export class MatchActor {
   private shown: PlayerPicture | null = null;
   private lift = 0;
   private who: string;
+  /** The opposition's men stand without a team ring (baseRings.ts); an absent man has none either. */
+  private ringShown = true;
+  private absent = false;
   constructor(scene: Phaser.Scene, private readonly registry: MatchArtRegistry, private readonly cache: PlayerFrameCache, private readonly side: Side, private readonly slot: number, who: string, shadowKey: string, ringColor: number, ringStyle: RingStyle, deferPaint = false) {
     this.who = who;
     // Live fixtures replace this sprite's texture on their first draw. Avoid
@@ -150,7 +153,9 @@ export class MatchActor {
   }
   setSpriteVisible(visible: boolean): void { this.sprite.setVisible(visible); }
   /** A place the side has no man for (short-handed): no shadow or ring either. */
-  setAbsent(absent: boolean): void { this.shadow.setVisible(!absent); this.ring.setVisible(!absent); }
+  setAbsent(absent: boolean): void { this.absent = absent; this.shadow.setVisible(!absent); this.ring.setVisible(this.ringShown && !absent); }
+  /** Whether his side wears the team ring at all: a return from the bin keeps it off. */
+  setRingShown(shown: boolean): void { this.ringShown = shown; this.ring.setVisible(shown && !this.absent); }
   /** A substitute fades in: his shadow and ring with him. */
   fade(alpha: number): void { this.sprite.setAlpha(alpha); this.shadow.setAlpha(alpha); this.ring.setAlpha(alpha); }
 }

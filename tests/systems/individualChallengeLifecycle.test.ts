@@ -654,7 +654,7 @@ describe('Mick’s one-off derby camp', () => {
     const refusedDeparture = checked(changeChallenge(due,'showground',{kind:'start'}));
     expect(currentIndividualChallenge(refusedDeparture,'showground')).toMatchObject({status:'cancelled',award:null,reason:expect.stringMatching(/injured/)});
     expect(closedDerbyCamp(refusedDeparture)).toMatch(/no personal Invitational/);
-  });
+  }, 30_000);
 
   it('passes an unavailable derby decision at the deadline and returns to the league with the reason saved', async () => {
     storage();

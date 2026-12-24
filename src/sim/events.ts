@@ -32,6 +32,8 @@ export interface RosterEntry {
   injuryRisk?: number;
   /** Card week (#854): fraction of a full tank at kick-off. */
   startingEnergy?: number;
+  /** His morale at kick-off (1–100), absent when neutral: the live sim moves his Handling and Footy IQ by it (match/league/morale.ts). */
+  morale?: number;
   /** Levelled traits (BAK-208 §3): the live sim fires them; the event-log engine nudges on a few. */
   traits?: TraitInstance[];
 }

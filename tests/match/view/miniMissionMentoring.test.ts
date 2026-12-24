@@ -1,5 +1,6 @@
 import '../../helpers/onField100';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { applyTuning } from '../../../src/match/league/tuning';
 import { bus } from '../../../src/core/events';
 import { createNewGame } from '../../../src/core/state';
 import { sideSheet } from '../../../src/match/balance/measure';
@@ -83,6 +84,8 @@ it.each([
 
 it('records only decisive skills with real identities, without changing scores, events or RNG', () => {
   const home = sheet('H',true), away = sheet('A');
+  // The kick-off chase (engine revision 51) moved seed 2's decisive Big Boot; the test is about the evidence.
+  onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
   const opts = {seed:2}; // Seed 1 has no decisive Big Boot since dummy-half cover (engine revision 48).
   const {missionEvidence,...ordinary} = runMatch(home,away,opts);
   expect(ordinary).toEqual(runMatch(sheet('H'),away,opts));

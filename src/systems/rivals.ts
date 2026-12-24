@@ -150,8 +150,7 @@ export function withDerivedStrength(club: RivalClub): RivalClub {
 
 /**
  * One rival player whose stats sit around `target` overall (data/player.ts
- * generatePlayerAround). Morale is neutral so the team sheet's morale modifier
- * doesn't flatter rivals.
+ * generatePlayerAround). Morale is neutral, so a rival plays at his ratings.
  */
 export function rivalPlayer(rng: Rng, clubId: string, position: Position, target: number, age?: number): Player {
   const base = generatePlayerAround(rng, target, { position, ...(age !== undefined ? { age } : {}) });

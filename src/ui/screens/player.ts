@@ -28,6 +28,7 @@ import { traitsWithGear } from '../../systems/gear';
 import { activeMiniMission, miniMissionComparison, miniMissionLink, miniMissionPending } from '../miniMission';
 import { curfewLabels } from '../../systems/miniMissions/curfew';
 import { PROGRESSION, MORALE, SQUAD_CAP } from '../../config';
+import { moralePoints } from '../../data/morale';
 import { renewEarly, renewalRefusal, sellPlayer } from '../../systems/contracts';
 import { releasePlayer, signingFee, signingFeeBasis } from '../../systems/freeagency';
 import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView, activeSalary } from '../../systems/cap';
@@ -50,6 +51,7 @@ import { ensureKitBagStyles, openKitBagScreen } from './kitBag';
 import { openSquadScreen } from './squad';
 import { formerClubStart, propGainText, propUpgrade } from '../../systems/miniMissions/conversion';
 import { conditioningStamina, conditioningTrainingText } from '../../systems/miniMissions/conditioning';
+import { promiseWords, startsPromise } from '../../systems/miniMissions/promises';
 import { missionSpendWarning } from '../../systems/miniMissions/headroom';
 import { firstUseText } from '../../systems/miniMissions/evidence';
 import { xpText, focusLabel, spendPoint, spendPointBlock, spendSquadPoint } from '../../systems/training';
@@ -108,7 +110,8 @@ export interface PlayerPageModel {
   unspent?: number;
   /** The season his deal ends, when he has a signed one. */
   endSeason?: number | null;
-  morale: { value: number; word: string; reasons: string[] };
+  /** `match`: what it does to his stats in a match, for your own players (never in Card Week, which plays without it). */
+  morale: { value: number; word: string; reasons: string[]; match: string | null };
   /** "Fit" or "Out 3 weeks". */
   fitness: string;
   /** Fitness as a %, as the Squad table shows it ({@link fitnessPct}). */
@@ -138,6 +141,15 @@ const STAT_LABELS: readonly [keyof PlayerStats, string][] = [
 /** Morale in a word: 70+ happy, 50+ content, 30+ unsettled, else unhappy. */
 export function moraleWord(m: number): string {
   return m >= 70 ? 'Happy' : m >= 50 ? 'Content' : m >= 30 ? 'Unsettled' : 'Unhappy';
+}
+
+/** What his morale does in a match to the stats his page shows: "+4 Handling, +4 Footy IQ in matches", or null when it moves none. */
+export function moraleMatchText(p: Pick<Player, 'morale' | 'stats' | 'position'>): string | null {
+  const { handling, footyIQ } = moralePoints(p);
+  const shown = shownStats(p.position);
+  const part = (n: number, stat: string): string[] => (n === 0 ? [] : [`${n > 0 ? '+' : '−'}${Math.abs(n)} ${stat}`]);
+  const parts = [...(shown.includes('handling') ? part(handling, 'Handling') : []), ...part(footyIQ, activePack().vocab.iqStat)];
+  return parts.length ? `${parts.join(', ')} in matches` : null;
 }
 
 /** Injury risk in a word, by thirds of the 1–100 range. */
@@ -328,7 +340,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     stars: playerStars(p),
     unspent: squad ? p.unspentPoints ?? 0 : 0,
     endSeason: ctx.kind === 'freeAgent' ? null : (queuedDeal ? null : p.deal?.endSeason ?? null),
-    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [] },
+    morale: { value: p.morale, word: moraleWord(p.morale), reasons: squad ? moraleReasons(p) : [], match: squad && !state.cardWeek ? moraleMatchText(p) : null },
     fitness: p.injuredWeeks > 0 ? `Out ${weeksText(p.injuredWeeks)}` : (p.suspendedWeeks ?? 0) > 0 ? `Banned ${weeksText(p.suspendedWeeks ?? 0)}` : 'Fit',
     injured: p.injuredWeeks > 0 || (p.suspendedWeeks ?? 0) > 0,
     fitnessPct: fitnessPct(p),
@@ -442,6 +454,20 @@ export const PLAYER_CSS = `
 .nrl-player-contract-ends { font-family: var(--nrl-f-display); font-size: 1.375rem; line-height: 1; text-transform: uppercase; letter-spacing: -0.02em; }
 .nrl-player-deal { font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-player-expiring { color: var(--nrl-neg); }
+/* What he says about a promised run of starts (#1777), and when it ended: in the space beside the deals. */
+.nrl-player-actions:has(> .nrl-player-promise) { align-self: stretch; align-items: center; flex-wrap: nowrap; }
+.nrl-player-promise { flex: 1 1 0; min-width: 0; font-size: 0.8125rem; line-height: 1.3; color: var(--nrl-text); }
+.nrl-player-promise small { font-size: 0.6875rem; color: var(--nrl-muted); white-space: nowrap; }
+.nrl-player-promise-short { display: none; }
+/* A short sheet at Larger text has room for the Contracts wording only, so Renew stays on screen. */
+@media (max-height: 400px) {
+  html[data-text-size="larger"] .nrl-player-promise-long { display: none; }
+  html[data-text-size="larger"] .nrl-player-promise-short { display: inline; }
+}
+@media (max-width: 600px) {
+  .nrl-player-actions:has(> .nrl-player-promise) { flex-wrap: wrap; justify-content: flex-end; }
+  .nrl-player-promise { flex-basis: 100%; }
+}
 /* The deals sit in the page's foot (3f), pinned while there's room for the panel. */
 .nrl-player-deal-foot { flex-direction: column; align-items: flex-end; gap: 6px; }
 .nrl-player-deal-foot .nrl-player-why { flex: 0 0 auto; align-self: stretch; }
@@ -928,10 +954,18 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       panel.append(el('div', { class: `nrl-player-deal-tab${m.roles ? '' : ' nrl-player-deal-one'}` }, ...(m.roles ? [jobs] : []), card));
       // The deals stay beside the explanations when the whole sheet needs to scroll.
       const deals = dealButtons(p, m);
+      // The promise he remembers (#1777), beside Renew and only while it's open: the card above can be scrolled out of sight.
+      const promise = m.actions.some((a) => a.id === 'renew' && a.enabled) && startsPromise(state, p.id);
+      if (deals && promise) {
+        const { line: said, when, short } = promiseWords(promise);
+        deals.prepend(el('div', { class: 'nrl-player-promise', attrs: { 'data-player-promise': promise.outcome } },
+          el('span', { class: 'nrl-player-promise-long' }, `${said} `, el('small', { text: when })),
+          el('span', { class: 'nrl-player-promise-short', text: short })));
+      }
       if (deals) foot = el('div', { class: 'nrl-player-foot nrl-player-deal-foot' }, ...(shut.length ? [whyLines(shut)] : []), deals);
     } else {
       // Record: what the first view leaves out, all still here (SuperCOOKED 35, "moved off the page").
-      const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
+      const moraleText = `${m.morale.word} (${m.morale.value})${m.morale.match ? ` · ${m.morale.match}` : ''}${m.morale.reasons.length ? ' · ' + m.morale.reasons.join(', ') : ''}`;
       const block = state.miniMissions.conditioning?.find(r => r.player.id === p.id);
       const signing = learned && state.miniMissions.results.find(r => r.terms.runKey === learned.runKey);
       const first = signing && formerClubStart(state,signing);

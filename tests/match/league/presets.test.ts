@@ -141,13 +141,15 @@ describe('tactics in the live sim', () => {
     const kc = events(sheet('H', 'kick-chase'), sheet('A', 'kick-chase'), 200, SECS * 4);
     expect(count(kc, 'kick')).toBeGreaterThan(count(bal, 'kick'));
     expect(count(kc, 'kick', undefined, 'bomb')).toBeGreaterThan(count(bal, 'kick', undefined, 'bomb'));
-    // Six times the seeds: offloads in 2½ minutes are few, and All-out's doubling needs ~70 matches to clear the noise.
+    // Twelve times the seeds: offloads in 2½ minutes are few, and All-out's doubling needs ~70 matches to clear the noise.
     // Square markers (#618) reshuffle these opening windows. The 200-seed harness
     // check still finds more All-out offloads; a fixed 1.4× sample bound is noise.
-    const allOut = events(sheet('H', 'all-out'), away, SEEDS * 6, SECS);
-    const balShort = events(sheet('H'), away, SEEDS * 6, SECS);
+    // The kick-off and drop-out chase (engine revision 51) left the first 72 seeds a 39–40 tie, while All-out
+    // still offloads more over seeds 73–144 (45 v 22), 145–288 (80 v 69) and 289–576 (165 v 110). Count 144.
+    const allOut = events(sheet('H', 'all-out'), away, SEEDS * 12, SECS);
+    const balShort = events(sheet('H'), away, SEEDS * 12, SECS);
     expect(count(allOut, 'offload', 'home')).toBeGreaterThan(count(balShort, 'offload', 'home'));
-    // 544 matches or parts of one: 120 to 229 s on a GitHub runner.
+    // 688 matches or parts of one: 120 to 229 s on a GitHub runner.
   }, 480_000);
   it('a Rush defence makes more big hits but concedes more busts and steps than Slide', () => {
     // Four times the seeds: busts and steps are rarer than big hits, and every new dice roll (2e's penalties) reshuffles a small sample.

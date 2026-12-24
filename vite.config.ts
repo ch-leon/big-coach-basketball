@@ -184,7 +184,9 @@ export default defineConfig(({ command }) => ({
       strategies: 'generateSW',
       manifest: PWA_MANIFEST,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,woff2}'],
+        // The sound effects too: without them an installed game played offline is silent. The music and
+        // commentary stay out: they are big, and the game reads fine without them.
+        globPatterns: ['**/*.{js,css,html,png,woff2}', 'audio/sfx/*.m4a'],
         // The privacy page (public/privacy.html, #455) is its own page, not the game: a visit to
         // /privacy must show it, never the game's index.html fallback.
         navigateFallbackDenylist: [/\/privacy(?:\.html)?$/],

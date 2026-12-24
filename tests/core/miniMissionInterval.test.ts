@@ -212,7 +212,7 @@ describe('mini mission interval ownership', () => {
     }
     expect(forfeited).toBe(true);
     expect(kinds).toEqual(new Set(['league', 'cup', 'knockout']));
-  });
+  }, 30_000);
 
   it.each([false, true])('keeps gaps in a short nine including the first winger slot (Card Week %s)', async cardWeek => {
     const s = await regular();

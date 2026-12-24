@@ -5,6 +5,7 @@ import { LOOKS, lookForPlayer } from '../match/players';
 import { hashString, OUTLINE, type Kit } from '../match/kit';
 import { drawHead, HEAD_OPTIONS, JAWS, PROFILE_JAWS, type HeadLook, type Head, type Facing } from './head';
 import { faceDetails, type FaceDetails } from './details';
+import { dress, type Flair } from './flair';
 import { drawText, textWidth } from '../match/font';
 import type { Position } from '../../core/state';
 import { PROFILE_APPEARANCE_V1 } from '../../data/playerAppearance';
@@ -25,6 +26,8 @@ export interface ArmPose {
 export interface Appearance extends HeadLook, FaceDetails {
   /** A drawing detail only, like the face details. The original renderer ignores them. */
   restingMouth?: Mouth;
+  /** Hats, glasses, piercings and face paint. */
+  flair?: Flair;
   build: Build;
   tape: boolean;
   boots: number;
@@ -124,6 +127,11 @@ function profileHead(id: string): HeadLook {
  * Only build and height depend on position.
  */
 export function appearanceFor(id: string, position?: Position): Appearance & { restingMouth: Mouth } {
+  return dress(id, plainAppearance(id, position));
+}
+
+/** The same man without the hats, glasses and paint. Officials and coaches come dressed for work. */
+export function plainAppearance(id: string, position?: Position): Appearance & { restingMouth: Mouth } {
   const legacy = LOOKS[lookForPlayer(id)]!;
   const h = hashString(`${id}/body-v1`);
   const facialHair = hashString(`${id}/facial-hair-v1`) % 8;

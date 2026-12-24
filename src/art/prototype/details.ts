@@ -42,7 +42,7 @@ export interface FaceDetails {
 }
 
 /** Mick Barrow is on the title screen and in the brand captures. He keeps the face he has there. */
-const FIXED = new Set([PROFILE_APPEARANCE_V1 + 'v1-captain-mick-barrow']);
+export const FIXED: ReadonlySet<string> = new Set([PROFILE_APPEARANCE_V1 + 'v1-captain-mick-barrow']);
 
 const IRIS = [[0x2f6790, 0x86c8e6], [0x3f6b3a, 0x9ac06a], [0x5b6472, 0xaebccb]] as const;
 const ACCENTS = [0xf2efe4, 0xe2b44a, 0x23252f, 0x9bd6b0, 0x7fb7d6, 0xd8743a] as const;

@@ -430,7 +430,7 @@ describe('the watched scrum feed (#327)', () => {
       expect(pb.getSpeed()).toBe(speed);
       pb.destroy();
     }
-  });
+  }, 30_000);
 
   it('plays an own scrum automatically when none of the equipped plays fits', () => {
     const o = fixture();

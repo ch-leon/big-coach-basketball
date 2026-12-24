@@ -67,6 +67,10 @@ body:has(> .art-lab.chibi) { overflow:visible; }
 .chibi .busts { padding:12px; background:#1c2c3d; border:1px solid var(--line); border-radius:8px; }
 .chibi .busts summary { cursor:pointer; color:var(--gold); font-weight:600; padding:8px; }
 .chibi .busts p { font-size:14px; color:var(--muted); margin:8px; }
+.chibi .look-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; }
+.chibi .look-grid figure { margin:0; text-align:center; }
+.chibi .look-grid canvas { width:80px; height:80px; image-rendering:pixelated; }
+.chibi .look-grid figcaption { font-size:12px; color:var(--muted); }
 .chibi .bust-grid > div { display:grid; grid-template-columns:minmax(135px,1fr) repeat(5,1fr); gap:4px; padding:12px 4px; border-top:1px solid var(--line); align-items:center; }
 .chibi .bust-grid span { display:flex; align-items:center; flex-direction:column; justify-content:end; height:80px; gap:6px; font-size:11px; color:var(--muted); }
 .chibi .bust-grid canvas { width:56px; height:54px; object-fit:contain; object-position:bottom; image-rendering:pixelated; }

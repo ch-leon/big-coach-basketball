@@ -6,7 +6,7 @@ import type { ChibiLook } from '../../labs/art/chibi/identity';
 import type { PixelBuffer } from '../../art/pixel';
 import type { Kit } from '../../art/match/kit';
 
-import { appearanceFor } from '../../art/prototype/player';
+import { appearanceFor, plainAppearance } from '../../art/prototype/player';
 import { drawText, textWidth } from '../../art/match/font';
 import { clinchPose, mid, soles } from './poses';
 import { clinchLayer } from './clinch';
@@ -160,7 +160,9 @@ export function pitch(canvas:HTMLCanvasElement, kits:Kit[]) {
     const key = 'fan' + index + side;
     if (looks.has(key)) return looks.get(key)!;
     const action = (['idle', 'handsOnHead', 'armsFolded', 'call', 'handsOnHips', 'call'] as const)[index];
-    return matchSprite(key, appearanceFor(key), index === 0 ? refereeKit : kits[side], action);
+    return index === 0
+      ? matchSprite(key, plainAppearance(key), refereeKit, action)
+      : matchSprite(key, appearanceFor(key), kits[side], action);
   }
 
   function grounded(profile:Profile, side:number) {

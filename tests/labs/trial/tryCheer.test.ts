@@ -147,6 +147,10 @@ describe('the twins in the close-up', () => {
         expect(flex.free.wrist[0]).toBeLessThan(flex.free.elbow[0]);
         expect(pose('flex', 9).free.wrist[1]).toBeGreaterThan(flex.free.wrist[1] + 8);
         expect(pose('flex', 12).free.wrist).toEqual(flex.free.wrist);
+        // He leans in to admire it from either side: only the bow is held back from behind.
+        const admire = pose('flex', 20);
+        expect(admire.headLift).toBe((rise.headLift ?? 0) + 2);
+        expect(admire.neck[1] - admire.hip[1]).toBeCloseTo(rise.neck[1] - rise.hip[1] + 3);
 
         const ear = pose('cupEar', 12);
         expect(ear.farHand).toBe('signal');
@@ -164,14 +168,49 @@ describe('the twins in the close-up', () => {
 
         const bow = pose('bow', 12), flourish = pose('bow', 4);
         expect(flourish.free.wrist[1]).toBeLessThan(flourish.free.shoulder[1] - 15);
-        expect(bow.headLift).toBeGreaterThan(5);
-        expect(bow.neck[1] - bow.hip[1]).toBeGreaterThan(rise.neck[1] - rise.hip[1] + 10);
+        expect(bow.neck[1]).toBeGreaterThan(rise.neck[1] + 15);
         expect(bow.free.wrist[0]).toBeLessThan(bow.free.shoulder[0]);
-        expect(bow.freeArmOverShirt).toBe(true);
-        expect(pose('bow', 25).headLift ?? 0).toBeLessThan(bow.headLift!);
+        if (score('bow', 12, way).facing === 'front') {
+          expect(bow.headLift).toBeGreaterThan(5);
+          expect(bow.neck[1] - bow.hip[1]).toBeGreaterThan(rise.neck[1] - rise.hip[1] + 10);
+          expect(bow.freeArmOverShirt).toBe(true);
+          expect(pose('bow', 25).headLift ?? 0).toBeLessThan(bow.headLift!);
+        } else {
+          // The hand is across his belly, on the far side of the shirt.
+          expect(bow.freeArmOverShirt).toBeFalsy();
+          expect(bow.headLift).toBe(rise.headLift);
+        }
       }
     }
   });
+});
+
+describe('the scorer from behind', () => {
+  // The number is printed last, so anything it overlaps shows through as a number on his hair or his arm.
+  it.each(Object.keys(builds))('prints the number on the shirt through every reaction for a %s build', name => {
+    const { number: _printed, ...look } = builds[name]!;
+    const other = (change: Partial<Appearance>) => uniform('home', 'A', kit, { ...look, ...change });
+    const bare = other({}), numbered = other({ number: 10 });
+    const hair = other({ hair: 0x00ff00 }), skin = other({ skin: 0x00ff00 });
+    // Arms up is left out: at the top of the leap the frame's edge holds the head down onto the collar.
+    for (const style of all.filter(style => style !== 'celebrate')) {
+      for (const age of [0, 4, 9, 12, 17, 22, 26]) {
+        const p = score(style, age, WAYS[1]);
+        expect(p.facing).toBe('back');
+        const draw = (person: typeof bare) => new Uint32Array(drawFrame(person, p, 0, 88).data.slice().buffer);
+        const plain = draw(bare), print = draw(numbered), dyed = draw(hair), tanned = draw(skin);
+        let printed = 0, off = 0;
+        for (let i = 0; i < plain.length; i++) {
+          if (print[i] === plain[i]) continue;
+          printed++;
+          if (dyed[i] !== plain[i] || tanned[i] !== plain[i]) off++;
+        }
+        expect(printed, `${style} ${age}`).toBeGreaterThan(0);
+        // On a lean back the outline of two digits can just touch the arm beside it.
+        expect(off, `${style} ${age}`).toBeLessThanOrEqual(3);
+      }
+    }
+  }, 60_000);
 });
 
 describe('reduced motion and the try around the reaction', () => {
