@@ -215,7 +215,7 @@ At the end of the first three quarters the ordinary **Hold for the last shot** c
 | Opens the timeout, taps **Let them play** | An ordinary timeout. The five run the engine's normal last shot |
 | Taps **Run it** without changes | The suggested play runs |
 | Leaves the app with the board open | He comes back to the board, in the same timeout |
-| Watches Highlights | Highlights stop and offer the timeout, as in a full match |
+| Watches Highlights | Highlights stop once and offer the timeout, because he cannot see the moment coming; the rest of the reel is then made from the new match |
 | Skips, or watches Result only | No Clipboard. The engine plays its normal last shot |
 
 There is no penalty and no nagging. After the first time it was available and missed, one line in
