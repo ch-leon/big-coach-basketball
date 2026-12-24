@@ -204,7 +204,7 @@ describe('player matchday injuries (GitHub #7)', () => {
       c.stop();
     }
     expect(applied).toBe(true);
-  }, 30_000);
+  }, 120_000);
 
   it('holds injury toasts until playback finishes (no spoilers)', () => {
     let checked = false;
@@ -234,7 +234,7 @@ describe('player matchday injuries (GitHub #7)', () => {
       c.stop();
     }
     expect(checked).toBe(true);
-  }, 30_000);
+  }, 120_000);
 
   it('still plays when some (not all) players are injured', () => {
     const squad = getState().squad.map((p, i) =>

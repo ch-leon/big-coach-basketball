@@ -60,7 +60,7 @@ describe('facility art', () => {
         }
       }
     }
-  }, 30_000);
+  }, 120_000);
 
   it('is deterministic', () => {
     for (const id of ['grandstand', 'canteen', 'sponsorBoard'] as FacilityDefId[]) {

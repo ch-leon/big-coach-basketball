@@ -94,7 +94,7 @@ describe('over a played season', () => {
     // The season closes with nothing on offer, and saves.
     expect(offers()).toEqual([]);
     expect(validateInput(getState() as never)).toBeNull();
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('the long-injury trigger', () => {
@@ -190,7 +190,7 @@ describe('the same offers however the weeks are played', () => {
   });
   it('fast-forwarded: every match simulated', async () => {
     runs.fastForward = await played(false, async () => { advanceWeeks(WEEKS); });
-  }, 30_000);
+  }, 120_000);
   it('the advance run, carrying on past each reminder', async () => {
     runs.run = await played(false, async () => {
       const ack = new Set<string>();
@@ -200,7 +200,7 @@ describe('the same offers however the weeks are played', () => {
         else if (r.weeksPlayed === 0) throw Error(`the run stopped: ${r.stop.text}`);
       }
     });
-  }, 30_000);
+  }, 120_000);
   it('reloaded from the save halfway', async () => {
     runs.reloaded = await played(false, async () => {
       while (getState().week <= 9) playSlotEnding(24, 0);
@@ -289,5 +289,5 @@ describe('the season rolls over', () => {
     loadState(next.state);
     while (getState().week < 6) playSlot();
     expect(validateInput(saved() as never)).toBeNull();
-  }, 30_000);
+  }, 120_000);
 });

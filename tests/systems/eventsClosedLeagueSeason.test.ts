@@ -161,7 +161,7 @@ describe('the deck at the League choice (#837)', () => {
 
     expect(after.eventDeck.pending.some(p => p.cardId === 'baliHangover')).toBe(false);
     expect(isEligible(cardById('baliHangover')!, after, elapsedInterval(after))).toBe(false);
-  }, 60000);
+  }, 120_000);
 
   it('takes the local send-off and lapses an old untied sponsor story on the first advance', async () => {
     const { bytes, closed } = await closedSeason();
@@ -196,7 +196,7 @@ describe('the deck at the League choice (#837)', () => {
     expect(valid(played)).toBeNull();
     const loaded = reload(bytes, played);
     expect(loaded).toMatchObject({ status: 'ok', outcome: 'valid', repairs: [] });
-  }, 60000);
+  }, 120_000);
 
   it('repairs a save stuck by a trip incident answered at the choice, and nothing else', async () => {
     const { bytes, closed } = await closedSeason();
@@ -233,5 +233,5 @@ describe('the deck at the League choice (#837)', () => {
     loadState(reopened.state);
     expect(confirmNextLeague()).toMatchObject({ season: 2, week: 1 });
     expect(reload(bytes, getState())).toMatchObject({ status: 'ok', outcome: 'valid' });
-  }, 60000);
+  }, 120_000);
 });

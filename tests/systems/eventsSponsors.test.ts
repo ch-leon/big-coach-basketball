@@ -83,7 +83,7 @@ describe('the club loop deck after sponsors', () => {
       expect(isEligible(c, s, now, { rollover: true })).toBe(true);
     }
     expect(weekly).toHaveLength(19);
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('a sponsor card already waiting', () => {

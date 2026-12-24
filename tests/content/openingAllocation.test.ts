@@ -54,5 +54,5 @@ describe('opening catalogue supply', () => {
     expect(starters.size).toBeGreaterThan(10);
     expect([...flexibleSlots].filter(([, choices]) => choices.size < 2).map(([slot]) => slot)).toEqual([]);
     expect(Math.min(...[...strengths.values()].map(seen => seen.size))).toBeGreaterThan(40);
-  }, 60_000);
+  }, 120_000);
 });

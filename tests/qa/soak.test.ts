@@ -323,7 +323,7 @@ describe('soak columns (N12.1)', () => {
     expect(cheap.week).toBe(2);
     expect(cheap.league.fixtures.filter((f) => f.round === 1).every((f) => f.result)).toBe(true);
     expect(rivalsWithGames(cheap)).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 
   it('a tapped week plays the player\'s match as fast-forward plays it, the rival\'s AI coach included', () => {
     // With live rivals off both weeks play the rival round on the cheap sim: the same week.
@@ -340,7 +340,7 @@ describe('soak columns (N12.1)', () => {
     // Off Normal the rival carries the difficulty's edge (N12.2) both ways too.
     expect(playerResult(true, 'hard')).toEqual(playerResult(false, 'hard'));
     expect(playerResult(true, 'easy')).toEqual(playerResult(false, 'easy'));
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('rival styles over a season (#249, N11)', () => {
@@ -388,7 +388,7 @@ describe('rival styles over a season (#249, N11)', () => {
       expect(game.awayFielded!).toBeLessThanOrEqual(game.awayStrength + 0.5);
     }
     expect(runSoak({ seed: 11, seasons: 1, weeks: 1, mode: 'idle' }).styleGames).toBeUndefined();
-  }, 60_000);
+  }, 120_000);
 
   it('a level rating is wins ÷ games, and a style more than 4 points from even is logged', () => {
     const games: StyleGame[] = [

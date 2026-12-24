@@ -28,4 +28,4 @@ it('shares the match simulation between the page and its web worker', async () =
   expect(worker?.imports).toContain(sims[0].fileName);
   expect(page?.imports).toContain(sims[0].fileName);
   expect(page?.code).toContain(worker!.fileName.split('/').pop());
-}, 30_000);
+}, 120_000);

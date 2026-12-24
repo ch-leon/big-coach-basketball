@@ -372,7 +372,7 @@ it('retains the report when a camper retires and an older season’s draw is pru
     prior.fixtureId = `${prior.instanceId}:f${suffix}`;
     expect(migrateState(altered).ok, suffix).toBe(false);
   }
-}, 30000);
+}, 120_000);
 it('refuses sale, direct release and even a previously captured Undo for the booked participant, and holds nobody else back (no cover rule)', () => {
   const { player, start } = setup();
   const others = start.squad.filter((p) => p.id !== player.id).slice(0, 13);

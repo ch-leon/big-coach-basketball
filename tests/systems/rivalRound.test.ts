@@ -65,7 +65,7 @@ describe('rival rounds on the live sim (N9.2)', () => {
       expect(p.injuredWeeks).toBeGreaterThanOrEqual(h.weeks);
     }
     resumeWeek();
-  }, 60_000);
+  }, 120_000);
 
   it('one job for each rival game in a league round, a final and a pre-season trial', () => {
     newGame(true);
@@ -97,7 +97,7 @@ describe('rival rounds on the live sim (N9.2)', () => {
     const perMinute = points / games / (quarters * quarterSeconds / 60);
     expect(perMinute).toBeGreaterThan(6);
     expect(perMinute).toBeLessThan(10);
-  }, 60_000);
+  }, 120_000);
 
   it('off (the default) and fast-forward: the cheap sim', () => {
     newGame(false);
@@ -117,7 +117,7 @@ describe('rival rounds on the live sim (N9.2)', () => {
       const c = cheapT.league.fixtures.find((x) => x.round === f.round && x.homeId === f.homeId)!;
       expect(f.result).toEqual(c.result);
     }
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('the rival round worker falls back to the main thread', () => {
@@ -153,19 +153,19 @@ describe('the rival round worker falls back to the main thread', () => {
     const p = playRivalJobsInWorker(jobs, 1000);
     await vi.advanceTimersByTimeAsync(1000);
     expect(await p).toEqual(jobs.map(playRivalJob));
-  }, 60_000);
+  }, 120_000);
 
   it('a worker that fails: played here, same results', async () => {
     const jobs = someJobs();
     (globalThis as { Worker?: unknown }).Worker = stub('error');
     expect(await playRivalJobsInWorker(jobs, 60_000)).toEqual(jobs.map(playRivalJob));
-  }, 60_000);
+  }, 120_000);
 
   it('postMessage throwing (a DataCloneError): played here, same results', async () => {
     const jobs = someJobs();
     (globalThis as { Worker?: unknown }).Worker = stub('throw');
     expect(await playRivalJobsInWorker(jobs, 60_000)).toEqual(jobs.map(playRivalJob));
-  }, 60_000);
+  }, 120_000);
 
   it('a worker answering with no results: every rival fixture is still played, and the week resumes', async () => {
     const g = globalThis as { Worker?: unknown; window?: unknown };

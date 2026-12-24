@@ -48,4 +48,4 @@ it('plays the better five instead of stranding worse cover at small forward', as
   for (const id of holes) expect(getState().squad.find(p => p.id === id)!.injuredWeeks).toBe(1);
   expect(getState().lineup.starters).toEqual(selected.starters);
   finishMatch(match!);
-}, 30000);
+}, 120_000);

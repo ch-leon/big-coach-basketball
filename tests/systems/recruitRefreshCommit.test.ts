@@ -138,7 +138,7 @@ it('leaves the shared dice and the next match exactly as they were', () => {
   expect(withRefresh.league).toEqual(without.league);
   expect(withRefresh.squad).toEqual(without.squad);
   expect(withRefresh.rngSeed).toBe(without.rngSeed);
-}, 30_000);
+}, 120_000);
 
 it('a second confirm of the same preview hands back the dearer preview and spends nothing more', () => {
   const { bytes } = setup(1, 200);

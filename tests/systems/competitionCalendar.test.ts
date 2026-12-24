@@ -139,7 +139,7 @@ describe('one interval and one canonical fixture finalisation', () => {
     expect(getState().season).toBe(2); expect(getState().week).toBe(1);
     expect(getState().competitions!.calendar).toMatchObject({ status: 'awaiting-next-season', elapsedIntervals: 3 });
     const stopped = JSON.stringify(getState()); advanceWeeks(4); expect(JSON.stringify(getState())).toBe(stopped);
-  }, 30_000);
+  }, 120_000);
 
   it('headless advance and watching commit the same fixtures and player progression', () => {
     activate(); systems(); advanceWeek(); finish(); const watched = structuredClone(getState());

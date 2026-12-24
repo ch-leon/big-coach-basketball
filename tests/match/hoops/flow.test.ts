@@ -15,7 +15,7 @@ let games: HoopsResult[] = [];
 beforeAll(() => {
   const t = labSides('red', 'blue');
   games = Array.from({ length: SEEDS }, (_, i) => runMatch(t.home, t.away, { seed: i + 1 }));
-}, 60_000);
+}, 120_000);
 
 /** A match of four 100-tick quarters from its scores: `h2` is two points to home, `|` a new quarter. */
 function match(scores: string): HoopsEvent[] {

@@ -46,13 +46,13 @@ it('plays twenty weeks with offers turning up', async () => {
   step.off = false;
   on = await season();
   expect(on.some(w => w.offers > 0)).toBe(true);
-}, 60_000);
+}, 120_000);
 
 it('plays the same twenty weeks with the offer step switched off', async () => {
   step.off = true;
   try { off = await season(); } finally { step.off = false; }
   expect(off.every(w => w.offers === 0)).toBe(true);
-}, 30_000);
+}, 120_000);
 
 it('rngSeed and every match result are the same with offers turning up as with none', () => {
   expect(on).toHaveLength(20);

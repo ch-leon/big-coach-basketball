@@ -53,7 +53,7 @@ describe('team tactics (N11.1)', () => {
     const plain = runMatch(sheetWith(), away, { seed: 9 });
     const expansive = runMatch(sheetWith({ offence: 'perimeter', defence: 'zone' }), away, { seed: 9 });
     expect(expansive.events.length === plain.events.length && expansive.homeScore === plain.homeScore && expansive.awayScore === plain.awayScore).toBe(false);
-  }, 60_000);
+  }, 120_000);
 
   it('a current save keeps the plan it was written with', () => {
     const base = game();

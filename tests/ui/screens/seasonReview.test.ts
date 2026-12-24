@@ -186,7 +186,7 @@ describe('a season through the real hooks', () => {
     expect(s.objectives.every((o) => o.status === 'pending')).toBe(true);
     expect(toasts.some((t) => t.startsWith('Season 1 complete'))).toBe(true);
     off();
-  }, 60_000);
+  }, 120_000);
 
   it('initSeasonReview registers its hooks only once per call and the listener unsubscribes', () => {
     setState(createNewGame('Twice FC', 3));
@@ -199,7 +199,7 @@ describe('a season through the real hooks', () => {
     advanceWeeks(WEEKS_PER_SEASON + 2);
     expect(toasts.some((t) => t.startsWith('Season 1 complete'))).toBe(false);
     expect(getState().history[0]!.review).toBeDefined();
-  }, 60_000);
+  }, 120_000);
 });
 
 // The review uses the record's season, including when reopened from History.

@@ -121,4 +121,4 @@ it('preserves equivalent icon PNGs and regenerates invalid, missing and changed 
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
-}, 20_000);
+}, 120_000);

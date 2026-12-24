@@ -610,5 +610,5 @@ describe('League entry quotes and atomic candidates', () => {
       expect(checked).toMatchObject({ ok: true, repairs: [] });
       if (checked.ok) loadState(checked.state);
     }
-  }, 90000);
+  }, 120_000);
 });

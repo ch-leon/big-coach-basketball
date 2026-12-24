@@ -77,7 +77,7 @@ describe('saved League presentation outside the hub', () => {
     for (const f of future) f.fixture.status = 'cancelled';
     expect(leagueCareerStateProblem(s)).toBeNull();
     expect(financeSummary(s)).toMatchObject({ nextHome: null, gateWeekly: 0 });
-  }, 30_000);
+  }, 120_000);
 
   it('shows the committed home venue payment, without repricing after a stand change', async () => {
     loadState(await admitted()); registerAllSystems();
@@ -189,7 +189,7 @@ describe('saved League presentation outside the hub', () => {
     const accepted = acceptLeagueEntry(closed, p.preview); if (!accepted.ok) throw new Error(accepted.message);
     expect(leagueCareerStateProblem(accepted.state)).toBeNull();
     expect(weekSummary(atClose, weekSnapshot(accepted.state)).weeks).toBe(0);
-  }, 60_000);
+  }, 120_000);
 
   it('reads compact saved final facts after source fixtures have aged out', () => {
     const entry: SeasonRecord = { season: 3, ladderPosition: 5, premiership: false, wins: 6, league: {

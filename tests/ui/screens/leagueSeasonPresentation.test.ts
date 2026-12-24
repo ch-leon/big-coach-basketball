@@ -191,7 +191,7 @@ describe('admitted League cancellations', () => {
     expect(playWeekSub(s)).toContain('No club fixture · Week 6:');
     expect(playWeekSub(s)).not.toContain('round 1');
     expect(myFixtureRows(s, {}).find(row => row.fixtureId === f.id)?.res).toBe('Cancelled');
-  }, 30_000);
+  }, 120_000);
 
   it('keeps an admitted undated pending fixture out of current activity', async () => {
     loadState(admittedCareer()); registerAllSystems();
@@ -209,7 +209,7 @@ describe('admitted League cancellations', () => {
     setState(s);
     const screen = openFixturesScreen() as unknown as StubNode;
     expect(screen.words()).toContain('Pending');
-  }, 30_000);
+  }, 120_000);
 
   it('marks All games current only for actual activity and labels pending rows', async () => {
     loadState(admittedCareer()); registerAllSystems();

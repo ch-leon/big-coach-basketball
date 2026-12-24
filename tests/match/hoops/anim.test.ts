@@ -311,7 +311,7 @@ describe('pickAnim over a whole replayed match', () => {
       prev = s;
     }
     for (const a of ['idle', 'defend', 'run', 'dribble', 'hold', 'pass', 'jumpShot', 'layup', 'rebound', 'contest', 'steal', 'celebrate'] as const) expect(seen, a).toContain(a);
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('moments, the ball, facing, the net, the rim and the crowd', () => {

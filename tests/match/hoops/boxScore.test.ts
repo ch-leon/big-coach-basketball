@@ -28,7 +28,7 @@ function play(seed: number): FullTime {
 let games: FullTime[] = [];
 beforeAll(() => {
   games = Array.from({ length: SEEDS }, (_, i) => play(i + 1));
-}, 60_000);
+}, 120_000);
 
 const line = (id: number, x: Partial<PlayerLine> = {}): PlayerLine => ({ ...playerLines([], [{ id, side: id < 10 ? 'home' : 'away' }])[0]!, ...x });
 

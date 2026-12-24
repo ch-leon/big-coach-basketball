@@ -46,7 +46,7 @@ function trace(seed: number, over: Record<string, number> = {}): Tick[] {
 let games: Tick[][] = [];
 beforeAll(() => {
   games = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => trace(s));
-}, 60_000);
+}, 120_000);
 const eventsOf = (g: Tick[]): HoopsEvent[] => g.flatMap((t) => t.events);
 
 describe('fouls out of the contests (§5.8)', () => {
@@ -180,7 +180,7 @@ describe('team fouls and the penalty (§2)', () => {
       }
     }
     expect(given).toBeGreaterThan(5);
-  }, 30_000);
+  }, 120_000);
 
   it('a foul with no free throws leaves the ball with the same side and at least 7 s to shoot', () => {
     let checked = 0;

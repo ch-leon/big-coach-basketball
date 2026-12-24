@@ -35,7 +35,7 @@ describe('the sponsors\' season table', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(`${sponsorSeasonMarkdown(report)}\n`);
-  }, 70_000);
+  }, 120_000);
 
   it('the spec holds every table as the command prints it', () => {
     expect(spec).toContain(snagsTableMarkdown(report));

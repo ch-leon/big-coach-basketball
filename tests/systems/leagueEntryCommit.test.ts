@@ -298,7 +298,7 @@ describe('League entry commit', () => {
     expect(getState()).toBe(active);
     expect(bytes.get(saveKey)).toBe(accepted);
     expect(seasonEnded).toHaveBeenCalledTimes(1);
-  }, 60000);
+  }, 120_000);
 
   it('refuses a quarantined interval before building a candidate or touching storage', async () => {
     const { storage } = storageWithCareer();

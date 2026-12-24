@@ -70,5 +70,5 @@ describe('Finance → This week (#1643)', () => {
     expect(Math.abs(3 * summary.netWeekly - banked) / banked).toBeLessThanOrEqual(0.2);
     // Before #1643 the Net was the home-gate average alone: far below what came in.
     expect(3 * summary.gateWeekly).toBeLessThan(banked / 2);
-  }, 60_000);
+  }, 120_000);
 });

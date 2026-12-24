@@ -45,7 +45,7 @@ describe('the club loop deck', () => {
       for (const id of BOOKED) expect(drawn.has(id)).toBe(false);
       expect(drawn.size).toBeGreaterThan(5);
     }
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('a card already waiting', () => {

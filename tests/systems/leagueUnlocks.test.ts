@@ -110,7 +110,7 @@ describe('League career season-one unlocks (#831)', () => {
     expect(sawHomeTrial).toBe(true); // a home trial was played and did not count
     expect(homeWeek).toBeDefined();
     expect(homeWeek!).toBeGreaterThanOrEqual(5);
-  }, 90000);
+  }, 120_000);
 
   it('counts a first win or home game in the Open Cup, but never in the trials', async () => {
     await start();

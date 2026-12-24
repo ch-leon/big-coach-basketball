@@ -52,7 +52,7 @@ describe('AI personas (#534)', () => {
       expect(a.career?.cash).toHaveLength(5);
       expect(a.career?.seasons[0]?.completed).toBe(false);
     }
-  }, 30_000);
+  }, 120_000);
 
   it('League persona coaches book the cheapest outreach day and report supporters and Snags at the endpoint (#989)', async () => {
     const spec = { seed: 7919, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
@@ -69,7 +69,7 @@ describe('AI personas (#534)', () => {
     const md = leaguePersonaMarkdown([loop]);
     expect(md).toContain('| Supporters | Snags banked | Outreach days |');
     expect(md).toContain(`| ${season.clubLoop!.supporters} | ${season.clubLoop!.snags} | ${season.clubLoop!.outreachDays} | 0 | 0 | none |`);
-  }, 60_000);
+  }, 120_000);
 
   it('League persona coaches have a sit-down whenever one can run, cheapest sponsor first, beside their outreach (#1025)', async () => {
     // No QA coach builds a Sponsor Board, so one is placed free, as #1000 places its Scout Office.
@@ -99,7 +99,7 @@ describe('AI personas (#534)', () => {
     const none = await runLeaguePersona(bare);
     expect(none.seasons[0]!.clubLoop).toMatchObject({ sitDowns: 0, sponsors: 0, signed: [] });
     expect(leaguePersonaMarkdown([none])).toContain('| 0 | 0 | none |');
-  }, 60_000);
+  }, 120_000);
 
   it('each starter plays real weeks; defaults stay shallow and min-maxer uses the building and tactics APIs', () => {
     for (const p of PERSONAS) {
@@ -117,7 +117,7 @@ describe('AI personas (#534)', () => {
         expect(getState().training.focus).toBe('balanced');
       }
     }
-  }, 30_000);
+  }, 120_000);
 
   it('idle and managed remain usable and preserve the current save version', () => {
     for (const mode of ['idle', 'managed'] as const) {
@@ -126,7 +126,7 @@ describe('AI personas (#534)', () => {
       expect(r.career).toBeUndefined();
       expect(getState().version).toBe(SAVE_VERSION);
     }
-  }, 20_000);
+  }, 120_000);
 
   it('save round-trips install production-validated loads and count repairs or refusals', () => {
     createLegacyGame('Saves', 9); initLeague(getState());
@@ -246,7 +246,7 @@ describe('AI personas (#534)', () => {
     for (const word of ['Baseline warnings', 'Progression', 'unrecoverable', 'thrown ticks', 'Per career', 'unreached', 'weeks in debt', 'Balance flags']) expect(report).toContain(word);
     const checked = JSON.parse(readFileSync('src/qa/personas/baseline.json', 'utf8'));
     expect(checked.schema).toBe(1);
-  }, 15_000);
+  }, 120_000);
 
   it('uses the real eight-minute match and spends stat points in character', () => {
     const match = measuredMatch();

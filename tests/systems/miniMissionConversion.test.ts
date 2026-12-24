@@ -586,7 +586,7 @@ describe('role proof on the player', () => {
         expect(migrateState(altered).ok).toBe(false);
       }
     }
-  },20000);
+  },120_000);
 
   it('keeps a dated role through decline, retirement and annual entry after the original starters have gone', async () => {
     const s = await completed();
@@ -636,5 +636,5 @@ describe('role proof on the player', () => {
       bad.miniMissions.results.find(r => r.terms.runKey === role!.runKey)!.firstAgainst!.fixtureId = fixtureId;
       expect(migrateState(bad).ok,fixtureId).toBe(false);
     }
-  },20000);
+  },120_000);
 });

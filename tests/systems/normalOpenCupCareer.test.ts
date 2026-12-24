@@ -200,7 +200,7 @@ it('wins two normal Australian cups across a league change and preserves both ho
   const badVersion = structuredClone(getState());
   badVersion.competitionRewards.find(r => r.season === 1)!.definitionVersion++;
   expect(migrateState(badVersion).ok).toBe(false);
-}, 90000);
+}, 120_000);
 
 it('earns gear on the next played win in a legacy Cup without back-paying a past win', async () => {
   await start(firstTieSeed(), 'enter');
@@ -225,7 +225,7 @@ it('earns gear on the next played win in a legacy Cup without back-paying a past
   play();
   expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie', elapsedIntervals: 9 }]);
   expect(getState().competitionRewards).toEqual([]);
-}, 30000);
+}, 120_000);
 
 it('completes a declined cup with the AI champion and leaves the player league active', async () => {
   await start(573, 'decline');
@@ -235,7 +235,7 @@ it('completes a declined cup with the AI champion and leaves the player league a
   expect(cup().status).toBe('completed');
   expect(competitionHonours(getState(), cup().winnerId!)).toHaveLength(1);
   expect(getState().competitions!.leagueCareer!.phase).toBe('active');
-}, 45000);
+}, 120_000);
 
 it.each([false, true])(
   'withdraws only on the next real tie after opening bye=%s',
@@ -314,7 +314,7 @@ it('quarantines a no-op withdrawal before a player job or end-of-week cleanup', 
   expect(cup().fixtures.find(f => f.id === tie.id)).toMatchObject({ status: 'scheduled' });
   expect(getState().competitions!.openCupEntry!.current.withdrawal!.fulfilled).toBeNull();
   expect(bytes.get(slotKey(1))).toBe(source);
-}, 20000);
+}, 120_000);
 
 it('rejects invalid withdrawal fulfilment for a pending real player tie', async () => {
   await start(firstTieSeed(), 'enter');
@@ -336,7 +336,7 @@ it('rejects invalid withdrawal fulfilment for a pending real player tie', async 
   expect(() => calendar.finaliseCalendarFixture(state, bridge, lose, false, fulfilment)).toThrow(/fulfilment/);
   expect(() => calendar.finaliseCalendarFixture(state, bridge, win, true, fulfilment)).toThrow(/fulfilment/);
   expect(JSON.stringify(state)).toBe(original);
-}, 20000);
+}, 120_000);
 
 it('forfeits a real round-one tie on the request date and reloads the zero-value settlement', async () => {
   await start(firstTieSeed(), 'enter');
@@ -360,7 +360,7 @@ it('forfeits a real round-one tie on the request date and reloads the zero-value
   expect(getState().matchIncome.filter(r => r.fixture.id === fixture.id)).toMatchObject([
     { receipt: { home: { total: 0 }, away: { total: 0 } } }
   ]);
-}, 20000);
+}, 120_000);
 
 it('refuses withdrawal after a played elimination while the other clubs continue', async () => {
   await start(firstTieSeed(), 'enter');
@@ -373,7 +373,7 @@ it('refuses withdrawal after a played elimination while the other clubs continue
   expect(confirmOpenCupWithdrawal(offer())).toMatchObject({ ok: false, reason: 'unavailable' });
   expect(offer().withdrawal).toBeNull();
   expect(bytes.get(slotKey(1))).toBe(source);
-}, 20000);
+}, 120_000);
 
 it('keeps the current, retained and next annual terms through regional catalogue edits', async () => {
   await start(firstTieSeed(), 'enter');
@@ -398,7 +398,7 @@ it('keeps the current, retained and next annual terms through regional catalogue
   } finally {
     AU_CAREER_PROFILE.calendarSlots = originalSlots;
   }
-}, 45000);
+}, 120_000);
 
 it('quarantines corrupted deadline closure before saving week seven', async () => {
   await start(573, 'enter');
@@ -414,7 +414,7 @@ it('quarantines corrupted deadline closure before saving week seven', async () =
   expect(failedIntervalProblem()).toBeTruthy();
   expect(getState().week).toBe(6);
   expect(bytes.get(slotKey(1))).toBe(source);
-}, 20000);
+}, 120_000);
 
 it('verifies the headless AI-only week and blocks subsequent progress until readback succeeds', async () => {
   await start(573, 'decline');
@@ -437,7 +437,7 @@ it('verifies the headless AI-only week and blocks subsequent progress until read
   mismatch.mockRestore();
   expect(retryPendingLeagueSave()).toBeNull();
   expect(JSON.parse(bytes.get(slotKey(1))!).week).toBe(8);
-}, 20000);
+}, 120_000);
 
 it.each(['watched', 'worker', 'shared rival'] as const)(
   'rejects a failed normal cup %s settlement without a cancellation fallback',

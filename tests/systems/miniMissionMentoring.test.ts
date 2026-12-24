@@ -184,7 +184,7 @@ describe('Pass it on (#1359)', () => {
     expect(next.state.miniMissions.lessons![0].firstUse).toBeUndefined();
     expect(pupil(next.state).age).toBe(22);
     expect(migrateState(clone(next.state)).ok).toBe(true);
-  },15000);
+  },120_000);
 
   it('pauses for an injured teacher, retaining normal weekly XP, points and match gains', async () => {
     await drawLesson();

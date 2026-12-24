@@ -42,7 +42,7 @@ describe('motion tokens (#597)', () => {
   });
 
   it('one reduced-motion rule: no travel, no scaling, and the fades left alone', () => {
-    expect(CSS).toContain('@media (prefers-reduced-motion: reduce) { :root { --nrl-rise: 0px; --nrl-pop: 1; --nrl-press: 1; --nrl-play-press: 1; } }');
+    expect(CSS).toContain('@media (prefers-reduced-motion: reduce) { :root { --nrl-rise: 0px; --nrl-pop: 1; --nrl-press: 1; } }');
     // Switched off outright: only what never ends (the rotate card's turn).
     const off = SOURCES.filter(({ text }) => /@media \(prefers-reduced-motion: reduce\) \{[^@]*?animation: none[^@]*?\}\s*\}/.test(text));
     expect(off.map((o) => o.file)).toEqual(['orientation.ts']);

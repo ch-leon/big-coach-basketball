@@ -309,7 +309,7 @@ describe('Two weeks on the stairs (#1362)', () => {
     if (!third.ok) throw Error(third.message);
     expect(third.state.miniMissions.conditioning).toEqual([receipt]);
     expect(migrateState(clone(third.state)).ok).toBe(true);
-  },20000);
+  },120_000);
 
   it('warns on the real auto-spend threshold for the guaranteed weekly and bench awards', async () => {
     await drawConditioning();

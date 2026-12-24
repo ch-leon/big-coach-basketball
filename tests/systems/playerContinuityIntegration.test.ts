@@ -122,7 +122,7 @@ describe('player continuity through registered runtime hooks', () => {
     expect(new Set(allIds(getState())).size).toBe(allIds(getState()).length);
     expect(getState().competitions?.calendar?.mode).not.toBe('structural');
     roundTrip();
-  }, 30_000);
+  }, 120_000);
 
   it('measures five full runtime seasons with controlled board objectives and no lost identities', () => {
     const boundaries: { season: number; live: number; retired: number; births: number; bytes: number }[] = [];

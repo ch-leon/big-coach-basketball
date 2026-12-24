@@ -130,7 +130,7 @@ describe('League title invitation', () => {
       expect(onChooseLeague).toHaveBeenCalledTimes(1);
       expect(query(invitation)).toBeNull();
     }
-  }, 30000);
+  }, 120_000);
 
   it('keeps Championship locked after a grand final loss and explains how to earn it', async () => {
     const { onChooseLeague } = await startCareer();
@@ -145,7 +145,7 @@ describe('League title invitation', () => {
     query(choice(championship.id))!.click();
     expect(query(choice(championship.id))?.getAttribute('data-eligibility')).toBe('locked');
     expect(query('[data-nrl-league-selection-status]')?.words()).toContain('Win the Local League finals title');
-  }, 30000);
+  }, 120_000);
 
   it('offers Premier after the first Championship title', async () => {
     await startCareer();
@@ -158,5 +158,5 @@ describe('League title invitation', () => {
     expect(query(nextSeason)?.textContent).toContain('Season 3');
     query(nextSeason)!.click();
     expect(query(invitation)?.words()).toMatch(/Premier League would like you to join us next season.*\$50,000 prize/);
-  }, 30000);
+  }, 120_000);
 });

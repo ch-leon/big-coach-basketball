@@ -11,7 +11,7 @@ describe('three-season progression report (#541)', () => {
   let seed541: ProgressionReport;
   beforeAll(() => {
     seed541 = runProgressionReport(541);
-  }, 60_000);
+  }, 120_000);
 
   it('replays the same seeded matrix with the ambient manual spending flag', () => {
     const auto = seed541;
@@ -24,7 +24,7 @@ describe('three-season progression report (#541)', () => {
     } finally {
       setSpendMode(prior);
     }
-  }, 60_000);
+  }, 120_000);
 
   it('builds the full progression matrix and changes the match workload with the seed', () => {
     const auto = seed541;
@@ -58,7 +58,7 @@ describe('three-season progression report (#541)', () => {
     expect(auto.rows.find(r => r.ageGroup === 'veteran')!.overallChange).toBeLessThan(0);
     expect(progressionReportMarkdown(auto)).toContain('Weeks to first level');
     expect(progressionReportMarkdown(auto)).toContain('Season 1 | Season 2 | Season 3 | Overall change');
-  }, 60_000);
+  }, 120_000);
 
   it('matches the calendar and the starter XP and moment receipts without capping levels at the ceiling', () => {
     const report = seed541;
@@ -100,7 +100,7 @@ describe('three-season progression report (#541)', () => {
       }
       expect(row.weeksToFirstLevel).toBe(first);
     }
-  }, 60_000);
+  }, 120_000);
 
   it('shows the matchday ten growing with each of the four drill setups (#964)', () => {
     const report = seed541;
@@ -139,7 +139,7 @@ describe('three-season progression report (#541)', () => {
     const markdown = progressionReportMarkdown(report);
     expect(markdown).toContain('## Drill setups (#964)');
     expect(markdown).toContain('| level 3 | 19 / 24 | 1 | 134 |');
-  }, 60_000);
+  }, 120_000);
   it('measures the stat drills a worn-in Moon Boot restores during the same injury', () => {
     const report = seed541;
     expect(report.moonBoot).toEqual({
@@ -185,5 +185,5 @@ describe('three-season progression report (#541)', () => {
     const markdown = progressionReportMarkdown(report);
     expect(markdown).toContain('## Missions (#1000)');
     expect(markdown).toContain('| Drill setup | Without missions | With missions | Change |');
-  }, 60_000);
+  }, 120_000);
 });

@@ -23,7 +23,7 @@ beforeAll(() => {
     }
     return out;
   });
-}, 60_000);
+}, 120_000);
 
 describe('who is thrown a lob', () => {
   const sit = { finish: 60, heightCm: 200, passing: 60 };

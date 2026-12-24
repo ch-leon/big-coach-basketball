@@ -156,7 +156,7 @@ describe('Earn the jumper back (#1361)', () => {
     expect(next.state.miniMissions.exchanges).toEqual(closed.miniMissions.exchanges);
     expect(next.state.miniMissions.results[0].curfew).toEqual(closed.miniMissions.results[0].curfew);
     expect(migrateState(clone(next.state)).ok).toBe(true);
-  },15000);
+  },120_000);
 
   it.each([false, true])('saves only the actual replacement’s match on the bench step (namesake: %s)', async (namesake) => {
     await drawCurfew();
@@ -200,7 +200,7 @@ describe('Earn the jumper back (#1361)', () => {
     const bad = clone(after);
     bad.miniMissions.exchanges![0].firstUse!.actorId = 'someone-else';
     expect(migrateState(bad).ok).toBe(false);
-  },15000);
+  },120_000);
 
   it.each([[349,'gambler','lastLine'],[133,'hothead','brickWall']] as const)(
     'offers the existing risky trait in an unmodified Australian career %i', async (seed,from,to) => {

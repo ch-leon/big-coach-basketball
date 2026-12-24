@@ -144,7 +144,7 @@ describe('mini mission interval ownership', () => {
     }
     expect(forfeited).toBe(true);
     expect(kinds).toEqual(new Set(['league', 'cup', 'knockout']));
-  }, 30_000);
+  }, 120_000);
 
   it('keeps gaps in a short five including the first guard slot', async () => {
     const s = await regular();

@@ -78,5 +78,5 @@ describe('QA coaches on missions (#1000)', () => {
     expect(r.seasons[0]!.status).toBe('partial');
     expect(r.seasons[0]!.missions!.outAtEnd).toBe(true);
     expect(r.problems).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 });

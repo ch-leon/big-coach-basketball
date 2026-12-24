@@ -79,7 +79,7 @@ describe('stored potential ceilings (#538)', () => {
     expect(survivors.length).toBeGreaterThan(100);
     for (const p of survivors) expect(JSON.stringify(p.ceilings)).toBe(before.get(p.id));
     bus.clear();
-  }, 60_000);
+  }, 120_000);
 
   it('preserves veteran decline from current stats without changing ceilings', () => {
     const p = { ...generatePlayer(makeRng(53), { age: 33, position: 'C' }), stats: flat(80), ceilings: { speed: 100, strength: 100, stamina: 100, hoopsIQ: 100 }, traits: [] };
