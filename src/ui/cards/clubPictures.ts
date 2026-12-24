@@ -47,7 +47,7 @@ const DRILL_SHOT: Record<DrillId, { cast: 1 | 2; at: number; x: number; width: n
   milkCrateMaxOut: { cast: 2, at: 1550, x: 57, width: 270, focus: 1 },
   stairwellOfRegret: { cast: 2, at: 1000, x: 55, width: 270, focus: 0.4 },
   pauseItThereGaz: { cast: 2, at: 1740, x: 66, width: 270, focus: 0.2 },
-  puntItPastTheBins: { cast: 1, at: 1000, x: 94, width: 286, focus: 0.7 },
+  shootPastTheBins: { cast: 1, at: 1000, x: 94, width: 286, focus: 0.7 },
   iceBaths: { cast: 2, at: 1520, x: 57, width: 270, focus: 1 },
 };
 

@@ -4,13 +4,13 @@
 // (vite.config.ts: registerType 'prompt'). When a new build is waiting,
 // src/fx/pwa.ts asks this module to put up a small bar with a Reload button.
 // It never appears during a match: while the match overlay is mounted <body>
-// carries `nrl-match-active` (src/ui/screens/matchOverlay.ts), so the prompt
+// carries `nrl-match-active` (src/scenes/clubMatch.ts), so the prompt
 // waits for that class to go, and the stylesheet hides the bar should a match
 // start while it is up. The scheduling is pure so it can be tested without a DOM.
 
 import { button, el, ensureStyles, mount } from './dom';
 
-/** Mirrors MATCH_ACTIVE_CLASS in screens/matchOverlay.ts (a test keeps them equal). */
+/** On the body from tip-off until Back to Club. */
 export const MATCH_ACTIVE_CLASS = 'nrl-match-active';
 
 /** What the scheduler needs from its surroundings. */

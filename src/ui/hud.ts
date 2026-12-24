@@ -19,7 +19,7 @@ import { ECON, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney, fmtMoneyShort } from '../utils/money';
 import { ordinal } from '../utils/ordinal';
 import { el, button, ensureStyles, dock, activeScreen, dialogOpen, onScreenChange } from './dom';
-import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
+import { MATCH_ACTIVE_CLASS } from './updatePrompt';
 import { eventAvailable } from '../systems/events';
 import { trackedMiniMissionView } from './miniMission';
 

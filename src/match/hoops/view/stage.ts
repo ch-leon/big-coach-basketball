@@ -11,7 +11,7 @@ import { TICK_S } from '../../core/engine';
 import { ballPlace } from '../ball';
 import { attackDir, hoopAt, hoopOf } from '../court';
 import { HOOPS } from '../knobs';
-import { hooperMen } from './art/hooper/cast';
+import { hooperMen, type LookFor } from './art/hooper/cast';
 import type { HoopsSnapshot } from '../snapshot';
 import { ANIM, beaten, contester, cycleRate, isDunk, easeLift, emptyMoments, faceToward, gathersAtRim, lookAt, newPick, passShown, pickAnim, shotShown, type AnimContext, type AnimPick, type Facing, type Moments, type Motion } from './anim';
 import { hooperAnchors, type Anchors, type Hooper } from './art/hooper/body';
@@ -145,8 +145,8 @@ export class Stage {
   private readonly asked: HooperPicture = { anim: 'idle', frame: 0, view: 'front', left: false, moving: false, ball: true };
 
   /** For the match `s` is from, at whatever tick. */
-  constructor(s: HoopsSnapshot) {
-    this.men = hooperMen(s.men);
+  constructor(s: HoopsSnapshot, lookFor?: LookFor) {
+    this.men = hooperMen(s.men, lookFor);
     this.bodies = s.players.map((p) => this.men[p.man]!).map((hooper, i) => ({
       hooper,
       motion: { speed: 0, cycle: i * 0.29, gather: -1, atRim: false, boarding: false, lift: 0, moving: false, floored: NaN },

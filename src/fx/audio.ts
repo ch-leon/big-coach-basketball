@@ -1,6 +1,6 @@
 import { changesRow } from '../ui/whatsNew';
 import { clubLoopOn } from '../systems/clubLoop';
-// src/fx/audio.ts — the sound effects and the match crowd. See BAK-200 (WU-13)
+// src/fx/audio.ts — the club's sound effects, the full-time stings and the music. See BAK-200 (WU-13)
 // and ARCHITECTURE §4 (settings) / §5 (event bus). Every sound is a recording in
 // public/audio/sfx, cut by scripts/sfx-cuts.sh; sources and licences are in
 // docs/audio-credits.md. Nothing is synthesised.
@@ -9,23 +9,20 @@ import { clubLoopOn } from '../systems/clubLoop';
 //  - All WebAudio construction is guarded behind typeof-window / AudioContext
 //    checks so Vitest's node environment never builds a real context. Tests inject
 //    a minimal fake context into the AudioEngine constructor.
-//  - The pure math (volume clamp, master gain, the sample table, crowd levels) is
+//  - The pure math (volume clamp, master gain, the sample table) is
 //    exported as free functions and unit-tested without any audio at all.
-//  - There is no background music under play or on the club screens (the old
-//    chiptune loops went on 7 Dec 2026). Leon's music plays only at the big
-//    moments (#977): the match intros, a full-time win and a premiership (MUSIC_CUES,
-//    files in public/audio/music), and the title song (titleMusic.ts).
+//  - The match has its own sound (match/hoops/sound); this engine is quiet until full time.
+//  - There is no background music on the club screens. Leon's music plays only at the big
+//    moments (#977): a full-time win and a premiership (MUSIC_CUES, files in
+//    public/audio/music), and the title song (titleMusic.ts).
 //  - The context starts suspended; initAudio() registers a one-time, self-removing
 //    pointer/key listener that resume()s it on the first user gesture.
 
 import { openAllUnlocks } from '../systems/unlocks';
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
-import { commentaryMode, devSettingsEntryVisible } from '../labs/flags';
-import { unlockPhoneVoice } from './voiceCommentary';
+import { devSettingsEntryVisible } from '../labs/flags';
 import { musicAllowed, writeSoundPrefs } from './titleMusic';
 import { bus, type Events } from '../core/events';
-import type { MatchEvent } from '../sim/events';
-import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
 import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
@@ -34,7 +31,6 @@ import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetire
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
 import { startTutorial } from '../ui/tutorial';
-import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
 import { careerNamespace } from '../core/storage/local';
@@ -43,15 +39,7 @@ import { withSlotWriter } from '../core/storage/writerSession';
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
-export type SfxName =
-  | 'click' | 'coin' | 'build' | 'tackle' | 'try' | 'groan'
-  // The match (#635): the referee, the boot, the posts, a break, a big hit and the full-time stings.
-  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
-  | 'stingWin' | 'stingDraw' | 'stingLoss'
-  // A coach's call paid off (#639).
-  | 'callPaid'
-  // The set-play tap itself (#825): a short hit, not the pay-off.
-  | 'playCalled';
+export type SfxName = 'click' | 'coin' | 'build' | 'stingWin' | 'stingLoss';
 
 // ── Pure helpers (unit-tested; no WebAudio) ────────────────────────────────
 
@@ -85,111 +73,23 @@ export const SFX_SAMPLES: Readonly<Record<SfxName, SfxSample>> = {
   click: { files: takes('click', 3), gain: 0.22 },
   coin: { files: takes('coin', 3), gain: 0.3 },
   build: { files: takes('build', 2), gain: 0.5 },
-  // Bodies: a thud with a jersey and leather in it. A big hit is a heavier recording, and louder.
-  tackle: { files: takes('tackle', 5), gain: 0.6 },
-  tackleBig: { files: takes('tackle-big', 4), gain: 0.95 },
-  boot: { files: takes('boot', 3), gain: 0.6 },
-  // A kick taken on the full: the ball into hands and chest, softer than the boot that sent it.
-  catch: { files: takes('catch', 3), gain: 0.45 },
-  whoosh: { files: takes('whoosh', 2), gain: 0.4 },
-  // The referee and the timekeeper.
-  whistle: { files: ['whistle'], gain: 0.26 },
-  whistleLong: { files: ['whistle-long'], gain: 0.26 },
-  siren: { files: ['siren'], gain: 0.28 },
-  // The stands. These ride over the crowd bed.
-  try: { files: takes('crowd-roar', 2), gain: 0.8, stands: true },
-  goal: { files: ['crowd-cheer'], gain: 0.5, stands: true },
-  miss: { files: ['crowd-ooh'], gain: 0.5, stands: true },
-  groan: { files: ['crowd-groan'], gain: 0.55, stands: true },
   // Full time. A win has the anthem (MUSIC_CUES); the roar stands in when that file can't play.
   stingWin: { files: takes('crowd-roar', 2), gain: 0.8, stands: true },
-  stingDraw: { files: ['crowd-applause'], gain: 0.45, stands: true },
   stingLoss: { files: ['crowd-groan'], gain: 0.55, stands: true },
-  // The coach: a knock as the play is called (#825), a light chime when a call pays off (#639).
-  playCalled: { files: ['play-called'], gain: 0.5 },
-  callPaid: { files: ['call-paid'], gain: 0.28 },
 };
-
-/** The looping crowd bed's file. It repeats with a period of CROWD_LOOP.seconds, so any whole period of it loops without a seam. */
-export const CROWD_LOOP = { file: 'crowd-bed', start: 0.25, seconds: 20.01 };
-
-/** Map a match-event kind to an SFX (or null). Exported for testing. */
-export function sfxForMatchEventKind(kind: string): SfxName | null {
-  if (kind === 'try') return 'try';
-  if (kind === 'big-hit') return 'tackleBig';
-  if (kind === 'tackle') return 'tackle';
-  return null;
-}
-
-/** One sound a match event asks for: which, how loud against its usual level, how late, and whether its pitch varies. */
-export interface SfxCue {
-  name: SfxName;
-  /** Multiplies the sample's gain (default 1). */
-  gain?: number;
-  /** Seconds to wait before it starts (the full-time sting waits for the whistle). */
-  delay?: number;
-  /** Nudge the pitch a little so repeats do not sound identical. */
-  vary?: boolean;
-}
-
-/** The slice of a MatchEvent the sound mapping reads. */
-export interface SoundEvent {
-  kind: string;
-  teamId: string;
-  detail?: string;
-}
-
-/**
- * Every sound a match event makes (#635), in order. `cheers` is whether a try for this event's side is
- * one the crowd cheers (see sfxForTry). The whistle kinds are the referee's: kick-off, half-time (and golden
- * point), full time, a man to the sin bin. A kick of any kind is a boot; the stands answer a kick at goal,
- * cheering ours going over and theirs missing, and groaning at the other two. An ordinary tackle is softer
- * than a big hit, which has its own heavier recordings.
- */
-export function soundsForMatchEvent(ev: SoundEvent, cheers: boolean): SfxCue[] {
-  switch (ev.kind) {
-    case 'try':
-      return sfxForTry(cheers).map((name) => ({ name }));
-    case 'tackle':
-      return [{ name: 'tackle', vary: true }];
-    case 'big-hit':
-      return [{ name: 'tackleBig', vary: true }];
-    case 'kickoff':
-      return [{ name: 'whistle' }];
-    case 'kick':
-      return [{ name: 'boot', vary: true }];
-    case 'conversion':
-    case 'penalty-goal':
-    case 'field-goal':
-      return [{ name: 'boot' }, { ...crowdForGoalKick(ev.detail === 'good', cheers), delay: 0.6 }];
-    case 'half-time':
-    case 'full-time':
-      return [{ name: 'whistleLong' }, { name: 'siren', delay: 0.5 }];
-    case 'sin-bin':
-      return [{ name: 'whistle' }];
-    default:
-      return [];
-  }
-}
-
-/** The stands on a kick at goal. The other side's are answered more quietly than ours. */
-export function crowdForGoalKick(good: boolean, cheers: boolean): SfxCue {
-  if (cheers) return { name: good ? 'goal' : 'miss' };
-  return good ? { name: 'groan', gain: 0.5 } : { name: 'goal', gain: 0.6 };
-}
 
 /** The full-time sting for the coached side's result, played after the whistle. */
 export function stingForResult(own: number, theirs: number): SfxName {
-  return own > theirs ? 'stingWin' : own < theirs ? 'stingLoss' : 'stingDraw';
+  return own > theirs ? 'stingWin' : 'stingLoss';
 }
 
 // ── Music cues (#977) ──────────────────────────────────────────────────────
 //
 // Cuts of Leon's anthem (scripts/music-cuts.sh), played only at the big moments:
-// never under the play itself, where the crowd and the commentary are the sound.
+// never under the play itself, where the crowd is the sound.
 // The title song is separate (titleMusic.ts): it comes before the engine exists.
 
-export type MusicCue = 'walkout' | 'runout' | 'restart' | 'win' | 'premiership';
+export type MusicCue = 'win' | 'premiership';
 
 export interface MusicCueSpec {
   /** File under public/audio/music/. */
@@ -198,106 +98,17 @@ export interface MusicCueSpec {
   gain: number;
   /** A higher rank cuts a lower one off; a lower one never interrupts a higher. */
   rank: number;
-  /** An intro's cue: seconds into the file where the band comes in, played as the teams run out. */
-  hit?: number;
 }
 
 export const MUSIC_CUES: Readonly<Record<MusicCue, MusicCueSpec>> = {
-  // A final's intro: the anthem with the band already in, the hook as the teams run out, fading into the crowd.
-  // The openers' beats (src/ui/openers/beats.ts) sit on these three cuts: change one and change the other.
-  walkout: { file: 'walkout.m4a', gain: 0.5, rank: 1, hit: 13.44 },
-  // Every other match's: Scrum Call, the same way.
-  runout: { file: 'runout.m4a', gain: 0.5, rank: 1, hit: 13.44 },
-  // The second half: Scrum Call's slams, the hook as they run back on.
-  restart: { file: 'restart.m4a', gain: 0.5, rank: 1, hit: 3.28 },
   // A win at full time: the song's last bar and final hit, in place of the crowd's roar.
   win: { file: 'win.m4a', gain: 0.65, rank: 2 },
   // A Grand Final won: the vocal final chorus to the end.
   premiership: { file: 'premiership.m4a', gain: 0.7, rank: 3 },
 };
 
-/** The music bus's level while a commentary clip speaks (the crowd drops to 0.25). */
-export const MUSIC_DUCK = 0.4;
 /** Seconds a cut music cue fades over. */
 export const MUSIC_FADE = 0.6;
-
-/** The run-out may be this far (s) off the cue's hit before the music jumps to it: a skip, or a slow load. */
-export const MUSIC_HIT_SLACK = 0.25;
-
-/** The cue an intro plays: Scrum Call, with the anthem's riff kept for the finals. */
-export function introCue(intro: { half: 1 | 2; final?: boolean }): MusicCue {
-  return intro.half === 2 ? 'restart' : intro.final ? 'walkout' : 'runout';
-}
-
-/**
- * A repeatable pitch multiplier in about 0.93..1.07 from a counter: the same sequence on every run, and never
- * the sim's RNG (a drawn sound must not move a match).
- */
-export function pitchVariation(n: number): number {
-  const h = Math.imul(n + 1, 2654435761) >>> 0;
-  return 0.93 + ((h >>> 8) % 1000) / 1000 * 0.14;
-}
-
-// ── The crowd bed (#635) ───────────────────────────────────────────────────
-
-/** Crowd gain at rest (halfway, quiet): audible, never silent. */
-export const CROWD_BASE = 0.1;
-/** What the ball being inside a try line's 30 m adds, at the line itself. */
-export const CROWD_ZONE = 0.22;
-/** What a fully one-sided momentum adds. */
-export const CROWD_MOMENTUM = 0.1;
-/** The level above is scaled by this on its way to the gain node, so the bed sits under the one-shots. */
-export const CROWD_OUT = 1.2;
-/**
- * Seconds the steady level takes to follow the ball. Slow, because the ball's place is only heard on events: a
- * long kick moves it 60 m at the catch, and a quick change there is a burst of hiss on every kick taken.
- */
-export const CROWD_EASE = 4;
-/** Extra swell, decaying, on a moment. */
-export const CROWD_SWELL: Readonly<Record<string, number>> = { 'try': 0.4, 'try-against': 0.14, 'break': 0.06, 'clean-break': 0.22, 'big-hit': 0.08, 'goal': 0.1 };
-/** A goal-line stand holds the bed up through the routine events of the next few plays. */
-export const CROWD_STAND = { lift: 0.17, seconds: 5 };
-
-/**
- * Steady crowd level (before swells) from the ball's length position `x` (0..100, either try line at an
- * end) and momentum (-100..100). Rises smoothly from nothing at 30 m out to the full zone term on the line;
- * null position (nothing seen yet) is halfway.
- */
-export function crowdLevel(x: number | null, momentum: number): number {
-  const at = Math.min(Math.max(x ?? 50, 0), 100);
-  const toLine = Math.min(at, 100 - at);
-  const zone = Math.min(Math.max((30 - toLine) / 30, 0), 1);
-  return CROWD_BASE + CROWD_ZONE * zone + CROWD_MOMENTUM * Math.min(Math.abs(momentum) / 100, 1);
-}
-
-/** The crowd's low-pass cutoff (Hz) at a level: a far-off murmur when quiet, wide open when it is up. */
-export function crowdCutoff(level: number): number {
-  return 1800 + 15000 * Math.min(Math.max(level, 0), 0.6);
-}
-
-/** How hard the crowd lifts when the coach's set play comes off (#825). A miss lifts nothing. */
-export function playHitSwell(how: 'bust' | 'break' | 'try' | 'miss'): number {
-  if (how === 'try') return CROWD_SWELL['try']!;
-  if (how === 'break') return CROWD_SWELL['clean-break']!;
-  if (how === 'bust') return 0.16;
-  return 0;
-}
-
-/** The swell a match event adds to the crowd (0 for most). */
-export function crowdSwellFor(ev: SoundEvent, cheers: boolean): number {
-  if (ev.kind === 'try') return CROWD_SWELL[cheers ? 'try' : 'try-against'];
-  if (ev.kind === 'break' || ev.kind === 'big-hit') return CROWD_SWELL[ev.kind];
-  if ((ev.kind === 'conversion' || ev.kind === 'penalty-goal' || ev.kind === 'field-goal') && ev.detail === 'good') return CROWD_SWELL.goal;
-  return 0;
-}
-
-/**
- * What a try sounds like (#634): the coached side's brings the house down, a try against is a groan. `ours` is false only for the other side's try in a match the player coaches;
- * the lab (nobody coached) cheers both.
- */
-export function sfxForTry(ours: boolean): SfxName[] {
-  return [ours ? 'try' : 'groan'];
-}
 
 // ── Environment guard ──────────────────────────────────────────────────────
 
@@ -346,15 +157,6 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
-  private crowdBus: GainNode | null = null;
-  private commentaryDucking = false;
-  private crowd: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
-  /** Steady crowd level from where the ball is and the momentum; swells ride on top of it. */
-  private crowdBase = CROWD_BASE;
-  private crowdStandUntil = 0;
-  private ballX: number | null = null;
-  private momentum = 0;
-  private homeId: string | null = null;
   private sfxCount = 0;
   /** Decoded recordings by file name; null while loading or after a failed load. */
   private samples = new Map<string, AudioBuffer | null>();
@@ -364,19 +166,15 @@ export class AudioEngine {
   private nextTake = new Map<SfxName, number>();
   /** The stands' reaction sounding now. */
   private reaction: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  /** The crowd is wanted; it starts when its recording arrives. */
-  private crowdWanted = false;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private unsubs: (() => void)[] = [];
   private disposed = false;
   /** When each SFX last started (audio time), for SFX_GAP. */
   private sfxStarted = new Map<SfxName, number>();
-  /** True while a match the player coaches is on (match:started names the player's club): a try for anyone else is a try against. */
-  private coaching = false;
-  /** The music cues' own gain under the master, ducked under commentary like the crowd. */
+  /** The music cues' own gain under the master. */
   private musicBus: GainNode | null = null;
   /** The cue sounding now, or pending its file or its delay. */
-  private music: { cue: MusicCue; token: number; hitAt?: number; src?: AudioBufferSourceNode; gain?: GainNode } | null = null;
+  private music: { cue: MusicCue; token: number; src?: AudioBufferSourceNode; gain?: GainNode } | null = null;
   private musicToken = 0;
   private musicBuffers = new Map<MusicCue, Promise<AudioBuffer | null>>();
 
@@ -394,7 +192,7 @@ export class AudioEngine {
     try {
       this.master = ctx.createGain();
       this.master.gain.value = gain;
-      // A limiter after the master (#636): the crowd, a tackle and a cheer can sum past full scale, which clips.
+      // A limiter after the master (#636): the crowd and the music can sum past full scale, which clips.
       this.limiter = ctx.createDynamicsCompressor();
       this.limiter.threshold.value = -10;
       this.limiter.knee.value = 8;
@@ -484,34 +282,29 @@ export class AudioEngine {
   loadSamples(): void {
     if (!this.ctx || !this.running || this.isMuted || !musicAllowed()) return;
     const now = this.ctx.currentTime;
-    const files = new Set([CROWD_LOOP.file, ...Object.values(SFX_SAMPLES).flatMap((s) => s.files)]);
+    const files = new Set(Object.values(SFX_SAMPLES).flatMap((s) => s.files));
     for (const file of files) {
       const { tries, next } = this.sampleTries.get(file) ?? { tries: 0, next: 0 };
       if (this.samples.has(file) || now < next) continue;
       this.sampleTries.set(file, { tries: tries + 1, next: now + Math.min(SAMPLE_RETRY_MAX, 2 ** (tries + 1)) });
       this.samples.set(file, null);
-      void this.loadCommentaryClip(`${import.meta.env.BASE_URL}audio/sfx/${file}.m4a`).then((buffer) => {
+      void this.loadClip(`${import.meta.env.BASE_URL}audio/sfx/${file}.m4a`).then((buffer) => {
         if (!buffer) {
           this.samples.delete(file);
           return;
         }
         this.samples.set(file, buffer);
-        if (file === CROWD_LOOP.file && this.crowdWanted) this.startCrowd();
       });
     }
   }
 
-  get commentaryVolume(): number {
-    return masterGainFor(this.preview ?? getState().settings);
-  }
-
-  async loadCommentaryClip(url: string, signal?: AbortSignal): Promise<AudioBuffer | null> {
+  async loadClip(url: string, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (!this.ctx) return null;
     try {
       const response = await fetch(url, signal ? { signal } : undefined);
       return response.ok ? await this.ctx.decodeAudioData(await response.arrayBuffer()) : null;
     } catch {
-      return null; // Missing media and interrupted loads leave the ticker (or the music cue) out.
+      return null; // Missing media and interrupted loads leave that sound out.
     }
   }
 
@@ -521,27 +314,13 @@ export class AudioEngine {
   loadMusic(cue: MusicCue): Promise<AudioBuffer | null> {
     let p = this.musicBuffers.get(cue);
     if (!p) {
-      p = this.loadCommentaryClip(`${import.meta.env.BASE_URL}audio/music/${MUSIC_CUES[cue].file}`);
+      p = this.loadClip(`${import.meta.env.BASE_URL}audio/music/${MUSIC_CUES[cue].file}`);
       this.musicBuffers.set(cue, p);
       void p.then((b) => {
         if (!b && this.musicBuffers.get(cue) === p) this.musicBuffers.delete(cue);
       });
     }
     return p;
-  }
-
-  /**
-   * Have the next match's opening music decoded before its cards open: they start on the beat, so a track
-   * fetched then comes in late. Called on every state change, and does its work once a week: a load that
-   * fails waits for the match, which asks again.
-   */
-  private introReady = false;
-  readyIntroMusic(newWeek = false): void {
-    if (!this.running || !musicAllowed() || (this.preview ?? getState().settings).muted) return;
-    if (!newWeek && this.introReady) return;
-    this.introReady = true;
-    void this.loadMusic('runout');
-    if (leagueSeasonView(getState())?.next?.stageKind === 'knockout') void this.loadMusic('walkout');
   }
 
   /** The cue sounding or pending now, or null. */
@@ -553,20 +332,15 @@ export class AudioEngine {
    * Play a music cue after `delay` seconds. A lower-ranked cue never cuts a higher one off; an
    * equal or higher one fades it out. Resolves false when nothing played (muted, asleep, no file,
    * or cut off before it started), so the caller can fall back to the crowd.
-   *
-   * `hitIn` is for an intro's cue instead of `delay`: the band comes in that many seconds from now. The
-   * file starts part-way through, or after a wait, to land it, and a file slow to load still lands it.
    */
-  async playMusic(cue: MusicCue, delay = 0, hitIn?: number): Promise<boolean> {
+  async playMusic(cue: MusicCue, delay = 0): Promise<boolean> {
     if (!this.ctx || !this.master || !this.running || !musicAllowed()) return false;
     if ((this.preview ?? getState().settings).muted) return false;
     if (this.music && MUSIC_CUES[this.music.cue].rank > MUSIC_CUES[cue].rank) return false;
     this.stopMusic();
     const token = ++this.musicToken;
-    const lead = hitIn === undefined ? undefined : hitIn - (MUSIC_CUES[cue].hit ?? 0);
-    const startAt = this.ctx.currentTime + (lead ?? delay);
-    const timed = hitIn === undefined ? {} : { hitAt: this.ctx.currentTime + hitIn };
-    this.music = { cue, token, ...timed };
+    const startAt = this.ctx.currentTime + delay;
+    this.music = { cue, token };
     const buffer = await this.loadMusic(cue);
     if (this.music?.token !== token) return false;
     if (!buffer || !this.ctx || !this.master || !this.running) {
@@ -575,7 +349,6 @@ export class AudioEngine {
     }
     if (!this.musicBus) {
       this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = this.commentaryDucking ? MUSIC_DUCK : 1;
       this.musicBus.connect(this.master);
     }
     const src = this.ctx.createBufferSource();
@@ -589,24 +362,9 @@ export class AudioEngine {
       if (this.music?.token === token) this.music = null;
     };
     const now = this.ctx.currentTime;
-    if (lead === undefined) src.start(Math.max(startAt, now));
-    else src.start(Math.max(startAt, now), Math.max(0, now - startAt));
-    this.music = { cue, token, ...timed, src, gain };
+    src.start(Math.max(startAt, now));
+    this.music = { cue, token, src, gain };
     return true;
-  }
-
-  /** A half's intro (docs/specs/match-intros.md): the build under the cards, then the band as the teams run out. */
-  onIntro(intro: Events['match:intro']): void {
-    if (!musicAllowed()) return;
-    const cue = introCue(intro);
-    if (intro.beat === 'cards') {
-      void this.playMusic(cue, 0, (intro.leadMs ?? 0) / 1000);
-      return;
-    }
-    // On time, the cards' own music is landing its hit now; skipped to (or early), it jumps there.
-    const due = this.music?.cue === cue ? this.music.hitAt : undefined;
-    if (due !== undefined && this.ctx && Math.abs(due - this.ctx.currentTime) <= MUSIC_HIT_SLACK) return;
-    void this.playMusic(cue, 0, 0);
   }
 
   /** Fade the music cue out (or forget a pending one). */
@@ -624,35 +382,6 @@ export class AudioEngine {
     } catch {
       /* already stopped */
     }
-  }
-
-  playCommentaryClip(buffer: AudioBuffer, onEnd: () => void): (() => void) | null {
-    if (!this.ctx || !this.master || !this.running || !this.commentaryVolume) return null;
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.master);
-    source.onended = onEnd;
-    source.start();
-    return () => {
-      source.onended = null;
-      source.stop();
-      source.disconnect();
-    };
-  }
-
-  /** Leave the match's crowd swells and fades running underneath the gain change. */
-  duckCrowdForCommentary(on: boolean): void {
-    this.commentaryDucking = on;
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    if (this.musicBus) {
-      this.musicBus.gain.cancelScheduledValues(now);
-      this.musicBus.gain.setTargetAtTime(on ? MUSIC_DUCK : 1, now, on ? 0.04 : 0.16);
-    }
-    if (!this.crowdBus) return;
-    const gain = this.crowdBus.gain;
-    gain.cancelScheduledValues(now);
-    gain.setTargetAtTime(on ? 0.25 : 1, now, on ? 0.04 : 0.16);
   }
 
   /** Play a one-shot SFX. No-op if muted, unavailable, or context suspended. */
@@ -682,8 +411,8 @@ export class AudioEngine {
     if (sample.stands) {
       this.stopReaction(at);
       this.reaction = { src, gain };
-      gain.connect(this.standsBus()!);
-    } else gain.connect(this.master);
+    }
+    gain.connect(this.master);
     src.onended = () => {
       gain.disconnect();
       if (this.reaction?.src === src) this.reaction = null;
@@ -704,164 +433,13 @@ export class AudioEngine {
     }
   }
 
-  /** The crowd's own gain under the master, which commentary ducks: the bed and the stands' reactions. */
-  private standsBus(): GainNode | null {
-    if (!this.ctx || !this.master) return null;
-    if (!this.crowdBus) {
-      this.crowdBus = this.ctx.createGain();
-      this.crowdBus.gain.value = this.commentaryDucking ? 0.25 : 1;
-      this.crowdBus.connect(this.master);
-    }
-    return this.crowdBus;
-  }
-
-  // ── The crowd bed (#635) ────────────────────────────────────────────────
-
-  /** The steady crowd level now (before swells): what the tests and the browser check read. */
-  get crowdTarget(): number {
-    return this.crowdBase;
-  }
-
-  /** The crowd's gain param while the bed is running, else null. */
-  get crowdGain(): AudioParam | null {
-    return this.crowd?.gain.gain ?? null;
-  }
-
-  /** Start the looping crowd if the context is running, or as soon as its recording arrives. Idempotent. */
-  startCrowd(): void {
-    if (!this.ctx || !this.master || this.crowd || this.ctx.state !== 'running') return;
-    this.crowdWanted = true;
-    this.loadSamples();
-    const buffer = this.samples.get(CROWD_LOOP.file);
-    if (!buffer) return;
-    const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
-    src.loop = true;
-    src.loopStart = CROWD_LOOP.start;
-    src.loopEnd = CROWD_LOOP.start + CROWD_LOOP.seconds;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    // Set, not scheduled: setCrowdBase ramps from what .value reads now, and a scheduled value does not show there yet.
-    filter.frequency.value = crowdCutoff(CROWD_BASE);
-    const gain = this.ctx.createGain();
-    gain.gain.value = 0;
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.standsBus()!);
-    src.start(now, CROWD_LOOP.start);
-    this.crowd = { src, filter, gain };
-    this.setCrowdBase(this.crowdBase, 0, 0.8);
-  }
-
-  /** Fade the crowd out. */
-  stopCrowd(fade = 1.5): void {
-    this.crowdStandUntil = 0;
-    this.crowdWanted = false;
-    const c = this.crowd;
-    if (!this.ctx || !c) return;
-    this.crowd = null;
-    const now = this.ctx.currentTime;
-    c.gain.gain.cancelScheduledValues(now);
-    c.gain.gain.setValueAtTime(c.gain.gain.value, now);
-    c.gain.gain.linearRampToValueAtTime(0, now + fade);
-    try {
-      c.src.stop(now + fade + 0.05);
-    } catch {
-      /* already stopped */
-    }
-    this.later(() => {
-      try {
-        c.gain.disconnect();
-      } catch {
-        /* gone */
-      }
-    }, (fade + 0.2) * 1000);
-  }
-
-  /** Move the steady crowd level (over `ease` seconds; a swell is fast), and brighten the filter as it rises. */
-  private setCrowdBase(level: number, swell = 0, ease = CROWD_EASE): void {
-    this.crowdBase = level;
-    const c = this.crowd;
-    if (!this.ctx || !c) return;
-    const now = this.ctx.currentTime;
-    const g = c.gain.gain;
-    const lift = Math.max(0, this.crowdStandUntil - now) / CROWD_STAND.seconds * CROWD_STAND.lift;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    if (swell > 0 || lift > 0) {
-      // Up fast on the moment, then back to the steady level over a couple of seconds.
-      g.linearRampToValueAtTime((level + swell + lift) * CROWD_OUT, now + 0.3);
-      g.setTargetAtTime((level + lift) * CROWD_OUT, now + 0.9, 1.2);
-      if (lift > 0) g.setTargetAtTime(level * CROWD_OUT, Math.max(now + 0.9, this.crowdStandUntil), 1.2);
-    } else {
-      g.linearRampToValueAtTime(level * CROWD_OUT, now + ease);
-    }
-    const f = c.filter.frequency;
-    f.cancelScheduledValues(now);
-    // From here: without it the ramp runs from the last event's, and most of the change lands at once.
-    f.setValueAtTime(f.value, now);
-    f.linearRampToValueAtTime(crowdCutoff(level + swell + lift), now + (swell > 0 || lift > 0 ? 0.8 : ease));
-    if (lift > 0) f.setTargetAtTime(crowdCutoff(level), Math.max(now + 0.8, this.crowdStandUntil), 1.2);
-  }
-
-  /** Does a try by this club get the cheer? */
-  cheersFor(teamId: string): boolean {
-    return !this.coaching || teamId === getState().clubId;
-  }
-
-  /** One match event: fold the ball position and momentum into the crowd, then play what it sounds like. */
-  onMatchEvent(ev: MatchEvent): void {
-    // Momentum, as the recorder and the overlay fold it. Only its size matters here, so a lab match with no
-    // start event takes the first side it hears as "home".
-    this.homeId ??= ev.teamId;
-    if (ev.kind === 'try' || ev.kind === 'big-hit' || ev.kind === 'error') this.momentum = applyMomentumEvent(this.momentum, ev.kind, ev.teamId === this.homeId);
-    else if (ev.kind === 'set-start') this.momentum = decayMomentum(this.momentum);
-    if (typeof ev.x === 'number') this.ballX = ev.x;
-    const cheers = this.cheersFor(ev.teamId);
-    this.startCrowd(); // the lab has no match:started; a context woken mid-match starts it here
-    this.setCrowdBase(crowdLevel(this.ballX, this.momentum), crowdSwellFor(ev, cheers));
-    for (const cue of soundsForMatchEvent(ev, cheers)) this.playSfx(cue.name, cue);
-  }
-
-  /** The referee's whistle for a penalty (the contract has no event for one; the playback says so on the bus). */
-  onPenalty(): void {
-    this.playSfx('whistle');
-  }
-
-  /** A kick taken on the full. The crowd has nothing to say about it: its level follows the ball there slowly. */
-  onKickCaught(): void {
-    this.playSfx('catch', { vary: true });
-  }
-
-  /** A clean break (#638, about 3 a match): the whoosh and the big swell. Every break the sim counts (about 16) only lifts the crowd a little. */
-  onCleanBreak(): void {
-    this.setCrowdBase(crowdLevel(this.ballX, this.momentum), CROWD_SWELL['clean-break']!);
-    this.playSfx('whoosh');
-  }
-
-  onGoalLineStand(x: number): void {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    this.ballX = x;
-    this.crowdStandUntil = this.ctx.currentTime + CROWD_STAND.seconds;
-    this.startCrowd();
-    this.setCrowdBase(crowdLevel(this.ballX, this.momentum));
-  }
-
-  /** Full time: the whistle has gone (the match event); the sting for the coached side's result follows it. */
+  /** Full time: the sting for the coached side's result follows it. */
   onFinished(fixture: { homeId: string; awayId: string } | undefined, result: { homeScore: number; awayScore: number } | undefined): void {
     const mine = getState().clubId;
     const home = fixture?.homeId === mine;
     const scored = result !== undefined && (home || fixture?.awayId === mine);
     const own = !scored ? null : home ? result.homeScore : result.awayScore;
     const theirs = !scored ? 0 : home ? result.awayScore : result.homeScore;
-    this.coaching = false;
-    this.homeId = null;
-    this.momentum = 0;
-    this.ballX = null;
-    this.crowdBase = CROWD_BASE;
-    this.stopCrowd(2.5);
-    if (this.music && MUSIC_CUES[this.music.cue].hit !== undefined) this.stopMusic(); // an intro's music, in a match skipped straight away
     if (own === null) return;
     const sting = stingForResult(own, theirs);
     if (sting !== 'stingWin' || !this.ctx) {
@@ -893,7 +471,6 @@ export class AudioEngine {
     this.unsubs = [];
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
-    this.crowd = null;
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
     if (fade > 0 && this.master && this.running) {
@@ -912,52 +489,13 @@ export class AudioEngine {
         if (p.delta > 0) this.playSfx('coin');
       }),
     );
-    this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
-    this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
-    this.unsubs.push(bus.on('match:kick-caught', () => this.onKickCaught()));
-    this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
-    this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
-      const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];
-      this.setCrowdBase(crowdLevel(this.ballX, this.momentum), swell);
-    }));
-    this.unsubs.push(bus.on('match:goal-line-stand', ({ x }) => this.onGoalLineStand(x)));
-    this.unsubs.push(bus.on('match:call-paid', () => this.playSfx('callPaid')));
-    this.unsubs.push(bus.on('match:play-called', () => this.playSfx('playCalled')));
-    this.unsubs.push(bus.on('match:play-hit', ({ how }) => {
-      if (how === 'miss') this.playSfx('miss', { gain: 0.35 });
-      else this.setCrowdBase(crowdLevel(this.ballX, this.momentum), playHitSwell(how));
-    }));
     this.unsubs.push(bus.on('ui:notify', () => this.playSfx('click')));
-    this.unsubs.push(
-      bus.on('match:started', (start) => {
-        const { home, away } = start;
-        // The coached club is GameState.clubId; its sheet (and so its events' teamId) carries that id.
-        const mine = getState().clubId;
-        this.coaching = home?.clubId === mine || away?.clubId === mine;
-        this.homeId = home?.clubId ?? null;
-        this.momentum = 0;
-        this.ballX = null;
-        this.crowdStandUntil = 0;
-        this.startCrowd();
-        if (this.coaching && musicAllowed()) {
-          void this.loadMusic('restart'); // ready for the second half
-          void this.loadMusic('win'); // …and full time
-        }
-      }),
-    );
-    this.unsubs.push(bus.on('match:intro', (intro) => this.onIntro(intro)));
-    this.unsubs.push(bus.on('state:changed', () => this.readyIntroMusic()));
-    this.unsubs.push(bus.on('week:advanced', () => this.readyIntroMusic(true)));
+    this.unsubs.push(bus.on('match:started', () => {
+      this.stopMusic();
+      void this.loadMusic('win'); // ready for full time
+    }));
     this.unsubs.push(bus.on('match:finished', ({ fixture, result }) => this.onFinished(fixture, result)));
     this.unsubs.push(bus.on('match:premiership', () => void this.playMusic('premiership', 1.4)));
-    this.unsubs.push(
-      bus.on('match:parked', () => {
-        this.coaching = false;
-        this.stopCrowd();
-        if (this.ctx) this.stopReaction(this.ctx.currentTime);
-        this.stopMusic();
-      }),
-    );
   }
 }
 
@@ -1042,7 +580,6 @@ export function initAudio(): AudioEngine {
     const eng = engine;
     const removeAudioUnlock = eng.available ? installAudioUnlock(eng, window, document) : undefined;
     const unlockSpeech = (): void => {
-      if (commentaryMode() === 'phone') unlockPhoneVoice();
     };
     const speechGestures = UNLOCK_EVENTS.filter(event => event !== 'pointerdown');
     for (const event of speechGestures) window.addEventListener(event, unlockSpeech, true);
@@ -1107,27 +644,19 @@ export function initAudioUi(): () => void {
       box, el('span', { class: 'nrl-settings-text' }, el('b', { text: name }), ...(hint ? [el('small', { text: hint })] : [])));
     return { row, sync: () => { box.checked = get(); } };
   };
-  const setSetting = (patch: Partial<Pick<GameState['settings'], 'keyMoments' | 'weekSummary' | 'teamLetters' | 'textSize' | 'haptics'>>): void => {
+  const setSetting = (patch: Partial<Pick<GameState['settings'], 'weekSummary' | 'textSize' | 'haptics'>>): void => {
     setState({ settings: { ...getState().settings, ...patch } });
     save(getState());
   };
   const mute = toggle('Mute', '', () => getState().settings.muted, (on) => eng.setMuted(on));
-  const coachCalls = toggle('Coach calls', 'Nudge your side mid-match: hit-up, shift, kick early…',
-    () => getState().settings.coachCalls !== false, (on) => { setMatchSettings({ coachCalls: on }); save(getState()); }, 'nrl-live-toggle');
-  const liveRivals = toggle('Play out rival matches', 'Real stats and injuries for every result. Match weeks take longer on a phone.',
-    () => getState().settings.liveRivals === true, (on) => { setMatchSettings({ liveRivals: on }); save(getState()); }, 'nrl-live-toggle nrl-rivals-toggle');
-  // #366: on when absent, so an old save slows down for big moments too.
-  const keyMoments = toggle('Slow down for big moments', 'Line breaks, tries and the last two minutes',
-    () => getState().settings.keyMoments !== false, (on) => setSetting({ keyMoments: on }), 'nrl-live-toggle nrl-moments-toggle');
+  const liveRivals = toggle('Play out rival matches', 'Every match in your league is played out, with real stats and injuries. Match weeks take a little longer.',
+    () => getState().settings.liveRivals !== false, (on) => { setMatchSettings({ liveRivals: on }); save(getState()); }, 'nrl-live-toggle nrl-rivals-toggle');
   // #368: the weekly summary card after each advance; on unless switched off.
   const weekSummary = clubLoopOn(getState())
     ? toggle('Week start', 'Club income and player level-ups after each week',
       () => getState().settings.weekSummary !== false, (on) => setSetting({ weekSummary: on }), 'nrl-summary-toggle')
     : toggle('Weekly summary', 'Player development, injuries, money and the board after each week',
     () => getState().settings.weekSummary !== false, (on) => setSetting({ weekSummary: on }), 'nrl-summary-toggle');
-  // #371: a letter over each side's players, so the sides read apart without their colours; off when absent.
-  const teamLetters = toggle('Team letters on players', 'Each side’s letter over its players in a match.',
-    () => getState().settings.teamLetters === true, (on) => setSetting({ teamLetters: on }), 'nrl-letters-toggle');
   // Only on a phone that can buzz: anywhere else the switch would do nothing. Switching it on buzzes once.
   const vibration = hapticsAvailable()
     ? toggle('Vibration', 'A short buzz when you tap.',
@@ -1257,7 +786,7 @@ export function initAudioUi(): () => void {
     el('div', { class: 'nrl-settings-cols' },
       el('div', { class: 'nrl-settings-col' },
         el('label', { class: 'nrl-audio-row nrl-audio-volume' }, el('b', { text: 'Volume' }), slider, volumeNum),
-        mute.row, coachCalls.row, liveRivals.row, keyMoments.row, spendPoints.row, teamLetters.row, ...(vibration ? [vibration.row] : [])),
+        mute.row, liveRivals.row, spendPoints.row, ...(vibration ? [vibration.row] : [])),
       el('div', { class: 'nrl-settings-col' },
         label('Text size', 'nrl-settings-textsize-label'),
         textSizeRow,
@@ -1281,7 +810,7 @@ export function initAudioUi(): () => void {
     labs.remove();
     if (devSettingsEntryVisible()) content.querySelector('.nrl-settings-col:last-child')?.append(labs);
     syncInstallVisibility();
-    for (const t of [mute, coachCalls, keyMoments, liveRivals, weekSummary, teamLetters, spendPoints, ...(vibration ? [vibration] : [])]) t.sync();
+    for (const t of [mute, liveRivals, weekSummary, spendPoints, ...(vibration ? [vibration] : [])]) t.sync();
     textSize.set(textSizeOf(getState().settings.textSize));
     slider.value = String(Math.round(clampVolume(getState().settings.volume) * 100));
     showVolume();

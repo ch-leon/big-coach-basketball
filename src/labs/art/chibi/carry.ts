@@ -7,22 +7,16 @@ import { ball, grasp, rearGrip } from './ball';
 import { showEffort, type Effort } from './effort';
 import { head } from './head';
 import { PixelBuffer, cloth, ink, palette, studyPearl, sum, tools, type P } from './ink';
-import { referenceLook, type Carrier, type ChibiLook } from './identity';
+import type { ChibiLook } from './identity';
 import { jersey } from './jersey';
 import { callingHand, distant, fist, forearm, leg, pointingHand, tuckedArm, turn, upperArm, type Leg } from './limbs';
 import { littleHead } from './mini';
 import { reduce } from './scale';
 
-export { CARRIERS, type Carrier } from './identity';
 export type Resolution = 44 | 88 | 176;
 
-const harbour = buildKit(0x263f73, 0xe43146, 'v');
 const X = 4 * CENTRE;
 const Y = 4 * FOOT;
-
-export function releasedCarry({ id, position }: Carrier): PixelBuffer {
-  return drawLivePlayer(appearanceFor(id, position), harbour, 'carry', 0, 'front', true, -1);
-}
 
 export function stance(a: Appearance, crouch: boolean, facing: Facing) {
   const w = a.build === 'stocky' ? 4 : a.build === 'lean' ? -2 : 0;
@@ -46,10 +40,6 @@ export function stance(a: Appearance, crouch: boolean, facing: Facing) {
     carry: facing === 'back' ? rearGrip(shoulder, centre) : { shoulder, elbow: sum(centre, side ? -22 : -13, -4), wrist: sum(centre, -8, 8) },
     free: { shoulder: farShoulder, elbow: sum(farShoulder, 7, 18), wrist: sum(farShoulder, 9, 32) },
   };
-}
-
-export function chibiCarry({ id, position }: Carrier, resolution: Resolution): PixelBuffer {
-  return drawCarry(referenceLook(id, position), { resolution, crouch: position === 'hooker' }).pixels;
 }
 
 export type CarryPose = ReturnType<typeof stance> & {

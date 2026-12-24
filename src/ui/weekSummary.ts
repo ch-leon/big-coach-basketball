@@ -28,7 +28,7 @@ import { focusLabel, spendPointBlock } from '../systems/training';
 import { el, button, hintScroll, openModal, closeModal, activeScreen, dialogOpen } from './dom';
 import { boardChip, fmtMoney, fmtMoneyShort } from './hud';
 import { infoPill, type Tone } from './parts';
-import { MATCH_ACTIVE_CLASS } from './screens/matchOverlay';
+import { MATCH_ACTIVE_CLASS } from './updatePrompt';
 import { FINANCE_LINE_LABELS } from './screens/finance';
 import { isTutorialActive } from './tutorial';
 import { leagueFinalsRound, leagueSeasonView } from '../systems/leagueSeasonView';

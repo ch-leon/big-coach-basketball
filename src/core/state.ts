@@ -468,19 +468,16 @@ export interface GameState {
   /** Dormant, opt-in competition metadata (#570); absent keeps the legacy path. */
   competitions?: CompetitionCareerState;
   /**
-   * coachCalls: the call chips during your matches (#73); on when absent.
    * liveRivals: rival-v-rival matches on the live sim (N9.2); off when absent.
    * playbackSpeed: a legacy setting used to resume a match saved before its progress record stored speed.
-   * keyMoments: slow the match for line breaks, tries and the last two minutes (#366); on when absent.
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
    * hintsSeen: the screens whose first-visit hint has shown (#370). Absent: no hints (a save
    * from before the three-tap onboarding); `[]`: armed by the onboarding, none seen yet.
    * textSize: the UI's text size (#371: ui/textSize.ts); absent reads as 'normal'.
-   * teamLetters: each side's letter over its players on the pitch (#371); off when absent.
    * haptics: the buzz under a tap (ui/haptics.ts); on when absent.
    * (An old save's liveMatch flag is ignored: every match is live since BAK-207 Phase 4.)
    */
-  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; coachCalls?: boolean; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; keyMoments?: boolean; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; teamLetters?: boolean; haptics?: boolean;
+  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; haptics?: boolean;
     /** SuperCOOKED §7 #1: level points bank on the player page for the coach to spend; off (unset), the training focus spends them as they are earned. */
     spendPointsMyself?: boolean };
   history: SeasonRecord[];
@@ -682,6 +679,6 @@ export function resetForNewSeason(): void {
 }
 
 /** Match choices exposed by Settings; keep other preferences and the existing immediate-save caller. */
-export function setMatchSettings(patch: Partial<Pick<GameState['settings'], 'coachCalls' | 'liveRivals'>>): void {
+export function setMatchSettings(patch: Partial<Pick<GameState['settings'], 'liveRivals'>>): void {
   setState({ settings: { ...getState().settings, ...patch } });
 }

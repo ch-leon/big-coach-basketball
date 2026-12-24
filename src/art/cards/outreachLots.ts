@@ -7,7 +7,7 @@ import { CLUB, METAL, OUTLINE, RED, WHITE, WOOD } from '../grounds/palette';
 import { flatRoof, glassDoorV, hipRoof, plaster, walls, windowU, windowV, type Block } from '../grounds/parts';
 import { personHead, personLook, type PersonKind, type PersonLook } from '../grounds/people';
 import type { Kit } from '../match/kit';
-import { drawBall } from '../match/props';
+import { drawBall } from '../basketball';
 import { mix, PixelBuffer, shade } from '../pixel';
 import { nameBoard, tarmac } from './sponsorLots';
 
@@ -83,7 +83,7 @@ function chaosHour(lot: Lot, kit: Kit): void {
   kid(lot, kit, 'g7', 19, 55, { frame: 1, dir: 's' });
   kid(lot, kit, 'hh8', 43, 50, { frame: 0 });
   const ball = iso.p(57, 45, 12);
-  lot.buf.blit(drawBall(), Math.round(ball.x) - 7, Math.round(ball.y) - 5);
+  lot.buf.blit(drawBall(), Math.round(ball.x) - 4, Math.round(ball.y) - 5);
 }
 
 function sausageSizzle(lot: Lot, kit: Kit): void {

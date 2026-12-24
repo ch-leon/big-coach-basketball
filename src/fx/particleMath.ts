@@ -22,10 +22,6 @@ export function totalCaps(caps: Record<string, number>): number {
   return Object.values(caps).reduce((a, b) => a + b, 0);
 }
 
-function clamp01(n: number): number {
-  if (Number.isNaN(n)) return 0;
-  return n < 0 ? 0 : n > 1 ? 1 : n;
-}
 
 
 /**

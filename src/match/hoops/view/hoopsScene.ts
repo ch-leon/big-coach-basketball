@@ -9,7 +9,7 @@
 // stage.ts where everyone and the ball are and what they show, and puts them there. The
 // scoreboard, the panel and the full-time card are DOM.
 import Phaser from 'phaser';
-import { TICK_S } from '../../core/engine';
+import { TICK_S, type Runner } from '../../core/engine';
 import { screenDensity } from '../../../world/viewport';
 import { PixelBuffer, toTexture } from '../../../art/pixel';
 import { buildCrowdAtlas, CROWD_VIEWS, crowdFrameName, fanSpot, type CrowdFrame, type CrowdView } from '../../../art/match/crowd';
@@ -17,7 +17,6 @@ import { FAN_PX } from '../../../art/match/fans';
 import { fineBlitter } from '../../../scenes/fineBlitter';
 import { hoopAt, type Dir } from '../court';
 import { HOOPS } from '../knobs';
-import type { HoopLabController } from '../lab/controller';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
 import { cameraTarget, courtToWorld, FIGURE_ART_PX, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
 import { popupFor } from './popups';
@@ -33,9 +32,13 @@ import { BENCH_FRAMES, benchFrame, crowd, CROWD_HZ, fanPose, paintCourtside, sta
 import { paintHoop, type HoopPart } from './art/hoop';
 import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBasketball } from './art/hooper/body';
 import { HooperFrames } from './art/hooper/frames';
+import type { LookFor } from './art/hooper/cast';
 
 export interface HoopsSceneData {
-  controller: HoopLabController;
+  /** Whatever drives the match: the lab's controller or a club fixture's. */
+  controller: { readonly runner: Runner<HoopsSnapshot> };
+  /** The players' own looks, when they have them. */
+  lookFor?: LookFor;
   /** Told the layout whenever it changes, so the DOM panel can take its rectangle. */
   onLayout: (l: HoopsLayout) => void;
 }
@@ -132,14 +135,15 @@ function upload(scene: Phaser.Scene, key: string, buf: PixelBuffer, frames: numb
 }
 
 export class HoopsScene extends Phaser.Scene {
-  private ctrl!: HoopLabController;
+  private ctrl!: HoopsSceneData['controller'];
+  private lookFor: LookFor | undefined;
   private onLayout!: (l: HoopsLayout) => void;
   private layout!: HoopsLayout;
   private hoops: HoopView[] = [];
   private fans: SeatedFan[] = [];
   private courtside: Courtside[] = [];
   private benches: { side: 'home' | 'away'; image: Phaser.GameObjects.Image }[] = [];
-  private stage!: Stage;
+  protected stage!: Stage;
   private bodies: Body[] = [];
   /** Every picture painted so far, bounded; it outlives a restart. */
   private readonly frames = new HooperFrames();
@@ -153,7 +157,7 @@ export class HoopsScene extends Phaser.Scene {
   /** The window in the world this frame. */
   private readonly window: Rect = { x: 0, y: 0, w: 0, h: 0 };
   private lastTick = -1;
-  /** The court knobs the arena and hoops on file were painted to. */
+  /** The court knobs and colours the arena and hoops on file were painted to. */
   private courtKey = '';
   private crowdShown = NaN;
   private spin = 0;
@@ -169,12 +173,13 @@ export class HoopsScene extends Phaser.Scene {
   private readonly target = { x: 0, y: 0 };
   private readonly pose: { frame: CrowdFrame; lift: number } = { frame: 0, lift: 0 };
 
-  constructor() {
-    super(HOOPS_SCENE_KEY);
+  constructor(key: string = HOOPS_SCENE_KEY) {
+    super(key);
   }
 
   init(data: HoopsSceneData): void {
     this.ctrl = data.controller;
+    this.lookFor = data.lookFor;
     this.onLayout = data.onLayout;
     this.popups = [];
     this.bodies = [];
@@ -219,7 +224,7 @@ export class HoopsScene extends Phaser.Scene {
 
   /** The ten places on the floor: a sprite with a small canvas of its own, and a shadow, each. The stage says who is in them. */
   private makeBodies(): void {
-    this.stage = new Stage(this.ctrl.runner.cur);
+    this.stage = new Stage(this.ctrl.runner.cur, this.lookFor);
     this.bodies = this.stage.bodies.map((_, i) => {
       const key = PLAYER_TEX + i;
       const canvas = (this.textures.exists(key) ? this.textures.get(key) : this.textures.createCanvas(key, FRAME_W, FRAME_H)) as Phaser.Textures.CanvasTexture;
@@ -230,12 +235,12 @@ export class HoopsScene extends Phaser.Scene {
     });
   }
 
-  /** A Flag can carry its own court (a wider arc, a deeper hoop): when the knobs have moved, what was painted to the old ones goes. */
+  /** A Flag can carry its own court (a wider arc, a deeper hoop) and every club match its own colours: when either has changed, what was painted to the old ones goes. */
   private dropStaleCourt(): void {
-    const key = JSON.stringify(HOOPS.court);
+    const key = JSON.stringify([HOOPS.court, KIT_BASE]);
     if (key === this.courtKey) return;
     this.courtKey = key;
-    for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX)) this.textures.remove(k);
+    for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX) || k === CROWD_TEX.front || k === CROWD_TEX.back) this.textures.remove(k);
   }
 
   /** The floor and everything built round it: one picture, kept across restarts. */
