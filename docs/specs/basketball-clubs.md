@@ -25,11 +25,16 @@ saved career carries their ids (Stage 2).
 | Yeppoon Yabbies | `#5d7a1f` `#ffe9c7` | `#e9f2c9` `#4a6218` | The Bucket | Come at you sideways, and always out of the mud. |
 | Echuca Paddlers | `#c2185b` `#fff0f5` | `#ffdbe8` `#a01049` | The Boiler Room | Old boat, big wheel, plenty of steam. Rarely on time. |
 | Bundaberg Barrels | `#6a2bb0` `#ffcf4a` | `#e6d4ff` `#6a2bb0` | The Cooperage | Round, heavy and better with age. Tricky to stop on a slope. |
+| Kingaroy Peanuts | `#a4642c` `#ffe9c2` | `#fbeed6` `#8a4b1c` | The Silo | Come in pairs. Hard to crack, and all over the floor by half-time. |
+| Tully Gumboots | `#1f7a3a` `#ffe14d` | `#fff7bf` `#1f7a3a` | The Rain Gauge | Wettest town going. They have never once called off training. |
+| Mount Gambier Sinkholes | `#123c7a` `#7fe0ff` | `#d5f3ff` `#123c7a` | The Limestone | You think you have a clear lane. Then you do not. |
+| Deniliquin Doughnuts | `#e0479e` `#fff1d6` | `#ffe6f4` `#b01f73` | The Burnout Pad | Round and round until you are dizzy, then a layup. |
+| Birdsville Mirages | `#b3401f` `#ffe08a` | `#fde3d3` `#9a3114` | The Last Tap | Looked open, did he? Look again. Nearest away game is a day off. |
 
 - **Towns are real, clubs are not.** No town or nickname is shared with the rugby league
   game's clubs.
 - **Checked by web search, 24 December 2026.** Each nickname was searched for with its town and
-  "basketball". None of the eighteen turned up as a basketball club there. Two first choices
+  "basketball". None of the first eighteen, or of the five added for #90, turned up as a basketball club there. Two first choices
   did turn up and were dropped: Goannas (a former Gold Coast side and the national deaf men's
   team) and Pearlers (a Broome sporting club). A search is not a trade mark check, and a small
   social side could still share a name. The stadium names were not searched. The Pickaxes' was
@@ -47,3 +52,36 @@ saved career carries their ids (Stage 2).
   take a club's id, with a rating and options as before (`mozzies72.deep`). The club's id
   makes its ten men; its nickname is only the name on the sheet.
 - **Player nicknames** are a pool of 70, sorted by who they suit. Nothing uses them yet.
+
+## How they play
+
+`src/match/hoops/words/styles.ts` ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)). A club keeps its
+style all season. **Written, not switched on:** the club game still deals the older rival clubs, and
+the change when behind needs [#93](https://github.com/ch-leon/big-coach-basketball/issues/93). Each coach has a
+line before the match, one for beating us and one for losing.
+
+| Club | Coach | Offence | Defence | Rotation | When behind |
+| --- | --- | --- | --- | --- | --- |
+| Bin Chickens | Trish Skipworth | Run and gun | Press | Deep | Perimeter, Press |
+| Big Prawns | Darryl Cutlet | Perimeter | Man | Standard | Perimeter, Press |
+| Road Trains | Big Noel Hitchens | Inside | Man | Tight | Inside, Press |
+| Burrowers | Vera Opalski | Balanced | Zone | Tight | Perimeter, Zone |
+| Twangers | Slim Dusterman | Motion | Man | Standard | Perimeter, Man |
+| Blowholes | Marg Spurling | Perimeter | Zone | Standard | Run and gun, Press |
+| Bluebottles | Sunny Driftwell | Motion | Zone | Deep | Perimeter, Press |
+| Pickaxes | Reg Quartermain | Inside | Man | Standard | Inside, Press |
+| Longnecks | Beryl Ceiling | Inside | Zone | Standard | Inside, Man |
+| Pips | Nola Seedsman | Run and gun | Press | Deep | Perimeter, Press |
+| Wharfies | Kev Bollard | Balanced | Man | Deep | Inside, Man |
+| Blowflies | Shazza Buzzwell | Perimeter | Press | Standard | Run and gun, Press |
+| Mozzies | Dot Repellent | Balanced | Man | Standard | Run and gun, Press |
+| Oysters | Merv Shucksmith | Balanced | Zone | Tight | Perimeter, Zone |
+| Cassowaries | Fern Helmsley | Run and gun | Man | Standard | Run and gun, Press |
+| Yabbies | Clawdia Dampier | Motion | Press | Deep | Run and gun, Press |
+| Paddlers | Cap Steerforth | Inside | Zone | Deep | Inside, Press |
+| Barrels | Barney Coopersmith | Inside | Man | Deep | Balanced, Press |
+| Peanuts | Joyce Shellgrove | Motion | Man | Tight | Perimeter, Press |
+| Gumboots | Wal Puddleford | Perimeter | Man | Deep | Perimeter, Press |
+| Sinkholes | Glenys Hollowood | Balanced | Zone | Standard | Motion, Press |
+| Doughnuts | Gaz Burnley | Motion | Zone | Standard | Run and gun, Man |
+| Mirages | Dusty Farrow | Perimeter | Press | Tight | Run and gun, Press |

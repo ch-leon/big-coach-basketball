@@ -4,8 +4,10 @@
 import { describe, expect, it } from 'vitest';
 import { AU_PACK } from '../../../src/content/au';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
-import { labSides, parseTeamId } from '../../../src/match/hoops/sheets';
+import { labSides, parseTeamId, ROTATIONS } from '../../../src/match/hoops/sheets';
 import { CLUBS, clubById, clubName, clubSides, LAB_TEAMS, withTeam } from '../../../src/match/hoops/words/clubs';
+import { CLUB_STYLES, clubStyle } from '../../../src/match/hoops/words/styles';
+import { DEFENCES, OFFENCES } from '../../../src/match/hoops/tactics';
 import { NICKNAMES, nicknamesFor } from '../../../src/match/hoops/words/nicknames';
 
 /**
@@ -59,6 +61,39 @@ describe('the clubs', () => {
         expect(plain(rival.name).endsWith(plain(c.nickname)), rival.name).toBe(false);
       }
     }
+  });
+});
+
+describe('the styles', () => {
+  const styles = CLUBS.map((c) => clubStyle(c.id)!);
+
+  it('gives every club, and nobody else, a plan, a second plan and a named coach', () => {
+    // With the coach's own club, three leagues of eight.
+    expect(CLUBS).toHaveLength(23);
+    expect(Object.keys(CLUB_STYLES).sort()).toEqual(CLUBS.map((c) => c.id).sort());
+    expect(new Set(styles.map((s) => plain(s.coach))).size).toBe(CLUBS.length);
+    for (const s of styles) {
+      expect(OFFENCES).toContain(s.offence);
+      expect(DEFENCES).toContain(s.defence);
+      expect(ROTATIONS).toContain(s.rotation);
+      // What it does when it is behind is a change, or there is nothing to see coming.
+      expect({ ...s.behind }, s.coach).not.toEqual({ offence: s.offence, defence: s.defence });
+    }
+  });
+
+  it('has its own three lines for each coach, short enough for a card', () => {
+    const lines = styles.flatMap((s) => [s.before, s.won, s.lost]);
+    expect(new Set(lines).size).toBe(lines.length);
+    for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(70);
+  });
+
+  it('spreads the plans, so no season is one match repeated', () => {
+    const count = (of: (s: (typeof styles)[number]) => string) => styles.reduce<Record<string, number>>((n, s) => ({ ...n, [of(s)]: (n[of(s)] ?? 0) + 1 }), {});
+    for (const o of OFFENCES) expect(count((s) => s.offence)[o], o).toBeGreaterThanOrEqual(3);
+    for (const d of DEFENCES) expect(count((s) => s.defence)[d], d).toBeGreaterThanOrEqual(5);
+    for (const r of ROTATIONS) expect(count((s) => s.rotation)[r], r).toBeGreaterThanOrEqual(4);
+    // No offence and defence pair belongs to more than four clubs.
+    expect(Math.max(...Object.values(count((s) => `${s.offence}/${s.defence}`)))).toBeLessThanOrEqual(4);
   });
 });
 
