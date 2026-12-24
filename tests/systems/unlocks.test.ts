@@ -80,7 +80,7 @@ describe('facility unlock ladder (#481)', () => {
     expect(getState().week).toBe(2);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ from: 'coach', kind: 'info' });
-    expect(notices[0]!.text).toContain('Video Room');
+    expect(notices[0]!.text).toContain('Film Room');
     expect(notices[0]!.text).toContain('Physio Centre');
     advanceWeek();
     expect(notices).toHaveLength(1);

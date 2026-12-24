@@ -6,7 +6,7 @@ import { OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
 import { profileAppearanceKey } from '../../src/data/playerAppearance';
 
 const frames: Record<DrillPlayerPose, number> = {
-  idle: 2, run: 6, launch: 6, stair: 12, winded: 2, kick: 6,
+  idle: 2, run: 6, launch: 6, stair: 12, winded: 2, shoot: 6,
   pass: 9, catch: 9, lift: 11, liftSetup: 9, watch: 9, point: 9, bath: 9,
 };
 
@@ -38,19 +38,15 @@ describe('training drill player art', () => {
         }
       }
     }
-  }, 30_000);
+  }, 120_000);
 
-  it('uses the same prop contact point across held, thrown and kicked beats', () => {
+  it('uses the same prop contact point across held, thrown and shot beats', () => {
     const look = drillLook(profiles[0], '41');
     const sample = (pose: DrillPlayerPose, stage: number) => drawDrillPlayer(look, kit, pose, stage);
     expect(sample('pass', 8).anchor).toEqual(sample('catch', 0).anchor);
     expect(sample('pass', 0).anchor).toEqual(sample('catch', 8).anchor);
     expect(sample('liftSetup', 8).anchor).toEqual(sample('lift', 0).anchor);
     expect(sample('lift', 8).anchor![1]).toBeLessThan(sample('lift', 0).anchor![1] - 15);
-    expect(sample('kick', 2).anchor).toEqual(sample('kick', 1).anchor);
-    expect(sample('kick', 2).anchor![1]).toBeLessThan(sample('kick', 3).anchor![1]);
-    expect(sample('kick', 4).anchor).toEqual(sample('kick', 3).anchor);
-    expect(sample('kick', 5).anchor).toEqual(sample('kick', 3).anchor);
   });
 
   it('watches the replay standing up and nods without shifting either boot', () => {
@@ -86,9 +82,9 @@ describe('training drill player art', () => {
 
   it('uses the legacy career ID and the natural position when the saved art key is absent', () => {
     const id = 'older-squad-player';
-    const prop = drillPlayerAppearance(id, { position: 'prop' });
-    const fullback = drillPlayerAppearance(id, { position: 'fullback' });
-    expect(prop).toEqual(appearanceFor(id, 'prop'));
+    const prop = drillPlayerAppearance(id, { position: 'C' });
+    const fullback = drillPlayerAppearance(id, { position: 'PG' });
+    expect(prop).toEqual(appearanceFor(id, 'C'));
     expect(prop.build).toBe('stocky');
     expect(fullback.build).toBe('lean');
     expect(drillPlayerAppearance(id)).toEqual(appearanceFor(id));

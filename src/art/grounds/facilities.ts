@@ -162,50 +162,57 @@ export function planter(iso: IsoPainter, u: number, v: number, pot = 0xb76548): 
 
 // ── Recipes ─────────────────────────────────────────────────────────────────
 
+/** An outdoor hoop on a pole, its board facing down the court (+v). `rim` is the ring's height. */
+export function yardHoop(l: IsoPainter, u: number, v: number, rim: number): void {
+  const half = rim * 0.24, front = v + rim * 0.2, ring = front + 4;
+  l.box(u - 2, v - 2, u + 2, v + 2, 0, 5, { top: CLUB.gold, left: CLUB.navy, right: CLUB.navyDark });
+  pole(l, u, v, 5, rim + 4, METAL.mid, true);
+  l.line([u, v, rim + 4], [u, front, rim + 4], METAL.dark);
+  l.wallV(front, u - half, u + half, rim - 2, rim + half + 2, WHITE);
+  for (const z of [rim - 2, rim + half + 2]) l.line([u - half, front, z], [u + half, front, z], CLUB.navy);
+  for (const a of [u - half, u + half]) l.line([a, front, rim - 2], [a, front, rim + half + 2], CLUB.navy);
+  for (const [a, z] of [[u - 2.5, rim + 1], [u + 2.5, rim + 1]] as const) l.line([a, front, z], [a, front, z + 4], RED.mid);
+  l.line([u - 2.5, front, rim + 5], [u + 2.5, front, rim + 5], RED.mid);
+  for (const a of [-3, 0, 3]) l.line([u + a, ring, rim], [u + a * 0.5, ring, rim - 6], 0xe9e6d6);
+  l.line([u - 3, ring, rim], [u + 3, ring, rim], RED.mid);
+  l.line([u - 3, ring, rim], [u, front, rim], RED.mid);
+  l.line([u + 3, ring, rim], [u, front, rim], RED.mid);
+}
+
+/** The Outdoor Court (its saved id is still trainingPaddock): a half court with one hoop. */
 function trainingPaddock(lot: Lot): void {
   const { iso, U, V } = lot;
-  // Mown stripes + painted lines.
+  const court = 0x4f7f9c, key = 0xc9683a, hoop = { u: U / 2, v: 13 };
   iso.top(0, 0, U, V, 0, 0, (u, v, x, y) => {
-    const touchline = (Math.abs(u - 8) < 0.8 || Math.abs(u - (U - 8)) < 0.8) && v > 7 && v < V - 7;
-    const goalLine = (Math.abs(v - 8) < 0.8 || Math.abs(v - (V - 8)) < 0.8) && u > 7 && u < U - 7;
-    const halfway = Math.abs(v - V / 2) < 0.7 && u > 8 && u < U - 8;
-    const dash = Math.abs(Math.abs(v - V / 2) - 9) < 0.6 && u > 10 && u < U - 10 && pmod(u, 8) < 3;
-    if (touchline || goalLine || halfway) return WHITE;
-    const g = grassBase(u, v, x, y);
-    if (dash) return mix(g, WHITE, 0.72);
-    return pmod(Math.floor(v / 8), 2) ? mix(g, GRASS.hi, 0.25) : mix(g, GRASS.dark, 0.2);
+    if (u < 6 || u > U - 6 || v < 6 || v > V - 6) return grassBase(u, v, x, y);
+    const edge = Math.min(u - 6, U - 6 - u, v - 6, V - 6 - v);
+    const inKey = Math.abs(u - hoop.u) < 9 && v < 28;
+    const keyLine = inKey && (Math.abs(u - hoop.u) > 7.8 || v > 26.8);
+    const ring = Math.hypot(u - hoop.u, v - 28), arc = Math.hypot(u - hoop.u, v - hoop.v);
+    if (edge < 1.3 || keyLine || (v > 27 && Math.abs(ring - 8) < 0.7) || Math.abs(arc - 25) < 0.7) return WHITE;
+    const c = inKey ? key : court;
+    return noise2(x, y, 88) < 0.12 ? shade(c, 0.92) : c;
   });
   seam(lot.buf, GRASS.seam, SEAM_T);
 
-  // Rugby posts straddle the far goal line, with gold bands on the post pads.
+  lot.layer((l) => yardHoop(l, hoop.u, hoop.v - 4, 30));
+  // A rack of balls beside the court.
   lot.layer((l) => {
-    for (const u of [23, 41]) {
-      pole(l, u, 8, 0, 35, WHITE, true);
-      l.box(u - 2, 6, u + 2, 10, 0, 7, { top: CLUB.gold, left: CLUB.navy, right: CLUB.navyDark });
-      l.wallV(10, u - 2, u + 2, 4, 5, CLUB.gold);
+    l.box(47, 14, 57, 18, 0, 2, { top: METAL.mid, left: METAL.light, right: METAL.dark });
+    l.line([47, 18, 7], [57, 18, 7], METAL.dark);
+    for (const z of [2, 7]) for (const u of [48, 52, 56]) {
+      const p = l.p(u, 17, z);
+      l.buf.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 3, 3, 3, 0xe2761f);
+      l.buf.set(Math.round(p.x) - 1, Math.round(p.y) - 3, 0xf79a4b);
     }
-    l.line([23, 8, 13], [41, 8, 13], WHITE);
-    l.line([23, 8, 12], [41, 8, 12], METAL.light);
-  });
-  // Scrum machine: low sled with two red pads.
-  lot.layer((l) => {
-    l.box(42, 16, 58, 26, 0, 2, { top: METAL.mid, left: METAL.light, right: METAL.dark });
-    l.box(44, 24, 49, 28, 2, 10, { top: RED.light, left: RED.mid, right: RED.dark });
-    l.box(51, 24, 56, 28, 2, 10, { top: RED.light, left: RED.mid, right: RED.dark });
   });
   // Cone ladder.
   const cone = ['.o.', '.w.', 'ooo', 'OOO'];
   const conePal: Palette = { o: 0xff8a1f, O: 0xd9620f, w: WHITE };
-  for (const [u, v] of [[12, 30], [20, 40], [28, 30], [36, 40], [44, 30]] as const) {
+  for (const [u, v] of [[13, 48], [20, 53], [27, 48], [34, 53], [41, 48]] as const) {
     lot.layer((l) => prop(l, cone, conePal, u, v));
   }
-  // Tackle bags.
-  const bag = ['.bbb.', 'bBbbb', 'bBbbd', 'bBbbd', 'bbbbd', 'bBbbd', 'bBbbd', 'wwwww', '.ddd.'];
-  const bagPal: Palette = { b: 0x2f6fd1, B: 0x6aa0f0, d: 0x1f4f9a, w: CLUB.gold };
-  lot.layer((l) => prop(l, bag, bagPal, 46, 46));
-  lot.layer((l) => prop(l, bag, bagPal, 54, 40));
-
-  // Low post-and-rail fence around the paddock, gate gap at the front. Inset
+  // Low post-and-rail fence around the court, gate gap at the front. Inset
   // enough that its outline stays inside the footprint.
   lot.layer((l) => {
     const e = 3;
@@ -293,14 +300,16 @@ function videoRoom(lot: Lot): void {
   lot.layer((l) => {
     walls(l, b, 0x5f86b5, (c) => ribs(c, 8));
     flatRoof(l, b, 0x8f99aa, 0x4c5466);
-    // Big match screen on the lit wall: pitch, lines, two teams of dots.
+    // Big match screen on the lit wall: a court, its lines, two teams of dots.
     l.wallV(b.v1, 12, 46, 9, 25, 0x22252e);
-    l.wallV(b.v1, 13, 45, 10, 24, GRASS.mid, (a, z) => {
-      if (Math.abs(a - 29) < 0.6 || Math.abs(z - 17) < 0.5) return mix(GRASS.mid, WHITE, 0.6);
+    l.wallV(b.v1, 13, 45, 10, 24, WOOD.light, (a, z) => {
       const dot = (pa: number, pz: number) => Math.abs(a - pa) < 1 && Math.abs(z - pz) < 1;
-      if (dot(18, 14) || dot(22, 20) || dot(25, 13)) return CLUB.gold;
+      if (dot(18, 14) || dot(22, 20) || dot(25, 13)) return CLUB.navy;
       if (dot(34, 19) || dot(38, 14) || dot(41, 21)) return RED.mid;
-      return pmod(Math.floor(a / 4), 2) ? GRASS.light : GRASS.mid;
+      const end = Math.min(a - 13, 45 - a);
+      if (Math.abs(a - 29) < 0.6 || Math.abs(Math.hypot(a - 29, z - 17) - 3) < 0.6) return WHITE;
+      if (end < 6 && Math.abs(z - 17) < 3) return RED.light;
+      return WOOD.light;
     });
     doorU(l, b.u1, 32, 40, 15, 0x3a4a63);
     windowU(l, b.u1, 16, 26, 11, 21, 0xdfe6ee);
@@ -827,9 +836,9 @@ function upgradePaddock(lot: Lot, level: FacilityLevel): void {
   lot.layer((l) => {
     l.box(10, 54, 24, 57, 0, 3, { top: WOOD.light, left: WOOD.mid, right: WOOD.dark }); // bench
     l.box(40, 52, 50, 56, 0, 5, { top: WHITE, left: 0xd8dde3, right: 0xb7bec7 }); // water cooler
-    l.wallV(4, 12, 49, 15, 23, CLUB.navy, (a, z) => (z > 21 || a < 15 ? CLUB.gold : CLUB.navy)); // banner
-    pole(l, 12, 4, 0, 15, METAL.dark);
-    pole(l, 49, 4, 0, 15, METAL.dark);
+    l.wallV(4, 43, 60, 13, 21, CLUB.navy, (a, z) => (z > 19 || a < 46 ? CLUB.gold : CLUB.navy)); // banner
+    pole(l, 43, 4, 0, 13, METAL.dark);
+    pole(l, 60, 4, 0, 13, METAL.dark);
   });
   lot.layer((l) => flag(l, U - 6, 8, 40));
   if (level < 3) return;

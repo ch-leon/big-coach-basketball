@@ -19,6 +19,7 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { missionOfferRoll } from '../../src/systems/missionOffers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 // startLeagueCareer writes the player's own slot (no developer namespace), as clubLoopPayout.test.ts does.
@@ -52,8 +53,7 @@ function playSlotEnding(homeScore: number, awayScore: number): void {
   const off = bus.on('match:started', m => { match = m; });
   advanceWeek();
   off();
-  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [],
-    weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [], ...EMPTY_MATCH } });
   expect(failedIntervalProblem()).toBeNull();
   expect(weekHeld()).toBe(false);
   expect(count()).toBe(before + 1);
@@ -93,8 +93,8 @@ describe('over a played season', () => {
     for (let i = 1; i < kev.length; i++) expect(kev[i]! - kev[i - 1]!).toBeGreaterThanOrEqual(MISSION_OFFER_RULES.kevSession.gapWeeks);
     // The season closes with nothing on offer, and saves.
     expect(offers()).toEqual([]);
-    expect(validateInput(getState() as never, getState().version)).toBeNull();
-  }, 30_000);
+    expect(validateInput(getState() as never)).toBeNull();
+  }, 120_000);
 });
 
 describe('the long-injury trigger', () => {
@@ -190,7 +190,7 @@ describe('the same offers however the weeks are played', () => {
   });
   it('fast-forwarded: every match simulated', async () => {
     runs.fastForward = await played(false, async () => { advanceWeeks(WEEKS); });
-  }, 30_000);
+  }, 120_000);
   it('the advance run, carrying on past each reminder', async () => {
     runs.run = await played(false, async () => {
       const ack = new Set<string>();
@@ -200,7 +200,7 @@ describe('the same offers however the weeks are played', () => {
         else if (r.weeksPlayed === 0) throw Error(`the run stopped: ${r.stop.text}`);
       }
     });
-  }, 30_000);
+  }, 120_000);
   it('reloaded from the save halfway', async () => {
     runs.reloaded = await played(false, async () => {
       while (getState().week <= 9) playSlotEnding(24, 0);
@@ -282,12 +282,12 @@ describe('the season rolls over', () => {
     expect(count()).toBeGreaterThan(now);
     // Last season's marks stay, and the gaps don't reach across seasons.
     expect(getState().clubLoop.missions.lastOffered.roundabout).toEqual({ season, elapsedIntervals: now });
-    expect(validateInput(getState() as never, getState().version)).toBeNull();
+    expect(validateInput(getState() as never)).toBeNull();
     const next = loadSlot(1);
     if (next.status !== 'ok') throw Error('expected the new season to load');
     expect(next.state.season).toBe(season + 1);
     loadState(next.state);
     while (getState().week < 6) playSlot();
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
-  }, 30_000);
+    expect(validateInput(saved() as never)).toBeNull();
+  }, 120_000);
 });

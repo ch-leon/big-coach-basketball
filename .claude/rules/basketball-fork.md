@@ -1,39 +1,33 @@
 # This repository is the basketball fork
 
 `ch-leon/big-coach-basketball` was cloned from `ch-leon/nrl-sim` on 17 December 2026
-at `9eb7a132`. It will become the basketball game. The plan is
-`docs/plans/2026-12-basketball-fork.md` and the match design is
-`docs/specs/basketball-live-match.md`; read both before building.
+at `9eb7a132`. It is now the basketball game: the club plays basketball matches, and the
+rugby league match and its modes are gone. The plan for the whole game is
+`docs/plans/2026-12-basketball-whole-game.md`; the build order is issue #129; the match
+design is `docs/specs/basketball-live-match.md`. Read them before building.
 
 These rules add to `CLAUDE.md` and `AGENTS.md`, which still describe the rugby league
 game this started from. Where they disagree, this file wins.
 
-## Stage 1: add the basketball match, change nothing else
+## Where things are
 
-The repository is in Stage 1 until Leon signs the match off in the lab (slice M9).
+- `src/match/hoops/` is the match engine, its view and its lab. It knows nothing of the club.
+- `src/match/club/` joins the two: a club's lineup, plan and players become the match's
+  sheets, and the match's result and box score come back. `src/scenes/clubMatch.ts` is the
+  match you watch from the club.
+- `src/match/core/`, `src/match/lab/runControl.ts` and `src/match/balance/{sweep,stats,run}.ts`
+  are the parts a match of any sport uses. `tests/qa/sportNeutral.test.ts` keeps them apart
+  from the club and from basketball.
+- One thread at a time changes match results: they all move the same knobs and bands.
+- Saves restarted at version 1 with their own storage keys (`src/core/storageKeys.ts`).
+  A rugby league career does not open here.
 
-- New code goes under `src/match/hoops/`, its tests under `tests/match/hoops/`, and
-  its documents under `docs/`. Nothing that exists is renamed, moved or deleted.
-- The one existing source file that may be edited is `src/main.ts`, to add the
-  `/#hooplab` route. Keep that edit to a few lines beside the existing `/#lab` route.
-- Do not edit the rugby league code, the club shell, `CLAUDE.md`, `AGENTS.md`,
-  `docs/ARCHITECTURE.md` or the workflows. If the basketball match needs a change in
-  shared code (`src/match/core/`, `src/match/lab/runControl.ts`,
-  `src/match/balance/{sweep,stats,run}.ts`), make it in `ch-leon/nrl-sim` and merge it
-  in. `tests/qa/sportNeutral.test.ts` lists the shared files.
-- Reason: `nrl-sim` keeps moving, and this repository merges it. A merge only stays
-  free of conflicts while nothing here touches a file that exists there.
+## nrl-sim
 
-## Merging nrl-sim
-
-```bash
-git fetch nrl-sim main
-git merge nrl-sim/main
-```
-
-Merge, never rebase. The remote is set not to fetch tags; do not push release tags
-here. Do the merge on a branch, and let `fork check` and `full suite` check it on its PR.
-Land that PR with a merge commit, not a squash, which would drop the shared history.
+Updates from `ch-leon/nrl-sim` stopped on 24 December 2026 (Leon's decision). Do not merge it.
+To bring one fix across, copy it by hand in its own pull request and name the source commit.
+The browser scripts under `scripts/e2e-webkit/` and the inherited workflows still drive the
+rugby league game; nothing runs them.
 
 ## Building the match
 
@@ -60,7 +54,7 @@ Land that PR with a merge commit, not a squash, which would drop the shared hist
 - The process in `AGENTS.md` holds: an issue with a "done when" line, build, an
   independent checker's verdict posted on the PR, checks green, squash-merge.
 - The quick check is `.github/workflows/fork-ci.yml` (one job, `fork check`): both typechecks,
-  the production build, and the basketball, shared match code and boundary tests. The
+  the production build, and the match and shared-code tests. The
   inherited `CI` workflow is switched off with the deploy, Pages, Android, balance and
   nightly QA workflows, in the repository's settings, not by editing their files. Do
   not switch them on: the inherited unit shards were too slow for their 15-minute cap,
@@ -74,8 +68,7 @@ Land that PR with a merge commit, not a squash, which would drop the shared hist
   every pull request and every push to `main`. Its verdict is the job `full suite`, green
   only when every test file passed and ran exactly once. Both `fork check` and `full
   suite` must be green on the PR's head commit before it merges.
-- So a full local run (`npx vitest run`) is not needed before merging a PR or after
-  merging nrl-sim. While building, run the tests for what you changed. To run the whole
+- So a full local run (`npx vitest run`) is not needed before merging a PR. While building, run the tests for what you changed. To run the whole
   suite on a branch without a PR: `gh workflow run "Fork full suite" --ref <branch>`.
 - A slow new test file goes in a named part of that workflow, and in its `NAMED` list.
 - Push when the work is ready, not to test.

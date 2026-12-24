@@ -49,7 +49,7 @@ const fields = (v: unknown, keys: string[]): boolean =>
   object(v) && keys.length === Object.keys(v).length && keys.every((k) => Object.prototype.hasOwnProperty.call(v, k));
 const integer = (v: number, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(v) && v >= min && v <= max;
 const text = (v: unknown): v is string => typeof v === 'string' && !!v.trim();
-const statKeys = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+const statKeys = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
 const focus = (v: unknown) => v === 'balanced' || statKeys.includes(v as string);
 
 export function openingCampFixture(c: CompetitionCareerState, season: number, clubId: string) {
@@ -78,7 +78,7 @@ export function openingCampFixture(c: CompetitionCareerState, season: number, cl
 
 export function supportedCampCalendar(c: CompetitionCareerState, pack: string) {
   return (
-    (pack === 'au' || pack === 'uk') &&
+    pack === 'au' &&
     c.world?.profile.id === pack + '-career-3x8' &&
     c.world.profile.version === 1 &&
     same(c.calendar?.slots, INITIAL_CALENDAR) &&

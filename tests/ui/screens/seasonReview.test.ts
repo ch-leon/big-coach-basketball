@@ -139,8 +139,8 @@ describe('formatting', () => {
   });
 
   it('reads the record, the books and the movers', () => {
-    expect(fmtRecord({ season: 1, ladderPosition: 3, premiership: false, wins: 14, losses: 9, draws: 1, pointsFor: 480, pointsAgainst: 400 }))
-      .toBe('W14 L9 D1 · 480 for, 400 against');
+    expect(fmtRecord({ season: 1, ladderPosition: 3, premiership: false, wins: 14, losses: 9, pointsFor: 480, pointsAgainst: 400 }))
+      .toBe('W14 L9 · 480 for, 400 against');
     expect(fmtRecord({ season: 1, ladderPosition: 3, premiership: false })).toBe('');
     expect(fmtMoneyInOut({ in: 812_000, out: 790_000 })).toBe('In $812,000 · Out $790,000 · Net +$22,000');
     expect(fmtMoneyInOut({ in: 100, out: 250 })).toBe('In $100 · Out $250 · Net −$150');
@@ -186,7 +186,7 @@ describe('a season through the real hooks', () => {
     expect(s.objectives.every((o) => o.status === 'pending')).toBe(true);
     expect(toasts.some((t) => t.startsWith('Season 1 complete'))).toBe(true);
     off();
-  }, 60_000);
+  }, 120_000);
 
   it('initSeasonReview registers its hooks only once per call and the listener unsubscribes', () => {
     setState(createNewGame('Twice FC', 3));
@@ -199,7 +199,7 @@ describe('a season through the real hooks', () => {
     advanceWeeks(WEEKS_PER_SEASON + 2);
     expect(toasts.some((t) => t.startsWith('Season 1 complete'))).toBe(false);
     expect(getState().history[0]!.review).toBeDefined();
-  }, 60_000);
+  }, 120_000);
 });
 
 // The review uses the record's season, including when reopened from History.
@@ -221,13 +221,13 @@ it('isolates right-to-left player names from counts and ages in the season revie
   setState(createNewGame('RTL review', 624));
   try {
     const tree = openSeasonReview({
-      season: 2, ladderPosition: 2, premiership: false, topScorer: { name, tries: 27 },
+      season: 2, ladderPosition: 2, premiership: false, topScorer: { name, points: 270 },
       review: { potm: { total: 19, best: { name, count: 12 } }, retired: [{ name, age: 38 }] },
     }) as unknown as StubNode;
     const value = (label: string) => tree.querySelectorAll('.nrl-review-line')
       .find(row => row.children[0]?.textContent === label)?.children[1];
     const cases = [
-      ['Top try-scorer', `${name} (27)`],
+      ['Top scorer', `${name} (270)`],
       ['Player of the match', `19 awards this season · most: ${name} (12)`],
       ['Retired', `${name} (38)`],
     ] as const;

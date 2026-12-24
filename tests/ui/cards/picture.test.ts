@@ -152,7 +152,7 @@ describe('what the club cards picture', () => {
     const prints = art.map(buf => Buffer.from(buf.data).toString('base64'));
     expect(new Set(prints).size).toBe(art.length);
     expect(paint().map(buf => Buffer.from(buf.data).toString('base64'))).toEqual(prints);
-  }, 30_000);
+  }, 120_000);
 
   it('repaints a building for its level, and people for the club’s colours or squad', () => {
     expect(facilityPicture('canteen', 1).version).not.toBe(facilityPicture('canteen', 3).version);

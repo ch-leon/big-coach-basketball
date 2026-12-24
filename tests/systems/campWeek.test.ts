@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { STAT_MAX } from '../../src/config';
-import { getState, newCardWeek, setState } from '../../src/core/state';
+import { getState, setState } from '../../src/core/state';
 import { importSave, loadSlot } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { campMatchesLeft, captureCampPreview, confirmCamp, previewCamp, withCampStats } from '../../src/systems/campWeek';
@@ -43,13 +43,9 @@ it('counts only settled League games, survives reload and stops after two camps'
   expect(previewCamp(getState())).toEqual({ ok: false, message: 'No camps left this season.' });
 });
 
-it.each([false, true])('boosts starters and bench on a detached sheet with Card Week %s', cards => {
+it('boosts starters and bench on a detached sheet', () => {
   buy();
-  const s = getState();
-  const state = cards ? { ...s, cardWeek: newCardWeek(s.rngSeed) } : s;
-  if (state.cardWeek) {
-    state.cardWeek.active = ['first', 'second'].map(cardId => ({ kind: 'buff', cardId, level: 3, season: 1, week: 1 }));
-  }
+  const state = getState();
   const original = structuredClone(state.squad);
   const picked = resolveLineup(state.lineup, state.squad);
   const sheet = playerMatchSheet(state, picked, new Set());

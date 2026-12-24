@@ -60,9 +60,9 @@ export function weeklyClubIncome(state: Pick<GameState, 'facilities' | 'reputati
   const fromSupporters = supporterSnags(state.reputation);
   const sponsors = sponsorWeekly(state);
   // The scarf needs a whole career to read its wearer; a bare buildings-and-supporters read has none.
-  const { squad, clubLoop, competitions, season, clubId, week, cardWeek } = state;
+  const { squad, clubLoop, competitions, season, clubId, week } = state;
   const career = squad && clubLoop?.gear && competitions && season !== undefined && clubId !== undefined
-    ? { squad, clubLoop, competitions, season, clubId, ...(week === undefined ? {} : { week }), ...(cardWeek ? { cardWeek } : {}) } : null;
+    ? { squad, clubLoop, competitions, season, clubId, ...(week === undefined ? {} : { week }) } : null;
   const scarf = career ? scarfSnags(career) : 0;
   const laces = career ? goldLacesSnags(career) : 0;
   return { buildings, supporterSnags: fromSupporters, sponsors, scarfSnags: scarf, ...(laces ? { goldLacesSnags: laces } : {}), total: {

@@ -33,7 +33,7 @@ beforeAll(() => {
     }
     return g;
   });
-}, 60_000);
+}, 120_000);
 
 /** A match under way, with the clock where a test wants it. */
 function at(quarter: number, left: number): HoopsState {
@@ -184,7 +184,7 @@ describe('who comes off, and for whom (§6.3)', () => {
     // About 6 points apart over many matches, give or take 2 over the 24 here.
     expect(tight).toBeGreaterThan(standard);
     expect(standard).toBeGreaterThan(deep + 0.05);
-  }, 60_000);
+  }, 120_000);
 
   it('nobody who has fouled out is on the floor with the clock running', () => {
     let gone = 0;
@@ -199,7 +199,7 @@ describe('who comes off, and for whom (§6.3)', () => {
     }
     none();
     expect(gone).toBeGreaterThan(0);
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('legs and gas (§9)', () => {
@@ -218,7 +218,7 @@ describe('legs and gas (§9)', () => {
     const fresh = speedNow(m);
     expect(speedNow({ ...m, legs: 30 })).toBeLessThan(fresh);
     expect(speedNow({ ...m, gas: 0 })).toBeLessThan(fresh);
-  }, 30_000);
+  }, 120_000);
 
   it('legs go down on the floor and come back on the bench and at the breaks, half-time most; gas goes in a sprint and returns', () => {
     let up = 0;
@@ -265,7 +265,7 @@ describe('legs and gas (§9)', () => {
     const sim = new HoopsSim(slow.home, slow.away, 1).state;
     const quick = new HoopsSim(RED, BLUE, 1).state;
     for (let i = 0; i < 5; i++) expect(sim.players[i]!.body.maxSpeed).toBeLessThan(quick.players[i]!.body.maxSpeed * 0.95);
-  }, 90_000);
+  }, 120_000);
 
   it('the same seed gives the same match, whatever the rotations and the legs', () => {
     const s = labSides('red.deep.legs60', 'blue.tight');

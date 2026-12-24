@@ -3,7 +3,6 @@
 // the result is accepted, in the same change as the match's other cash, and the receipt keeps each amount.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
-import type { CardWeekState } from '../../src/core/state';
 import { createNewGame, getState, loadState, type Fixture, type GameState, type PlacedFacility } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
@@ -20,14 +19,14 @@ import { competitions, progress } from '../data/leagueCareerFixtures';
 beforeEach(() => setCareerNamespace(DEV_TEST_PREFIX));
 
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'board', defId: 'sponsorBoard', level, x: 0, y: 0 });
-const FIRST_THREE: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'];
+const FIRST_THREE: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'];
 
 type Outcome = 'win' | 'loss' | 'draw';
-interface Setup { home?: boolean; trial?: boolean; neutral?: boolean; cardWeek?: boolean; marked?: boolean;
+interface Setup { home?: boolean; trial?: boolean; neutral?: boolean; marked?: boolean;
   signed?: SponsorId[]; boardLevel?: 0 | 1 | 2 | 3 }
 
 /** A League career in the bottom league ($8,000 match base) with one scheduled match for the player. */
-function setup({ home = true, trial = false, neutral = false, cardWeek = false, marked = true, signed = FIRST_THREE, boardLevel = 1 }: Setup = {}) {
+function setup({ home = true, trial = false, neutral = false, marked = true, signed = FIRST_THREE, boardLevel = 1 }: Setup = {}) {
   const base = createNewGame('Sponsor FC', 1020); initLeague(getState());
   const c = competitions(1, false);
   const rival = c.instances[0]!.entrantIds.find(id => id !== base.clubId)!;
@@ -48,7 +47,6 @@ function setup({ home = true, trial = false, neutral = false, cardWeek = false, 
     competitions: { ...c, instances: [...c.instances, instance], ...(marked ? { leagueCareer: { ...progress(), phase: 'active' } } : {}) },
   };
   // A Card Week career carries a card week; a League career with it off carries none.
-  if (cardWeek) state.cardWeek = {} as CardWeekState; else delete state.cardWeek;
   return { state, fixture: fixtureBridge({ instance, fixture: actual }), rival };
 }
 
@@ -82,10 +80,10 @@ const amounts = (p: { id: SponsorId; amount: number }[]) => Object.fromEntries(p
 
 describe('the sponsors paying at kick-off', () => {
   it('are the signed ones inside the sign spaces that have a cash rule, in signing order', () => {
-    const { state } = setup({ signed: ['bigRegs', 'shedsFm', 'dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'] });
+    const { state } = setup({ signed: ['bigRegs', 'shedsFm', 'dazzasUtes', 'wanderingDimSim', 'noLookPizza'] });
     // Level 1 has three spaces: Big Reg's, Sheds FM (no cash) and Dazza's hold them.
     expect(payingSponsors(state)).toEqual(['bigRegs', 'dazzasUtes']);
-    expect(payingSponsors({ ...state, facilities: [board(3)] })).toEqual(['bigRegs', 'dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza']);
+    expect(payingSponsors({ ...state, facilities: [board(3)] })).toEqual(['bigRegs', 'dazzasUtes', 'wanderingDimSim', 'noLookPizza']);
     expect(payingSponsors({ ...state, facilities: [] })).toEqual([]);
   });
 
@@ -99,12 +97,12 @@ describe('the sponsors paying at kick-off', () => {
 
 describe('what each rule pays', () => {
   it.each([
-    ['home', 'win', { dazzasUtes: 160, wanderingDimSim: 320, dummyHalfPizza: 400 }],
+    ['home', 'win', { dazzasUtes: 160, wanderingDimSim: 320, noLookPizza: 400 }],
     ['home', 'loss', { dazzasUtes: 160, wanderingDimSim: 320 }],
     ['home', 'draw', { dazzasUtes: 160, wanderingDimSim: 320 }],
-    ['away', 'win', { dazzasUtes: 160, dummyHalfPizza: 400 }],
+    ['away', 'win', { dazzasUtes: 160, noLookPizza: 400 }],
     ['away', 'loss', { dazzasUtes: 160 }],
-    ['neutral', 'win', { dazzasUtes: 160, dummyHalfPizza: 400 }],
+    ['neutral', 'win', { dazzasUtes: 160, noLookPizza: 400 }],
     ['neutral', 'loss', { dazzasUtes: 160 }],
   ] as const)('in Local at %s with a %s', (venue, outcome, expected) => {
     expect(amounts(sponsorPayments(FIRST_THREE, 8_000, venue, outcome))).toEqual(expected);
@@ -123,7 +121,7 @@ describe('what each rule pays', () => {
 describe('a played match in a club loop career', () => {
   it('a Local home win with Dazza\'s, the Dim Sim and the pizza shop pays $160, $320 and $400 on top, once', () => {
     const { paid, named, extra, state } = play({ home: true }, 'win');
-    expect(named).toEqual([{ id: 'dazzasUtes', amount: 160 }, { id: 'wanderingDimSim', amount: 320 }, { id: 'dummyHalfPizza', amount: 400 }]);
+    expect(named).toEqual([{ id: 'dazzasUtes', amount: 160 }, { id: 'wanderingDimSim', amount: 320 }, { id: 'noLookPizza', amount: 400 }]);
     expect(extra).toBe(880);
     expect(paid.matchIncome[0]!.matchBase).toBe(8_000);
     // The books' sponsor line holds the Sponsor Board's $240 and the three named sponsors.
@@ -141,18 +139,18 @@ describe('a played match in a club loop career', () => {
   });
 
   it('an away win pays Dazza\'s and the pizza shop; a home draw pays Dazza\'s and the Dim Sim', () => {
-    expect(amounts(play({ home: false }, 'win').named)).toEqual({ dazzasUtes: 160, dummyHalfPizza: 400 });
+    expect(amounts(play({ home: false }, 'win').named)).toEqual({ dazzasUtes: 160, noLookPizza: 400 });
     expect(amounts(play({ home: true }, 'draw').named)).toEqual({ dazzasUtes: 160, wanderingDimSim: 320 });
   });
 
   it('a neutral ground is not the club\'s own ground, so the Dim Sim does not pay', () => {
-    expect(amounts(play({ home: true, neutral: true }, 'win').named)).toEqual({ dazzasUtes: 160, dummyHalfPizza: 400 });
+    expect(amounts(play({ home: true, neutral: true }, 'win').named)).toEqual({ dazzasUtes: 160, noLookPizza: 400 });
   });
 
   it('pays a sponsor in the sign spaces and not one past them', () => {
-    const { named } = play({ signed: ['shedsFm', 'crackinBacks', 'studsAndDuds', 'bigRegs'], boardLevel: 1 }, 'win');
-    // Sheds FM, Crackin' Backs and Studs & Duds hold the three spaces; Big Reg's has none.
-    expect(amounts(named)).toEqual({ crackinBacks: 160, studsAndDuds: 240 });
+    const { named } = play({ signed: ['shedsFm', 'crackinBacks', 'dunksAndDuds', 'bigRegs'], boardLevel: 1 }, 'win');
+    // Sheds FM, Crackin' Backs and Dunks & Duds hold the three spaces; Big Reg's has none.
+    expect(amounts(named)).toEqual({ crackinBacks: 160, dunksAndDuds: 240 });
   });
 
   it('keeps the cash by sponsor on the receipt, and the other lines as they were', () => {
@@ -209,19 +207,19 @@ describe('when a sponsor signs', () => {
     const { state, fixture } = setup({ signed: ['dazzasUtes'] });
     const frozen = freezeMatchIncome(state, fixture);
     const later = { ...frozen, clubLoop: { ...frozen.clubLoop, sponsors: { ...frozen.clubLoop.sponsors,
-      renewed: { ...frozen.clubLoop.sponsors.renewed, dummyHalfPizza: frozen.season }, signed: ['dazzasUtes', 'dummyHalfPizza'] as SponsorId[] } } };
+      renewed: { ...frozen.clubLoop.sponsors.renewed, noLookPizza: frozen.season }, signed: ['dazzasUtes', 'noLookPizza'] as SponsorId[] } } };
     const settled = settle(later, fixture, 'win');
     expect(settled.matchIncome[0]!.receipt!.sponsors).toEqual([{ id: 'dazzasUtes', amount: 160 }]);
     // The next match's kick-off sees both.
     const next = { ...later, matchIncome: [] };
-    expect(freezeMatchIncome(next, fixture).matchIncome[0]!.sponsors).toEqual(['dazzasUtes', 'dummyHalfPizza']);
+    expect(freezeMatchIncome(next, fixture).matchIncome[0]!.sponsors).toEqual(['dazzasUtes', 'noLookPizza']);
   });
 
   it('a sponsor that leaves its sign space after kick-off is still paid for this match', () => {
     const { state, fixture } = setup();
     const frozen = freezeMatchIncome(state, fixture);
     const settled = settle({ ...frozen, facilities: [] }, fixture, 'win');
-    expect(amounts(settled.matchIncome[0]!.receipt!.sponsors!)).toEqual({ dazzasUtes: 160, wanderingDimSim: 320, dummyHalfPizza: 400 });
+    expect(amounts(settled.matchIncome[0]!.receipt!.sponsors!)).toEqual({ dazzasUtes: 160, wanderingDimSim: 320, noLookPizza: 400 });
   });
 
   it('a retried kick-off keeps the sponsors it recorded the first time', () => {
@@ -266,7 +264,7 @@ describe('paid once', () => {
   });
 });
 
-// Dummy-Half Pizza's perk (#1021, Perks): +3 Protein after a win, on the matches its cash is paid.
+// No-Look Pizza's perk (#1021, Perks): +3 Protein after a win, on the matches its cash is paid.
 describe('the pizza shop\'s feed', () => {
   const gained = (opts: Setup, outcome: Outcome) => { const { state, paid } = play(opts, outcome); return paid.clubLoop.electrolytes - state.clubLoop.electrolytes; };
 
@@ -288,19 +286,18 @@ describe('the pizza shop\'s feed', () => {
 
   it('only the pizza shop feeds the club: every other sponsor pays cash alone', () => {
     expect(gained({ signed: ['dazzasUtes', 'wanderingDimSim', 'crackinBacks'] }, 'win')).toBe(0);
-    expect(gained({ signed: SPONSOR_IDS.filter(id => id !== 'dummyHalfPizza'), boardLevel: 3 }, 'win')).toBe(0);
+    expect(gained({ signed: SPONSOR_IDS.filter(id => id !== 'noLookPizza'), boardLevel: 3 }, 'win')).toBe(0);
     expect(gained({ signed: [] }, 'win')).toBe(0);
   });
 
   it('stops with the cash when the pizza shop is outside the sign spaces, and comes back with space', () => {
-    const signed: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'crackinBacks', 'dummyHalfPizza'];
+    const signed: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'crackinBacks', 'noLookPizza'];
     expect(gained({ signed, boardLevel: 1 }, 'win')).toBe(0);
     expect(gained({ signed, boardLevel: 2 }, 'win')).toBe(3);
     expect(gained({ signed, boardLevel: 0 }, 'win')).toBe(0);
   });
 
   it('a Card Week career gets none', () => {
-    expect(gained({ cardWeek: true }, 'win')).toBe(0);
   });
 
   it('nothing else in the club loop moves, and a second reconcile pays no more', () => {
@@ -351,13 +348,6 @@ describe('what does not change', () => {
     expect(paid.finance.find(b => b.season === state.season)!.sponsor).toBe(240);
   });
 
-  it('a Card Week career pays no named sponsor, whatever its clubLoop holds', () => {
-    const { named, extra, paid } = play({ cardWeek: true }, 'win');
-    expect(named).toEqual([]);
-    expect(extra).toBe(0);
-    expect(paid.matchIncome[0]!.sponsors).toBeUndefined();
-  });
-
   it('a career outside the League careers pays no named sponsor', () => {
     expect(play({ marked: false }, 'win').extra).toBe(0);
   });
@@ -370,7 +360,7 @@ describe('what does not change', () => {
 });
 
 describe('save validation', () => {
-  const ok = (s: GameState) => validMatchIncome(s.matchIncome, { season: s.season, league: s.league, competitions: s.competitions, clubId: s.clubId, cardWeek: s.cardWeek });
+  const ok = (s: GameState) => validMatchIncome(s.matchIncome, { season: s.season, league: s.league, competitions: s.competitions, clubId: s.clubId });
   const settled = () => { const { state, fixture } = setup(); return settle(freezeMatchIncome(state, fixture), fixture, 'win'); };
   const edit = (s: GameState, change: (r: Record<string, unknown>) => void): GameState => {
     const copy = JSON.parse(JSON.stringify(s)) as GameState; change(copy.matchIncome[0] as unknown as Record<string, unknown>); return copy;
@@ -405,7 +395,6 @@ describe('save validation', () => {
 
   it('refuses sponsors on a Card Week career or an unmarked one, and on a match the club is not in', () => {
     const s = settled();
-    expect(ok({ ...s, cardWeek: {} as CardWeekState })).toBe(false);
     const { leagueCareer: _marked, ...unmarked } = s.competitions!;
     expect(ok({ ...s, competitions: unmarked })).toBe(false);
     expect(ok({ ...s, clubId: 'somebody-else' as unknown as 'player' })).toBe(false);

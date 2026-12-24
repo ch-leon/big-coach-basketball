@@ -10,7 +10,7 @@
 // when settings.tutorialDone is already true. Replay is startTutorial(true),
 // wired later from the settings popup (see REPLAY note at the bottom).
 //
-// #370: the first session is three guided taps (build a Training Paddock, sign a
+// #370: the first session is three guided taps (build a Outdoor Court, sign a
 // player, Advance Week) in place of the 11-step tour. There is one mode, the
 // League career (#819): these taps never offer a Classic career. What the old steps
 // explained about Lineup, News, Finance and Contracts is a one-line hint the
@@ -97,7 +97,7 @@ export const STEPS: readonly TutorialStep[] = [
       if (paddockSelected()) return `Tap Place it to take the ${PADDOCK} onto the grounds.`;
       return buildOpen()
         ? `${coachAddress(getState())}, tap ${PADDOCK} to build one.`
-        : `${coachAddress(getState())}, tap Build to put up a ${PADDOCK}.`;
+        : `${coachAddress(getState())}, tap Build to put up an ${PADDOCK}.`;
     },
     get anchor() {
       const start = `[data-screen-key="build"] [data-facility="trainingPaddock"], ${inClub('build')}`;
@@ -148,7 +148,7 @@ export const TAP_COUNT = Math.max(...STEPS.map((s) => s.tap));
  * screen's nav key. They carry what the old tour's steps for these screens said.
  */
 export const HINTS: Readonly<Record<string, string>> = {
-  lineup: 'Pick your nine on the Pitch and open Roles to appoint your captain or goal-kicker.',
+  lineup: 'Pick your five on the Court and open Roles to appoint your captain.',
   news: 'Your inbox: decisions on top (one due this week turns Play Week red), then results and warnings.',
   finance: "See where every dollar comes and goes here, and find the board's season goals in Staff & Board.",
   contracts: 'Keep an eye on expiry dates so you can re-sign a bloke before he walks or sell him for a fee.',
@@ -188,7 +188,7 @@ export const ANCHOR_RETRY_MS = 500;
 
 type Settings = GameState['settings'];
 
-/** A Training Paddock already stands. */
+/** A Outdoor Court already stands. */
 function hasPaddock(s: Pick<GameState, 'facilities'>): boolean {
   return s.facilities.some((f) => f.defId === 'trainingPaddock');
 }
@@ -306,8 +306,7 @@ export function startTutorial(force = false): void {
   });
   mount(overlay);
   // The Local handover already built and signed. Keep manual tutorial replay intact.
-  const index = !force && s.prologue?.firstSigning && s.prologue.firstFacility
-    ? Math.max(STEPS.findIndex(step => step.tap === 3), 0) : firstStepIndex(getState());
+  const index = firstStepIndex(getState());
   active = { index, overlay, offEvent: null, retryTimer: null, offMatch: holdForMatch(overlay), replay: force, offToast: null, offSheet: null, offScroll: null };
   renderStep();
 }

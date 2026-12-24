@@ -119,8 +119,6 @@ function buildLeagueEntryPreview(state: GameState, leagueId: string, canonicalSt
 }
 
 export function acceptLeagueEntry(state: GameState, selection: LeagueEntrySelection): LeagueEntryResult {
-  if (state.roguelite && !state.roguelite.opening.confirmed)
-    return refusal('unavailable', 'Confirm your opening cards before choosing a league.');
   const result = previewLeagueEntry(state, selection.leagueId);
   if (!result.ok) return result;
   const p = result.preview;

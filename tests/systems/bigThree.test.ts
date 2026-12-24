@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest';
 import { BIG_THREE, BIG_THREE_SQUAD_SIZE } from '../../src/content/career/bigThree';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import type { RegionalCareerProfile } from '../../src/data/divisions';
 import type { GameState, RivalClub } from '../../src/core/state';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -18,9 +17,8 @@ import { buildDivisionTrials } from '../../src/systems/divisionCareer';
 import { generateLeagueObjectives } from '../../src/systems/board';
 import { makeRng } from '../../src/utils/rng';
 
-const regions: [string, RegionalCareerProfile, { pack?: 'au' | 'uk' }][] = [
+const regions: [string, RegionalCareerProfile, { pack?: 'au' }][] = [
   ['AU', AU_CAREER_PROFILE, {}],
-  ['UK', UK_CAREER_PROFILE, { pack: 'uk' as const }],
 ];
 
 const premierOf = (profile: RegionalCareerProfile) => profile.divisions.find(d => d.rank === 2)!;

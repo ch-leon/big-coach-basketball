@@ -7,15 +7,14 @@
 // confirm. Nothing on this screen works a number out: the confirm shows the preview
 // captureMissionPreview took and hands it to confirmMission, and CALL HOME does the same
 // with captureCallHomePreview and confirmCallHome. Cancel at any step spends nothing.
-// Only in League careers with Card Week off (clubLoopOn).
+// Only in League careers (clubLoopOn).
 
 import { advanceInProgress } from '../../core/advance';
 import { leagueIntervalStart } from '../../core/time';
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type MissionOut, type MissionReceipt, type Player } from '../../core/state';
-import { CHALLENGE_EDITIONS, type ChallengeEditionId } from '../../data/individualChallengeRules';
 import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
-import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
+import { aFacility, CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { gearDef, type GearId } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
@@ -41,7 +40,6 @@ import { backButton, button, closeModal, el, openModal, openScreen, screenHead }
 import { miniMissionHistory, miniMissionPending, miniMissionRows, onMiniMissionSettled } from '../miniMission';
 import { ensurePartsStyles, starsEl, starsLabel } from '../parts';
 import { ensureDrillStyles } from './drills';
-import { openIndividualChallenge } from './individualChallenges';
 import { openKitBagScreen } from './kitBag';
 import { openSkillsCamp } from './playerAssignments';
 import { ensurePlayerTableStyles, posShort } from '../playerTable';
@@ -49,8 +47,8 @@ import { ensurePlayerTableStyles, posShort } from '../playerTable';
 // ── What the screen shows (pure: the tests read it) ─────────────────────────
 
 /** The groups the Bush Bus can be asked for, as the ask step and the confirm name them. */
-export const ASK_LABEL: Readonly<Record<PositionGroup, string>> = { forwards: 'Forwards', halves: 'Halves', hooker: 'Hooker', 'outside-backs': 'Outside backs' };
-const ASK_ONE: Readonly<Record<PositionGroup, string>> = { forwards: 'A forward', halves: 'A half', hooker: 'A hooker', 'outside-backs': 'An outside back' };
+export const ASK_LABEL: Readonly<Record<PositionGroup, string>> = { guards: 'Guards', forwards: 'Forwards', centres: 'Centres' };
+const ASK_ONE: Readonly<Record<PositionGroup, string>> = { guards: 'A guard', forwards: 'A forward', centres: 'A centre' };
 
 const weeksText = (n: number): string => `${n} week${n === 1 ? '' : 's'}`;
 
@@ -62,7 +60,7 @@ export interface OfferView {
   name: string;
   /** Mick's line, as the News line had it. */
   line: string;
-  /** "One of your best nine", or for The Long Lunch "Your best player". */
+  /** "One of your best five", or for The Long Lunch "Your best player". */
   who: string;
   away: string;
   /** Electrolytes for the bus, Snags for a lunch; null when free. */
@@ -75,8 +73,8 @@ export interface OfferView {
   lastChance: boolean;
 }
 
-export interface EventRowView { id: ChallengeEditionId | 'skills-camp'; name: string; detail: string }
-const CAMP_AND_CONTEST_IDS = new Set<string>(['skills-camp', ...Object.keys(CHALLENGE_EDITIONS)]);
+export interface EventRowView { id: 'skills-camp'; name: string; detail: string }
+const CAMP_AND_CONTEST_IDS = new Set<string>(['skills-camp']);
 export interface MoreView { missionId: MissionId; name: string; how: string; terms: string; needs: string | null; missing: boolean }
 interface ReceiptView { text: string; gearId: GearId | null }
 
@@ -91,7 +89,7 @@ export interface MissionsView {
 const stepsText = (n: number): string => `${n} step${n === 1 ? '' : 's'}`;
 
 /** What a mission asks for in who goes. */
-const whoText = (mission: MissionDef): string => (mission.who === 'best' ? 'Your best player' : 'One of your best nine');
+const whoText = (mission: MissionDef): string => (mission.who === 'best' ? 'Your best player' : 'One of your best five');
 
 /** The first currency a price is in (a mission is priced in one), or null when it is free. */
 function priceOf(cost: Readonly<Record<ClubCurrency, number>>): { currency: ClubCurrency; amount: number } | null {
@@ -177,7 +175,7 @@ const HOW: Readonly<Record<MissionId, string>> = {
   bushBus: 'Turns up now and then, or when someone’s out for three weeks or more.',
   longLunch: `From Week ${MISSION_FIRST_WEEK}, ${LUNCH_SPONSOR_IDS.map(id => SPONSORS[id].name).join(', ')} can each ask once. Get their bar at least half full with 2 or more steps to go and keep a sign space free. There are at least ${MISSION_OFFER_RULES.longLunch.gapWeeks} weeks between lunch offers.`,
   showAndTell: `Can turn up the week after an outreach day, from Week ${MISSION_FIRST_WEEK}.`,
-  kevSession: `Turns up now and then from Week ${MISSION_FIRST_WEEK}, until the club has the boots it hands out.`,
+  kevSession: `Turns up now and then from Week ${MISSION_FIRST_WEEK}, until the club has the shoes it hands out.`,
 };
 
 /** The last few receipts shown. */
@@ -299,28 +297,11 @@ function watchMissionsScreen(screen: HTMLElement, render: () => void): () => voi
   return () => { cancel(); offs.forEach(off => off()); };
 }
 
-/** Card Week gets a mini mission list only when there's a task or history. */
+/** Missions belong to the club loop; a career without it has no such screen. */
 export function openMissionsScreen(back?: () => void, from?: { label: string; offer: MissionId }, events?: MissionsEventsMode): HTMLElement | null {
   const origin = { label: events?.label ?? 'Missions', back: () => openMissionsScreen(back, from, events) };
   if (!clubLoopOn(getState())) {
-    const s = getState();
-    if (!s.cardWeek || !s.miniMissions?.active && !s.miniMissions?.results.length) return null;
-    ensurePlayerTableStyles();
-    const lead = back ? [backButton(from?.label ?? 'Back', back)] : [];
-    const rows = el('div', { class:'nrl-screen-body' });
-    const screen = el('div', { class:'nrl-screen', attrs:{ 'data-missions-screen':'' } }, screenHead('Missions', { lead }), rows);
-    let lastPaint: { state: GameState; installation: number; pending: boolean } | undefined;
-    const render = (): void => {
-      const state = getState();
-      const installation = stateInstallation();
-      const pending = miniMissionPending();
-      if (lastPaint?.state === state && lastPaint.installation === installation && lastPaint.pending === pending) return;
-      rows.replaceChildren(...miniMissionRows(state, origin), ...miniMissionHistory(state, origin));
-      lastPaint = { state, installation, pending };
-    };
-    openScreen(screen, watchMissionsScreen(screen, render), 'missions');
-    render();
-    return screen;
+    return null;
   }
   ensurePlayerTableStyles();
   ensureLoopStyles();
@@ -385,7 +366,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     const building = MISSIONS[o.missionId].building;
     const needs = building && (s.facilities.some(f => f.defId === building)
       ? `In place: ${FACILITY_CATALOG[building].name}`
-      : `Needs a ${FACILITY_CATALOG[building].name}`);
+      : `Needs ${aFacility(building)}`);
     const deadline = o.lastChance ? 'This week · last chance' : o.takeBy;
     const inBank = o.price?.currency === 'snags';
     const card = cardFace({
@@ -436,8 +417,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
   function eventRow(e: EventRowView): HTMLElement {
     const open = button('Open', () => {
       const opener = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-missions-event="${e.id}"]`)?.querySelector<HTMLElement>('.nrl-btn') ?? null;
-      if (e.id === 'skills-camp') openSkillsCamp(opener);
-      else openIndividualChallenge(e.id, opener);
+      openSkillsCamp(opener);
     }, { class: 'nrl-btn-outline' });
     open.setAttribute('aria-haspopup', 'dialog');
     open.setAttribute('aria-label', `Open ${e.name}`);
@@ -531,7 +511,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     openModal(dialog(`Who goes on ${mission.name}`, 'data-mission-pick',
       // The heading and its line side by side, so the list keeps three rows on a short phone at large text.
       el('div', { class: 'nrl-missions-dhead' }, el('h2', { text: 'Who goes?' }),
-        el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. ${mission.who === 'best' ? 'They asked for your best player, and nobody else.' : 'Only your best nine will do.'}` })),
+        el('p', { class: 'nrl-scouts-line', text: `${mission.name}: ${weeksText(mission.weeks)} away from this week. ${mission.who === 'best' ? 'They asked for your best player, and nobody else.' : 'Only your best five will do.'}` })),
       el('div', { class: 'nrl-drills-dlist' },
         ...(free.length ? [] : [el('p', { class: 'nrl-drills-none', text: 'Nobody can go right now.' })]),
         ...[...free, ...candidates.filter(c => c.block)].map(c => row(c.player, c.block))),

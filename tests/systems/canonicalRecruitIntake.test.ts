@@ -51,7 +51,7 @@ describe('fixed later-season recruitment', () => {
     expect(next.playerPopulation.catalogue?.admittedIds).toEqual(next.freeAgents.map(p => p.catalogueId));
     expect(next.playerPopulation.catalogue?.openingVersion).toBeUndefined();
     expect(validatePlayerPopulation(next)).toBeNull();
-    expect(catalogue!.admittedIds).toHaveLength(476);
+    expect(catalogue!.admittedIds).toHaveLength(292);
   });
 
   it('adds five fixed L3 juniors age 17–19 with the Academy terms only once', async () => {
@@ -85,10 +85,10 @@ describe('fixed later-season recruitment', () => {
     expect(preview.price).toBe(40);
     expect(preview.players.every(p => p.catalogueId)).toBe(true);
     expect(previewRefresh(state)).toEqual(result);
-    expect(state.playerPopulation.catalogue!.admittedIds).toHaveLength(476);
+    expect(state.playerPopulation.catalogue!.admittedIds).toHaveLength(292);
     const confirmed = applyRefresh(state, preview);
     expect(confirmed.freeAgents.map(fixedProfile)).toEqual(preview.players.map(fixedProfile));
-    expect(confirmed.playerPopulation.catalogue?.admittedIds).toHaveLength(484);
+    expect(confirmed.playerPopulation.catalogue?.admittedIds).toHaveLength(300);
     expect(validatePlayerPopulation(confirmed)).toBeNull();
 
     const retired = archiveRetirees({ ...confirmed, freeAgents: [] }, confirmed.freeAgents, confirmed);
@@ -133,7 +133,7 @@ describe('version-one intake stock', () => {
     }
     const profiles = samples.map((sample, index) => fixedProfile(materializeIntakeProfileV1(sample, index % 9)));
     const digest = createHash('sha256').update(JSON.stringify(profiles)).digest('hex');
-    expect(digest).toBe('a44720eb37a06352f801383404e40fcfe053f33b319a0bfa5aac758f28a43ea8');
+    expect(digest).toBe('2e4dd5d475d2d44fbfa3f59c6ff2c9f7c812cfe0ad5123656a24b6c1b5d1aedf');
   });
 
   it('extends a thin bucket without reusing a player or changing the entry role', () => {
@@ -162,7 +162,7 @@ describe('version-one intake stock', () => {
     }).filter(player => player.catalogueId === johnSampsonV1.id);
     expect(namedDraws.length).toBeGreaterThan(0);
     expect(namedDraws.every(player => player.name === 'John Sampson' && player.age === 24
-      && player.position === 'centre' && overallRating(player) === 84)).toBe(true);
+      && player.position === 'SF' && overallRating(player) === 84)).toBe(true);
     for (const player of namedDraws) expect(fixedProfile(player)).toEqual(fixedProfile(namedDraws[0]!));
   });
 });

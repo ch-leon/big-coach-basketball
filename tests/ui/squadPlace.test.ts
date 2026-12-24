@@ -42,14 +42,14 @@ describe('the swap list (#614)', () => {
     openLineupScreen();
     // SuperCOOKED 32: Swap, then the card; the side panel lists who can go there.
     q('[data-swap-start]').click();
-    q('[data-spot="s7"]').click(); // the prop: the list is sorted for him now
+    q('[data-spot="s4"]').click(); // the centre: the list is sorted for him now
     expect(q('.nrl-swap-list').scrollTop ?? 0).toBe(0);
     q('.nrl-swap-list').scrollTop = 200;
     bus.emit('state:changed', getState()); // an injury, a signing: the same spot, drawn again
     expect(q('.nrl-swap-list').scrollTop).toBe(200);
     q('[data-swap-cancel]').click();
     q('[data-swap-start]').click();
-    q('[data-spot="s5"]').click(); // another spot: back to the top, where the best man for it is
+    q('[data-spot="s2"]').click(); // another spot: back to the top, where the best man for it is
     expect(q('.nrl-swap-list').scrollTop ?? 0).toBe(0);
   });
 });
@@ -69,29 +69,29 @@ describe('AUTO PICK’s toast (#614)', () => {
     q('[data-auto-pick]').click();
     expect(texts).toEqual(['Already your best side.']);
     expect(getState().lineup).toEqual(best);
-    // The fullback and the prop swapped, and a starter sent to the bench: four spots are not the best any more.
-    commitLineup(swapSpots(swapSpots(best, { kind: 'starter', slot: 0 }, { kind: 'starter', slot: 7 }), { kind: 'starter', slot: 1 }, { kind: 'bench', index: 0 }));
+    // The point guard and the centre swapped, and a starter sent to the bench: four spots are not the best any more.
+    commitLineup(swapSpots(swapSpots(best, { kind: 'starter', slot: 0 }, { kind: 'starter', slot: 4 }), { kind: 'starter', slot: 1 }, { kind: 'bench', index: 0 }));
     q('[data-auto-pick]').click();
     expect(texts).toEqual(['Already your best side.', 'Auto pick: 4 changes.']);
     expect(getState().lineup).toEqual(best);
   });
 });
 
-describe('Pitch roles (#1074)', () => {
-  it('groups both roles and banked points beside the face in the same tap target', () => {
+describe('Captain (#1074)', () => {
+  it('groups the captain and banked points beside the face in the same tap target', () => {
     const { squad, lineup } = getState();
     const player = squad.find(p => p.id === lineup.starters[0])!;
     player.unspentPoints = 2;
-    commitLineup({ ...lineup, captain: player.id, kicker: player.id });
+    commitLineup({ ...lineup, captain: player.id });
     openLineupScreen();
     const card = q('[data-spot="s0"]');
     const badges = card.querySelector('.nrl-pcard-body')!.querySelector('.nrl-lineup-badges')!;
-    expect(badges.querySelector('.nrl-pcard-tag')?.textContent).toBe('C K');
+    expect(badges.querySelector('.nrl-pcard-tag')?.textContent).toBe('C');
     expect(badges.querySelector('.nrl-squad-banked')?.textContent).toBe('+2');
-    expect(card.getAttribute('aria-label')).toContain('captain, goal-kicker');
+    expect(card.getAttribute('aria-label')).toContain('captain');
   });
 
-  it('appoints both roles from the Pitch, updates the markers and lets either return to Automatic', () => {
+  it('appoints a captain, updates the marker and lets him return to Automatic', () => {
     openLineupScreen();
     const before = getState().lineup;
     vi.mocked(saves.save).mockClear();
@@ -99,7 +99,7 @@ describe('Pitch roles (#1074)', () => {
     q('[data-lineup-roles]').click();
     expect(q('.nrl-lineup-roles').textContent).toContain('Starters only');
 
-    for (const [role, slot, marker] of [['captain', 0, 'C'], ['kicker', 1, 'K']] as const) {
+    for (const [role, slot, marker] of [['captain', 1, 'C']] as const) {
       const id = before.starters[slot]!;
       q(`[data-lineup-role="${role}"]`).click();
       expect(q('.nrl-player-choices').children.map(card => card.getAttribute('data-player-choice'))).toEqual(before.starters);
@@ -107,18 +107,18 @@ describe('Pitch roles (#1074)', () => {
       expect(getState().lineup[role]).toBe(id);
       expect(q(`[data-spot="s${slot}"]`).querySelector('.nrl-pcard-tag')?.textContent).toContain(marker);
     }
-    expect(getState().lineup).toEqual({ ...before, captain: before.starters[0], kicker: before.starters[1] });
-    expect(saves.save).toHaveBeenCalledTimes(2);
+    expect(getState().lineup).toEqual({ ...before, captain: before.starters[1] });
+    expect(saves.save).toHaveBeenCalledTimes(1);
 
     closeModal();
     q('[data-lineup-roles]').click();
-    for (const role of ['captain', 'kicker'] as const) {
+    for (const role of ['captain'] as const) {
       q(`[data-lineup-role="${role}"]`).click();
       expect(q(`[data-player-choice="${getState().lineup[role]}"]`).getAttribute('aria-pressed')).toBe('true');
       q(`[data-role-auto="${role}"]`).click();
       expect(getState().lineup[role]).toBeNull();
     }
-    expect(saves.save).toHaveBeenCalledTimes(4);
+    expect(saves.save).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -185,7 +185,7 @@ describe('player sale and history routes', () => {
 });
 
 describe('a row’s trait chips (#614)', () => {
-  const TRAITS4: TraitInstance[] = [{ id: 'dancingFeet', level: 1 }, { id: 'jets', level: 2 }, { id: 'finisher', level: 1 }, { id: 'workhorse', level: 3 }];
+  const TRAITS4: TraitInstance[] = [{ id: 'dancingFeet', level: 1 }, { id: 'jets', level: 2 }, { id: 'marksman', level: 1 }, { id: 'workhorse', level: 3 }];
   const man = (traits: TraitInstance[]): Player => ({ ...getState().squad[0]!, traits });
   const more = (chips: StubNode[]): StubNode => chips.find((c) => c.hasAttribute('data-trait-more'))!;
 
@@ -200,20 +200,20 @@ describe('a row’s trait chips (#614)', () => {
     expect(foldTraits(['a'], -1)).toEqual({ shown: [], folded: ['a'] });
   });
   it('moreTraits counts the folded ones and names them', () => {
-    expect(moreTraits(['Finisher I', 'Workhorse III'], 2)).toEqual({ label: '+2', tip: '2 more traits: Finisher I, Workhorse III' });
+    expect(moreTraits(['Marksman I', 'Workhorse III'], 2)).toEqual({ label: '+2', tip: '2 more traits: Marksman I, Workhorse III' });
     expect(moreTraits(['Workhorse III'], 1)).toEqual({ label: '+1', tip: '1 more trait: Workhorse III' });
     // No chip left showing beside it (a long name, a larger text size): they are not "more" than any.
-    expect(moreTraits(['Jets II', 'Finisher I'], 0)).toEqual({ label: '+2', tip: '2 traits: Jets II, Finisher I' });
+    expect(moreTraits(['Jets II', 'Marksman I'], 0)).toEqual({ label: '+2', tip: '2 traits: Jets II, Marksman I' });
     expect(moreTraits(['Jets II'], 0)).toEqual({ label: '+1', tip: '1 trait: Jets II' });
   });
   it('four traits: two chips and a "+2" that names the other two for a tip and a screen reader', () => {
     const chips = traitChips(man(TRAITS4)) as unknown as StubNode[];
     const traits = chips.filter((c) => c.hasAttribute('data-trait'));
-    expect(traits.map((c) => c.textContent)).toEqual(['Dancing Feet I', 'Jets II', 'Finisher I', 'Workhorse III']);
+    expect(traits.map((c) => c.textContent)).toEqual(['Dancing Feet I', 'Jets II', 'Marksman I', 'Workhorse III']);
     expect(traits.map((c) => c.hidden)).toEqual([false, false, true, true]);
     expect(more(chips).hidden).toBe(false);
     expect(more(chips).textContent).toBe('+2');
-    expect(more(chips).attrs.title).toBe('2 more traits: Finisher I, Workhorse III');
+    expect(more(chips).attrs.title).toBe('2 more traits: Marksman I, Workhorse III');
     expect(more(chips).attrs['aria-label']).toBe(more(chips).attrs.title);
     expect(more(chips).className).toBe('nrl-chip');
   });

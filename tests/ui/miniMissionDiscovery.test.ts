@@ -33,23 +33,23 @@ afterEach(() => { closeModal(); closeScreen(); });
 it('explains the grievance, previews the real cost and clue, and reveals the three changes only on completion', async () => {
   const s = await draw();
   const card = decisionViews(s).find(v => v.id === event)!;
-  expect(card.text).toMatch(/Ezra Goalby.*bench/);
+  expect(card.text).toMatch(/Sonny Faleupolu.*bench/);
   expect(card.defaultLabel).toBe('Ask a senior to check in');
   openDecisions();
   q('[data-mini-offer]')!.click();
   await vi.waitFor(() => expect(q('[data-mini-preview]')).toBeTruthy());
   const words = q('[data-mini-preview]')!.words();
-  expect(words).toContain('Cash Trylingham 42');
-  expect(words).toContain('Ezra Goalby 35');
+  expect(words).toContain('Cash Bumpus 41');
+  expect(words).toContain('Sonny Faleupolu 33');
   expect(words).toContain('permanent ability and potential');
-  expect(words).not.toContain('35 → 53');
+  expect(words).not.toContain('32 → 50');
   q('[data-mini-confirm]')!.click();
   start(ezra().id);
   while (getState().week < 13) playSlot();
   const result = reload().miniMissions.results[0];
   openMiniMissionDetail(result.terms.runKey);
   const bars = q('[data-mini-discovery]')!.words();
-  for (const pair of ['40 → 46','68 → 76','35 → 47','54 → 66','35 → 53','58 → 78','35 → 43','3½ → 4½']) expect(bars).toContain(pair);
+  for (const pair of ['32 → 50','52 → 72','29 → 41','54 → 66','40 → 46','61 → 69','33 → 42','3 → 4']) expect(bars).toContain(pair);
   expect(q('[data-mini-detail]')!.querySelectorAll('[data-mini-log]').filter(n => n.words().includes('Counted ✓')).every(n => /Week \d+ v /.test(n.words()))).toBe(true);
   q(`[data-mini-person="${ezra().id}"]`)!.click();
   expect(q('[data-mini-talent]')!.words()).toMatch(/Give me three games.*Week 12/);
@@ -61,7 +61,7 @@ it('explains the grievance, previews the real cost and clue, and reveals the thr
   expect(q('[data-mini-discovery]')!.words()).toEqual(bars);
 });
 
-it('shows the prop fit that the young lock had on the discovery date', async () => {
+it('shows the centre fit that the young forward had on the discovery date', async () => {
   await draw();
   accept();
   start(ezra().id);
@@ -69,20 +69,20 @@ it('shows the prop fit that the young lock had on the discovery date', async () 
   const s = reload();
   const d = s.miniMissions.discoveries![0];
   const owner = s.miniMissions.results.find(r => r.terms.runKey === d.runKey)!;
-  expect(d.before.position).toBe('lock');
+  expect(d.before.position).toBe('PF');
   expect(ezra(s).age).toBeLessThanOrEqual(21);
   // Compare the same completed discovery in the prop slot on either side
   // of a role award. This is a display fixture, never written to storage.
   if (owner.terms.kind !== 'unhappyTalk') throw Error('Expected discovery');
   owner.reviewed = true;
-  owner.terms.slot = d.slot = LINEUP_SLOTS.indexOf('prop');
+  owner.terms.slot = d.slot = LINEUP_SLOTS.indexOf('C');
   const after = {...d.before,...discoveryUpgrade(d.before)!};
   for (const [season,week,earned] of [[1,8,true],[1,13,false],[2,8,false]] as const) {
-    ezra(s).learnedProp = {runKey:'prop',season,week,rivalId:'rival-scorpions',teacher:owner.terms.people[1],before:d.before};
+    ezra(s).learnedCentre = {runKey:'C',season,week,rivalId:'rival-scorpions',teacher:owner.terms.people[1],before:d.before};
     openMiniMissionDetail(d.runKey);
-    const role = earned ? {learnedProp:ezra(s).learnedProp!} : {};
-    const rating = (player: typeof d.before) => effectiveRating({...player,...role},'prop');
-    expect.soft(q('[data-mini-discovery]')!.words()).toContain(`Prop ${rating(d.before)} → ${rating(after)}`);
+    const role = earned ? {learnedCentre:ezra(s).learnedCentre!} : {};
+    const rating = (player: typeof d.before) => effectiveRating({...player,...role},'C');
+    expect.soft(q('[data-mini-discovery]')!.words()).toContain(`Centre ${rating(d.before)} → ${rating(after)}`);
     closeScreen();
   }
 });
@@ -108,11 +108,11 @@ it('warns inline on single Play, asks on bulk and never reuses consent on an edi
   playSlot();
   const play = vi.fn();
   askBeforeAdvance(1,play);
-  expect(q('[data-mini-warning]')!.words()).toMatch(/Ezra Goalby.*bench.*ends/i);
+  expect(q('[data-mini-warning]')!.words()).toMatch(/Sonny Faleupolu.*bench.*ends/i);
   q('[data-mini-fix]')!.click();
   await vi.waitFor(() => expect(q('[data-mini-edit]')).toBeTruthy());
   q(`[data-player="${ezra().id}"]`)!.click();
-  expect(getState().lineup.starters[8]).toEqual(ezra().id);
+  expect(getState().lineup.starters[3]).toEqual(ezra().id);
   expect(play).not.toHaveBeenCalled();
 });
 
@@ -153,7 +153,7 @@ it('reports how many starts are still needed as each chance is used or paused', 
   playSlot();
   start(cash().id);
   playSlot();
-  expect(miniMissionWeekUpdate(getState(),10)?.text).toMatch(/1\/3.*bench.*Ezra.*both/i);
+  expect(miniMissionWeekUpdate(getState(),10)?.text).toMatch(/1\/3.*bench.*Sonny.*both/i);
   const s = getState();
   setState({squad:s.squad.map(p => p.id === ezra().id ? {...p,injuredWeeks:4}:p)});
   expect(active().blocked).toMatch(/injured/i);
@@ -241,16 +241,16 @@ it('does not release a match already in progress through either warning action',
 
 it.each(['other','youngster'] as const)('quotes the current selection after a pre-offer swap (%s)', async which => {
   const s = await draw();
-  const harley = s.squad.find(p => p.name === 'Harley Fonoti')!;
-  start(which === 'other' ? harley.id : ezra().id);
+  const other = s.squad.find(p => p.position === 'PF' && ![ezra(s).id,cash(s).id].includes(p.id))!;
+  start(which === 'other' ? other.id : ezra().id);
   openDecisions();
   q('[data-mini-offer]')!.click();
   await vi.waitFor(() => expect(q('[data-mini-sacrifice]')).toBeTruthy());
   const cost = q('[data-mini-sacrifice]')!.words();
   if (which === 'other') {
-    expect(cost).toContain('Harley Fonoti 32');
-    expect(cost).toContain('Ezra Goalby 35');
-  } else expect(cost).toMatch(/Ezra Goalby.*already starting.*second-row/i);
-  expect(cost).not.toContain('Cash Trylingham');
-  expect(q('[data-mini-preview]')!.words()).toMatch(/Regular.*Cash Trylingham 42/i);
+    expect(cost).toContain(`${other.name} 38`);
+    expect(cost).toContain('Sonny Faleupolu 33');
+  } else expect(cost).toMatch(/Sonny Faleupolu.*already starting.*power forward/i);
+  expect(cost).not.toContain('Cash Bumpus');
+  expect(q('[data-mini-preview]')!.words()).toMatch(/Regular.*Cash Bumpus 41/i);
 });

@@ -78,7 +78,7 @@ describe('fixturesByRound', () => {
 });
 
 // ── Next-match card helpers (N7, #183) ──────────────────────────────────────
-import { fmtHeadToHead, fmtSideLine, fmtWeather } from '../../../src/ui/screens/fixtures';
+import { fmtHeadToHead, fmtSideLine } from '../../../src/ui/screens/fixtures';
 
 describe('fmtHeadToHead', () => {
   it('reads the first meeting and every meeting since from the player’s side', () => {
@@ -97,7 +97,6 @@ describe('fmtSideLine / fmtWeather', () => {
     expect(fmtSideLine({ ladderPos: 0, strength: 61 })).toBe('strength 61');
   });
   it('names the conditions', () => {
-    expect(['clear', 'rain', 'wind'].map((w) => fmtWeather(w as 'clear' | 'rain' | 'wind'))).toEqual(['Fine', 'Rain', 'Windy']);
   });
 });
 
@@ -107,11 +106,11 @@ import { clubLabels, fmtMyFixture, LADDER_NAME_MAX } from '../../../src/ui/scree
 import { RIVAL_CLUBS } from '../../../src/data/league';
 
 describe('clubLabels', () => {
-  it('every club is its short name, as the match report says it; a bare "FC" keeps the whole name', () => {
+  it('every club is its short name, as the match report says it; an "FC" keeps the word before it', () => {
     const m = clubLabels([
       { id: 'a', name: 'Woolloomooloo Wolves' }, { id: 'b', name: 'Cairns Cyclones' }, { id: 'p', name: 'Phone Test FC' },
     ]);
-    expect(m).toEqual({ a: 'Wolves', b: 'Cyclones', p: 'Phone Test FC' });
+    expect(m).toEqual({ a: 'Wolves', b: 'Cyclones', p: 'Test FC' });
   });
 
   it('two clubs with the same short name keep their whole names', () => {

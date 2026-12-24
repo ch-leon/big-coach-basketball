@@ -1,12 +1,10 @@
 import { validCatalogueId } from '../data/playerCareer';
-import { cardFor } from '../data/rogueliteDeck';
-import { isSpecialistProfile, specialistById, specialistByProfile } from '../data/rogueliteSpecialists';
 import { validAppearanceKey } from '../data/playerAppearance';
-import { generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
+import { emptyTally, generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
-import { emptyFinance, type GameState, type OfferedCard, type Player, type FinanceLine } from '../core/state';
+import { emptyFinance, type GameState, type Player, type FinanceLine } from '../core/state';
 import type { CatalogueAdmissions, CareerDate, ClubArrival, ClubDeparture, PlayerCareerHistory, PlayerPopulation, RetiredPlayerRecord } from '../data/playerCareer';
 import { makeRng, type Rng } from '../utils/rng';
 
@@ -120,8 +118,8 @@ function retiredRecord(player: Player, date: CareerDate): RetiredPlayerRecord {
   const p = player.clubHistory?.spells.some(s => !s.end) ? closeClubSpell(player, date, 'retirement') : player;
   if (!p.clubHistory) throw new Error('Retirement requires installed history');
   return structuredClone({ id: p.id, ...(p.catalogueId ? { catalogueId: p.catalogueId } : {}),
-    ...(p.appearanceKey ? { appearanceKey: p.appearanceKey } : {}), name: p.name, age: p.age, position: p.position, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
-    ...(p.learnedProp ? {learnedProp:p.learnedProp} : {}),
+    ...(p.appearanceKey ? { appearanceKey: p.appearanceKey } : {}), name: p.name, age: p.age, position: p.position, heightCm: p.heightCm, stats: p.stats, ceilings: p.ceilings, traits: p.traits,
+    ...(p.learnedCentre ? {learnedCentre:p.learnedCentre} : {}),
     ...(p.career === undefined ? {} : { career: p.career }), ...(p.seasonStats === undefined ? {} : { seasonStats: p.seasonStats }),
     ...(p.xp === undefined ? {} : { xp: p.xp }), ...(p.level === undefined ? {} : { level: p.level }),
     ...(p.unspentPoints === undefined ? {} : { unspentPoints: p.unspentPoints }), ...(p.joinedSeason === undefined ? {} : { joinedSeason: p.joinedSeason }),
@@ -192,9 +190,9 @@ function validRetired(p: unknown): p is RetiredPlayerRecord {
     || !POSITIONS.includes(p.position as Player['position']) || !record(p.stats) || !record(p.ceilings) || !Array.isArray(p.traits)
     || (p.appearanceKey !== undefined && !validAppearanceKey(p.appearanceKey))) return false;
   const range = (v: unknown, lo: number, hi = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-  const stats = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+  const stats = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
   const ceilings = p.ceilings;
-  const tally = (v: unknown): boolean => record(v) && ['games', 'tries', 'tackles', 'lineBreaks'].every(k => integer(v[k])) && (v.sinBins === undefined || integer(v.sinBins));
+  const tally = (v: unknown): boolean => record(v) && Object.keys(emptyTally()).every(k => integer(v[k]));
   return stats.every(k => range((p.stats as Record<string, unknown>)[k], 1, 100))
     && Object.keys(ceilings).every(k => stats.includes(k) && range(ceilings[k], 1, 100))
     && shownStats(p.position as Player['position']).every(k => range(ceilings[k], 1, 100))
@@ -225,11 +223,6 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     return 'Invalid player catalogue admissions';
   }
   const admitted = catalogue ? new Set(catalogue.admittedIds) : undefined;
-  for (const id of admitted ?? []) {
-    if (!isSpecialistProfile(id)) continue;
-    const specialist = specialistByProfile(id);
-    if (!specialist || !cardFor(state, specialist.id)) return 'Invalid specialist admission';
-  }
   const encountered = new Set<string>();
   function recordCatalogue(player: Pick<Player, 'catalogueId'>): boolean {
     const key = player.catalogueId;
@@ -257,32 +250,8 @@ export function validatePlayerPopulation(state: GameState, historyUpperBound: Ca
     if (ids.has(player.id)) return 'Live/archive player collision';
     ids.add(player.id);
   }
-  const reservations = new Map<string, { cardId: string; snapshot: string }>();
-  for (const card of reservedCardRecruits(state)) {
-    const key = card.player.catalogueId;
-    if (key === undefined) continue;
-    // Upgrades point to an admitted player. A held recruit can also be shown
-    // again as the same pending card, so equal faces share one reservation.
-    if (card.player.clubHistory?.spells.some(spell => !spell.end)) {
-      if (!admitted?.has(key)) return 'Invalid admitted card recruit';
-      continue;
-    }
-    if (!validCatalogueId(key) || !key.startsWith('v1-card-week-offer-')
-      || card.player.id !== key || admitted?.has(key)) return 'Invalid card recruit reservation';
-    const prior = reservations.get(key);
-    const snapshot = stableJson(card.player);
-    if (prior && (prior.cardId !== card.cardId || prior.snapshot !== snapshot)) return 'Duplicate card recruit reservation';
-    reservations.set(key, { cardId: card.cardId, snapshot });
-  }
   const scholarshipReceipts = new Set<string>();
   const known = [...live.map(x => x.player), ...population.retired];
-  for (const active of state.cardWeek?.active ?? []) {
-    const specialist = specialistById(active.cardId);
-    if (specialist && (active.kind !== 'player'
-      || !known.some(p => p.id === active.playerId && p.catalogueId === specialist.profile.id))) {
-      return 'Invalid specialist upgrade target';
-    }
-  }
   for (const { player, owner } of live) {
     if (player.emergencyDealEndSeason === undefined) continue;
     const receipt = `${owner}:${player.emergencyDealEndSeason}:${player.emergencyForPlayerId}`;
@@ -305,17 +274,6 @@ export function bookPlayerMovement(state: GameState, delta: number, line: Financ
 export function reconcileShortlist(state: GameState): GameState {
   const unsigned = new Set(state.freeAgents.map(p => p.id));
   return { ...state, playerPopulation: { ...state.playerPopulation, shortlistIds: state.playerPopulation.shortlistIds.filter(id => unsigned.has(id)) } };
-}
-
-type RecruitOffer = Extract<OfferedCard, { kind: 'player' | 'dilemma' }>;
-
-export function reservedCardRecruits(state: GameState): RecruitOffer[] {
-  const opening = state.roguelite?.opening;
-  const openingCards = opening && Array.isArray(opening.pack) && Array.isArray(opening.library) && Array.isArray(opening.remaining)
-    ? [...opening.pack, ...opening.library].filter(c => !opening.confirmed || opening.remaining.includes(c.cardId)) : [];
-  const cards = [...(state.cardWeek?.offers?.flatMap(offer => offer.cards) ?? []),
-    ...(state.cardWeek?.hand?.map(held => held.offered) ?? []), ...openingCards];
-  return cards.filter((card): card is RecruitOffer => (card.kind === 'player' || card.kind === 'dilemma') && !card.fromClubId);
 }
 
 /** Assign durable IDs to a complete generated batch, or admit nobody on exhaustion. */

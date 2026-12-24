@@ -4,7 +4,7 @@ import { el } from './dom';
 import type { WeekSummary } from './weekSummary';
 
 export const COACH_NAME = 'Mick Dorney';
-export const COACH_ROLE = 'Football manager';
+export const COACH_ROLE = 'Basketball manager';
 
 export const SUMMARY_REMARKS = {
   loss: 'The books copped a hiding. Check the costs before you spend again.',
@@ -12,7 +12,7 @@ export const SUMMARY_REMARKS = {
   worried: "The board wants to see progress. Start with the goal that's furthest off the mark.",
   watching: "The board's got an eye on us. Keep those season goals handy.",
   good: "We're ahead on the books. Don't shout the bar with it. Lean weeks are coming.",
-  quiet: 'Quiet week. Keep the paddock honest and the bills paid.',
+  quiet: 'Quiet week. Keep the gym honest and the bills paid.',
 } as const;
 
 /** A heavy loss costs at least as much as all the week's income (minimum $5k). */
@@ -42,15 +42,15 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   billboardSponsor: 'They reckon you can see the corner from the showroom.',
   starPayRise: 'He brought his highlights. They\'re all from the same game.',
   tvFeature: 'They\'ve asked me to do my serious face. I thought I already had.',
-  fanDay: 'The props asked if the barbecue was a buffet. We\'ve moved them to autographs.',
+  fanDay: 'The big fellas asked if the barbecue was a buffet. We\'ve moved them to autographs.',
   charityGala: 'They\'ve asked for two minutes. He\'s got notes for both halves.',
   homesick: 'You can tell a kid to toughen up. He\'ll still go home to an empty flat.',
-  veteranMentor: 'He says it\'ll only take twenty minutes. He used to say that at half-time.',
+  veteranMentor: 'He says it\'ll only take twenty minutes. He used to say that about practice.',
   preseasonCamp: 'I asked about hill sprints. They showed me the lift.',
-  radioGaffe: 'He got as far as “heavy on the bypass” before he brought up the six-again.',
-  merchDeal: 'If they send samples, get a second one. The first always disappears into the props\' corner.',
+  radioGaffe: 'He got as far as “heavy on the bypass” before he brought up the shot clock.',
+  merchDeal: 'If they send samples, get a second one. The first always disappears into the centres\' corner.',
   stormDamage: 'Put the new boy near the bucket. Tell him it\'s his first defensive assignment.',
-  councilClinics: 'The under-eights asked if they could bring their own video ref.',
+  councilClinics: 'The under-eights asked if they could bring their own replay screen.',
   specialistCoach: 'He brought three stopwatches. One\'s for the walk back.',
   shortsSponsor: 'We get paid when we win. Either way, we\'ve still got pizza on our backsides.',
   unhappyTalk: 'He\'s still here. Usual bloke who\'s first out when it\'s his turn to lock up.',
@@ -59,8 +59,8 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
   nightOut: 'One song each. Tell the captain a medley counts as three.',
   pressSpray: 'He\'s picked a fight with the only part of this club that\'s undefeated.',
   sponsorJitters: 'They asked for a short call. Leave the highlights reel in the drawer.',
-  matchDayStorm: 'Good news. The line marking\'s still above water.',
-  captainFuming: 'The bin\'s declined to comment.',
+  matchDayStorm: 'Good news. The roof\'s only leaking on the away bench.',
+  captainFuming: 'The water bottle\'s declined to comment.',
   jetSki: 'He finally took a day off. We\'re about to put it on the club roster.',
   missedCurfew: 'Ask him who won the meat tray while he\'s here.',
   dodgyTattoo: 'He\'ll be wearing it a fair bit longer than the boys will be laughing.',

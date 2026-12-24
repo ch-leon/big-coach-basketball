@@ -97,7 +97,7 @@ export function deliverFile(name: string, text: string, outcome: DeliverOutcome,
   deps.share(name, text).then(
     (shared) => { if (shared) outcome.onDelivered?.(); },
     (err: unknown) => {
-      console.warn('nrl-sim: share sheet failed', err);
+      console.warn('hoops-sim: share sheet failed', err);
       outcome.onShareFailed();
     },
   );

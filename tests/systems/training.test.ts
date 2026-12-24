@@ -1,18 +1,19 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyInjuries, applyTraining, ageMod, traitMult, awardXp, spendByFocus, trainPlayer, trainWeek, facilityXpMultiplier, applyMatchXp, setSpendPointsMyself, spendPoint, spendPointBlock, spendSquadPoint } from '../../src/systems/training';
 import { validateCurrent } from '../../src/core/saveValidation';
-import { createNewGame, getState, loadState, newCardWeek, type Player, type PlacedFacility } from '../../src/core/state';
+import { createNewGame, getState, loadState, type Player, type PlacedFacility } from '../../src/core/state';
 import { PROGRESSION } from '../../src/config';
 import { shownStats, POSITIONS } from '../../src/data/player';
-import { teamSheetFromSquad } from '../../src/match/league/sheets';
+import { teamSheetFromSquad } from '../../src/match/club/sheets';
 import type { MatchResult } from '../../src/sim/events';
 import { competitions, progress } from '../data/leagueCareerFixtures';
+import { EMPTY_MATCH, playerBox } from '../helpers/result';
 const pf = (over: Partial<PlacedFacility> & Pick<PlacedFacility, 'defId'>): PlacedFacility => ({ id: 'f', x: 0, y: 0, level: 1, ...over });
 function mkPlayer(over: Partial<Player> = {}): Player {
   const p = getState().squad[0]!;
-  return { ...p, id: 'p', name: 'Test Player', age: 25, position: 'lock', traits: [], injuredWeeks: 0,
-    stats: { speed: 50, strength: 50, stamina: 50, handling: 20, kicking: 20, footyIQ: 50 },
-    ceilings: { speed: 52, strength: 55, stamina: 53, footyIQ: 54 }, xp: 0, level: 1, unspentPoints: 0, ...over };
+  return { ...p, id: 'p', name: 'Test Player', age: 25, position: 'PF', traits: [], injuredWeeks: 0,
+    stats: { speed: 50, strength: 50, stamina: 50, handling: 20, shooting: 20, hoopsIQ: 50 },
+    ceilings: { speed: 52, strength: 55, shooting: 23, hoopsIQ: 54 }, xp: 0, level: 1, unspentPoints: 0, ...over };
 }
 beforeEach(() => { createNewGame('XP', 539); });
 describe('XP progression', () => {
@@ -55,9 +56,9 @@ describe('XP progression', () => {
   it('match level points auto-spend through focus without changing the season seed', () => {
     const squad = getState().squad.map(p => ({ ...p, age: 25, traits: [], xp: 90, level: 1, unspentPoints: 0 }));
     const own = teamSheetFromSquad(squad, 'player', 'XP', ['#000000', '#ffffff']);
-    const result = { homeScore: 0, awayScore: 0, events: [] } as unknown as MatchResult;
+    const result: MatchResult = { homeScore: 2, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH };
     const seed = getState().rngSeed;
-    const after = applyMatchXp(squad, own, result, 'player', 'rival', [], 'balanced');
+    const after = applyMatchXp(squad, own, result, [], 'balanced');
     const starter = after.find(p => p.id === own.roster![0]!.id)!;
     const before = squad.find(p => p.id === starter.id)!;
     expect(starter).toMatchObject({ level: 2, unspentPoints: 0 });
@@ -67,15 +68,15 @@ describe('XP progression', () => {
   it('playing and moments award starters more than bench, and reserves nothing', () => {
     const squad = getState().squad.map(p => ({ ...p, age: 25, traits: [], xp: 0, level: 1, unspentPoints: 0 }));
     const own = teamSheetFromSquad(squad, 'player', 'XP', ['#000000', '#ffffff']);
-    const result = { homeScore: 6, awayScore: 0, events: [] } as unknown as MatchResult;
-    let after = applyMatchXp(squad, own, result, 'player', 'rival', []);
+    const result: MatchResult = { homeScore: 12, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH };
+    let after = applyMatchXp(squad, own, result, []);
     expect(after.find(p => p.id === own.roster![0]!.id)?.xp).toBe(PROGRESSION.STARTER_XP);
     expect(after.find(p => p.id === own.bench![0]!.id)?.xp).toBe(PROGRESSION.BENCH_XP);
     expect(after.filter(p => ![...own.roster!, ...own.bench!].some(r => r.id === p.id)).every(p => p.xp === 0)).toBe(true);
     const scorer = squad.find(p => p.id === own.roster![0]!.id)!;
-    result.events = [{ t: 1, kind: 'try', teamId: 'player', player: scorer.name }, { t: 2, kind: 'break', teamId: 'player', player: scorer.name }];
-    after = applyMatchXp(squad, own, result, 'player', 'rival', []);
-    expect(after.find(p => p.id === scorer.id)?.xp).toBe(PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP + PROGRESSION.LINE_BREAK_XP + PROGRESSION.POTM_XP);
+    result.players = [playerBox({ teamId: 'player', name: scorer.name, playerId: scorer.id, points: 12, rebounds: 4, assists: 3, best: true })];
+    after = applyMatchXp(squad, own, result, []);
+    expect(after.find(p => p.id === scorer.id)?.xp).toBe(PROGRESSION.STARTER_XP + 2 * PROGRESSION.SCORING_XP + PROGRESSION.PLAY_XP + PROGRESSION.POTM_XP);
   });
 
   it('only the playing namesake earns match and player-of-the-match XP', () => {
@@ -83,13 +84,13 @@ describe('XP progression', () => {
     const absent = mkPlayer({ id: 'away' });
     const own = teamSheetFromSquad([played], 'player', 'XP', ['#000000', '#ffffff']);
     const result: MatchResult = {
-      homeScore: 6, awayScore: 0, weather: 'clear', momentumTimeline: [], injuries: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [1, 0] },
-      events: [{ t: 1, kind: 'try', teamId: 'player', player: played.name }],
+      homeScore: 6, awayScore: 0, events: [], injuries: [],
+      ...EMPTY_MATCH,
+      players: [playerBox({ teamId: 'player', name: played.name, playerId: played.id, points: 6, best: true })],
     };
-    const [unchanged, rewarded] = applyMatchXp([absent, played], own, result, 'player', 'rival', []);
+    const [unchanged, rewarded] = applyMatchXp([absent, played], own, result, []);
     expect(unchanged).toBe(absent);
-    expect(rewarded!.xp).toBe(PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP + PROGRESSION.POTM_XP);
+    expect(rewarded!.xp).toBe(PROGRESSION.STARTER_XP + PROGRESSION.SCORING_XP + PROGRESSION.POTM_XP);
   });
   it('gives performance XP only to the scorer when a starter and unused reserve share a name', () => {
     const scorer = mkPlayer({ id: 'scorer' });
@@ -97,17 +98,16 @@ describe('XP progression', () => {
     const bench = mkPlayer({ id: 'unused-bench' });
     const sheet = { ...teamSheetFromSquad([scorer, starter], 'player', 'XP', ['#000000', '#ffffff']), bench: [bench] };
     const result: MatchResult = {
-      homeScore: 4, awayScore: 0, weather: 'clear', momentumTimeline: [], injuries: [], benchPlayed: [],
-      stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [1, 0] },
-      events: [
-        { t: 1, kind: 'try', teamId: 'player', player: scorer.name, playerId: scorer.id },
-        { t: 2, kind: 'break', teamId: 'player', player: scorer.name, playerId: scorer.id },
-        { t: 3, kind: 'try', teamId: 'player', player: scorer.name },
+      homeScore: 4, awayScore: 0, events: [], injuries: [],
+      ...EMPTY_MATCH,
+      players: [
+        playerBox({ teamId: 'player', name: scorer.name, playerId: scorer.id, points: 12, assists: 6, best: true }),
+        playerBox({ teamId: 'player', name: scorer.name, points: 10 }),
       ],
     };
-    const after = applyMatchXp([scorer, starter, bench], sheet, result, 'player', 'rival', []);
+    const after = applyMatchXp([scorer, starter, bench], sheet, result, []);
     expect(after.map(p => p.xp)).toEqual([
-      PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP + PROGRESSION.LINE_BREAK_XP + PROGRESSION.POTM_XP,
+      PROGRESSION.STARTER_XP + 2 * PROGRESSION.SCORING_XP + PROGRESSION.PLAY_XP + PROGRESSION.POTM_XP,
       PROGRESSION.STARTER_XP,
       PROGRESSION.BENCH_XP,
     ]);
@@ -119,12 +119,12 @@ describe('spendByFocus', () => {
     const p = mkPlayer({ unspentPoints: 1 });
     expect(spendByFocus(p, 'speed')).toMatchObject({ unspentPoints: 0, stats: { ...p.stats, speed: 51 } });
   });
-  it.each(['balanced', 'handling', 'kicking', 'speed'] as const)('%s falls back to most room when Balanced, off-group or at ceiling', focus => {
+  it.each(['balanced', 'handling', 'stamina', 'speed'] as const)('%s falls back to most room when Balanced, off-group or at ceiling', focus => {
     const p = mkPlayer({ unspentPoints: 1 }); p.stats.speed = 52;
     expect(spendByFocus(p, focus).stats.strength).toBe(51);
   });
   it('rechecks room for every point, honours fractional ceilings and retains surplus', () => {
-    const p = mkPlayer({ unspentPoints: 100, ceilings: { speed: 50.5, strength: 51, stamina: 51, footyIQ: 51 } });
+    const p = mkPlayer({ unspentPoints: 100, ceilings: { speed: 50.5, strength: 51, shooting: 21, hoopsIQ: 51 } });
     const q = spendByFocus(p, 'speed');
     expect(q.stats.speed).toBe(50.5);
     expect(q.unspentPoints).toBe(96);
@@ -143,12 +143,14 @@ describe('spendByFocus', () => {
   });
   it('veteran decline remains on shown speed/stamina only', () => {
     const p = mkPlayer({ age: 33 });
-    expect(trainPlayer(p)).toEqual({ ...p.stats, speed: 49.7, stamina: 49.7 });
+    expect(trainPlayer(p)).toEqual({ ...p.stats, speed: 49.7 });
+    const centre = mkPlayer({ age: 33, position: 'C', ceilings: { speed: 52, strength: 55, stamina: 53, hoopsIQ: 54 } });
+    expect(trainPlayer(centre)).toEqual({ ...centre.stats, speed: 49.7, stamina: 49.7 });
   });
 });
 // SuperCOOKED §7 #1: the coach can spend level points by hand, opt-in (settings.spendPointsMyself).
 describe('spending level points by hand', () => {
-  // A lock's shown stats are strength, stamina, speed and footyIQ; kicking and handling are hidden.
+  // A power forward's shown stats are shooting, strength, speed and hoopsIQ; stamina and handling are hidden.
   it('one point into a shown stat, up to its ceiling, and no further', () => {
     const p = mkPlayer({ unspentPoints: 3 });
     const q = spendPoint(p, 'speed');
@@ -164,8 +166,8 @@ describe('spending level points by hand', () => {
 
   it('never a hidden stat, and nothing without a banked point', () => {
     const p = mkPlayer({ unspentPoints: 2 });
-    expect(spendPointBlock(p, 'kicking')).toBe('not-shown');
-    expect(spendPoint(p, 'kicking')).toBe(p);
+    expect(spendPointBlock(p, 'stamina')).toBe('not-shown');
+    expect(spendPoint(p, 'stamina')).toBe(p);
     const none = mkPlayer({ unspentPoints: 0 });
     expect(spendPointBlock(none, 'strength')).toBe('no-points');
     expect(spendPoint(none, 'strength')).toBe(none);
@@ -182,17 +184,16 @@ describe('spending level points by hand', () => {
   });
 
   it.each([
-    ['standard League', false, undefined, 1],
-    ['Card Week', true, undefined, 0],
-    ['standard League with auto-spend selected', false, false, 0],
-    ['Card Week with manual spending selected', true, true, 1],
-  ] as const)('%s settles a level-up using the effective spending preference', (_mode, cardWeek, preference, banked) => {
+    ['standard League', undefined, 1],
+    ['standard League with auto-spend selected', false, 0],
+    ['standard League with manual spending selected', true, 1],
+  ] as const)('%s settles a level-up using the effective spending preference', (_mode, preference, banked) => {
     const player = mkPlayer({ xp: PROGRESSION.XP_PER_LEVEL - 1 });
     const career = competitions(1, false);
     career.leagueCareer = { ...progress(), phase: 'active' };
     const state = getState();
     const settings = preference === undefined ? state.settings : { ...state.settings, spendPointsMyself: preference };
-    loadState({ ...state, settings, competitions: career, squad: [player], ...(cardWeek ? { cardWeek: newCardWeek(539) } : {}) });
+    loadState({ ...state, settings, competitions: career, squad: [player] });
 
     applyTraining(getState());
 
@@ -208,8 +209,8 @@ describe('spending level points by hand', () => {
     expect(banked).toMatchObject({ level: 2, unspentPoints: PROGRESSION.POINTS_PER_LEVEL, stats: p.stats });
     const squad = getState().squad.map(q => ({ ...q, age: 25, traits: [], xp: 90, level: 1, unspentPoints: 0 }));
     const own = teamSheetFromSquad(squad, 'player', 'XP', ['#000000', '#ffffff']);
-    const result = { homeScore: 0, awayScore: 0, events: [] } as unknown as MatchResult;
-    const after = applyMatchXp(squad, own, result, 'player', 'rival', [], 'balanced', true);
+    const result: MatchResult = { homeScore: 2, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH };
+    const after = applyMatchXp(squad, own, result, [], 'balanced', true);
     const starter = after.find(q => q.id === own.roster![0]!.id)!;
     expect(starter).toMatchObject({ level: 2, unspentPoints: PROGRESSION.POINTS_PER_LEVEL });
     expect(starter.stats).toEqual(squad.find(q => q.id === starter.id)!.stats);

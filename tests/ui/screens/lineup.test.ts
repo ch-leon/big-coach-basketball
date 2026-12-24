@@ -16,7 +16,7 @@ describe('Lineup bench tiles (#600)', () => {
     const benched = s.lineup.bench.map((id) => s.squad.find((p) => p.id === id)!);
     expect(benched.length).toBeGreaterThan(0);
     // An average of four stats that is not whole, and not exact in floating point: 46.65000000000002.
-    Object.assign(benched[0]!.stats, { speed: 46.6, strength: 46.6, stamina: 46.7, handling: 46.7, kicking: 46.7, footyIQ: 46.7 });
+    Object.assign(benched[0]!.stats, { speed: 46.6, strength: 46.6, stamina: 46.7, handling: 46.7, shooting: 46.7, hoopsIQ: 46.7 });
     expect(Number.isInteger(overallRating(benched[0]!))).toBe(false);
     openLineupScreen();
     const body = document.body as unknown as StubNode;
@@ -36,7 +36,7 @@ describe('Reserves empty state (#1078)', () => {
     expect(bench).toHaveLength(2);
     const picked = new Set([...s.lineup.starters, ...bench]);
     const squad = s.squad.filter((p) => picked.has(p.id));
-    expect(squad).toHaveLength(11);
+    expect(squad).toHaveLength(7);
     setState({ squad, lineup: { ...s.lineup, bench } });
 
     openLineupScreen();
@@ -45,7 +45,7 @@ describe('Reserves empty state (#1078)', () => {
     expect(reserves.textContent).toBe('Reserves 0');
     reserves.click();
     try {
-      expect(body.querySelector('.nrl-side-cards')!.textContent).toContain('No reserves. Everyone in the squad is in the nine or on the bench. Sign more from Recruit.');
+      expect(body.querySelector('.nrl-side-cards')!.textContent).toContain('No reserves. Everyone in the squad is in the five or on the bench. Sign more from Recruit.');
     } finally {
       body.querySelector('[data-side-tab="bench"]')!.click();
     }
@@ -94,7 +94,7 @@ describe('Long press to swap on touch (#731 review)', () => {
   });
 });
 
-describe('Pitch tile names', () => {
+describe('Court tile names', () => {
   it('keeps shared surnames distinguishable by initial and by slot when initials match', () => {
     const { lineup, squad } = getState();
     ['Alex Trescothick', 'Avery Trescothick', 'Arlo Trescothick', 'Blake Trescothick'].forEach((name, slot) => {
@@ -106,13 +106,13 @@ describe('Pitch tile names', () => {
     const body = document.body as unknown as StubNode;
     const labels = lineup.starters.slice(0, 4).map((_, slot) =>
       body.querySelector(`[data-spot="s${slot}"]`)!.querySelector('.nrl-pcard-name')!.textContent);
-    expect(labels).toEqual(['FB · A. Trescothick', 'W1 · A. Trescothick', 'W2 · A. Trescothick', 'B. Trescothick']);
+    expect(labels).toEqual(['PG · A. Trescothick', 'SG · A. Trescothick', 'SF · A. Trescothick', 'B. Trescothick']);
   });
 });
 
 
 describe('a short bench with a free reserve', () => {
-  it('still shows nine pitch tiles and the summary when the saved bench is topped up on open', () => {
+  it('still shows five court tiles and the summary when the saved bench is topped up on open', () => {
     const s = getState();
     const starters = s.lineup.starters.filter((id): id is string => id !== null);
     const benchKeep = s.lineup.bench[0]!;
@@ -120,17 +120,17 @@ describe('a short bench with a free reserve', () => {
     setState({ lineup: { ...s.lineup, bench: [benchKeep] } });
     openLineupScreen();
     const body = document.body as unknown as StubNode;
-    for (let slot = 0; slot < 9; slot++) {
+    for (let slot = 0; slot < 5; slot++) {
       expect(body.querySelector(`[data-spot="s${slot}"]`), `starter tile s${slot}`).not.toBeNull();
     }
     const summary = body.querySelector('.nrl-lineup-summary');
     expect(summary).not.toBeNull();
-    expect(summary!.textContent).toMatch(/9\/9 picked/);
+    expect(summary!.textContent).toMatch(/5\/5 picked/);
     expect(summary!.textContent).toMatch(/fit/);
   });
 });
 
-describe('Fit by kickoff', () => {
+describe('Fit by tip-off', () => {
   it('tags and counts a returning starter, keeps him in Auto pick and previews no fill', () => {
     const s = getState();
     const id = s.lineup.starters[0]!;
@@ -138,7 +138,7 @@ describe('Fit by kickoff', () => {
     openLineupScreen();
     const body = document.body as unknown as StubNode;
     const card = body.querySelector('[data-spot="s0"]')!;
-    expect(card.textContent).toContain('Fit by kickoff');
+    expect(card.textContent).toContain('Fit by tip-off');
     expect(card.attrs['data-out']).toBeUndefined();
     const summary = body.querySelector('.nrl-squad-summary-copy')!;
     expect(summary.textContent).toContain(`${s.squad.length}/${s.squad.length} fit`);
@@ -157,7 +157,7 @@ describe('Fit by kickoff', () => {
     body.querySelector('[data-swap-start]')!.click();
     body.querySelector('[data-spot="s0"]')!.click();
     const row = body.querySelector(`[data-player="${back}"]`)!;
-    expect(row.textContent).toContain('Fit by kickoff');
+    expect(row.textContent).toContain('Fit by tip-off');
     expect(body.querySelector(`[data-player="${out}"]`)!.textContent).toContain('Out 2w');
     row.click();
     expect(getState().lineup.starters[0]).toBe(back);

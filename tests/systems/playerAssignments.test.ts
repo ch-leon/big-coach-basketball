@@ -1,8 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { newCardWeek, type GameState } from '../../src/core/state';
-import { CAMP_RULES } from '../../src/data/playerAssignments';
-import { recoverWeeklyFatigue, weeklyFatigueOf } from '../../src/systems/weeklyFatigue';
+import { type GameState } from '../../src/core/state';
 import { migrateState } from '../../src/core/save';
 import {
   currentSkillsCamp,
@@ -15,7 +13,7 @@ import {
 
 function boundary(week = 4): GameState {
   const raw = JSON.parse(
-    readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../fixtures/saves/league-career/week-4.json', import.meta.url), 'utf8')
   );
   const result = migrateState(raw);
   if (!result.ok) throw Error(result.message);
@@ -49,13 +47,13 @@ it('projects medical recovery before kickoff and expiry of bans after it, with t
   s.squad = s.squad.slice(0, 14).map((p) => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 }));
   const participantId = s.squad[0]!.id;
   s.squad[1]!.injuredWeeks = 1;
-  expect(projectCampDeparture(s, { participantId })).toMatchObject({ reason: null, fitCount: 13 });
+  expect(projectCampDeparture(s, { participantId })).toMatchObject({ reason: null, fitCount: 9 });
   s.squad[1]!.suspendedWeeks = 1;
   // No cover rule (4 Dec 2026): a short side is not a reason to refuse the camp.
   expect(projectCampDeparture(s, { participantId }).reason).toBeNull();
   s.squad[1]!.suspendedWeeks = 0;
   s.squad[0]!.injuredWeeks = 1;
-  expect(projectCampDeparture(s, { participantId })).toMatchObject({ fitCount: 14 });
+  expect(projectCampDeparture(s, { participantId })).toMatchObject({ fitCount: 10 });
   expect(projectCampDeparture(s, { participantId }).reason).toMatch(/injur|fit/i);
 });
 it('keeps ownership through departure, completes once and cancels a fresh trial injury before recovery', () => {
@@ -86,16 +84,4 @@ it('keeps ownership through departure, completes once and cancels a fresh trial 
       award: null
     });
   }
-});
-
-
-it('charges the Skills Camp player once on return and clears a fresh player by his next kickoff', () => {
-  const booked = reserve(boundary());
-  const id = currentSkillsCamp(booked)!.booking!.participantId;
-  const away = departForCamp({ ...booked, week: CAMP_RULES.departureWeek, cardWeek: newCardWeek(854), facilities: [] });
-  expect(awayPlayerIds(away).has(id)).toBe(true);
-  const returned = completeCamp({ ...recoverWeeklyFatigue(away), week: CAMP_RULES.returnWeek });
-  expect(weeklyFatigueOf(returned, id)).toBe(20);
-  expect(completeCamp(returned)).toBe(returned);
-  expect(weeklyFatigueOf(recoverWeeklyFatigue(returned), id)).toBe(0);
 });

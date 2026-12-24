@@ -3,7 +3,7 @@
 // counted down the way the weekly hook recovers him, banked points, and no clock anywhere.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
-import { createNewGame, getState, newCardWeek, setState, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
+import { createNewGame, getState, setState, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
 import { clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { SEASON_ROUNDS, WEEKS_PER_SEASON } from '../../src/config';
 import { overallRating, starsForOverall } from '../../src/data/player';
@@ -164,11 +164,8 @@ describe('clubSnapshot', () => {
     const league = competitions(1, false);
     league.leagueCareer = { ...progress(), phase: 'active' };
     const standard = { ...banked, competitions: league };
-    const cardWeek = { ...standard, cardWeek: newCardWeek(7) };
     expect(clubSnapshot(banked)!.points).toBe(0);
     expect(clubSnapshot(standard)!.points).toBe(4);
-    expect(clubSnapshot(cardWeek)!.points).toBe(0);
-    expect(clubSnapshot({ ...cardWeek, settings: { ...cardWeek.settings, spendPointsMyself: true } })!.points).toBe(4);
     expect(clubSnapshot({ ...standard, settings: { ...standard.settings, spendPointsMyself: false } })!.points).toBe(0);
   });
 

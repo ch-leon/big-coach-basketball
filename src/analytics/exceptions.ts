@@ -8,7 +8,7 @@ export const EXCEPTION_WINDOW_MS = 60_000;
 export const EXCEPTION_BURST_MAX = 10;
 export const EXCEPTION_MESSAGE = 'JavaScript error (message removed)';
 const TYPES = ['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError'];
-const CHUNKS = 'index|boot|guide|panel|uk|ukNames|match|matchWorker|artWorker|posthogClient|virtual_pwa-register|workbox-window.prod.es5';
+const CHUNKS = 'index|boot|guide|panel|match|matchWorker|artWorker|posthogClient|virtual_pwa-register|workbox-window.prod.es5';
 const ASSET = new RegExp(`^(?:https?://[^/\\s]+)?(?:/[^?#\\s]*)?/assets/(${CHUNKS})-[A-Za-z0-9_-]{8}\\.js(?:[?#].*)?$`);
 const CANONICAL = new RegExp(`^app:///assets/(${CHUNKS})\\.js$`);
 

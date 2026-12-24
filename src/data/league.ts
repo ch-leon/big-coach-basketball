@@ -11,15 +11,12 @@
 // this list.
 
 import type { RivalClub } from '../core/state';
-import { activePack, onPackChange } from '../content';
+import { activePack } from '../content';
 
 /**
  * The rival clubs, 15 in the AU pack. ids are stable, kebab-case, and prefixed
  * `rival-` so they never collide with the player's `'player'` id. New games
  * only — a save's rivals keep the strength their squads give them.
  */
-export let RIVAL_CLUBS: readonly RivalClub[] = activePack().clubs;
+export const RIVAL_CLUBS: readonly RivalClub[] = activePack().clubs;
 
-onPackChange(() => {
-  RIVAL_CLUBS = activePack().clubs;
-});

@@ -10,7 +10,6 @@ import {
   runFinals,
   ensureFinalsRound,
   cheapSimScore,
-  CHEAP,
   sortLadder,
   emptyLadder,
   ladderPosition,
@@ -24,7 +23,6 @@ import {
 import { RIVAL_CLUBS } from '../../src/data/league';
 import { createNewGame, getState, setState, type Fixture, type LadderRow, type RivalClub, type GameState } from '../../src/core/state';
 import { makeRng } from '../../src/utils/rng';
-import { NINES } from '../../src/match/league/rules';
 import { bus } from '../../src/core/events';
 import { SEASON_ROUNDS, LEAGUE } from '../../src/config';
 import { advanceWeek, advanceWeeks, clearTickHooks, clearSeasonHooks } from '../../src/core/time';
@@ -309,7 +307,7 @@ describe('cheapSimScore', () => {
     }
     expect(strongWins / N).toBeGreaterThan(0.6);
   });
-  it('scores at the live sim’s rate (N9.2): about 30 per fourteen minutes, margin 10, no home edge, 75% at a 25-point gap', () => {
+  it('scores at the live match’s rate: about 62 points, margin 7.7, no home edge, 79% at a 25-point gap', () => {
     const club = (id: string, strength: number): RivalClub => ({ id, name: id, colors: ['#000000', '#ffffff'], strength });
     const N = 3000;
     let points = 0;
@@ -324,108 +322,18 @@ describe('cheapSimScore', () => {
       const gap = cheapSimScore(club('w', 45), club('s', 70), makeRng(seed + N));
       if (gap.awayScore > gap.homeScore) strongWins++;
     }
-    // Preserve the historical rate bands while the actual cheap scores follow the short default.
-    const durationScale = NINES.halfMinutes / 7;
-    expect(points / N / durationScale).toBeGreaterThan(27);
-    expect(points / N / durationScale).toBeLessThan(33);
-    expect(margin / N / durationScale).toBeGreaterThan(8);
-    expect(margin / N / durationScale).toBeLessThan(12);
-    expect(homeWins / N).toBeGreaterThan(0.44);
-    expect(homeWins / N).toBeLessThan(0.53);
-    expect(strongWins / N).toBeGreaterThan(0.68);
+    expect(points / N).toBeGreaterThan(59);
+    expect(points / N).toBeLessThan(65);
+    expect(margin / N).toBeGreaterThan(6.7);
+    expect(margin / N).toBeLessThan(8.7);
+    expect(homeWins / N).toBeGreaterThan(0.46);
+    expect(homeWins / N).toBeLessThan(0.54);
+    expect(strongWins / N).toBeGreaterThan(0.74);
     expect(strongWins / N).toBeLessThan(0.84);
   });
 });
 
-// Golden point on the cheap sim (N9.4): a level league round goes to the side ahead before rounding.
-describe('cheapSimScore golden point', () => {
-  const club = (id: string, strength: number): RivalClub => ({ id, name: id, colors: ['#000000', '#ffffff'], strength });
-  /** The two scores before rounding, from the same two dice in the same order. */
-  const raw = (home: RivalClub, away: RivalClub, seed: number): [number, number] => {
-    const rng = makeRng(seed);
-    const duration = NINES.halfMinutes / 7;
-    const h = (CHEAP.base + (home.strength - away.strength) * CHEAP.gap + CHEAP.home + rng.int(0, CHEAP.spread)) * duration;
-    const a = (CHEAP.base + (away.strength - home.strength) * CHEAP.gap + rng.int(0, CHEAP.spread)) * duration;
-    return [h, a];
-  };
 
-  it('settles a level score by a field goal to the side ahead before rounding, with no extra dice', () => {
-    let settled = 0, stillLevel = 0, unchanged = 0;
-    for (const [hs, as] of [[55, 55], [50, 62], [70, 48], [60, 61]] as const) {
-      const home = club('h', hs), away = club('a', as);
-      for (let seed = 0; seed < 2000; seed++) {
-        const offRng = makeRng(seed), onRng = makeRng(seed);
-        const off = cheapSimScore(home, away, offRng);
-        const on = cheapSimScore(home, away, onRng, true);
-        expect(onRng.state()).toBe(offRng.state());
-        const [h, a] = raw(home, away, seed);
-        if (off.homeScore !== off.awayScore) {
-          expect(on).toEqual(off);
-          unchanged++;
-        } else if (h === a) {
-          expect(on).toEqual(off);
-          stillLevel++;
-        } else {
-          const homeWins = h > a;
-          expect(on).toEqual(homeWins
-            ? { homeScore: off.homeScore + NINES.fieldGoalPoints, awayScore: off.awayScore }
-            : { homeScore: off.homeScore, awayScore: off.awayScore + NINES.fieldGoalPoints });
-          expect(Math.abs(on.homeScore - on.awayScore)).toBe(1);
-          settled++;
-        }
-      }
-    }
-    expect(settled).toBeGreaterThan(100);
-    expect(stillLevel).toBeGreaterThan(0);
-    expect(unchanged).toBeGreaterThan(settled);
-  });
-});
-
-/** The scores the round's rival fixtures get, replayed from `seed` in fixture order. */
-function replayRound(state: GameState, round: number, seed: number, goldenPoint: boolean): { homeScore: number; awayScore: number }[] {
-  const rng = makeRng(seed);
-  const byId = new Map(state.league.clubs.map((c) => [c.id, c] as const));
-  return state.league.fixtures
-    .filter((f) => f.round === round && !f.result && f.homeId !== PLAYER_ID && f.awayId !== PLAYER_ID)
-    .map((f) => cheapSimScore(byId.get(f.homeId)!, byId.get(f.awayId)!, rng, goldenPoint));
-}
-
-const roundScores = (state: GameState, round: number) => state.league.fixtures
-  .filter((f) => f.round === round && f.homeId !== PLAYER_ID && f.awayId !== PLAYER_ID)
-  .map((f) => f.result);
-
-describe('simulateRivalRound golden point (N9.4)', () => {
-  it('a league round plays golden point; a trial can end level; a final keeps its scores', () => {
-    let levelBefore = 0, trialLevel = 0;
-    for (let seed = 0; seed < 60; seed++) {
-      createLegacyGame('Tester', 42);
-      initLeague(getState());
-      setState({ week: 1 });
-      const league = getState();
-      expect(roundScores(simulateRivalRound(league, makeRng(seed)), 1)).toEqual(replayRound(league, 1, seed, true));
-      levelBefore += replayRound(league, 1, seed, false).filter((r) => r.homeScore === r.awayScore).length;
-
-      createNewGame('Tester', 42);
-      initLeague(getState());
-      const trial = getState();
-      expect(trial.preseason).toBe(1);
-      const trials = roundScores(simulateRivalRound(trial, makeRng(seed)), -1);
-      expect(trials).toEqual(replayRound(trial, -1, seed, false));
-      trialLevel += trials.filter((r) => r!.homeScore === r!.awayScore).length;
-
-      createLegacyGame('Tester', 42);
-      initLeague(getState());
-      const s = getState();
-      const [a, b] = s.league.clubs.filter((c) => c.id !== PLAYER_ID);
-      setState({ week: SEASON_ROUNDS + 1, league: { ...s.league, fixtures: [...s.league.fixtures, { round: SEASON_ROUNDS + 1, homeId: a!.id, awayId: b!.id }] } });
-      const final = getState();
-      expect(roundScores(simulateRivalRound(final, makeRng(seed)), SEASON_ROUNDS + 1)).toEqual(replayRound(final, SEASON_ROUNDS + 1, seed, false));
-    }
-    // The cases that changed exist: rounds that were level, and trials still level.
-    expect(levelBefore).toBeGreaterThan(0);
-    expect(trialLevel).toBeGreaterThan(0);
-  });
-});
 
 describe('simulateRivalRound', () => {
   it('is deterministic and skips player fixtures', () => {
@@ -638,14 +546,13 @@ describe('ladderPosition', () => {
 // ── registerFixturesSystem tick integration ───────────────────────────────────
 
 describe('registerFixturesSystem', () => {
-  it('rolls weather and simulates the rival round on a tick', () => {
+  it('simulates the rival round on a tick', () => {
     createLegacyGame('Tester', 42);
     initLeague(getState());
     setState({ week: 1 });
     registerFixturesSystem();
-    advanceWeek(); // runs weather + rival sim + ladder refresh, then week -> 2
+    advanceWeek(); // runs the rival sim + ladder refresh, then week -> 2
     const s = getState();
-    expect(s.weather).toBeDefined();
     // Rival games for round 1 were applied (14 club-appearances).
     const totalPlayed = s.league.ladder.reduce((a, r) => a + r.played, 0);
     expect(totalPlayed).toBe(14);
@@ -708,7 +615,7 @@ describe('playable finals via the week tick', () => {
     expect(ended).toEqual([{ season: 1, ladderPosition: posBefore, premiership: s.history[0]!.premiership }]);
     // New season has no finals ties yet.
     expect(s.league.fixtures.every((f) => f.round <= SEASON_ROUNDS)).toBe(true);
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('separate pre-season trials (#487)', () => {

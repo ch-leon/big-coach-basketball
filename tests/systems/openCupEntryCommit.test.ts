@@ -22,7 +22,7 @@ function setup() {
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const input = readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+  const input = readFileSync(new URL('../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8');
   const result = installImportedSave(input, 1);
   if (!result.ok) throw Error(result.message);
   loadState(result.state);

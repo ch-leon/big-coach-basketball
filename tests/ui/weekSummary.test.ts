@@ -3,7 +3,7 @@ import { vi, afterEach } from 'vitest';
 import { coachDocument } from './coachDom';
 import type { StubNode } from './stubDom';
 import { closeModal } from '../../src/ui/dom';
-import { fatigueCrossingLines, initWeekSummary, openWeekSummary } from '../../src/ui/weekSummary';
+import { initWeekSummary, openWeekSummary } from '../../src/ui/weekSummary';
 import { coachSays } from '../../src/ui/coachSays';
 import { summaryRemark, SUMMARY_REMARKS } from '../../src/ui/coachVoice';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -11,8 +11,7 @@ import {
   weekSummary, weekSnapshot, weekLevelUps, boardMood, capList, sidelineLines, fmtSigned, summaryCanShow, SIDELINE_MAX,
   type WeekSnapshot, type WeekStart,
 } from '../../src/ui/weekSummary';
-import { createNewGame, getState, newCardWeek, setState, FINANCE_LINES, type FinanceLine, type PlayerStats } from '../../src/core/state';
-import { applyMatchWeeklyFatigue, recoverWeeklyFatigue } from '../../src/systems/weeklyFatigue';
+import { createNewGame, getState, setState, FINANCE_LINES, type FinanceLine, type PlayerStats } from '../../src/core/state';
 import { initLeague } from '../../src/systems/fixtures';
 import { awardXp } from '../../src/systems/training';
 import { bus } from '../../src/core/events';
@@ -22,7 +21,7 @@ import type { ClubLoopPayment } from '../../src/systems/clubLoop';
 
 beforeEach(() => bus.clear());
 
-const stats = (over: Partial<PlayerStats> = {}): PlayerStats => ({ speed: 50, strength: 50, stamina: 50, handling: 50, kicking: 50, footyIQ: 50, ...over });
+const stats = (over: Partial<PlayerStats> = {}): PlayerStats => ({ speed: 50, strength: 50, stamina: 50, handling: 50, shooting: 50, hoopsIQ: 50, ...over });
 const lines = (over: Partial<Record<FinanceLine, number>> = {}): Record<FinanceLine, number> =>
   ({ ...(Object.fromEntries(FINANCE_LINES.map((l) => [l, 0])) as Record<FinanceLine, number>), ...over });
 const man = (id: string, over: Partial<WeekSnapshot['squad'][number]> = {}): WeekSnapshot['squad'][number] =>
@@ -47,7 +46,7 @@ describe('weekSummary: development', () => {
       week: 6,
       squad: [
         man('a', { level: 2, stats: stats({ speed: 51, strength: 50.3 }) }),
-        man('b', { stats: stats({ footyIQ: 50.8 }) }),
+        man('b', { stats: stats({ hoopsIQ: 50.8 }) }),
         man('c', { stats: stats({ handling: 52.25, stamina: 49.7 }) }), // a veteran's decline is not a gain
       ],
     });
@@ -57,7 +56,7 @@ describe('weekSummary: development', () => {
     expect(v.development).toEqual([
       'Player c · Handling 50 → 52',
       'Player a · Reached Level 2 · Speed 50 → 51 · Strength +0.3',
-      'Player b · Footy IQ 50 → 51',
+      'Player b · Hoops IQ 50 → 51',
     ]);
   });
 
@@ -379,47 +378,6 @@ describe('weekly Coach says (#477)', () => {
 });
 
 
-it('names both directions of strict fatigue crossings, including recovery back to the line', () => {
-  const state = createNewGame('Crossing FC', 855);
-  const player = state.squad[0]!;
-  const withFatigue = (points: number) => ({ ...state, cardWeek: { ...newCardWeek(855), weeklyFatigue: { [player.id]: points } } });
-  expect(fatigueCrossingLines(withFatigue(59), withFatigue(60))).toEqual([]);
-  expect(fatigueCrossingLines(withFatigue(60), withFatigue(61))).toEqual([`${player.name} rose above 60 fatigue`]);
-  expect(fatigueCrossingLines(withFatigue(79), withFatigue(80))).toEqual([]);
-  expect(fatigueCrossingLines(withFatigue(80), withFatigue(81))).toEqual([`${player.name} rose above 80 fatigue`]);
-  expect(fatigueCrossingLines(withFatigue(81), withFatigue(60))).toEqual([`${player.name} recovered to or below 60 and 80 fatigue`]);
-  expect(fatigueCrossingLines(state, state)).toEqual([]);
-});
-
-
-it('shows recovery and match crossings when one committed week crosses the same line twice', () => {
-  const root = coachDocument();
-  vi.useFakeTimers();
-  const state = createNewGame('Crossing FC', 855);
-  const player = state.squad[0]!;
-  setState({ week: 5, cardWeek: { ...newCardWeek(855), weeklyFatigue: { [player.id]: 75 } } });
-  const summary = initWeekSummary({ onAdvance: () => {}, runwayWeeks: () => null });
-  try {
-    const rested = recoverWeeklyFatigue(getState());
-    setState({ cardWeek: rested.cardWeek! });
-    const played = applyMatchWeeklyFatigue(getState(), true, [player.id], []);
-    setState({ cardWeek: played.cardWeek!, week: 6 });
-    bus.emit('week:advanced', { week: 6, season: 1 });
-    vi.advanceTimersByTime(1);
-    const card = root.querySelector('[data-week-summary]')!;
-    expect(card.querySelectorAll('[data-fatigue-crossing]').map(line => line.words().trim())).toEqual([
-      `${player.name} recovered to or below 60 fatigue`,
-      `${player.name} rose above 60 and 80 fatigue`,
-    ]);
-  } finally {
-    summary.destroy();
-    closeModal();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  }
-});
-
-
 describe('Week Start notice hold', () => {
   const payment: ClubLoopPayment = {
     facilities: [], other: { electrolytes: 0, smarts: 0, snags: 4 },
@@ -460,22 +418,6 @@ describe('Week Start notice hold', () => {
       expect(onClubWeek).toHaveBeenCalledOnce();
       expect(onClubWeek.mock.calls[0]![0].payments).toEqual([payment, payment]);
       expect(holdClubNotices).toHaveBeenLastCalledWith(false);
-    } finally { clean(); }
-  });
-
-  it('releases an unpaired payment and skips the hold when Card Week is active', async () => {
-    const { onClubWeek, holdClubNotices, clean } = setup();
-    try {
-      bus.emit('clubLoop:paid', payment);
-      expect(holdClubNotices).toHaveBeenLastCalledWith(true);
-      await Promise.resolve();
-      expect(holdClubNotices).toHaveBeenLastCalledWith(false);
-      expect(onClubWeek).not.toHaveBeenCalled();
-
-      holdClubNotices.mockClear();
-      setState({ cardWeek: newCardWeek(977) });
-      bus.emit('clubLoop:paid', payment);
-      expect(holdClubNotices).not.toHaveBeenCalledWith(true);
     } finally { clean(); }
   });
 

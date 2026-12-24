@@ -127,11 +127,12 @@ describe('face, hair and headwear details (#1616)', () => {
     expect(new Set(looks.map(look => look.eyes).filter(Boolean))).toEqual(new Set(EYES));
     expect(new Set(looks.map(look => look.nose).filter(Boolean))).toEqual(new Set(NOSES));
     expect(new Set(looks.map(look => look.mark).filter(Boolean))).toEqual(new Set(MARKS));
-    expect(new Set(looks.map(look => look.capPanel).filter(Boolean))).toEqual(new Set(CAP_PANELS));
+    // Nobody plays in a cap any more.
+    expect(looks.some(look => look.capPanel)).toBe(false);
   });
 
   it('keeps Mick Barrow’s title-screen face', () => {
-    const mick = appearanceFor(profileAppearanceKey(CAPTAIN_ID), 'prop');
+    const mick = appearanceFor(profileAppearanceKey(CAPTAIN_ID), 'C');
     for (const detail of ['cut', 'eyes', 'iris', 'nose', 'mark', 'whiskers', 'capHair'] as const) expect(mick[detail]).toBeUndefined();
   });
 

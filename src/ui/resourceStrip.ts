@@ -10,7 +10,6 @@ const RESOURCES = ['cash', ...LOOP_CURRENCIES] as const;
 
 export interface ResourceStrip {
   slots: Record<Resource, HTMLElement>;
-  setMode(cardWeek: boolean): void;
   set(resource: Resource, value: number, instant?: boolean): void;
   syncCurrencies(state: GameState, instant?: boolean): void;
   playing(): boolean;
@@ -72,7 +71,6 @@ export function createResourceStrip(onMoney?: () => void): ResourceStrip {
 
   return {
     slots,
-    setMode(cardWeek) { for (const key of LOOP_CURRENCIES) slots[key].hidden = cardWeek; },
     set(resource, value, instant = false) { if (instant || !settlement) count(resource, value, instant); },
     syncCurrencies(state, instant = false) {
       if (instant || !settlement) for (const key of LOOP_CURRENCIES) count(key, state.clubLoop[key], instant);

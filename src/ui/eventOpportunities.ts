@@ -12,7 +12,6 @@ import { clubLoopOn } from '../systems/clubLoop';
 import { eventOpportunities, type ClosingOpportunity, type OpportunityId } from '../systems/eventOpportunities';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from './dom';
 import { seasonTabs } from './dockTabs';
-import { openIndividualChallenge } from './screens/individualChallenges';
 import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
 import { openMissionsScreen } from './screens/missions';
@@ -26,8 +25,7 @@ function eventsOpener(): HTMLElement | null {
 function openEvent(id: OpportunityId): void {
   const opener = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-open-opportunity="${id}"]`) ?? eventsOpener();
   if (id === 'skills-camp') openSkillsCamp(opener);
-  else if (id === 'open-cup') openOpenCupEntry(opener);
-  else openIndividualChallenge(id, opener);
+  else openOpenCupEntry(opener);
 }
 
 /** The event list's rows: each with its entry dialog. */

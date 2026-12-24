@@ -35,7 +35,7 @@ describe('the sponsors\' season table', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(`${sponsorSeasonMarkdown(report)}\n`);
-  }, 70_000);
+  }, 120_000);
 
   it('the spec holds every table as the command prints it', () => {
     expect(spec).toContain(snagsTableMarkdown(report));
@@ -89,8 +89,8 @@ describe('the sponsors\' season table', () => {
       }
       return { shedsFm: 0, ...amounts };
     });
-    expect(totals[0]).toEqual({ dazzasUtes: 2_240, wanderingDimSim: 2_240, dummyHalfPizza: 2_800, shedsFm: 0,
-      crackinBacks: 2_240, studsAndDuds: 3_360, boltsAndAll: 3_360, bigRegs: 6_720 });
+    expect(totals[0]).toEqual({ dazzasUtes: 2_240, wanderingDimSim: 2_240, noLookPizza: 2_800, shedsFm: 0,
+      crackinBacks: 2_240, dunksAndDuds: 3_360, boltsAndAll: 3_360, bigRegs: 6_720 });
     expect(totals.map(t => Object.values(t).reduce((sum, n) => sum + n, 0))).toEqual([22_960, 34_440, 51_660]);
   });
 

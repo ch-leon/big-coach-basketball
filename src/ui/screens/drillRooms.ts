@@ -8,7 +8,7 @@ const gazLook = plainAppearance('coach-gaz-video');
 const gazKit = buildKit(0xb06c34, 0xf8cf75, 'sleeves');
 const coaches = new WeakMap<CanvasRenderingContext2D, SceneActor>();
 
-/** A pass into a two-on-one. Pause the film, trace the gap, then let the winger through. */
+/** A pass into a two-on-one. Pause the film, trace the gap, then let the cutter through. */
 function replay(ctx: CanvasRenderingContext2D, t: number): void {
   const r = (c: string, x: number, y: number, w: number, h: number) => rect(ctx, c, x, y, w, h);
   r('#16253a', 74, 5, 197, 71);

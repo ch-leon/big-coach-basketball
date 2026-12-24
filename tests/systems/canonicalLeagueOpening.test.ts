@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAPTAIN_ID, OPENING_CATALOGUE, RIVAL_REGULARS } from '../../src/content/career/playerCatalogue';
 import { exportSave, importSave } from '../../src/core/save';
-import { MICK_SEED } from '../../src/data/mickDerby';
 import { overallRating } from '../../src/data/player';
-import { PLAYTEST_SEED } from '../../src/labs/devCareer';
 import { prepareLeagueCareer, type LeagueCareerOptions } from '../../src/systems/leagueCareerSetup';
 import { archiveRetirees, validatePlayerPopulation } from '../../src/systems/playerCareer';
 
@@ -20,7 +18,7 @@ describe('canonical League Career openings', () => {
     expect(opening.freeAgents.every(p => overallRating(p) < 82)).toBe(true);
     const players = [...opening.squad, ...opening.freeAgents, ...opening.league.clubs.flatMap(club => club.squad ?? [])];
     const ids = players.map(p => p.catalogueId);
-    expect(new Set(ids).size).toBe(476);
+    expect(new Set(ids).size).toBe(292);
     expect(opening.playerPopulation.catalogue).toEqual({ openingVersion: 1, openingSeed: 19, admittedIds: ids });
     const captain = opening.squad.find(p => p.id === opening.lineup.captain);
     expect(captain?.catalogueId).toBe(CAPTAIN_ID);
@@ -64,27 +62,5 @@ describe('canonical League Career openings', () => {
     expect(validatePlayerPopulation(retired)).toBeNull();
     retired.freeAgents[0]!.catalogueId = CAPTAIN_ID;
     expect(validatePlayerPopulation(retired)).toMatch(/catalogue ownership/i);
-  });
-
-  it('pins Silver City and the developer scenario across incoming career seeds', async () => {
-    const ready = await prepare({ roguelite: true, mickPreset: 'ready' });
-    const thin = await prepare({ roguelite: true, mickPreset: 'thin', seed: 3354 });
-    const readyFinn = ready.squad.find(p => p.id === ready.roguelite?.mick?.participantId);
-    const thinFinn = thin.squad.find(p => p.id === thin.roguelite?.mick?.participantId);
-    expect(readyFinn?.catalogueId).toBe('v1-preset-finn-marlow');
-    expect(thinFinn).toEqual(readyFinn);
-    expect(ready.squad.find(p => p.id === ready.lineup.bench[0])?.catalogueId).toBe('v1-preset-clancy-tacklebox');
-    expect(thin.squad.find(p => p.id === thin.lineup.bench[0])?.catalogueId).toBe('v1-preset-reg-tie-up');
-    expect(ready.playerPopulation.catalogue?.openingSeed).toBe(MICK_SEED);
-    expect(ready.freeAgents).toEqual(thin.freeAgents);
-    expect(ready.competitions?.instances).toEqual(thin.competitions?.instances);
-    const dev = await prepare({ pinnedPlaytest: true });
-    const again = await prepare({ pinnedPlaytest: true, seed: 42 });
-    expect(dev.playerPopulation.catalogue?.openingSeed).toBe(PLAYTEST_SEED);
-    expect(dev.squad).toEqual(again.squad);
-    expect(dev.competitions?.instances).toEqual(again.competitions?.instances);
-    const requestedAcademy = await prepare({ pinnedPlaytest: true, roguelite: true, startingClub: 'academy' });
-    expect(requestedAcademy.squad).toEqual(dev.squad);
-    expect(requestedAcademy.roguelite?.startingClub).toBe('local');
   });
 });

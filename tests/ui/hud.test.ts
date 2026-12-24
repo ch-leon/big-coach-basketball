@@ -404,7 +404,7 @@ describe('essential routes bypass Office locks (#482)', () => {
 });
 
 import { earnMoney } from '../../src/data/club';
-import { MATCH_ACTIVE_CLASS } from '../../src/ui/screens/matchOverlay';
+import { MATCH_ACTIVE_CLASS } from '../../src/ui/updatePrompt';
 
 describe('the balance flashes the way the week went (#599)', () => {
   // The body class is how the HUD knows the match view has gone; the stub DOM has no observers.

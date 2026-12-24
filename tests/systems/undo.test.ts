@@ -102,7 +102,7 @@ describe('sign', () => {
     expect(signWithUndo(agent.id).ok).toBe(true);
     expect(getState().money).toBe(before.money - signingFee(before, agent));
     expect(toasts).toHaveLength(1); // the Undo toast only, not two
-    expect(toasts[0]!.text).toMatch(new RegExp(`^Signed ${agent.name}: (goes straight into the nine at |starts on the bench|is outside the thirteen)`));
+    expect(toasts[0]!.text).toMatch(new RegExp(`^Signed ${agent.name}: (goes straight into the five at |starts on the bench|is outside the ten)`));
     const unsigned: Events['player:unsigned'][] = [];
     bus.on('player:unsigned', (e) => unsigned.push(e));
     expect(undoNow()).toBe(true);
@@ -112,27 +112,27 @@ describe('sign', () => {
     expect(unsigned.map((e) => e.player.id)).toEqual([agent.id]);
   });
 
-  it('a man who out-rates a starter goes into the nine, says so, and Undo puts the old nine back (#416)', () => {
+  it('a man who out-rates a starter goes into the five, says so, and Undo puts the old five back (#416)', () => {
     const s = getState();
-    const SR = LINEUP_SLOTS.indexOf('second-row');
-    const starter = s.squad.find((p) => p.id === s.lineup.starters[SR])!;
-    const agent = { ...s.freeAgents[0]!, position: 'second-row' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20, speed: starter.stats.speed + 20 } };
+    const PF = LINEUP_SLOTS.indexOf('PF');
+    const starter = s.squad.find((p) => p.id === s.lineup.starters[PF])!;
+    const agent = { ...s.freeAgents[0]!, position: 'PF' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20, speed: starter.stats.speed + 20 } };
     setState({ freeAgents: [agent, ...s.freeAgents.slice(1)] });
     const before = structuredClone(getState());
-    expect(signWithUndo(agent.id).placed).toMatchObject({ where: 'nine', slot: SR, displaced: starter.id });
-    expect(getState().lineup.starters[SR]).toBe(agent.id);
+    expect(signWithUndo(agent.id).placed).toMatchObject({ where: 'five', slot: PF, displaced: starter.id });
+    expect(getState().lineup.starters[PF]).toBe(agent.id);
     expect(getState().lineup.bench).toContain(starter.id);
-    expect(toasts.map((t) => t.text)).toEqual([`Signed ${agent.name}: goes straight into the nine at second-row`]);
+    expect(toasts.map((t) => t.text)).toEqual([`Signed ${agent.name}: goes straight into the five at power forward`]);
     expect(undoNow()).toBe(true);
     expect(getState().lineup).toEqual(before.lineup);
     expect(strip(getState())).toEqual(strip(before));
   });
 
   it('Undo leaves a lineup the coach has changed since alone (the man just drops out of it)', () => {
-    const SR = LINEUP_SLOTS.indexOf('second-row');
+    const PF = LINEUP_SLOTS.indexOf('PF');
     const s = getState();
-    const starter = s.squad.find((p) => p.id === s.lineup.starters[SR])!;
-    const agent = { ...s.freeAgents[0]!, position: 'second-row' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20 } };
+    const starter = s.squad.find((p) => p.id === s.lineup.starters[PF])!;
+    const agent = { ...s.freeAgents[0]!, position: 'PF' as const, injuredWeeks: 0, stats: { ...starter.stats, strength: starter.stats.strength + 20 } };
     setState({ freeAgents: [agent, ...s.freeAgents.slice(1)] });
     signWithUndo(agent.id);
     const edited = { ...getState().lineup, captain: agent.id };
@@ -142,7 +142,7 @@ describe('sign', () => {
     expect(resolveLineup(getState().lineup, getState().squad).lineup.starters).not.toContain(agent.id);
   });
 
-  it('a man put in the nine and then unsigned drops out of the pick', () => {
+  it('a man put in the five and then unsigned drops out of the pick', () => {
     const agent = getState().freeAgents[0]!;
     signWithUndo(agent.id);
     const l = getState().lineup;

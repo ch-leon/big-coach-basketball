@@ -1,11 +1,9 @@
 // Competition metadata only (#570). The existing match/time systems remain
 // authoritative until the calendar and result-lifecycle work wires this in.
-import type { IndividualChallengeRecord } from './individualChallenges';
-import { validateIndividualChallenges } from '../systems/individualChallengeEvidence';
 import { validateAssignments, type CampRecord, type RunningCamp } from './playerAssignments';
 import { validateOpenCupEntry, type OpenCupEntryState } from './openCupEntry';
 import { validateLeagueCareer, type LeagueProgress } from './leagueCareer';
-import type { MatchRules } from '../content/pack';
+import type { MatchRules } from '../match/club/rules';
 import { validateCompetitionCalendar, type CompetitionCalendar } from './competitionCalendar';
 import { validateCompetitionWorld, type CompetitionWorldMetadata } from './competitionDivisions';
 
@@ -105,7 +103,6 @@ export interface CompetitionInstance {
 }
 export interface CompetitionCareerState {
   assignments?: CampRecord[];
-  individualChallenges?: import('./individualChallenges').IndividualChallengeRecord[];
   openCupEntry?: OpenCupEntryState;
   schemaVersion: 1;
   instances: CompetitionInstance[];
@@ -137,11 +134,8 @@ function format(v: unknown): v is CompetitionFormat {
   }
 }
 function matchRules(v: unknown): v is MatchRules {
-  if (!record(v) || !keys(v, ['halfMinutes', 'tryPoints', 'bonusTryPoints', 'conversionPoints', 'fieldGoalPoints', 'halfTimeTicks', 'halfTimeLegsBack', 'playOnMaxS', 'goldenPointMinutes', 'goldenPointBreakTicks'])) return false;
-  return number(v.halfMinutes, Number.MIN_VALUE) && integer(v.tryPoints, 1) && integer(v.bonusTryPoints, 1)
-    && integer(v.conversionPoints, 1) && integer(v.fieldGoalPoints, 1) && integer(v.halfTimeTicks)
-    && number(v.halfTimeLegsBack) && v.halfTimeLegsBack <= 1 && number(v.playOnMaxS, Number.MIN_VALUE)
-    && number(v.goldenPointMinutes, Number.MIN_VALUE) && integer(v.goldenPointBreakTicks);
+  return record(v) && keys(v, ['quarters', 'quarterSeconds', 'overtimeSeconds']) && integer(v.quarters, 1)
+    && number(v.quarterSeconds, Number.MIN_VALUE) && number(v.overtimeSeconds, Number.MIN_VALUE);
 }
 const REWARD_KEYS = ['id', 'stageId', 'round', 'kind'];
 
@@ -377,7 +371,7 @@ export function completedCompetition(instance: CompetitionInstance): string | nu
 }
 
 /** Returns the first invalid field; callers retain the entire rejected input. */
-export function validateCompetitions(v: unknown, context: { pack: string; season: number; week?: number; clubIds: readonly string[]; clubId?: string; runningCamp?: RunningCamp; runningChallenge?: IndividualChallengeRecord | undefined }): string | null {
+export function validateCompetitions(v: unknown, context: { pack: string; season: number; week?: number; clubIds: readonly string[]; clubId?: string; runningCamp?: RunningCamp; }): string | null {
   if (!record(v) || !keys(v, ['schemaVersion', 'instances', 'calendar', 'world', 'leagueCareer', 'openCupEntry', 'assignments', 'individualChallenges']) || v.schemaVersion !== 1 || !Array.isArray(v.instances)) return 'competitions';
   const clubIds = new Set(context.clubIds);
   const instanceIds = new Set<string>();
@@ -474,8 +468,7 @@ export function validateCompetitions(v: unknown, context: { pack: string; season
     if (progress) return progress;
   }
   try { const c = v as unknown as CompetitionCareerState;
-    return validateOpenCupEntry(v.openCupEntry, c, context) ?? validateAssignments(v.assignments,c,context)
-      ?? validateIndividualChallenges(v.individualChallenges,c,context);
+    return validateOpenCupEntry(v.openCupEntry, c, context) ?? validateAssignments(v.assignments,c,context);
   }
   catch { return 'Open Cup offer terms'; }
 }

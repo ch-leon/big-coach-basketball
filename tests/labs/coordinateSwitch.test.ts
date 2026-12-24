@@ -51,7 +51,7 @@ afterEach(() => {
 
 it('rejects a stale playtest boot when another page has already built the preset', () => {
   const storage = stubLocalStorage();
-  const testCareer = { preset: 'block-play' as const, fresh: true, from: 1 };
+  const testCareer = { preset: 'club' as const, fresh: true, from: 1 };
   const labs = { visible: true, on: {}, hintsSeen: [], testCareer };
   __setLabs(labs);
   setCareerNamespace(DEV_TEST_PREFIX);
@@ -65,7 +65,7 @@ it('a stale title cannot erase the playtest marker when changing another prefere
   const storage = stubLocalStorage();
   const labs = { visible: true, on: {}, hintsSeen: [] };
   __setLabs(labs);
-  const testCareer = { preset: 'block-play', fresh: true, from: 2 };
+  const testCareer = { preset: 'club', fresh: true, from: 2 };
   storage.setItem(LABS_KEY, JSON.stringify({ ...labs, testCareer }));
   setExperiment('test-toggle', true);
   expect(JSON.parse(storage.getItem(LABS_KEY)!).testCareer).toEqual(testCareer);

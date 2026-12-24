@@ -16,7 +16,24 @@ import { mix, noise2, shade } from '../pixel';
 import { PixelBuffer } from '../../labs/art/chibi/ink';
 import { FAN_H, FAN_PX, FAN_W, FANS, drawFan, type Heads } from './fans';
 import { OUTLINE, type Kit } from './kit';
-import type { CrowdBay, CrowdSeat } from './stadium';
+
+export type CrowdBay = 'home' | 'away' | 'mixed';
+
+export interface CrowdSeat {
+  gx: number;
+  gy: number;
+  z: number;
+  layer: 'back' | 'front';
+  /** 'front' = facing the camera (we see faces), 'back' = we see their backs. */
+  view: 'front' | 'back';
+  bay: CrowdBay;
+  /** Stable per-seat hash in [0,1) for colour/animation phase. */
+  r: number;
+  /** Where the seat is on the way round the stands facing the camera (the hill, then the grandstand), 0..1: a Mexican wave's path. Absent on the near terraces. */
+  along?: number;
+  /** This fan holds one of the home end's big flags. */
+  flag?: true;
+}
 
 /** A spectator in world pixels. */
 export const CROWD_FW = FAN_W / FAN_PX;

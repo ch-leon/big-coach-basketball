@@ -50,16 +50,15 @@ export interface FirstRun {
  * on. A Local licence pays before its first week. The legacy allowance is
  * kept for earlier saves without a prologue receipt.
  */
-export function demoAllowsAdvance(state: Pick<GameState, 'season' | 'week' | 'prologue'>, ent: Entitlements): boolean {
+export function demoAllowsAdvance(state: Pick<GameState, 'season' | 'week'>, ent: Entitlements): boolean {
   if (!commercialEnabled() || hasFullGame(ent, PLATFORM)) return true;
-  if (state.prologue) return false;
   if (state.season !== DEMO.season) return state.season < DEMO.season;
   return state.week <= DEMO.lastWeek;
 }
 
 /** Only a verified first build and signing may open the Local offer (#1327). */
-export function clubReady(state: Pick<GameState, 'prologue'>): boolean {
-  return !!(state.prologue?.firstFacility && state.prologue.firstSigning);
+export function clubReady(): boolean {
+  return false;
 }
 
 // ── Grandfathering ──────────────────────────────────────────────────────────
@@ -111,7 +110,6 @@ export function setDemoSlot(slot: number): void {
 
 /** Whether the career in `slot` was on the device before the commercial build: the same slot, the same club. */
 export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>): boolean {
-  if (!GRANDFATHER_EXISTING_SAVES) return false;
   const listed = (run: FirstRun | null): boolean => run?.slots.some((s) => s.slot === slot && s.clubName === state.clubName) === true;
   return listed(readFirstRun()) || listed(latestFirstRun());
 }
@@ -121,8 +119,8 @@ export function isGrandfathered(slot: number, state: Pick<GameState, 'clubName'>
  * old name stays on the record too, so the last save or an older export still counts. False when
  * the record can't be written, and then the club mustn't be renamed: its career would lock.
  */
-export function keepGrandfathered(state: Pick<GameState, 'clubName' | 'prologue'>, clubName: string): boolean {
-  if (!commercialEnabled() || careerNamespace() || state.prologue) return true;
+export function keepGrandfathered(state: Pick<GameState, 'clubName'>, clubName: string): boolean {
+  if (!commercialEnabled() || careerNamespace()) return true;
   if (!isGrandfathered(activeSlot, state)) return true;
   const run = latestFirstRun()!;
   if (run.slots.some((s) => s.slot === activeSlot && s.clubName === clubName)) return true;
@@ -140,8 +138,8 @@ export function keepGrandfathered(state: Pick<GameState, 'clubName' | 'prologue'
 }
 
 /** What the career being played owns: grandfathered, or what the service says. */
-export function slotEntitlements(state: Pick<GameState, 'clubName' | 'prologue'>): Entitlements {
-  if (!state.prologue && isGrandfathered(activeSlot, state)) return entitlementsFor('standard', 'grandfathered');
+export function slotEntitlements(state: Pick<GameState, 'clubName'>): Entitlements {
+  if (isGrandfathered(activeSlot, state)) return entitlementsFor('standard', 'grandfathered');
   return getEntitlementService().snapshot();
 }
 

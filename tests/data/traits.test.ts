@@ -2,13 +2,13 @@
 // position-weighted at generation, and migrated from the old string names.
 import { describe, it, expect } from 'vitest';
 import {
-  LEVEL_MULT, POOL_IDS, TRAITS, TRAIT_COUNT_ODDS, TRAIT_IDS, fromLegacy, hasTrait, rollTraitCount, rollTraits,
+  LEVEL_MULT, POOL_IDS, TRAITS, TRAIT_COUNT_ODDS, TRAIT_IDS, hasTrait, rollTraitCount, rollTraits,
   headlineTrait, traitBoost, traitLabel, traitLevel, withTrait, withoutTrait,
 } from '../../src/data/traits';
 import { makeRng } from '../../src/utils/rng';
 
 describe('catalogue', () => {
-  it('every trait has a footy name, a short badge and a group; the pool excludes the age/tenure traits', () => {
+  it('every trait has a name, a short badge and a group; the pool excludes the age/tenure traits', () => {
     for (const id of TRAIT_IDS) {
       const d = TRAITS[id];
       expect(d.name.length).toBeGreaterThan(2);
@@ -19,26 +19,19 @@ describe('catalogue', () => {
     expect(POOL_IDS).toContain('dancingFeet');
     expect(POOL_IDS.length).toBeGreaterThanOrEqual(15);
   });
-  it('every on-field trait says what the watcher will see (#654); only the four off-field ones do not', () => {
-    const offField = ['youngGun', 'veteran', 'clubLegend', 'injuryProne'];
-    for (const id of TRAIT_IDS) {
-      if (offField.includes(id)) expect(TRAITS[id].seen, id).toBeUndefined();
-      else expect(TRAITS[id].seen?.length, id).toBeGreaterThan(5);
-    }
-  });
   it('levels scale I ×1.0 · II ×1.6 · III ×2.2 and announce in roman numerals', () => {
     expect(LEVEL_MULT).toEqual({ 1: 1, 2: 1.6, 3: 2.2 });
     expect(traitLabel({ id: 'dancingFeet', level: 2 })).toBe('Dancing Feet II');
-    expect(traitLabel({ id: 'dontArgue', level: 3 })).toBe("Don't Argue III");
+    expect(traitLabel({ id: 'lowBlockBully', level: 3 })).toBe("Low Block Bully III");
   });
   it('lookups: has / level / boost', () => {
-    const t = [{ id: 'hitman' as const, level: 2 as const }];
-    expect(hasTrait(t, 'hitman')).toBe(true);
+    const t = [{ id: 'shadow' as const, level: 2 as const }];
+    expect(hasTrait(t, 'shadow')).toBe(true);
     expect(hasTrait(t, 'jets')).toBe(false);
     expect(hasTrait(undefined, 'jets')).toBe(false);
-    expect(traitLevel(t, 'hitman')).toBe(2);
+    expect(traitLevel(t, 'shadow')).toBe(2);
     expect(traitLevel(t, 'jets')).toBe(0);
-    expect(traitBoost(t, 'hitman')).toBe(1.6);
+    expect(traitBoost(t, 'shadow')).toBe(1.6);
     expect(traitBoost(t, 'jets')).toBe(0);
   });
   it('withTrait adds or raises, never lowers or repeats; withoutTrait removes', () => {
@@ -70,7 +63,7 @@ describe('generation', () => {
     const count = (q: 'rookie' | 'average' | 'star'): number[] => {
       const n = [0, 0, 0, 0, 0];
       for (let i = 0; i < 3000; i++) {
-        const t = rollTraits(rng, 'centre', q);
+        const t = rollTraits(rng, 'SF', q);
         expect(new Set(t.map((x) => x.id)).size).toBe(t.length);
         for (const x of t) expect([1, 2]).toContain(x.level); // III is trained, never rolled
         n[t.length]!++;
@@ -87,63 +80,46 @@ describe('generation', () => {
     expect(star[2]! + star[3]! + star[4]!).toBeGreaterThan(0.3);
     expect(count('rookie')[0]).toBeGreaterThan(0.65);
   });
-  it('is weighted to the position: props roll forward traits far more than steps', () => {
+  it('is weighted to the position: centres roll the big-man traits far more than handles', () => {
     const rng = makeRng(7);
-    const tally = (pos: 'prop' | 'winger'): Record<string, number> => {
+    const tally = (pos: 'C' | 'SG'): Record<string, number> => {
       const n: Record<string, number> = {};
       for (let i = 0; i < 4000; i++) for (const t of rollTraits(rng, pos, 'star')) n[t.id] = (n[t.id] ?? 0) + 1;
       return n;
     };
-    const prop = tally('prop');
-    const wing = tally('winger');
-    expect(prop.wreckingBall!).toBeGreaterThan(wing.wreckingBall! * 2);
-    expect(wing.dancingFeet!).toBeGreaterThan(prop.dancingFeet! * 2);
-    expect(wing.jets!).toBeGreaterThan(prop.jets! * 2);
+    const centre = tally('C');
+    const guard = tally('SG');
+    expect(centre.brickWall!).toBeGreaterThan(guard.brickWall! * 2);
+    expect(guard.dancingFeet!).toBeGreaterThan(centre.dancingFeet! * 2);
+    expect(guard.jets!).toBeGreaterThan(centre.jets! * 2);
   });
   it('is deterministic per rng', () => {
-    const a = rollTraits(makeRng(5), 'halfback', 'star');
-    expect(a).toEqual(rollTraits(makeRng(5), 'halfback', 'star'));
-  });
-});
-
-describe('fromLegacy', () => {
-  it('maps the old names to level I, renames hardMan, drops junk and merges repeats', () => {
-    expect(fromLegacy(['finisher', 'hardMan', 'playmaker', 'bogus', 42, 'finisher', 'injuryProne'])).toEqual([
-      { id: 'finisher', level: 1 },
-      { id: 'hitman', level: 1 },
-      { id: 'playmaker', level: 1 },
-      { id: 'injuryProne', level: 1 },
-    ]);
-    expect(fromLegacy([])).toEqual([]);
+    const a = rollTraits(makeRng(5), 'SG', 'star');
+    expect(a).toEqual(rollTraits(makeRng(5), 'SG', 'star'));
   });
 });
 
 
 describe('headlineTrait (#543)', () => {
-  const traits = [{ id: 'hitman', level: 3 }, { id: 'offloadKing', level: 1 }, { id: 'wreckingBall', level: 3 }] as const;
-  it.each(['prop', 'second-row', 'lock'] as const)('prioritises Offload King for %s even at a lower level', (position) => {
-    expect(headlineTrait(position, traits)).toBe(traits[1]);
-  });
+  const traits = [{ id: 'shadow', level: 3 }, { id: 'razzleDazzle', level: 1 }, { id: 'wreckingBall', level: 3 }] as const;
   it('picks exactly one existing trait by level then catalogue order, independent of array order', () => {
-    for (const position of ['fullback', 'winger', 'centre', 'five-eighth', 'halfback', 'hooker'] as const) {
-      expect(headlineTrait(position, traits)).toBe(traits[2]);
-      expect(headlineTrait(position, [...traits].reverse())).toBe(traits[2]);
-    }
+    expect(headlineTrait(traits)).toBe(traits[2]);
+    expect(headlineTrait([...traits].reverse())).toBe(traits[2]);
     for (const id of TRAIT_IDS) {
       const only = [{ id, level: 1 as const }];
-      expect(headlineTrait('prop', only)).toBe(only[0]);
+      expect(headlineTrait(only)).toBe(only[0]);
     }
-    expect(headlineTrait('prop', [])).toBeNull();
+    expect(headlineTrait([])).toBeNull();
   });
   it('is deterministic and preserves traits and generation RNG order', () => {
     const control = makeRng(543), viewed = makeRng(543);
     for (let i = 0; i < 100; i++) {
-      const expected = rollTraits(control, 'prop', 'star');
-      const actual = rollTraits(viewed, 'prop', 'star');
+      const expected = rollTraits(control, 'C', 'star');
+      const actual = rollTraits(viewed, 'C', 'star');
       const before = structuredClone(actual);
       const seed = viewed.state();
-      const first = headlineTrait('prop', actual);
-      expect(headlineTrait('prop', actual)).toBe(first);
+      const first = headlineTrait(actual);
+      expect(headlineTrait(actual)).toBe(first);
       expect(actual).toEqual(before);
       expect(actual).toEqual(expected);
       expect(viewed.state()).toBe(seed);

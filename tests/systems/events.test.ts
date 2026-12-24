@@ -26,7 +26,6 @@ import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { registerFinanceSystem } from '../../src/systems/economy';
 import { elapsedInterval } from '../../src/core/season';
 import { CAMP_RULES, type CampRecord } from '../../src/data/playerAssignments';
-import { selectPack } from '../../src/content';
 
 beforeEach(() => {
   bus.clear();
@@ -228,14 +227,14 @@ describe('resolveEvent', () => {
     expect(taught.failed).toMatch(/Already learning/);
     expect(level(taught.state)).toBe(level(s));
 
-    // So does a trait exchanged in Earn the jumper back; the earlier failure is reported first.
+    // So does a trait exchanged in Earn the singlet back; the earlier failure is reported first.
     const swapped = { ...s, miniMissions: { ...s.miniMissions,
       exchanges: [{ player: { id: who.id }, from: 'workhorse' }] } } as unknown as GameState;
     const both = applyEffects(swapped, effects, ctx);
     expect(both.failed).toBe('the offer has no quoted transfer fee');
     expect(level(both.state)).toBe(level(s));
     expect(applyEffects(swapped, [{ kind: 'playerTrait', trait: 'workhorse' }], ctx).failed)
-      .toBe('This trait was exchanged in Earn the jumper back.');
+      .toBe('This trait was exchanged in Earn the singlet back.');
   });
 
   it('checks cash and subject availability when accepting a paid choice, while keeping the cheaper answer open', () => {
@@ -293,7 +292,9 @@ describe('resolveEvent', () => {
   });
 
   it('every choice of every card resolves: money matches its effects and news is posted', () => {
-    const s0 = fresh();
+    const s1 = fresh();
+    // Somebody young enough for the cards that train the under-21s.
+    const s0 = { ...s1, squad: s1.squad.map((p, i) => i === 1 ? { ...p, age: 19 } : p) };
     const who = s0.squad[0]!;
     for (const c of EVENT_CARDS) {
       if (c.when?.offer === 'followUp') continue; // tested with a real sponsor and incident
@@ -357,7 +358,7 @@ describe('eventsTick', () => {
     const r = eventsTick(s);
     expect(r.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(false);
     expect(r.money).toEqual([]);
-    expect(r.news.some((n) => n.text.startsWith('No answer, so: The boys signed every jumper'))).toBe(true);
+    expect(r.news.some((n) => n.text.startsWith('No answer, so: The boys signed every singlet'))).toBe(true);
     const early = eventsTick(withPending(s0, { cardId: 'fanDay', id: 'fd', expiresAt: now + 1 }));
     expect(early.state.eventDeck.pending.some((p) => p.id === 'fd')).toBe(true);
   });
@@ -450,7 +451,7 @@ describe('rival player cards (#74)', () => {
     const s = fresh(21);
     // Make one rival's best player clearly better than anyone at the club.
     const rival = s.league.clubs.find((c) => c.id === 'rival-reapers')!;
-    const star = { ...rival.squad![0]!, stats: { speed: 95, strength: 95, stamina: 95, handling: 95, kicking: 95, footyIQ: 95 }, injuredWeeks: 0 };
+    const star = { ...rival.squad![0]!, stats: { speed: 95, strength: 95, stamina: 95, handling: 95, shooting: 95, hoopsIQ: 95 }, injuredWeeks: 0 };
     const clubs = s.league.clubs.map((c) => (c.id === rival.id ? { ...c, squad: [star, ...c.squad!.slice(1)] } : c));
     return { s: { ...s, money: 500_000, league: { ...s.league, clubs } }, star, rivalId: rival.id };
   };
@@ -569,7 +570,7 @@ describe('plantPending (the e2e card hook, #424)', () => {
     expect(plantPending('rivalUnsettled')).toBe(true);
     const ev = planted('rivalUnsettled')!;
     expect(ev).toMatchObject({ subjectId: first.player.id, subjectName: first.player.name, rivalId: first.club.id, fee: first.fee });
-    expect(ev.vars).toEqual({ rival: first.club.name, ovr: String(overallRating(first.player)), position: first.player.position, fee: `$${first.fee.toLocaleString('en-US')}` });
+    expect(ev.vars).toEqual({ rival: first.club.name, ovr: String(Math.round(overallRating(first.player))), position: first.player.position, fee: `$${first.fee.toLocaleString('en-US')}` });
     expect(outcome('rivalUnsettled', 1)).toBe(`${first.player.name} is still in ${first.club.name} colours. For now.`);
     expect(outcome('rivalUnsettled', 1)).not.toMatch(/[{}]|A player/);
     expect(getState().eventDeck.rng).toBe(rng); // nothing rolled
@@ -606,7 +607,6 @@ describe('plantPending (the e2e card hook, #424)', () => {
 describe('League career (#820)', () => {
   /** A prepared League year. Week windows are read on the 25-week calendar. */
   const leagueYear = async (seed = 7): Promise<GameState> => {
-    selectPack('au');
     return prepareLeagueCareer({ clubName: 'League FC', seed });
   };
 

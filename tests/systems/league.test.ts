@@ -94,7 +94,7 @@ describe('season rollover integration', () => {
 // ── Form and the next match (N7, #183) ──────────────────────────────────────
 
 import {
-  bestNineMean, clubResults, formGuide, matchStage, nextFixture, nextMatchPreview, FORM_LENGTH,
+  bestFiveMean, clubResults, formGuide, matchStage, nextFixture, nextMatchPreview, FORM_LENGTH,
 } from '../../src/systems/league';
 import { initLeague as initLeagueForPreview, PLAYER_ID } from '../../src/systems/fixtures';
 import { overallRating } from '../../src/data/player';
@@ -169,13 +169,12 @@ describe('nextMatchPreview', () => {
     expect(p!.you.id).toBe(PLAYER_ID);
     expect(p!.opponent.form).toEqual([]);
     expect(p!.headToHead).toEqual([]);
-    expect(p!.weather).toBeUndefined();
     expect(p!.bestThree).toHaveLength(3);
     const opp = s.league.clubs.find((c) => c.id === p!.opponent.id)!;
     const best = opp.squad!.filter((x) => x.injuredWeeks === 0).map(overallRating).sort((a, b) => b - a);
     expect(p!.bestThree.map((x) => x.overall)).toEqual(best.slice(0, 3));
     expect(p!.opponent.strength).toBe(opp.strength);
-    expect(p!.you.strength).toBe(bestNineMean(s.squad));
+    expect(p!.you.strength).toBe(bestFiveMean(s.squad));
     expect(p!.you.ladderPos).toBeGreaterThan(0);
   });
 
@@ -197,7 +196,7 @@ describe('nextMatchPreview', () => {
     ladder[0] = { ...ladder[0]!, clubId: first.homeId === PLAYER_ID ? first.awayId : first.homeId };
     ladder[1] = { ...ladder[1]!, clubId: PLAYER_ID };
     const state = { ...s, week: 7, league: { ...s.league, fixtures: [...stamped.filter((f) => f.round !== 7), rematch], ladder } };
-    const p = nextMatchPreview(state, { weather: 'rain' })!;
+    const p = nextMatchPreview(state)!;
     expect(p.round).toBe(7);
     expect(p.home).toBe(rematch.homeId === PLAYER_ID);
     expect(p.you.form).toEqual(['L', 'W', 'L', 'W', 'L']);
@@ -205,7 +204,6 @@ describe('nextMatchPreview', () => {
     expect(p.you.ladderPos).toBe(2);
     expect(p.headToHead).toHaveLength(1);
     expect(p.headToHead[0]).toMatchObject({ round: first.round, result: 'W', opponentId: p.opponent.id });
-    expect(p.weather).toBe('rain');
   });
 
   it('is null once the season holds no more matches for the player', () => {

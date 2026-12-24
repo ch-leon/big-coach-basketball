@@ -18,7 +18,7 @@ installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const kevOffers = (s: GameState = getState()) => s.clubLoop.missions.offers.filter(o => o.missionId === 'kevSession');
 const count = (s: GameState = getState()): number => s.competitions!.calendar!.elapsedIntervals;
 
@@ -39,7 +39,7 @@ function sendAndReturn(s: GameState): { state: GameState; returned: ReturnType<t
 }
 
 describe('the catalogue', () => {
-  it("is one of the best nine for a week, 60 Snags, and Kev's Last Pair", () => {
+  it("is one of the best five for a week, 60 Snags, and Kev's Last Pair", () => {
     expect(MISSION_IDS).toContain('kevSession');
     expect(MISSIONS.kevSession).toMatchObject({ weeks: 1, who: 'first-grade', cost: { snags: 60 }, reward: { kind: 'gear', gearId: 'kevsLastPair' }, building: null });
     expect(missionCost('kevSession')).toEqual({ electrolytes: 0, smarts: 0, snags: 60 });
@@ -78,7 +78,7 @@ describe('the trip', () => {
     expect(quote.preview.reward).toEqual({ kind: 'gear', gearId: 'kevsLastPair' });
     expect(quote.preview.cost).toMatchObject({ snags: 60 });
     expect(rewardText(quote.preview)).toContain("Kev's Last Pair");
-    expect(rewardText(quote.preview)).toContain('Big Boot II');
+    expect(rewardText(quote.preview)).toContain('Marksman II');
     expect(missionsView(getState()).offers.find(o => o.missionId === 'kevSession')!.back).toContain("Kev's Last Pair");
   });
 
@@ -145,6 +145,6 @@ describe('a save with the boots', () => {
     const returned = roundTrip();
     expect(returned.clubLoop.gear.worn).toEqual({});
     expect(returned.clubLoop.gear.owned.map(o => o.gearId)).toEqual(['kevsLastPair']);
-    expect(gearDef('kevsLastPair').lend).toEqual({ trait: 'bigBoot', level: 2 });
+    expect(gearDef('kevsLastPair').lend).toEqual({ trait: 'marksman', level: 2 });
   });
 });

@@ -242,8 +242,8 @@ describe('flag off: no gate, nothing new (#362)', () => {
     const off = played();
     const offWrites = [...storage.writes];
     // The only keys the game writes: saves, the legacy and corrupt keys, the live match record, the iOS hint.
-    const known = (k: string): boolean => /^nrl-sim-save-slot-\d$/.test(k) || k === SAVE_KEY || k === CORRUPT_KEY
-      || /^nrl-live-match-\d$/.test(k) || k === 'nrlsim.iosInstallHintShown';
+    const known = (k: string): boolean => /^hoops-sim-save-slot-\d$/.test(k) || k === SAVE_KEY || k === CORRUPT_KEY
+      || /^hoops-live-match-\d$/.test(k) || k === 'hoops-sim.iosInstallHintShown';
     expect(offWrites.filter((k) => !known(k))).toEqual([]);
 
     // The same season with the flag on and the full game: the gate rolls no dice.

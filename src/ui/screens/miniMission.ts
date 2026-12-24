@@ -1,7 +1,7 @@
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState } from '../../core/state';
 import { activePack } from '../../content';
-import { playerStars, positionLabel, shownStats } from '../../data/player';
+import { playerStars, positionLabel, shownStats, positionWord } from '../../data/player';
 import { effectiveRating, LINEUP_SLOTS } from '../../systems/lineup';
 import { miniMissionMember } from '../../systems/miniMissions/participants';
 import { conditioningPrice, conditioningStamina, conditioningTrainingText } from '../../systems/miniMissions/conditioning';
@@ -33,9 +33,9 @@ const destinations: Partial<Record<MiniMissionAction, Destination>> = {
 };
 
 function discoveryBars(s: GameState, d: MiniMissionDiscovery) {
-  const roleAward = miniMissionMember(s,d.playerId)?.learnedProp;
+  const roleAward = miniMissionMember(s,d.playerId)?.learnedCentre;
   const before = roleAward && (roleAward.season < d.season || roleAward.season === d.season && roleAward.week < d.week)
-    ? {...d.before,learnedProp:roleAward} : d.before;
+    ? {...d.before,learnedCentre:roleAward} : d.before;
   const after = {...before, ...discoveryUpgrade(before)!};
   const role = LINEUP_SLOTS[d.slot];
   const stars = (value: number) => String(value).replace('.5','½');
@@ -48,7 +48,7 @@ function discoveryBars(s: GameState, d: MiniMissionDiscovery) {
   };
   const grid = el('div',{class:'nrl-mini-bars'}, ...['Stat','Ability','Ceiling'].map(text => el('strong',{text})));
   for (const key of shownStats(before.position)) {
-    const label = key === 'footyIQ' ? activePack().vocab.iqStat : positionLabel(key);
+    const label = key === 'hoopsIQ' ? activePack().vocab.iqStat : positionLabel(key);
     grid.append(el('span',{text:label}),bar(before.stats[key],after.stats[key]),bar(before.ceilings[key]!,after.ceilings[key]!));
   }
   return el('section',{class:'nrl-mini-panel',attrs:{'data-mini-discovery':d.playerId}},
@@ -94,7 +94,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
     const captured = captureMiniMissionAbandon(key);
     if (!captured.ok) { notice.textContent = captured.message; return; }
     const cost = v.run.terms.kind === 'rivalUnsettled'
-      ? `${v.people[0].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. He loses the prop reward.`
+      ? `${v.people[0].name} stays signed. The ${fmtMoney(v.cost)} fee stays spent. He loses the centre reward.`
       : v.run.terms.kind === 'specialistCoach' ? `The ${fmtMoney(v.cost)} stays spent. He keeps the paid Workhorse level and ordinary XP. No further upgrade or Stamina bonus.`
       : v.run.terms.kind === 'missedCurfew' ? 'The ruling stands. Any voluntary omission ends and he keeps his trait.'
       : v.run.terms.kind === 'unhappyTalk' ? 'You lose the ability and potential boost. Ordinary XP stays.' : v.cost ? `The ${fmtMoney(v.cost)} paid stays spent.` : 'Your ordinary gains stay with the club.';
@@ -192,7 +192,7 @@ export function openMiniMissionDetail(key: string, from: MiniMissionOrigin = clu
       status.append(el('p',{text,attrs:{'data-mini-ruling':''}}));
       const p = c.replacement;
       if (p) status.append(el('p',{attrs:{'data-mini-replacement':p.id},
-        text:`${p.name} covered ${LINEUP_SLOTS[c.slot].replace('-', ' ')} for ${v.people[0].name} · ${p.tackles} tackles · ${p.tries} tries · ${p.lineBreaks} line breaks`}));
+        text:`${p.name} covered ${positionWord(LINEUP_SLOTS[c.slot])} for ${v.people[0].name} · ${p.points} points · ${p.rebounds} rebounds · ${p.assists} assists`}));
     }
     const first = formerClubStart(s,run);
     if (first) status.append(el('p',{text:first,attrs:{'data-mini-old-club':''}}));

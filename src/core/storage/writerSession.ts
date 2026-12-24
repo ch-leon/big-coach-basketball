@@ -20,7 +20,7 @@ export function slotWriterLocksSupported(): boolean {
 
 export function slotWriterLockName(slot: number, namespace: string | null): string {
   if (!Number.isInteger(slot) || slot < 1 || slot > 3) throw new RangeError('slot must be 1..3');
-  return `nrl-sim:save-writer:${encodeURIComponent(namespace ?? 'normal')}:${slot}`;
+  return `hoops-sim:save-writer:${encodeURIComponent(namespace ?? 'normal')}:${slot}`;
 }
 
 // The callback's promise holds the browser lock. The caller needs a separate

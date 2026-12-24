@@ -11,8 +11,22 @@ import { HOOPS } from '../knobs';
 import type { HoopsSnapshot } from '../snapshot';
 import type { HoopsLayout } from './layout';
 
-/** The two sides' colours, shared by the scoreboard, the feed and the summary (the scene's discs match). */
-export const SIDE_CSS: Readonly<Record<Side, string>> = { home: '#c62828', away: '#1e4fa8' };
+/** The two sides' colours, shared by the scoreboard, the feed and the summary. The lab's, unless `colourBoards` has set a club match's. */
+export const SIDE_CSS: Readonly<Record<Side, string>> = { home: 'var(--hoops-home, #c62828)', away: 'var(--hoops-away, #1e4fa8)' };
+/** Lettering on those. */
+export const SIDE_INK: Readonly<Record<Side, string>> = { home: 'var(--hoops-home-ink, #fff)', away: 'var(--hoops-away-ink, #fff)' };
+
+/** A club match's colours on everything beside the court (`#rrggbb`, and what is lettered on it), or none for the lab's. */
+export function colourBoards(colours: Readonly<Record<Side, { jersey: string; ink: string }>> | null): void {
+  const s = document.documentElement.style;
+  for (const k of ['home', 'away'] as const) {
+    if (!colours) for (const v of [`--hoops-${k}`, `--hoops-${k}-ink`]) s.removeProperty(v);
+    else {
+      s.setProperty(`--hoops-${k}`, colours[k].jersey);
+      s.setProperty(`--hoops-${k}-ink`, colours[k].ink);
+    }
+  }
+}
 /** The shot clock turns red with this many seconds or fewer on it. */
 const URGENT_S = 3;
 /** The last seconds of a quarter show tenths. */
@@ -144,12 +158,12 @@ function ensureStyles(): void {
 }
 .hb-board > * { display: flex; align-items: center; border-radius: 4px; }
 .hb-team { position: relative; flex: 0 1 9em; min-width: 0; justify-content: space-between; gap: 6px; padding: 0 8px; border: 2px solid transparent; }
-.hb-home { background: ${SIDE_CSS.home}; }
-.hb-away { background: ${SIDE_CSS.away}; }
+.hb-home { background: ${SIDE_CSS.home}; color: ${SIDE_INK.home}; }
+.hb-away { background: ${SIDE_CSS.away}; color: ${SIDE_INK.away}; }
 .hb-team[data-ball] { border-color: #ffe14d; }
 .hb-team[data-ball] .hb-name::after { content: ' ●'; color: #ffe14d; font-size: 0.7em; }
 .hb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
-.hb-fouls { flex: 0 0 auto; margin-left: auto; padding: 2px 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); font-size: 0.75em; }
+.hb-fouls { color: #fff; flex: 0 0 auto; margin-left: auto; padding: 2px 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); font-size: 0.75em; }
 .hb-fouls[data-penalty] { background: #ffe14d; color: #0d1222; }
 .hb-score { font-size: 1.2em; }
 .hb-legs { position: absolute; left: 6px; right: 6px; bottom: 0; display: flex; gap: 2px; }

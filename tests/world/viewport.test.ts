@@ -14,7 +14,8 @@ import {
   viewScale,
   zoomForViewport,
 } from '../../src/world/viewport';
-import { ZOOM_CLOSE, ZOOM_DEFAULT, ZOOM_WIDE, zoomForBeat } from '../../src/world/readability';
+
+const ZOOM_DEFAULT = 2, ZOOM_CLOSE = 3, ZOOM_WIDE = 1.5;
 
 const SIZES = [
   { width: 390, height: 844 },
@@ -80,22 +81,19 @@ describe('viewport maths', () => {
 describe('zoom at the screen\'s pixel density', () => {
   const PHONE = { width: 844, height: 390 };
   const DESKTOP = { width: 1280, height: 800 };
-  // [devicePixelRatio, default, close] in canvas px per art px. A 3× screen renders at 1.5 (MAX_DENSITY).
-  const CASES: [string, { width: number; height: number }, number, number, number][] = [
-    ['phone', PHONE, 1, 2, 3],
-    ['phone', PHONE, 2, 3, 4], // ×1.5 and ×2 in CSS terms
-    ['phone', PHONE, 3, 2, 3], // density 1.5: ×1.33 and ×2
-    ['desktop', DESKTOP, 1, 2, 3],
-    ['desktop', DESKTOP, 2, 4, 5], // ×2 and ×2.5
-    ['desktop', DESKTOP, 3, 3, 4], // ×2 and ×2.67
+  // [devicePixelRatio, default] in canvas px per art px. A 3× screen renders at 1.5 (MAX_DENSITY).
+  const CASES: [string, { width: number; height: number }, number, number][] = [
+    ['phone', PHONE, 1, 2],
+    ['phone', PHONE, 2, 3], // ×1.5 and ×2 in CSS terms
+    ['phone', PHONE, 3, 2], // density 1.5: ×1.33 and ×2
+    ['desktop', DESKTOP, 1, 2],
+    ['desktop', DESKTOP, 2, 4], // ×2 and ×2.5
+    ['desktop', DESKTOP, 3, 3], // ×2 and ×2.67
   ];
-  for (const [name, view, dpr, def, close] of CASES) {
+  for (const [name, view, dpr, def] of CASES) {
     const d = densityFor(dpr);
-    it(`${name} ${view.width}×${view.height} at ${dpr}×: default ${def}, close-up ${close}`, () => {
+    it(`${name} ${view.width}×${view.height} at ${dpr}×: default ${def}`, () => {
       expect(zoomForViewport(ZOOM_DEFAULT, view, d)).toBe(def);
-      expect(zoomForBeat(ZOOM_DEFAULT, view, d)).toBe(def);
-      expect(zoomForBeat(ZOOM_WIDE, view, d)).toBe(def);
-      expect(zoomForBeat(ZOOM_CLOSE, view, d)).toBe(close);
     });
   }
 
@@ -106,14 +104,6 @@ describe('zoom at the screen\'s pixel density', () => {
     expect(across(2)).toBeCloseTo(562.67, 1);
     expect(across(3)).toBeCloseTo(633);
     expect(playerPx(zoomForViewport(ZOOM_DEFAULT, PHONE, densityFor(3)), densityFor(3))).toBeGreaterThanOrEqual(MIN_PLAYER_PX);
-  });
-
-  it('a close-up is one step in on every viewport and density, never the default', () => {
-    for (const v of SIZES) {
-      for (const d of [1, 1.5, 2, 2.625, 3]) {
-        expect(zoomForBeat(ZOOM_CLOSE, v, d)).toBe(zoomForBeat(ZOOM_DEFAULT, v, d) + 1);
-      }
-    }
   });
 
   it('keeps the density in 1..MAX_DENSITY, a whole fraction of a denser screen, and sizes the backing store in whole px', () => {

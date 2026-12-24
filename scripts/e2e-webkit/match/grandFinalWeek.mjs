@@ -11,8 +11,8 @@ import {
 } from '../common.mjs';
 import { playFinalsTrial } from './finalsTrial.mjs';
 
-const RUN = 'nrl-sim-grand-final-week';
-const SLOT = 'nrl-sim-save-slot-1';
+const RUN = 'hoops-sim-grand-final-week';
+const SLOT = 'hoops-sim-save-slot-1';
 
 export async function runGrandFinalWeek(browser) {
   const url = await startServer({ commercial: true });
@@ -116,7 +116,7 @@ export async function runGrandFinalWeek(browser) {
     };
     // The first Square up opens the controls. Neither a double tap nor Escape counts as reading them.
     const checkBiffGuide = async () => {
-      const seen = () => page.evaluate(() => localStorage.getItem('nrl-sim-biff-guide-seen'));
+      const seen = () => page.evaluate(() => localStorage.getItem('hoops-sim-biff-guide-seen'));
       const guide = page.locator('.biff .guide');
       // At Larger text the controls' own button opens under this tap, so only the guard stops the second one.
       const scale = await page.evaluate(() => {
@@ -364,7 +364,7 @@ export async function runGrandFinalWeek(browser) {
       if (path === 'skip') {
         // The test storefront now recognises the owner. Only Restore
         // can update the still-unowned session's cached answer.
-        await page.evaluate(() => localStorage.setItem('nrl-sim-entitlements-stub', 'standard'));
+        await page.evaluate(() => localStorage.setItem('hoops-sim-entitlements-stub', 'standard'));
         await nrl('paywall-restore');
       } else await nrl('paywall-buy="standard"');
       await page.waitForSelector('[data-nrl-local]', { state: 'detached' });

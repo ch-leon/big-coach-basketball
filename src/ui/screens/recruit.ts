@@ -289,10 +289,9 @@ const RECRUIT_VIEWS: readonly { id: RecruitView; label: string; title: string }[
 let unsub: (() => void) | null = null;
 
 type RecruitGroup = 'all' | PositionGroup;
-/** The position filter (SuperCOOKED 34): the squad list's groups, with the outside backs as "Backs". */
+/** The position filter (SuperCOOKED 34): the squad list's groups. */
 const RECRUIT_GROUPS: readonly { id: RecruitGroup; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'halves', label: 'Halves' }, { id: 'hooker', label: 'Hooker' },
-  { id: 'forwards', label: 'Forwards' }, { id: 'outside-backs', label: 'Backs' },
+  { id: 'all', label: 'All' }, { id: 'guards', label: 'Guards' }, { id: 'forwards', label: 'Forwards' }, { id: 'centres', label: 'Centres' },
 ];
 /** Cards unless the coach picked List on this device (§7). */
 const recruitLayoutPref = layoutPref<CardsList>(RECRUIT_VIEW_KEY, ['cards', 'list'], 'cards');
@@ -814,7 +813,7 @@ export function openRecruitScreen(): void {
       const portrait = portraitDataUrl(agent, TRAINING_KIT);
       if (layout === 'cards') {
         const price: CardPrice = { kind: 'cash', amount: fee, ...(discount ? { was: usualFee } : {}) };
-        const headline = headlineTrait(agent.position, agent.traits);
+        const headline = headlineTrait(agent.traits);
         const showDeal = (): void => {
           if (selectedId === agent.id && selectedCard === card) { deselect(); return; }
           selectedCard?.removeAttribute('data-selected');
@@ -849,7 +848,7 @@ export function openRecruitScreen(): void {
         };
         const card = cardFace({
           family: 'Squad', type: 'Player', title: agent.name,
-          player: { overall: ovr, position: posShort(agent.position), age: agent.age, portraitSrc: portrait },
+          player: { overall: ovr, position: posShort(agent.position), age: agent.age, heightCm: agent.heightCm, portraitSrc: portrait },
           facts: [[`Wage ${fmtMoneyShort(salary, { places: 1 })}/season`]],
           promise: 'Fee', price,
           ...(refusal ? { availability: { kind: 'refused', reason: refusal.long } } : {}),
@@ -880,7 +879,7 @@ export function openRecruitScreen(): void {
       // The fit line is the second line (§7), then his age and the chips (which fold into "+n"
       // for the room the line has, fitChips); how far out of reach he is goes under it.
       const line = el('span', { class: 'nrl-row-who nrl-recruit-line' }, fitLine(),
-        el('span', { text: `· Age ${agent.age}`, attrs: { 'data-age': '' } }), ...chips);
+        el('span', { text: `· Age ${agent.age}`, attrs: { 'data-age': '' } }), el('span', { text: `· ${agent.heightCm} cm` }), ...chips);
       const who = el('span', { class: 'nrl-recruit-who' },
         el('span', { class: finder ? 'nrl-recruit-name nrl-recruit-name-found' : 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
       if (refusal && refusal.long !== refusal.short) {

@@ -10,11 +10,7 @@
 // screen. History reopens the review of any season that has one. The
 // builders are pure and unit-tested; the DOM renders them. No Phaser.
 
-import { inFinalsTrial } from '../../prologue/finalsTrial';
 import { EXPANSION_COPY } from '../expansionCopy';
-import { academyClubUnlocked } from '../../core/rogueliteProfile';
-import { getActiveSlot, retryRogueliteProfile, saveIfChanged } from '../../core/save';
-import { careerNamespace } from '../../core/storage/local';
 import { bus } from '../../core/events';
 import {
   getState, stateInstallation, type GameState, type SeasonRecord, type SeasonReview,
@@ -33,7 +29,6 @@ import { LEAGUE_TITLE_REWARDS, titleRewardsEarnedIn } from '../../systems/league
 import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
 import { honourIcon, premiershipArtwork } from '../honoursArt';
-import { libraryReview } from './rogueliteLibraryReview';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
 
@@ -43,7 +38,7 @@ export { addPotm, buildSeasonReview, finalsRun, MOVERS_SHOWN, potmSummary, snaps
 /** "W12 L10 D2 · 480 for, 400 against" or '' for a record without one. */
 export function fmtRecord(e: SeasonRecord): string {
   if (e.wins === undefined) return '';
-  return `W${e.wins} L${e.losses ?? 0} D${e.draws ?? 0} · ${e.pointsFor ?? 0} for, ${e.pointsAgainst ?? 0} against`;
+  return `W${e.wins} L${e.losses ?? 0} · ${e.pointsFor ?? 0} for, ${e.pointsAgainst ?? 0} against`;
 }
 
 /** "In $812,000 · Out $790,000 · Net +$22,000". */
@@ -68,8 +63,7 @@ export function fmtMovers(movers: NonNullable<SeasonReview['movers']>): string {
 export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: string) => HTMLElement } = {}): () => void {
   registerSeasonReview();
   let lastReview: string | undefined;
-  return bus.on('season:ended', ({ season, ladderPosition, premiership, unlockedLeagueId }) => {
-    if (inFinalsTrial()) return; // The launch demo ends on its own screen (#1321).
+  return bus.on('season:ended', ({ season, ladderPosition, premiership, unlockedLeagueId }) => { // The launch demo ends on its own screen (#1321).
     // The event carries enough for the toast on its own (a listener must not throw).
     let state: GameState | null = null;
     try { state = getState(); } catch { /* no game loaded */ }
@@ -178,20 +172,6 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
   // Two columns on a landscape phone: how the club did, then the club around it.
   const season = el('div', { class: 'nrl-review-col' });
   const club = el('div', { class: 'nrl-review-col' });
-  // Both rewards share one profile write. Either retry can change both verdicts.
-  const slot = getActiveSlot();
-  const namespace = careerNamespace();
-  let showAcademyAward: (() => void) | undefined;
-  const retryAwards = (): void => {
-    if (stateInstallation() !== installation || slot !== getActiveSlot() || namespace !== careerNamespace()) return;
-    // An identical saved career already retries profile writes without changing its revision.
-    saveIfChanged(getState(), true);
-    if (!library) retryRogueliteProfile();
-    library?.refresh(true);
-    showAcademyAward?.();
-  };
-  const library = libraryReview(entry, retryAwards);
-  if (library) club.append(library.node);
   const record = fmtRecord(entry);
   if (record) season.append(line('Season record', record));
   if (entry.league) season.append(line('Format', `${entry.league.regularRounds} regular rounds · ${entry.league.fieldSize} clubs · ${entry.league.finalsSize ? `Top ${entry.league.finalsSize} finals` : 'No finals'} · ${entry.league.slotCount} weeks`));
@@ -229,26 +209,7 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     club.append(line('Minor premiership reward', [el('span', { class: 'nrl-review-reward' },
       gearIcon(laces.id), `${laces.name} unlocked in the Kit Bag. ${laces.effect}`)]));
   }
-  if (r.academy) {
-    const academy = r.academy;
-    const verdict = el('span', { attrs: { 'data-academy-review-verdict': '', role: 'status' } });
-    const retry = button('Retry unlock', retryAwards, { class: 'nrl-btn-outline' });
-    showAcademyAward = (): void => {
-      const unlocked = academyClubUnlocked();
-      verdict.textContent = academy.met ? unlocked ? 'Academy Club unlocked for new roguelite careers.'
-        : 'Goal met. Save the unlock to make Academy Club available.' : 'Academy Club goal missed this season.';
-      retry.hidden = !academy.met || unlocked;
-    };
-    showAcademyAward();
-    const juniors = academy.juniors.map(junior => el('li', {}, el('bdi', { text: junior.name }),
-      ` · ${junior.starts}/${academy.startsRequired} regular-season starts`));
-    season.append(el('section', { attrs: { 'data-academy-review': '' } },
-      line('Academy Club goal', academy.finalsQualified ? 'Qualified for finals' : 'Missed finals'),
-      juniors.length ? el('ul', { class: 'nrl-review-objectives' }, ...juniors)
-        : el('p', { text: 'No qualifying junior starts.' }),
-      line('Starting club', [verdict]), retry));
-  }
-  if (entry.topScorer) season.append(line('Top try-scorer', nameCount(entry.topScorer.name, entry.topScorer.tries)));
+  if (entry.topScorer) season.append(line('Top scorer', nameCount(entry.topScorer.name, entry.topScorer.points)));
   if (r.potm) {
     const { total, best } = r.potm;
     const awards = fmtPotmTotal({ total });

@@ -48,7 +48,7 @@ export function initMinorPremiershipCelebration(): () => void {
       honourStage('shield', captain),
       el('p', { class: 'nrl-season-honour-caption' }, el('strong', { text: 'Minor Premiership Shield' }),
         captain ? el('span', {}, 'Captain ', el('bdi', { text: captain.player.name })) : ''),
-      el('p', {}, el('bdi', { text: state.clubName }), ` · 1st on the ladder · ${leader.wins}W ${leader.losses}L ${leader.draws}D`),
+      el('p', {}, el('bdi', { text: state.clubName }), ` · 1st on the ladder · ${leader.wins}W ${leader.losses}L`),
       ...(unlockedLaces ? [el('div', { class: 'nrl-season-unlock', attrs: { 'data-minor-reward': 'goldLaces' } },
         gearIcon(item.id, { size: 48 }), el('div', {}, el('strong', { text: `${item.name} unlocked` }),
           el('p', { text: item.effect }), el('p', { class: 'nrl-season-moment-kicker', text: 'In Squad → Kit Bag' })))]
@@ -90,9 +90,7 @@ export function initCareerCelebration(): () => void {
         el('p', { text: `Honours +${result.honours} · ${difficulty} +${result.bonus}` }),
         el('div', { class: 'nrl-career-honours' },
           el('span', { text: `New league titles ${result.titles}` }),
-          el('span', { text: `Open Cup ${result.cups}` }),
-          el('span', { text: `Break the Line ${result.breakTheLine}` }),
-          el('span', { text: `Invitational ${result.invitational}` })),
+          el('span', { text: `Open Cup ${result.cups}` })),
         el('p', { text: 'Keep playing to win more trophies. Your score stays fixed.' }),
         el('div', { class: 'nrl-career-actions' }, keep, quit));
       openModal(card, { class: 'nrl-minor-modal', cut: true });

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 // #363's guard: the game's name lives in src/brand.ts only. A player-visible
 // "Big Coach" / "BIG COACH" (or "BigCoach"), or the old "NRL Sim", anywhere else in src/**/*.ts, index.html or
 // vite.config.ts fails CI. Comments are fine, and so are the lower-case nrl- CSS
-// classes and nrl-sim- storage keys (the pattern is case-sensitive). docs/ and
+// classes and hoops-sim- storage keys (the pattern is case-sensitive). docs/ and
 // tests are not scanned.
 
 // The files as text through Vite's ?raw glob (the tsconfig has no Node types).
@@ -60,7 +60,7 @@ describe('the brand guard', () => {
     expect(strayNames('// NRL Sim plays in landscape')).toEqual([]);
     expect(strayNames('/* NRL Sim\n NRL SIM */ const x = 1;')).toEqual([]);
     expect(strayNames('<!-- NRL Sim -->')).toEqual([]);
-    expect(strayNames("const k = 'nrl-sim-save-slot-'; const h = 'nrlsim.iosInstallHintShown';")).toEqual([]);
+    expect(strayNames("const k = 'hoops-sim-save-slot-'; const h = 'hoops-sim.iosInstallHintShown';")).toEqual([]);
     expect(strayNames("mk('div', 'nrl-title-name')")).toEqual([]);
     // A `//` inside a URL is not a comment: the name after it is still caught.
     expect(strayNames("const u = 'https://example.com/NRL Sim';")).toHaveLength(1);

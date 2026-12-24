@@ -1,12 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { BRAND, signText, type Brand } from '../src/brand';
+import { BRAND, type Brand } from '../src/brand';
 import { COLOR_TOKENS } from '../src/ui/tokens';
 import { CSS } from '../src/ui/dom';
 import { titleHeading } from '../src/ui/title';
 import { rotateText } from '../src/ui/orientation';
-import { brandSign, panelsFor } from '../src/art/match/stadium';
-import { kitFromColors } from '../src/art/match/kit';
-import { textWidth } from '../src/art/match/font';
 import { keyArt, placeArt, type Rgba } from '../src/art/appIcon';
 import { exportFilename, exportSave, importSave, pickSaveFile } from '../src/core/save';
 import { createNewGame, SAVE_VERSION } from '../src/core/state';
@@ -23,7 +20,6 @@ const INDEX_HTML = Object.values(import.meta.glob('../index.html', { query: '?ra
 // The iPhone app's launch colour and name (docs/specs/ios.md §2), written by gen-icons and by hand.
 const IOS_LAUNCH_COLOR = Object.values(import.meta.glob('../ios/App/App/Assets.xcassets/LaunchBackground.colorset/Contents.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
 const IOS_INFO_PLIST = Object.values(import.meta.glob('../ios/App/App/Info.plist', { query: '?raw', import: 'default', eager: true }))[0] as string;
-const OLD_SAVE = Object.values(import.meta.glob('./fixtures/saves/v19-mid-season.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
 
 /** Just enough of a DOM element for the title heading and the save picker. */
 class StubEl {
@@ -167,24 +163,6 @@ describe('each consumer reads BRAND', () => {
     expect(() => brandIndexHtml('%BRAND_NOPE%')).toThrow(/BRAND_NOPE/);
   });
 
-  it("the stadium's own sign is the brand's title text", () => {
-    const home = kitFromColors(['#f4d03f', '#1a1a2e'], 'a');
-    const away = kitFromColors(['#2e6fd8', '#ffffff'], 'b');
-    const texts = panelsFor(home, away).map((p) => p.text);
-    expect(texts).toContain('BIG COACH');
-    expect(brandSign()).toBe(BRAND.titleText);
-  });
-
-  it('a title too long for a hoarding panel falls back to the short name', () => {
-    const long = withBrand({ titleText: 'THE EXTREMELY LONG FOOTY MANAGER DELUXE EDITION', shortName: 'Footy' });
-    expect(textWidth(long.titleText)).toBeGreaterThan(108);
-    expect(brandSign(long)).toBe('FOOTY');
-    // And a short name too long for it is cut to fit rather than run off the panel.
-    const both = withBrand({ titleText: long.titleText, shortName: 'AbsolutelyEnormousShortNameThatWontFit' });
-    expect(textWidth(brandSign(both))).toBeLessThanOrEqual(108);
-    expect(signText(both, textWidth, 11)).toBe('ABS');
-  });
-
   it("the newer-version save message names the brand", () => {
     const res = importSave(JSON.stringify({ ...createNewGame('F', 1), version: SAVE_VERSION + 1 }));
     expect(res.ok).toBe(false);
@@ -199,17 +177,19 @@ describe('export file name and import', () => {
     expect(exportFilename(s).startsWith(`${BRAND.exportSlug}-`)).toBe(true);
   });
 
-  it('an older save requires a new career; current exports still round-trip', () => {
-    // A save from an older version, shaped the old way, as a player has it on their phone.
-    const res = importSave(OLD_SAVE);
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
+  it('a save from a later version, or from the rugby league game, is refused; current exports still round-trip', () => {
+    // Saves restarted at version 1, so the rugby league game's (89 at the fork) read as later ones.
+    for (const version of [SAVE_VERSION + 1, 89]) {
+      const res = importSave(JSON.stringify({ ...createNewGame('Crushers', 1), version }));
+      expect(res).toMatchObject({ ok: false, reason: 'future' });
+    }
     // Today's export round-trips too.
     const s = createNewGame('Crushers', 1);
     expect(importSave(exportSave(s)).ok).toBe(true);
   });
 
   it('the file picker hands back the text whatever the file is called', async () => {
-    for (const name of ['nrl-sim-crushers-s1w3.json', 'renamed-game-crushers-s1w3.json', 'my save.txt']) {
+    for (const name of ['hoops-sim-crushers-s1w3.json', 'renamed-game-crushers-s1w3.json', 'my save.txt']) {
       stubDocument();
       const picked = pickSaveFile();
       const input = created[0]!;

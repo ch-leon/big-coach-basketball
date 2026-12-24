@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { getState, loadState, newCardWeek, setState, type GameState, type PlacedFacility, type SponsorsState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState, type PlacedFacility, type SponsorsState } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, weekHeld } from '../../src/core/time';
 import { SPONSOR_IDS, SPONSORS, type SponsorId } from '../../src/data/sponsors';
@@ -16,9 +16,10 @@ import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { captureSitDownPreview, confirmSitDown } from '../../src/systems/sponsorCommit';
 import {
-  addSponsorSteps, previewSitDown, sitDownUsed, sponsorBlockText, sponsorOptions, sponsorPerkOn, sponsorReadyForLunch,
+  addSponsorSteps, sitDownUsed, sponsorBlockText, sponsorOptions, sponsorPerkOn, sponsorReadyForLunch,
   sponsorSigned, sponsorSteps, type SitDownPreview,
 } from '../../src/systems/sponsors';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'sit-down-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
@@ -38,7 +39,7 @@ function setup({ snags = 200, boardLevel = 1, sponsors = {}, unlockAll = false }
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(fixture('week-6.json'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const loop = s.clubLoop;
@@ -93,8 +94,8 @@ describe('why a sponsor can\'t be approached', () => {
     setup({ sponsors: { quests: { winDerby: 0, outreachDays: 1, physioCentre: 0 } } });
     const options = sponsorOptions(getState());
     expect(options.map(o => [o.sponsor.id, o.block?.reason ?? null, o.unlocked, o.signed, o.steps])).toEqual([
-      ['dazzasUtes', null, true, false, 0], ['wanderingDimSim', 'locked', false, false, 0], ['dummyHalfPizza', 'locked', false, false, 0],
-      ['shedsFm', 'locked', false, false, 0], ['crackinBacks', 'locked', false, false, 0], ['studsAndDuds', 'locked', false, false, 0],
+      ['dazzasUtes', null, true, false, 0], ['wanderingDimSim', 'locked', false, false, 0], ['noLookPizza', 'locked', false, false, 0],
+      ['shedsFm', 'locked', false, false, 0], ['crackinBacks', 'locked', false, false, 0], ['dunksAndDuds', 'locked', false, false, 0],
       ['boltsAndAll', 'locked', false, false, 0], ['bigRegs', 'locked', false, false, 0]]);
     // 1,200 supporters: 150 short of The Hill Has Regulars.
     expect(blockOf('wanderingDimSim')).toEqual({ reason: 'locked', missing: { kind: 'supporters', supporters: 1350, need: 150 } });
@@ -129,13 +130,6 @@ describe('why a sponsor can\'t be approached', () => {
     expect(sponsorOptions(getState())[0]).toMatchObject({ signed: true, steps: 2 });
     expect(captureSitDownPreview('dazzasUtes')).toMatchObject({ ok: false, reason: 'signed' });
   });
-
-  it('a Card Week career and an unknown sponsor are refused', () => {
-    setup();
-    expect(previewSitDown(getState(), 'nobody' as SponsorId)).toMatchObject({ ok: false, reason: 'unknown' });
-    setState({ cardWeek: newCardWeek(5) });
-    expect(captureSitDownPreview('dazzasUtes')).toMatchObject({ ok: false, reason: 'off' });
-  });
 });
 
 describe('one sit-down a week', () => {
@@ -164,7 +158,7 @@ describe('one sit-down a week', () => {
 
 describe('a full board', () => {
   it('waits for the board level that adds a space', () => {
-    setup({ unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'], steps: { shedsFm: 2 } } });
+    setup({ unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'], steps: { shedsFm: 2 } } });
     expect(blockOf('shedsFm')).toEqual({ reason: 'no-space', boardLevel: 2 });
     expect(sponsorBlockText(blockOf('shedsFm')!)).toBe('The board is full. A level 2 board holds 5 signs');
     expect(captureSitDownPreview('shedsFm')).toMatchObject({ ok: false, reason: 'no-space' });
@@ -177,7 +171,7 @@ describe('a full board', () => {
   });
 
   it('names the level with room after a board is rebuilt lower, and none when no level has room', () => {
-    setup({ unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'shedsFm', 'crackinBacks'] } });
+    setup({ unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'shedsFm', 'crackinBacks'] } });
     expect(blockOf('bigRegs')).toEqual({ reason: 'no-space', boardLevel: 3 });
     expect(sponsorBlockText({ reason: 'no-space', boardLevel: null })).toBe('The board is full');
   });
@@ -198,7 +192,7 @@ describe('a sit-down', () => {
     // No cash, supporters, squad, Protein, Electrolytes or dice.
     expect({ ...mid, clubLoop: null }).toEqual({ ...start, clubLoop: null });
     expect({ ...mid.clubLoop, snags: 0, sponsors: null }).toEqual({ ...start.clubLoop, snags: 0, sponsors: null });
-    expect(validateInput(JSON.parse(JSON.stringify(mid)), mid.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(mid)))).toBeNull();
     expect(captureSitDownPreview('dazzasUtes')).toMatchObject({ ok: false, reason: 'too-soon' });
 
     // The week's match and its settled slot.
@@ -218,7 +212,7 @@ describe('a sit-down', () => {
     expect(sponsorPerkOn(after, 'dazzasUtes')).toBe(true);
     expect({ ...after, clubLoop: null }).toEqual({ ...beforeSecond, clubLoop: null });
     expect({ ...after.clubLoop, snags: 0, sponsors: null }).toEqual({ ...beforeSecond.clubLoop, snags: 0, sponsors: null });
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
 
     const reloaded = loadSlot(1);
     if (reloaded.status !== 'ok') throw Error('expected the saved career');
@@ -229,15 +223,15 @@ describe('a sit-down', () => {
   });
 
   it('the step that signs takes the next sign space, in signing order, and clears the bar', () => {
-    setup({ unlockAll: true, sponsors: { signed: ['dummyHalfPizza'], steps: { bigRegs: 5, shedsFm: 1 } } });
+    setup({ unlockAll: true, sponsors: { signed: ['noLookPizza'], steps: { bigRegs: 5, shedsFm: 1 } } });
     const preview = capture('bigRegs');
     expect(preview).toMatchObject({ price: 50, snagsAfter: 150, stepsBefore: 5, stepsAfter: 6, sitDowns: 6,
       signs: { pay: { percent: 6, when: 'match' }, perk: { kind: 'weekly', currency: 'smarts', amount: 3 } } });
     expect(confirmSitDown(preview).ok).toBe(true);
-    expect(sponsorsNow()).toMatchObject({ signed: ['dummyHalfPizza', 'bigRegs'], steps: { shedsFm: 1 } });
+    expect(sponsorsNow()).toMatchObject({ signed: ['noLookPizza', 'bigRegs'], steps: { shedsFm: 1 } });
     expect(sponsorsNow().steps).not.toHaveProperty('bigRegs');
     expect(sponsorSteps(getState(), 'bigRegs')).toBe(6);
-    expect(validateInput(JSON.parse(JSON.stringify(getState())), getState().version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(getState())))).toBeNull();
   });
 
   it('a step short of the last signs nobody', () => {
@@ -356,7 +350,7 @@ describe('confirming', () => {
   it('refuses confirm while a parked match owns the career', () => {
     const { bytes } = setup({ snags: 40 });
     const preview = capture('dazzasUtes');
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     expect(parkedLeagueFixture(getState())).toBe(true);
     const saved = bytes.get(slotKey(1));
     expect(confirmSitDown(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('sit-down') });
@@ -374,7 +368,7 @@ describe('addSponsorSteps (for The Long Lunch, #1002)', () => {
     expect({ ...after, clubLoop: null }).toEqual({ ...before, clubLoop: null });
     expect({ ...after.clubLoop, sponsors: null }).toEqual({ ...before.clubLoop, sponsors: null });
     expect(sitDownUsed(after)).toBe(false);
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
   });
 
   it('signs the sponsor when it finishes the bar and a sign space is free', () => {
@@ -383,7 +377,7 @@ describe('addSponsorSteps (for The Long Lunch, #1002)', () => {
     expect(after.clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes', 'crackinBacks'], steps: { shedsFm: 1 } });
     expect(after.clubLoop.sponsors.steps).not.toHaveProperty('crackinBacks');
     expect(after.clubLoop.sponsors.lastSitDown).toBeUndefined();
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
   });
 
   it('loses steps past the end of the bar', () => {
@@ -394,21 +388,19 @@ describe('addSponsorSteps (for The Long Lunch, #1002)', () => {
   });
 
   it('with no sign space, stops one step short and waits', () => {
-    setup({ unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'], steps: { crackinBacks: 2 } } });
+    setup({ unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'], steps: { crackinBacks: 2 } } });
     const after = addSponsorSteps(getState(), 'crackinBacks', 2);
-    expect(after.clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'], steps: { crackinBacks: 3 } });
+    expect(after.clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'], steps: { crackinBacks: 3 } });
     // Already one short: nothing more to add.
     expect(addSponsorSteps(after, 'crackinBacks', 2)).toBe(after);
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
   });
 
-  it('changes nothing for a signed sponsor, no steps, or a Card Week career', () => {
+  it('changes nothing for a signed sponsor or no steps', () => {
     setup({ unlockAll: true, sponsors: { signed: ['dazzasUtes'] } });
     const s = getState();
     expect(addSponsorSteps(s, 'dazzasUtes', 2)).toBe(s);
     expect(addSponsorSteps(s, 'bigRegs', 0)).toBe(s);
-    const cardWeek = { ...s, cardWeek: newCardWeek(5) };
-    expect(addSponsorSteps(cardWeek, 'bigRegs', 2)).toBe(cardWeek);
   });
 });
 
@@ -421,12 +413,12 @@ describe('sponsorReadyForLunch (for The Long Lunch, #1002)', () => {
   it('is nobody before a longer bar is half full', () => {
     expect(ready({})).toBeNull();
     // 1 of 4, 2 of 5 and 2 of 6 are under half.
-    expect(ready({ steps: { crackinBacks: 1, studsAndDuds: 1, boltsAndAll: 2, bigRegs: 2 } })).toBeNull();
+    expect(ready({ steps: { crackinBacks: 1, dunksAndDuds: 1, boltsAndAll: 2, bigRegs: 2 } })).toBeNull();
   });
 
   it('is a longer bar at half with two or more steps to go', () => {
     expect(ready({ steps: { crackinBacks: 2 } })).toBe('crackinBacks');
-    expect(ready({ steps: { studsAndDuds: 2 } })).toBe('studsAndDuds');
+    expect(ready({ steps: { dunksAndDuds: 2 } })).toBe('dunksAndDuds');
     expect(ready({ steps: { boltsAndAll: 3 } })).toBe('boltsAndAll');
     expect(ready({ steps: { bigRegs: 3 } })).toBe('bigRegs');
     // One step to go: the lunch has nothing to give over a sit-down.
@@ -434,30 +426,29 @@ describe('sponsorReadyForLunch (for The Long Lunch, #1002)', () => {
   });
 
   it('never the three short bars', () => {
-    expect(ready({ steps: { dazzasUtes: 1, wanderingDimSim: 2, dummyHalfPizza: 2, shedsFm: 2 } })).toBeNull();
+    expect(ready({ steps: { dazzasUtes: 1, wanderingDimSim: 2, noLookPizza: 2, shedsFm: 2 } })).toBeNull();
   });
 
   it('picks the largest share of the bar filled, and the earlier in the list on a tie', () => {
     // 4 of 6 beats 2 of 4 and 3 of 5.
     expect(ready({ steps: { crackinBacks: 2, boltsAndAll: 3, bigRegs: 4 } })).toBe('bigRegs');
-    // 2 of 4 each: Crackin' Backs is earlier than Studs & Duds.
-    expect(ready({ steps: { studsAndDuds: 2, crackinBacks: 2 } })).toBe('crackinBacks');
+    // 2 of 4 each: Crackin' Backs is earlier than Dunks & Duds.
+    expect(ready({ steps: { dunksAndDuds: 2, crackinBacks: 2 } })).toBe('crackinBacks');
   });
 
   it('skips a sponsor that has had its lunch, is locked or is signed', () => {
-    expect(ready({ steps: { crackinBacks: 2, studsAndDuds: 2 }, lunched: ['crackinBacks'] })).toBe('studsAndDuds');
+    expect(ready({ steps: { crackinBacks: 2, dunksAndDuds: 2 }, lunched: ['crackinBacks'] })).toBe('dunksAndDuds');
     expect(ready({ steps: { crackinBacks: 2 }, quests: { winDerby: 3, outreachDays: 3, physioCentre: 0 } })).toBeNull();
     expect(ready({ signed: ['crackinBacks'] })).toBeNull();
   });
 
   it('needs a free sign space, and a club loop career', () => {
-    expect(ready({ signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'], steps: { crackinBacks: 2 } })).toBeNull();
+    expect(ready({ signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'], steps: { crackinBacks: 2 } })).toBeNull();
     expect(ready({ steps: { crackinBacks: 2 } }, { boardLevel: 0 })).toBeNull();
     expect(ready({ steps: { crackinBacks: 2 } })).toBe('crackinBacks');
-    expect(sponsorReadyForLunch({ ...getState(), cardWeek: newCardWeek(5) })).toBeNull();
   });
 
   it('the prices are the spec\'s: one sit-down with that sponsor', () => {
-    expect((['crackinBacks', 'studsAndDuds', 'boltsAndAll', 'bigRegs'] as const).map(id => SPONSORS[id].price)).toEqual([25, 30, 40, 50]);
+    expect((['crackinBacks', 'dunksAndDuds', 'boltsAndAll', 'bigRegs'] as const).map(id => SPONSORS[id].price)).toEqual([25, 30, 40, 50]);
   });
 });

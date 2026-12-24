@@ -1,7 +1,7 @@
 // Skills and equipment from the player study (#1426, cards.ts at e1dedca).
 // Compare both sizes with npx vite-node scripts/skill-icon-sheet.ts /tmp/skill-icons.png
 // Six keys come straight from the player page. Captions, including the local
-// name for footyIQ, belong to the caller. Defence and captain are badges.
+// name for hoopsIQ, belong to the caller. Defence and captain are badges.
 import type { PlayerStats } from '../core/state';
 import { PixelBuffer } from './pixel';
 import { brushes, gold, ink, orange } from './iconBrushes';
@@ -130,13 +130,13 @@ function paintLarge(b: PixelBuffer, key: SkillIcon) {
       shape(skin[2], ink, 36, 8, 41, 4, 45, 6, 45, 14, 39, 17);
       grasp(b, 36, 13, -17, true);
       break;
-    case 'kicking':
+    case 'shooting':
       shape(0x276146, ink, 12, 39, 18, 35, 20, 28, 28, 28, 30, 35, 36, 39, 34, 42, 15, 42);
       fill(0x62b844, 15, 38, 20, 35, 21, 31, 26, 31, 27, 36, 32, 39, 18, 40);
       line(0xc4ec69, 20, 37, 23, 33, 26, 33);
       ball(b, 25, 19, -48);
       break;
-    case 'footyIQ': {
+    case 'hoopsIQ': {
       shape(0x305863, ink, 6, 7, 42, 7, 42, 39, 6, 39);
       fill(0x237967, 9, 10, 39, 10, 39, 36, 9, 36);
       line(0x8bcdb0, 10, 23, 38, 23);
@@ -285,7 +285,7 @@ const small: Record<SkillIcon, readonly string[]> = {
     'apppPP......',
     'pa..........',
   ],
-  kicking: [
+  shooting: [
     '......wggw..',
     '.....wwwwg..',
     '....wwnwwg..',
@@ -299,7 +299,7 @@ const small: Record<SkillIcon, readonly string[]> = {
     '..GGgggggg..',
     '.gggggggggm.',
   ],
-  footyIQ: [
+  hoopsIQ: [
     '....wyyw....',
     'bbbb#ff#bbbb',
     'bmmmmmmmmmmb',

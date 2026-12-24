@@ -4,7 +4,7 @@
 // nothing the match engine reads. Preview and confirm share previewSitDown, so a
 // confirmed sit-down applies exactly what was previewed; taking a sign down (#1062)
 // works the same way with previewSignDown. sponsorCommit.ts saves both through the
-// active slot. Not Card Week's sponsor deals (sponsorDeals.ts).
+// active slot.
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState } from '../core/state';
 import { getState, hasCareer } from '../core/stateStore';
@@ -111,13 +111,12 @@ export interface SponsorPerkState {
   clubLoop?: GameState['clubLoop'] | undefined;
   facilities?: GameState['facilities'] | undefined;
   competitions?: GameState['competitions'] | undefined;
-  cardWeek?: GameState['cardWeek'] | undefined;
 }
 
 /** The perks that apply now, in list order: a club loop career, each sponsor renewed and inside the sign spaces. */
 function perksOn(state: SponsorPerkState): SponsorPerk[] {
   const { clubLoop, facilities } = state;
-  if (!clubLoop?.sponsors || !facilities || !clubLoopOn({ competitions: state.competitions, cardWeek: state.cardWeek } as Pick<GameState, 'competitions' | 'cardWeek'>)) return [];
+  if (!clubLoop?.sponsors || !facilities || !clubLoopOn({ competitions: state.competitions } as Pick<GameState, 'competitions'>)) return [];
   return SPONSOR_IDS.filter(id => sponsorPerkOn({ clubLoop, facilities, season: state.season }, id)).map(id => SPONSORS[id].perk);
 }
 
@@ -141,7 +140,7 @@ export function sponsorOutreachSupporters(state: SponsorPerkState): number {
 }
 
 /**
- * The Protein that come with a match's sponsor payments: Dummy-Half Pizza's
+ * The Protein that come with a match's sponsor payments: No-Look Pizza's
  * feed, on the matches its cash is paid. The sponsors paying are fixed at kick-off
  * and the pizza shop pays on a win only, so this needs no rule of its own.
  */
@@ -225,7 +224,7 @@ export function isCashSponsorId(id: unknown): id is SponsorId {
 }
 
 // ---- Gear (Stage 4, #1014) ----
-// Studs & Duds Sports hands over Sports Store Specials and Crackin' Backs Physio
+// Dunks & Duds Sports hands over Sports Store Specials and Crackin' Backs Physio
 // hands over Industrial Strapping Tape, each when it signs. The item is the club's
 // from then on: it does not need a sign space, and nothing takes it back.
 
@@ -394,7 +393,7 @@ export function sponsorBlockText(block: SponsorBlock): string {
  * the club loop or when the sponsor can't be approached, and changes nothing.
  */
 export function previewSitDown(state: GameState, id: SponsorId): { ok: true; preview: SitDownPreview } | SitDownRefusal {
-  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers with Card Week off.' };
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers.' };
   const def = Object.prototype.hasOwnProperty.call(SPONSORS, id) ? SPONSORS[id] : undefined;
   if (!def) return { ok: false, reason: 'unknown', message: 'That sponsor does not exist.' };
   const block = sponsorBlock(state, id);
@@ -439,7 +438,7 @@ export function applySitDown(state: GameState, preview: SitDownPreview): GameSta
  * sit-down: what The Long Lunch does when the player returns (#1002). It signs the
  * sponsor if it finishes the bar and a sign space is free; with no space the bar
  * stops one step short and waits. Steps past the end of the bar are lost. A signed
- * sponsor, a Card Week career and a step count below one change nothing.
+ * sponsor, a career without the club loop and a step count below one change nothing.
  */
 export function addSponsorSteps(state: GameState, id: SponsorId, steps: number): GameState {
   if (!clubLoopOn(state) || sponsorSigned(state, id) || !(steps >= 1)) return state;
@@ -485,7 +484,7 @@ export interface SignDownRefusal { ok: false; reason: SignDownRefusalReason; mes
 
 /** What taking this sponsor's sign down would do now. Refuses outside the club loop, or for a sponsor not signed. */
 export function previewSignDown(state: GameState, id: SponsorId): { ok: true; preview: SignDownPreview } | SignDownRefusal {
-  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers with Card Week off.' };
+  if (!clubLoopOn(state)) return { ok: false, reason: 'off', message: 'Sponsors sign in League careers.' };
   const def = Object.prototype.hasOwnProperty.call(SPONSORS, id) ? SPONSORS[id] : undefined;
   if (!def) return { ok: false, reason: 'unknown', message: 'That sponsor does not exist.' };
   if (!sponsorSigned(state, id)) return { ok: false, reason: 'not-signed', message: `${def.name} isn't signed, so there's no sign to take down.` };
@@ -507,8 +506,8 @@ export function sameSignDownPreview(a: SignDownPreview, b: SignDownPreview): boo
 
 /**
  * Take a signed sponsor's sign down: out of the signing order (the rest keep theirs)
- * and its bar back to 0. Nothing else moves. An unsigned sponsor or a Card Week
- * career changes nothing.
+ * and its bar back to 0. Nothing else moves. An unsigned sponsor or a career
+ * without the club loop changes nothing.
  */
 export function dropSponsor(state: GameState, id: SponsorId): GameState {
   if (!clubLoopOn(state) || !sponsorSigned(state, id)) return state;

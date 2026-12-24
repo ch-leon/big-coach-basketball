@@ -6,9 +6,6 @@ import { emptyFinance, getState, setState, type FinanceLine, type Fixture, type 
 import { bus, type Events } from '../core/events';
 import { ECON, SEASON_ROUNDS, WEEKS_PER_SEASON, difficultyMultipliers } from '../config';
 import { sortLadder } from './fixtures';
-import { isSpecialistTitle } from '../data/rogueliteSpecialists';
-import { ROGUELITE_SPONSOR_CARDS } from '../data/rogueliteSponsors';
-import { CARDS, LEGACY_RARE_SIGNING_TITLES, LEGACY_RIVAL_SIGNING_TITLE, SPONSOR_CARDS } from '../data/cards';
 import { FACILITY_CATALOG, facilityUpkeep } from '../data/facility';
 import { closedGatesFlag, EVENT_CARDS } from '../data/events';
 import { careerActionClock, currentRound, inTrials } from '../core/season';
@@ -315,13 +312,13 @@ const MODIFIER_LABELS = new Set(EVENT_CARDS.flatMap((c) => c.choices.flatMap((ch
 /**
  * The line of the books a ledger reason belongs to. Reasons are the strings each
  * system passes to earnMoney / spendMoney: this file's fixed words, the board's,
- * `event: <title>` and modifier labels from the deck, `card: <title>` from the card week, and `<verb>:<id>` for
+ * `event: <title>` and modifier labels from the deck, and `<verb>:<id>` for
  * signings, sales, renewals, releases and the grounds. Anything else is `other`.
  */
 export function classifyReason(reason: string): FinanceLine {
   // An Undo (#370) books against the line it reverses, so the season nets to zero.
   if (reason.startsWith('undo:')) return classifyReason(reason.slice(5));
-  if (reason === 'wages' || reason === 'Tight ship wage saving' || reason === 'Old Boys’ Day wage grant') return 'wages';
+  if (reason === 'wages') return 'wages';
   if (reason === 'upkeep') return 'upkeep';
   if (reason === 'overhead') return 'overhead';
   if (reason === 'sponsor') return 'sponsor';
@@ -329,13 +326,6 @@ export function classifyReason(reason: string): FinanceLine {
   if (reason === 'gate') return 'gate';
   if (reason === 'finals prize money') return 'prize';
   if (reason === 'board grant' || reason === BOARD_LOAN || reason === BOARD_LOAN_REPAID) return 'boardGrant';
-  if (reason.startsWith('card: ')) {
-    const title = reason.slice('card: '.length);
-    if (SPONSOR_CARDS.some(card => card.title === title) || ROGUELITE_SPONSOR_CARDS.some(card => card.title === title)) return 'sponsor';
-    return title === LEGACY_RIVAL_SIGNING_TITLE || LEGACY_RARE_SIGNING_TITLES.has(title)
-      || CARDS.some(card => card.kind === 'player' && card.title === title) || isSpecialistTitle(title)
-      ? 'transfers' : 'events';
-  }
   if (reason.startsWith('event: ') || MODIFIER_LABELS.has(reason)) return 'events';
   if (/^(sign|sell):/.test(reason)) return 'transfers';
   if (/^(renew|release):/.test(reason)) return 'contracts';

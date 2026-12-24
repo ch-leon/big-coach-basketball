@@ -37,7 +37,7 @@
 //
 //   npm run device:perf -- --serial <serial>
 //   ANDROID_SERIAL=<serial> npm run device:perf
-//   npm run device:perf -- --serial <serial> --apk nrl-sim-test.apk   (adb install -r first)
+//   npm run device:perf -- --serial <serial> --apk hoops-sim-test.apk   (adb install -r first)
 //   npm run device:perf -- --serial <serial> --profile                (CPU profiles too)
 //   npm run device:perf -- --serial <serial> --out e2e-output/device-perf/run1 --port 9333
 //
@@ -63,7 +63,7 @@ const PROFILE = argv.includes('--profile');
 const GROUNDS_MS = Number(flag('grounds-s', 10)) * 1000;
 const MATCH_MS = Number(flag('match-s', 30)) * 1000;
 const ORIGIN = 'https://localhost';
-const STUB_KEY = 'nrl-sim-entitlements-stub'; // src/core/storageKeys.ts ENTITLEMENTS_STUB_KEY
+const STUB_KEY = 'hoops-sim-entitlements-stub'; // src/core/storageKeys.ts ENTITLEMENTS_STUB_KEY
 // The club's first season starts on this date, as in e2e-perf, so the calendar is the same each run.
 const CAREER_DATE = Date.parse('2026-11-27T00:00:00Z');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);

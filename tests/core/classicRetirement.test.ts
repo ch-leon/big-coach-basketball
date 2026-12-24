@@ -23,7 +23,7 @@ function matchFor(career: GameState, tick = 47): string {
   const away = career.league.clubs.find((c) => c.id !== career.clubId)!.id;
   return JSON.stringify({
     season: career.season, week: career.week, round: 1, homeId: career.clubId, awayId: away, seed: 7,
-    calls: [{ tick: 40, side: 'home', call: 'hit-up' }], tick,
+    plans: [], tick,
   });
 }
 

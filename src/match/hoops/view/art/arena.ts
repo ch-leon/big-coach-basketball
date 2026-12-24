@@ -11,6 +11,7 @@
 // draws at the lowest depth. The people (crowd.ts) are placed on `arenaSeats`. The floor is
 // sampled at each px's centre in court metres; the rest is built like the rugby stadium,
 // with art/match/iso3d.ts, whose grid units are iso tiles (TILES_PER_M to the metre). Pure.
+import { luminance } from '../../../../art/match/kit';
 import { PixelBuffer, mix, noise2, shade } from '../../../../art/pixel';
 import { BRAND } from '../../../../brand';
 import { Canvas3D } from '../../../../art/match/iso3d';
@@ -18,7 +19,7 @@ import { drawText, textWidth } from '../../../../art/match/font';
 import { HOOPS } from '../../knobs';
 import { cornerDepth, hoopAt, type Dir } from '../../court';
 import { courtToWorld, TILES_PER_M, worldToCourt } from '../layout';
-import { CHALK, INK, KIT_BASE, ramp } from './look';
+import { CHALK, INK, KIT_BASE, ramp, type Ramp } from './look';
 
 const L = (): number => HOOPS.court.length;
 const W = (): number => HOOPS.court.width;
@@ -199,7 +200,12 @@ function wood(x: number, y: number, i: number, j: number): number {
   return noise2(i, j, 77) > 0.975 ? mix(c, 0xffe7c2, 0.25) : c;
 }
 
-const EMBLEM = { home: ramp(KIT_BASE.home.jersey), gold: ramp(KIT_BASE.home.trim), ball: ramp(0xf07a1e) };
+/** What the floor takes from the home side's colours, worked out once a painting (`paintFloor`). */
+let EMBLEM = floorInk();
+function floorInk(): { home: Ramp; gold: Ramp; ball: Ramp; key: number } {
+  const home = ramp(KIT_BASE.home.jersey);
+  return { home, gold: ramp(KIT_BASE.home.trim), ball: ramp(0xf07a1e), key: mix(home[1], WOOD[0], 0.12) };
+}
 
 /** The centre-court emblem: a ball in a gold ring on the home side's colour. Null outside it. */
 function emblem(x: number, y: number, m: number): number | null {
@@ -247,11 +253,10 @@ function floorAt(x: number, y: number, i: number, j: number): number | null {
   const depth = dir > 0 ? c.length - x : x;
   const across = Math.abs(y - c.width / 2);
   // The key in the home colour; inside the three-point line a touch paler.
-  if (depth < c.freeThrowLine && across < c.keyWidth / 2) return mix(KEY, base, 0.18);
+  if (depth < c.freeThrowLine && across < c.keyWidth / 2) return mix(EMBLEM.key, base, 0.18);
   const inArc = depth <= cornerDepth() ? across < c.threeCorner : Math.hypot(x - hoop.x, y - hoop.y) < c.threeArc;
   return inArc ? mix(base, 0xfff1da, 0.13) : base;
 }
-const KEY = mix(ramp(KIT_BASE.home.jersey)[1], WOOD[0], 0.12);
 
 function put(b: PixelBuffer, i: number, j: number, c: number): void {
   const o = (j * b.w + i) * 4;
@@ -262,6 +267,7 @@ function put(b: PixelBuffer, i: number, j: number, c: number): void {
 }
 
 function paintFloor(a: ArenaMap, buf: PixelBuffer): void {
+  EMBLEM = floorInk();
   const p = { x: 0, y: 0 };
   for (let j = 0; j < a.h; j++) {
     for (let i = 0; i < a.w; i++) {
@@ -289,12 +295,14 @@ function paintFloor(a: ArenaMap, buf: PixelBuffer): void {
 
 // ── What stands round it ─────────────────────────────────────────────────────
 
+/** Lettering that reads on `bg`. */
+const letters = (bg: number): number => (luminance(bg) > 150 ? INK : CHALK);
 /** The hoardings' panels, round and round. */
-const PANELS: readonly { text: string; bg: number; fg: number }[] = [
+const panels = (): readonly { text: string; bg: number; fg: number }[] => [
   { text: BRAND.name.toUpperCase(), bg: 0x23263a, fg: 0xffc83d },
-  { text: 'DEFENCE!', bg: KIT_BASE.home.jersey, fg: CHALK },
+  { text: 'DEFENCE!', bg: KIT_BASE.home.jersey, fg: letters(KIT_BASE.home.jersey) },
   { text: 'HOT CHIPS', bg: 0xe39a2d, fg: 0x23202e },
-  { text: 'BOX OUT', bg: KIT_BASE.away.jersey, fg: CHALK },
+  { text: 'BOX OUT', bg: KIT_BASE.away.jersey, fg: letters(KIT_BASE.away.jersey) },
   { text: 'NO TRAVELS', bg: CHALK, fg: 0xc0392b },
   { text: 'GO HARD', bg: 0x2f7d5b, fg: CHALK },
 ];
@@ -302,6 +310,7 @@ const PANEL_PX = 84;
 
 /** A strip of hoarding from court point (x, y), `len` world px long: `dir` 1 runs along the court, −1 across it toward the far corner. */
 function hoarding(cv: Canvas3D, x: number, y: number, len: number, dir: 1 | -1, seed: number): void {
+  const PANELS = panels();
   const s = cv.at(x * TILES_PER_M, y * TILES_PER_M);
   const plot = (u: number, r: number, c: number, alpha = 1): void => cv.buf.set(Math.round(s.x) + u, Math.round(s.y) + dir * Math.floor(u / 2) - HOARD_H + r, c, alpha);
   for (let u = 0; u < len; u++) {

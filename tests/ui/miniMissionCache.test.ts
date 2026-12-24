@@ -24,7 +24,7 @@ beforeEach(() => {
 
 /** Ezra's unhappy talk on the go before the Week 8 game. */
 async function tracking() {
-  const s = await draw(151, 8);
+  const s = await draw(188, 8);
   const { season, clubId, week } = s;
   const eventId = `unhappyTalk-s${season}w${week - 1}`;
   const [terms] = discovery.options(s, { ruleVersion: 1, season, clubId, eventId, runKey: miniMissionRunKey(season, clubId, eventId) });
@@ -73,7 +73,7 @@ describe('tracked mini mission cache', () => {
     const changes: [string, GameState][] = [
       ['week', { ...s, week: s.week + 1 }],
       ['active mission', { ...s, miniMissions: { ...s.miniMissions, active: { ...run, won: 1, used: 1 } } }],
-      ['lineup', { ...s, lineup: placeAt(s.lineup, { kind: 'starter', slot: LINEUP_SLOTS.indexOf('second-row') }, kid.id) }],
+      ['lineup', { ...s, lineup: placeAt(s.lineup, { kind: 'starter', slot: LINEUP_SLOTS.indexOf('PF') }, kid.id) }],
       ['training plan', { ...s, training: { ...s.training } }],
       ['squad', { ...s, squad: s.squad.map(p => p.id === kid.id ? { ...p, injuredWeeks: 5 } : p) }],
       ['league', { ...s, league: { ...s.league } }],

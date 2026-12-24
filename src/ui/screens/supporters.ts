@@ -1,5 +1,5 @@
 // src/ui/screens/supporters.ts — Office ▸ Supporters (#987, docs/specs/club-loop-stage-2.md,
-// On screen). Club loop careers only (League, Card Week off). Outreach cards show
+// On screen). Club loop careers only (League). Outreach cards show
 // each day's terms and why it can't run. The bar opens the existing booking preview,
 // and the supporter count, milestones and Snags breakdown sit below the catalogue.
 import { bus } from '../../core/events';
@@ -339,7 +339,7 @@ const DONE_LINES: Readonly<Record<OutreachDayId, string>> = {
   chaosHour: 'Thirty under-9s, one ball, no rules. Their parents are coming back.',
   sausageSizzle: 'The queue went past the servo. Onions everywhere.',
   autographs: 'The lads signed caps, shirts and one bloke\'s ute.',
-  nanDay: 'Sixty new faces and one pitch invasion by a woman with a thermos.',
+  nanDay: 'Sixty new faces and one court invasion by a woman with a thermos.',
   karaoke: 'The club song, eleven times. The town knows the words now.',
 };
 

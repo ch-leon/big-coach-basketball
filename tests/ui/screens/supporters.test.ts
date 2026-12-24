@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState, type PlacedFacility } from '../../../src/core/state';
+import { getState, loadState, type GameState, type PlacedFacility } from '../../../src/core/state';
 import { slotKey } from '../../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
@@ -18,7 +18,7 @@ import { facilityBlurb } from '../../../src/ui/screens/build';
 import { openSupportersScreen, outreachMissionForecast, supportersStatus } from '../../../src/ui/screens/supporters';
 import { StubNode, stubDocument } from '../stubDom';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const q = (sel: string): StubNode | null => body().querySelector(sel);
@@ -115,13 +115,6 @@ describe('the screen', () => {
     openSupportersScreen();
     expect(q('[data-outreach-day="sausageSizzle"]')!.querySelector('[data-outreach-why]')!.textContent).toBe('Resting 3 more weeks');
     expect(q('[data-outreach-day="chaosHour"]')!.querySelector('[data-outreach-why]')).toBeNull();
-  });
-
-  it('a Card Week career has no Supporters screen', () => {
-    install(30);
-    setState({ cardWeek: newCardWeek(5) });
-    expect(openSupportersScreen()).toBeNull();
-    expect(q('[data-supporters-screen]')).toBeNull();
   });
 });
 

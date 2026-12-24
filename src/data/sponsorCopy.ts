@@ -7,12 +7,12 @@ import type { SponsorId } from './sponsors';
 export const SPONSOR_GAGS: Readonly<Record<SponsorId, string>> = {
   dazzasUtes: 'Every ute a bargain. Some of them start.',
   wanderingDimSim: 'Never parked in the same spot twice. Council\'s still looking.',
-  dummyHalfPizza: 'Gets it out quick. Not always to the right bloke.',
+  noLookPizza: 'Gets it out quick. Not always to the right bloke.',
   shedsFm: 'Three listeners and one of them\'s the coach\'s mum.',
   crackinBacks: 'You\'ll walk out. Eventually.',
-  studsAndDuds: 'Half the shop\'s boots. The other half\'s regret.',
+  dunksAndDuds: 'Half the shop\'s shoes. The other half\'s regret.',
   boltsAndAll: 'If they don\'t stock it, you didn\'t need it.',
-  bigRegs: 'Nobody asked for worms on the jumper. Reg paid anyway.',
+  bigRegs: 'Nobody asked for worms on the singlet. Reg paid anyway.',
 };
 
 /** Taking a sign down (#1062): what News, the toast and the confirm say. */
@@ -38,12 +38,12 @@ export const SIGN_DOWN_COPY = {
 } as const;
 
 export const SPONSOR_SIGNED_LINES: Readonly<Record<SponsorId, string>> = {
-  dazzasUtes: 'Dazza\'s sign is up on the hill. He\'s put the phone number on it twice.',
+  dazzasUtes: 'Dazza\'s sign is up on the back wall. He\'s put the phone number on it twice.',
   wanderingDimSim: 'The Dim Sim\'s sign is up by the gate. The truck has already moved.',
-  dummyHalfPizza: 'The pizza sign is up by the sheds. The boys have stopped listening to the dietitian.',
+  noLookPizza: 'The pizza sign is up by the sheds. The boys have stopped listening to the dietitian.',
   shedsFm: 'The radio\'s sign is up. They read the frequency out wrong on air.',
   crackinBacks: 'The physio\'s sign is up. It\'s on a bit of a lean, which seems right.',
-  studsAndDuds: 'The sports store\'s sign is up. Half of it is a boot.',
+  dunksAndDuds: 'The sports store\'s sign is up. Half of it is a shoe.',
   boltsAndAll: 'The hardware sign is up. They brought their own bolts. And all.',
-  bigRegs: 'Worms on the front of the jumper. Reg teared up at the unveiling.',
+  bigRegs: 'Worms on the front of the singlet. Reg teared up at the unveiling.',
 };

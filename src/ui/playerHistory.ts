@@ -33,7 +33,7 @@ export function retiredPlayerRecords(state: GameState): HTMLElement {
     return el('article', { class: 'nrl-history-retired', attrs: { 'data-retired-player': p.id } },
       el('h3', { text: p.name }),
       el('p', { text: `Retired · age ${p.age} · ${p.position} · season ${p.retiredAt.season}, week ${p.retiredAt.week}` }),
-      ...(tally ? [el('p', { text: `Career: ${tally.games} games · ${tally.tries} tries · ${tally.tackles} tackles · ${tally.lineBreaks} line breaks` })] : []),
+      ...(tally ? [el('p', { text: `Career: ${tally.games} games · ${tally.points} points · ${tally.rebounds} rebounds · ${tally.assists} assists` })] : []),
       playerHistory(p, state));
   });
   return el('div', { class: 'nrl-history-records', attrs: { 'data-retired-records': '' } },

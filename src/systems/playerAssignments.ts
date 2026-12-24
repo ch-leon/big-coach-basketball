@@ -1,4 +1,3 @@
-import { addBonusEventFatigue } from './weeklyFatigue';
 import { miniMissionBooking } from './miniMissions/settle';
 import { clubReservations, reservationCovers } from './playerAvailability';
 export { awayPlayerIds } from './playerAvailability';
@@ -101,7 +100,7 @@ export function projectCampDeparture(
     const story = miniMissionBooking(state,id,[targetSlot]);
     if (story) reason = `${story.title} needs ${player.name} in Week ${story.week}.`;
   }
-  // No minimum squad: a short club plays a man down, so the trip is never refused for cover.
+  // No minimum squad: a short club plays a man short, so the trip is never refused for cover.
   const remaining = fit.filter((p) => p.id !== id).length;
   const side = reason ? selected : resolveLineup(state.lineup, squad, new Set([...others, id]));
   const cover = reason
@@ -219,7 +218,7 @@ export function completeCamp(state: GameState): GameState {
     stats: Object.fromEntries(shownStats(participant.position).map((k) => [k, participant.stats[k]]))
   };
   return replaceCamp(
-    addBonusEventFatigue({ ...state, squad: state.squad.map((p) => (p.id === player.id ? player : p)) }, [player.id]),
+    { ...state, squad: state.squad.map((p) => (p.id === player.id ? player : p)) },
     {
       ...r,
       awardBasis,

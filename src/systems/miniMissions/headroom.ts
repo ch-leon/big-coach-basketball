@@ -30,7 +30,7 @@ function gainChange(p: Player, stat: keyof PlayerStats, promised: number, after:
   const before = availableGain(p,stat,promised);
   const revised = availableGain({...p,stats:{...p.stats,[stat]:after}},stat,promised);
   if (revised >= before) return;
-  const label = stat[0].toUpperCase() + stat.slice(1);
+  const label = stat === 'hoopsIQ' ? 'Hoops IQ' : stat[0].toUpperCase() + stat.slice(1);
   return {label, amounts:`+${+before.toFixed(2)} → +${+revised.toFixed(2)}`};
 }
 
@@ -40,7 +40,7 @@ function appearanceXpDue(s: GameState) {
   if (!match || isChampionsSeries(match.instance) && match.fixture.round === 3) return false;
   const {homeId,awayId} = match.fixture;
   const rival = s.league.clubs.find(c => c.id === (homeId === s.clubId ? awayId : homeId));
-  return !!rival?.squad && rival.squad.filter(isFieldable).length >= match.instance.definition.lineup.minSquad;
+  return !!rival?.squad && rival.squad.filter(isFieldable).length >= match.instance.definition.lineup.onField;
 }
 
 function bonusChanges(p: Player, after: Player, gains: Partial<PlayerStats>) {

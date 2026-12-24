@@ -7,9 +7,10 @@ import { currentRound } from '../../src/core/season';
 import { migrateState } from '../../src/core/save';
 import { getCurrentFixture, initLeague, registerFixturesSystem, applyResult } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
-import { registerEconomySystem, gateReceipts, homeGate } from '../../src/systems/economy';
+import { registerEconomySystem, gateReceipts } from '../../src/systems/economy';
 import { registerUnlockSystem } from '../../src/systems/unlocks';
 import { weekSnapshot, weekSummary } from '../../src/ui/weekSummary';
+import { EMPTY_MATCH } from '../helpers/result';
 
 beforeEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); });
 
@@ -75,7 +76,7 @@ it('holds a live trial until its result lands and can reload/replay between tria
   expect(weekHeld()).toBe(true);
   expect(getState().preseason).toBe(1);
   expect(started?.fixture.round).toBe(-1);
-  const result = { homeScore: 12, awayScore: 4, events: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [], injuries: [] } as const;
+  const result = { homeScore: 12, awayScore: 4, events: [], ...EMPTY_MATCH, injuries: [] } as const;
   bus.emit('match:finished', { fixture: started!.fixture, result: JSON.parse(JSON.stringify(result)) });
   expect(weekHeld()).toBe(false);
   expect(getState().preseason).toBe(2);
@@ -113,22 +114,6 @@ it('counts trials in multi-week estimates and stamps their money separately from
   expect(stampMovement(getState(), 'wages')).toMatchObject({ season: 1, week: 0 });
   setState({ preseason: 0 });
   expect(stampMovement(getState(), 'wages')).toMatchObject({ season: 1, week: 1 });
-});
-
-it('shows the seeded forecast and quarter home-gate projection during trials', async () => {
-  const { forecastFor } = await import('../../src/ui/screens/fixtures');
-  const { financeSummary } = await import('../../src/ui/screens/finance');
-  createNewGame('Trials', 42);
-  initLeague(getState());
-  setState({ preseason: 2, weather: 'rain', league: { ...getState().league,
-    fixtures: getState().league.fixtures.map((f) => f.round === -1 ? { ...f, result: { homeScore: 0, awayScore: 0 } } : f),
-  } });
-  const s = getState();
-  expect(forecastFor(s)).toBe('rain');
-  const home = s.league.fixtures.find((f) => f.round >= 0 && f.homeId === s.clubId)!;
-  const summary = financeSummary(s);
-  expect(summary.nextHome?.round).toBe(home.round);
-  expect(summary.nextHome?.projectedGate).toBe(homeGate(s, home).receipts);
 });
 
 

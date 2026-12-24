@@ -1,11 +1,9 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { preparePack, selectPack } from '../../src/content';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import { createNewGame, getState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, TICK_ORDER, weekHeld } from '../../src/core/time';
-import { __setStorage, __unlockSaves, exportOriginalSave, importSave, installImportedSave, loadSlot, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, importSave, installImportedSave, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { setupStructuralDivisionCareer, currentDivision, currentDivisionClubIds, prepareDivisionFinals } from '../../src/systems/divisionCareer';
@@ -20,19 +18,18 @@ import { shownStats } from '../../src/data/player';
 import type { RegionalCareerProfile } from '../../src/data/divisions';
 
 let bytes: Map<string, string>;
-beforeAll(async () => { await preparePack('uk'); });
 beforeEach(() => {
-  bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); selectPack('au'); setCareerNamespace(DEV_TEST_PREFIX);
+  bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(DEV_TEST_PREFIX);
   bytes = new Map(); setActiveSlot(1); __unlockSaves();
   __setStorage({ getItem: k => bytes.get(k) ?? null, setItem: (k, v) => { bytes.set(k, v); }, removeItem: k => { bytes.delete(k); } });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
-afterEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(null); selectPack('au'); __setStorage(null); vi.restoreAllMocks(); });
+afterEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); setCareerNamespace(null); __setStorage(null); vi.restoreAllMocks(); });
 
-function setup(pack: 'au' | 'uk' = 'au'): GameState {
-  createNewGame('Regional prototype', 573, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {});
+function setup(): GameState {
+  createNewGame('Regional prototype', 573);
   initLeague(getState()); // Replacing only fresh/unplayed legacy setup is allowed.
-  return setupStructuralDivisionCareer(pack === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE, 573);
+  return setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573);
 }
 
 function fixtureHooks(playerWins = true): void {
@@ -46,8 +43,8 @@ function fixtureHooks(playerWins = true): void {
 }
 
 describe('isolated fresh regional setup', () => {
-  it.each(['au', 'uk'] as const)('installs the %s calendar, legal trials, Local lineup and canonical world', pack => {
-    const s = setup(pack);
+  it('installs the calendar, legal trials, Local lineup and canonical world', () => {
+    const s = setup();
     expect(s.version).toBe(SAVE_VERSION); expect(s.preseason).toBe(0);
     expect(s.competitions!.calendar).toMatchObject({ mode: 'structural', status: 'active', season: 1, elapsedIntervals: 0 });
     expect(s.competitions!.calendar!.slots).toHaveLength(25);
@@ -179,15 +176,6 @@ describe('existing-hook league and finals staging', () => {
 });
 
 describe('saved world boundaries and supported migration', () => {
-  it.each(['au', 'uk'] as const)('keeps %s v26 legacy data unchanged and retains original bytes', pack => {
-    createNewGame('Existing', 26, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {}); initLeague(getState());
-    const old = { ...getState(), version: 26 }; const original = JSON.stringify(old);
-    bytes.set(DEV_TEST_PREFIX + slotKey(1), original); bytes.set(slotKey(1), 'normal career');
-    const loaded = loadSlot(); expect(loaded.status).toBe('corrupt');
-    expect(loaded).toMatchObject({ message: expect.stringMatching(/start a new career/i) });
-    expect(bytes.get(DEV_TEST_PREFIX + slotKey(1))).toBe(original); expect(exportOriginalSave(1)).toBe(original);
-    expect(bytes.get(slotKey(1))).toBe('normal career'); expect(JSON.stringify(old)).toBe(original);
-  });
 
   it.each([
     ['missing clock', (s: GameState) => { delete s.competitions!.calendar; }],

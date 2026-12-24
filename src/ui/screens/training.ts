@@ -1,6 +1,6 @@
 // src/ui/screens/training.ts — the TRAINING tab (#1377, docs/specs/club-dock.md). It opens in
 // every mode: with the club loop on it is Drills (drills.ts: the weekly focus on top, then
-// the drills, beside the Kit bag segment); in Card Week and careers without the loop,
+// the drills, beside the Kit bag segment); in careers without the loop,
 // where Drills and the Kit bag open nothing, it is the weekly focus and a line saying so.
 
 import { getState } from '../../core/state';
@@ -11,7 +11,7 @@ import { trainingFocusStrip } from '../trainingFocus';
 import { openDrillsScreen } from './drills';
 
 /** Outside the club loop: what TRAINING says under the focus. */
-export const TRAINING_NO_DRILLS = 'Drills and the Kit bag are part of a League career with Card Week off.';
+export const TRAINING_NO_DRILLS = 'Drills and the Kit bag are part of a League career.';
 
 /** Open TRAINING, keyed 'training', in any career. */
 export function openTrainingScreen(): HTMLElement {

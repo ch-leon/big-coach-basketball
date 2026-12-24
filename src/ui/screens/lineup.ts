@@ -1,53 +1,38 @@
 import { playerChoices } from './playerChoices';
 import { fitByKickoff, kickoffSquad } from '../../systems/kickoffFitness';
 import { missionHeldProblem } from '../../systems/missionCommit';
-import { cardPairingLines } from '../../systems/cardPairings';
 import { activeMiniMission, curfewOmissionButton, markMiniMission, miniMissionComparison, type MiniMissionOrigin } from '../miniMission';
 import { weekHeld } from '../../core/time';
 import { leagueSeasonView, nextSeasonFixture } from '../../systems/leagueSeasonView';
 import { roundLabel } from '../../systems/matchday';
 // src/ui/screens/lineup.ts — the Lineup screen (GitHub #69; 3e Broadcast Quiet):
-// pick the nine starters and the interchange bench, and how hard the bench is
-// rotated. Nine tiles on a mini-pitch laid out like the formation (the hooker
-// and prop at the ruck, the line behind them, the fullback deepest), a bench
-// strip of four above it, and the squad list beside them. Tap a slot or a seat,
-// then tap a player to put him there (whoever was there takes his place); tap
-// two slots to swap them. Each tile shows the man's rating as he plays that
-// slot: a man out of position plays below his rating (systems/lineup.ts,
-// tuning reference §21), in amber. Auto pick rebuilds the best side at kickoff. It is
-// MATCHDAY's first segment (#1377); Game plan (the attack, defence and bench presets,
-// #342) and Plays (the set plays taken into the match, #326) are the other two,
-// screens of their own below. Saved at once, so a side picked and then
+// pick the five starters and the bench. Five cards on the court (guards, forwards, the
+// centre), the bench and the reserves beside them. Tap a slot or a seat, then tap a player to
+// put him there (whoever was there takes his place); tap two slots to swap them. Each card
+// shows the man's rating as he plays that slot: a man out of position plays below his rating
+// (systems/lineup.ts), in amber. Auto pick rebuilds the best side at tip-off. It is MATCHDAY's
+// first segment (#1377); Game plan (offence, defence and rotation, #342) is the other, a
+// screen of its own below.screens of their own below. Saved at once, so a side picked and then
 // the app closed is not lost. DOM UI kit only; the rules are pure and tested
 // in systems/lineup.ts. No Phaser.
 import { RAIL_QUERY, el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
 import { matchdayTabs } from '../dockTabs';
-import { openCoachCallsScreen } from './coachCalls';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
 import { bus } from '../../core/events';
-import { overallRating, playerStars } from '../../data/player';
-import { BENCH, ROTATIONS, type Rotation } from '../../match/league/bench';
-import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL, type AttackPreset, type DefencePreset } from '../../match/league/presets';
+import { overallRating, playerStars, positionLabel } from '../../data/player';
+import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, ROTATIONS, ROTATION_BLURB, ROTATION_NAMES, tacticsLabel, type Defence, type Offence, type Rotation } from '../../match/club/plans';
 import { PLAN_SHEET_CSS } from '../planSheet';
-import { renderPlanFit, PLAN_FIT_CSS } from '../planFit';
-import { TACTIC_BLURB, styleLine } from '../tacticsBlurbs';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
-import { playerRivalContext, rivalStyle } from '../../systems/rivalRound';
-import { kickerAndCaptain } from '../../match/league/sheets';
+import { rivalStyle } from '../../systems/rivalRound';
+import { sideCaptain } from '../../match/club/sheets';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, setRotation, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
-  resolveLineup, sameSpot, setCaptain, setKicker, setTactics, spotOf, learningProp, statsAt, swapSpots, validTactics, type Spot,
+  resolveLineup, sameSpot, setCaptain, setTactics, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles } from '../playerTable';
-import { lineupSpecials, type LineupSpecialRow, type LineupSpecials } from '../lineupSpecials';
-import { PLAYS_BY_ID } from '../../data/plays';
-import { PLAYS } from '../../match/league/plays';
-import { ownedPlays, takePlay, validPlays } from '../../systems/playbook';
-import { playFitLine, playFitShort, playWhenLine, todaysNine } from '../playbookText';
-import { openPlaybookScreen } from './playbook';
 import { fitnessPct, openPlayerPage } from './player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { kitFromColors, type Kit } from '../../art/match/kit';
@@ -58,22 +43,11 @@ import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
 import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
-import { lineupBoosterLabels } from '../../systems/matchBoosters';
-import { previewWeeklyFatigue, type WeeklyFatiguePreview } from '../../systems/fatiguePreview';
-import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { LANES } from '../lanes';
-import { appendFatigueBar, cupFatigueText, FATIGUE_LEGEND, fatigueBonusMatchNote, fatigueLineupText, nextOpenCupTie } from '../weeklyFatigue';
 import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
 
 const STYLE_ID = 'nrl-lineup-styles';
 
-
-const ROTATION_LABEL: Readonly<Record<Rotation, string>> = { off: 'Off', standard: 'Standard', heavy: 'Heavy' };
-const ROTATION_TIP: Readonly<Record<Rotation, string>> = {
-  off: 'Off: the nine play the whole match (only a hurt man comes off, or Fresh legs when you call it)',
-  standard: 'Standard: tired men come off under 55% legs, two at a stoppage',
-  heavy: 'Heavy: men come off under 70% legs, three at a stoppage',
-};
 
 export function ensureLineupStyles(): void {
   ensurePlayerTableStyles();
@@ -85,24 +59,17 @@ export function ensureLineupStyles(): void {
 }
 
 const LINEUP_CSS = `
-/* SuperCOOKED 30: the pitch (four lanes of cards) and, beside it, the bench and the reserves, or
+/* SuperCOOKED 30: the court (three lanes of cards) and, beside it, the bench and the reserves, or
    while a man is being swapped (32), who can go there. */
 .nrl-lineup-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem; gap: 12px; }
 .nrl-lineup-field {
   position: relative; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px;
-  border-radius: 12px; box-shadow: inset 0 0 0 1px #23573a;
-  background: repeating-linear-gradient(180deg, #164029 0, #164029 28px, #1a4830 28px, #1a4830 56px);
+  border-radius: 12px; box-shadow: inset 0 0 0 1px #8a5c36;
+  background: repeating-linear-gradient(90deg, #6b4324 0, #6b4324 38px, #734a29 38px, #734a29 76px);
 }
 .nrl-cup-fatigue-cost { color: var(--nrl-text); font: 500 .6875rem/1.25 var(--nrl-f-num); overflow-wrap: anywhere; }
 .nrl-lineup[data-cup-lineup] .nrl-weekly-fatigue-heading { flex: none; max-height: 30%; overflow-y: auto; overscroll-behavior: contain; }
 .nrl-lineup[data-cup-lineup] [data-cup-lineup-heading] { color: var(--nrl-accent); font-weight: 700; }
-.nrl-lineup-pairings { position: relative; padding: 5px 8px; border-radius: 6px; background: var(--nrl-panel); font-size: 0.8125rem; }
-.nrl-lineup-pairings summary { cursor: pointer; font-weight: 600; }
-.nrl-lineup-pairings p { margin: 4px 0; }
-.nrl-lineup-specials h3 { margin: 6px 0 2px; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-text-2); overflow-wrap: anywhere; }
-.nrl-lineup-specials ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-.nrl-lineup-specials li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
-.nrl-lineup-special-man { font-weight: 600; }
 .nrl-pitch-halfway { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
 .nrl-pitch-lane { position: relative; flex: 1 0 48px; display: flex; align-items: center; gap: 8px; }
 .nrl-pitch-lane-label { flex: 0 0 4.5rem; font-family: var(--nrl-f-label); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
@@ -154,7 +121,7 @@ const LINEUP_CSS = `
 .nrl-lineup-where[data-away] { color: var(--nrl-alert); }
 .nrl-lineup-booster { font-size: 0.75rem; line-height: 1.15; color: var(--nrl-pos); white-space: normal; overflow-wrap: anywhere; }
 .nrl-lineup-pick { flex: 0 0 auto; margin: 0; font-size: 0.6875rem; line-height: 1.35; color: var(--nrl-muted); }
-/* The header (30): Lineup / Game plan / Plays, Roles, the line, Swap, Auto pick (#1377). */
+/* The header (30): Lineup / Game plan, Roles, the line, Swap, Auto pick (#1377). */
 .nrl-lineup .nrl-screen-titles:has([data-lineup-roles]) > .nrl-screen-sub { min-width: 0; }
 .nrl-lineup .nrl-lineup-extras { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .nrl-sq .nrl-squad-view > .nrl-btn { padding: 0 12px; font-size: 0.8125rem; }
@@ -242,7 +209,7 @@ const LINEUP_CSS = `
   .nrl-lineup .nrl-pcard-body:has(> .nrl-pill) .nrl-pcard-name { font-size: .75rem; line-height: 1; }
   .nrl-lineup .nrl-pcard-body:has(> .nrl-pill) .nrl-pcard-pos { font-size: .5625rem; line-height: 1; }
   .nrl-lineup .nrl-pcard-body > .nrl-pill { font-size: max(10px, .5625rem); line-height: 1.1; padding-block: 0; }
-  /* Captain, kicker and points share the same 44px pitch row: a tight third line. */
+  /* Captain and points share the same 44px pitch row: a tight third line. */
   .nrl-lineup .nrl-pitch-cards .nrl-pcard-body:has(> .nrl-lineup-badges) { padding-block: 0; gap: 0; }
   .nrl-lineup .nrl-pitch-cards .nrl-pcard-body:has(> .nrl-lineup-badges) .nrl-pcard-name { font-size: .75rem; line-height: 1; }
   .nrl-lineup .nrl-pitch-cards .nrl-pcard-body:has(> .nrl-lineup-badges) .nrl-pcard-pos { font-size: .5625rem; line-height: 1; }
@@ -280,17 +247,15 @@ const LINEUP_CSS = `
   .nrl-lineup-field { scrollbar-width: none; }
   .nrl-lineup-field::-webkit-scrollbar { display: none; }
 }
-/* MATCHDAY ▸ Game plan and Plays (#342, #326; screens since #1377): the half-time sheet's rows (3r). */
+/* MATCHDAY ▸ Game plan (#342; a screen since #1377). */
 .nrl-lineup-plan { display: flex; flex-direction: column; gap: 4px; }
 .nrl-matchday-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.nrl-matchday-body.nrl-lineup-plays { overflow: hidden; }
-.nrl-matchday-body .nrl-lineup-plays-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+
 .nrl-lineup-plan-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .nrl-lineup-plan-title { flex: 0 0 auto; font-family: var(--nrl-f-label); font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nrl-accent); }
 .nrl-lineup-plan-sub { flex: 0 1 auto; min-width: 0; font-size: 0.8125rem; color: var(--nrl-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp { margin-left: auto; flex: 0 1 auto; min-width: 0; font-size: 0.75rem; color: var(--nrl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nrl-lineup-opp[hidden] { display: none; }
-${PLAN_FIT_CSS}
 .nrl-lineup-plan-rows { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 6px 12px; }
 .nrl-lineup-plan-label { font-family: var(--nrl-f-label); font-size: 0.875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nrl-muted); }
 .nrl-lineup-plan .nrl-seg { display: flex; padding: 3px; }
@@ -322,30 +287,11 @@ ${PLAN_FIT_CSS}
   .nrl-lineup-plan .nrl-lineup-tac > .nrl-btn { flex: 1 1 calc(50% - 4px); }
   .nrl-lineup-rot-row .nrl-seg { flex: 1 1 auto; max-width: 100%; }
 }
-/* The Plays sheet (#326): the plays owned as rows, a numbered tick for each taken, in the order taken. */
-.nrl-lineup-plays-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px; max-height: min(52vh, 320px); max-height: min(52dvh, 320px); overflow-y: auto; overscroll-behavior: contain; }
-.nrl-lineup-play { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px; border: 0; border-radius: 10px; background: var(--nrl-button); color: var(--nrl-text); text-align: left; cursor: pointer; min-width: 0; font: inherit; }
-.nrl-lineup-play[aria-pressed="true"] { background: var(--nrl-me); }
-/* Pressed (#604): a button's pressed fill, so it shows under reduced motion too (dom.ts adds the scale). */
-.nrl-lineup-play:not([aria-pressed="true"]):active { background: var(--nrl-raised-hover); }
-.nrl-lineup-play[data-full] { opacity: 0.55; }
-.nrl-lineup-play:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
-.nrl-lineup-play-tick { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--nrl-line); display: flex; align-items: center; justify-content: center; font-family: var(--nrl-f-num); font-size: 0.875rem; font-weight: 700; box-sizing: border-box; }
-.nrl-lineup-play[aria-pressed="true"] .nrl-lineup-play-tick { background: var(--nrl-accent); border-color: var(--nrl-accent); color: var(--nrl-navy); }
-.nrl-lineup-play-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.nrl-lineup-play-name { font-size: 0.875rem; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.nrl-lineup-play-fit { font-size: 0.6875rem; font-weight: 500; color: var(--nrl-pos); }
-.nrl-lineup-play-fit.nrl-lineup-play-short { color: var(--nrl-accent); }
-.nrl-lineup-play-when { font-size: 0.6875rem; color: var(--nrl-muted); overflow-wrap: anywhere; }
-.nrl-lineup-plays-empty { margin: 4px 0; font-size: 0.8125rem; color: var(--nrl-text-2); }
 @media (max-width: 760px) {
   .nrl-lineup-plan .nrl-seg > .nrl-btn { font-size: 0.9375rem; padding: 0 4px; }
 }
 ${PLAN_SHEET_CSS}
 `;
-
-/** Human label for a position (title-cased, hyphens kept). */
-const positionLabel = (pos: string): string => pos.replace(/(^|-)([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
 
 /** What AUTO PICK says it did (#614), by the spots it changed: a tap on a side already the best is not a dead one. */
 export function autoPickNote(changes: number): string {
@@ -397,9 +343,15 @@ function selectionSquad(state: GameState): Player[] {
   return weekHeld() ? state.squad : kickoffSquad(state);
 }
 
+/** Say more on a card. One with no label of its own must not be read out as "null." (#1583 review). */
+function addLabel(card: Element, more: string): void {
+  const prior = card.getAttribute('aria-label');
+  card.setAttribute('aria-label', prior ? `${prior}. ${more}` : more);
+}
+
 /**
  * Open the squad's pitch view as a sheet above the dock (SuperCOOKED 30–33; it is the
- * Lineup screen of old, under the Squad tab). The nine in four lanes, the bench and the
+ * Lineup screen of old, under the Squad tab). The five in three lanes, the bench and the
  * reserves at the side. A tap on a card opens his page; a long press, or Swap then a card,
  * starts a swap: the side panel lists who can go there, best fit first, and a tap puts him
  * in (whoever was there takes his place). Re-renders on 'state:changed'; every change goes
@@ -415,7 +367,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
   const summary = el('span', { class: 'nrl-squad-summary-copy' });
   const sub = el('div', { class: 'nrl-screen-sub nrl-squad-summary' }, points, summary);
   const field = el('div', { class: 'nrl-lineup-field' });
-  hintScroll(field); // on a short screen (956×330) the fullback's lane runs under the sheet's foot
+  hintScroll(field); // on a short screen (956×330) the centre's lane runs under the sheet's foot
   const side = el('div', { class: 'nrl-lineup-side' });
 
   // An injury or a ban keeps the man out of the side: red (#339). A hint is neutral.
@@ -472,7 +424,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       && mission.cover?.id === id && mission.spot && sameSpot(swapping,mission.spot);
     swapping = null;
     if (next === lineup || !commitLineup(next)) { render(); return; }
-    // Each choice changes the projected nine. A second vacancy can pull
+    // Each choice changes the projected five. A second vacancy can pull
     // him in again, so show the next swap until he is actually benched.
     if (covering && mission?.spot && !mission.blocked && mission.projected === mission.earned) {
       swapping = mission.spot;
@@ -480,13 +432,10 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     }
   };
 
-  // Who kicks and who captains today (N11): the coach's picks, or the defaults.
-  let roles: { kicker?: string; captain?: string } = {};
+  // Who captains today (N11): the coach's pick, or the default.
+  let captain: string | undefined;
   let mission: ReturnType<typeof activeMiniMission> = null;
   let pointsByPlayer = new Map<string, number>();
-  let fatigue: WeeklyFatiguePreview | undefined;
-  let cupFatigue: WeeklyFatiguePreview | undefined;
-  let boosters: ReadonlyMap<string, string>;
   // The spot the swap list was last drawn for (#614).
   let swapFor: Spot | null = null;
   // A long press that just opened a swap. It re-renders the field, so on touch the press's own
@@ -523,30 +472,17 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
-      fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by kickoff' : word },
-      captain: spot?.kind === 'starter' && roles.captain === p.id,
-      kicker: spot?.kind === 'starter' && roles.kicker === p.id,
+      fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by tip-off' : word },
+      captain: spot?.kind === 'starter' && captain === p.id,
       ...(tier ? { tier } : {}),
     });
     const body = c.querySelector<HTMLElement>('.nrl-pcard-body')!;
-    if (returning) body.append(statusPill('Fit by kickoff', 'pos'));
+    if (returning) body.append(statusPill('Fit by tip-off', 'pos'));
     const state = getState();
     const gear = wornGear(state, p.id);
     if (gear) {
       c.querySelector('.nrl-pcard-name')?.prepend(gearIcon(gear.item.id, { label: true }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. Wearing ${gear.item.name}`);
-    }
-    if (state.cardWeek) appendFatigueBar(c, p, weeklyFatigueOf(state, p.id), spot ? fatigueLineupText(fatigue, p.id) : '',
-      body);
-    if (cupFatigue) {
-      const cost = cupFatigueText(cupFatigue, p.id);
-      body.append(el('span', { class: 'nrl-cup-fatigue-cost', text: cost, attrs: { 'data-cup-fatigue': p.id } }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${cost}`);
-    }
-    const boost = boosters.get(p.id);
-    if (boost) {
-      body.append(el('span', { class: 'nrl-lineup-booster', attrs: { 'data-lineup-booster': p.id }, text: boost }));
-      c.setAttribute('aria-label', `${c.getAttribute('aria-label') ?? p.name}. ${boost}`);
+      addLabel(c, `Wearing ${gear.item.name}`);
     }
     const roleTag = c.querySelector('.nrl-pcard-tag');
     const banked = pointsByPlayer.get(p.id);
@@ -560,17 +496,13 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         const tag = el('span', { class: 'nrl-pcard-tag nrl-lineup-lent', attrs: { 'data-lent-trait': lent.trait.id, title: `${text}, lent by ${gearDef(lent.lentBy!).name}` } },
           gearIcon(lent.lentBy!), `${TRAITS[lent.trait.id].short} ${ROMAN[lent.trait.level]}`);
         badges.append(tag);
-        // A card with no label of its own must not be read out as "null." (#1583 review).
-        const prior = c.getAttribute('aria-label');
-        const lentText = `${text}, lent by ${gearDef(lent.lentBy!).name}`;
-        c.setAttribute('aria-label', prior ? `${prior}. ${lentText}` : lentText);
+        addLabel(c, `${text}, lent by ${gearDef(lent.lentBy!).name}`);
       }
       if (banked) {
         const badge = squadPointBadge(banked);
         badges.append(badge);
-        c.setAttribute('aria-label', `${c.getAttribute('aria-label')}. ${badge.title}`);
+        addLabel(c, badge.getAttribute('title')!);
       }
-      if (state.cardWeek) badges.append(c.querySelector('.nrl-pcard-fit')!);
       body.append(badges);
     }
     if (spot) c.setAttribute('data-spot', spot.kind === 'starter' ? `s${spot.slot}` : `b${spot.index}`);
@@ -627,31 +559,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     pointsByPlayer = new Map(playersWithSpendablePoints(s).map(p => [p.id, p.unspentPoints ?? 0]));
     showSquadPoints(points, pointsByPlayer.size);
     const lineup = s.lineup;
-    fatigue = previewWeeklyFatigue(s, undefined, weekHeld());
-    const cup = nextOpenCupTie(s);
-    const event = fatigue?.event?.fixture;
-    cupFatigue = cup && event?.id === cup.fixture.id ? fatigue : undefined;
-    screen.toggleAttribute('data-cup-lineup', !!cupFatigue);
-    boosters = lineupBoosterLabels(s);
-    body.toggleAttribute('data-has-booster', boosters.size > 0);
-    if (fatigueHead) {
-      const note = fatigueBonusMatchNote(fatigue, s.squad);
-      const open = fatigueHead.querySelector<HTMLDetailsElement>('[data-fatigue-match-preview]')?.open;
-      if (note && open) (note as HTMLDetailsElement).open = true;
-      const nextLeague = el('div', { text: fatigue?.league
-        ? `Next League match · ${fatigue.league.label} · Week ${fatigue.league.week}`
-        : 'No League fixture scheduled.' });
-      const legend = el('div', { text: FATIGUE_LEGEND });
-      const cupHeading = cupFatigue && event ? el('div', {
-        text: `Open Cup lineup · ${event.label} · Week ${event.week}`,
-        attrs: { 'data-cup-lineup-heading': '' },
-      }) : null;
-      if (cupHeading && note) note.append(nextLeague, legend);
-      fatigueHead.replaceChildren(...(cupHeading ? [cupHeading] : []),
-        ...(cupHeading && note ? [] : [nextLeague, legend]), ...(note ? [note] : []));
-    }
-    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
-    roles = kickerAndCaptain(nine, lineup);
+    const five = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningCentre(s)) }] : []));
+    captain = sideCaptain(five, lineup.captain);
     const byId = new Map(s.squad.map((p) => [p.id, p] as const));
     const at = (id: string | null): Player | null => (id ? byId.get(id) ?? null : null);
 
@@ -664,13 +573,12 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       const p = at(lineup.starters[slot] ?? null);
       const name = pitchNames[slot]!;
       // Put the slot first when even the initials match, so it survives an ellipsis.
-      const slotLabel = pos === 'winger' ? `W${slot - LINEUP_SLOTS.indexOf(pos) + 1}` : POSITION_SHORT[pos];
+      const slotLabel = POSITION_SHORT[pos];
       const tileName = pitchNames.some((other, i) => i !== slot && other.toUpperCase() === name.toUpperCase())
         ? `${slotLabel} · ${name}` : name;
       return card(p, { kind: 'starter', slot }, pos, p && away.has(p.id) ? today.starters[slot] ?? null : undefined, tileName);
     };
-    // The pitch: the nine in four lanes (SuperCOOKED 30), in LINEUP_SLOTS order within each.
-    const pairingsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-pairings]')?.open ?? false;
+    // The court: the five in three lanes (SuperCOOKED 30), in LINEUP_SLOTS order within each.
     field.replaceChildren(...pitchLanes(coverCard));
     if (mission) {
       const omit = curfewOmissionButton(mission);
@@ -678,19 +586,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         missionEdit?.runKey === mission.run.terms.runKey ? missionEdit.from : { label:'Squad', back:() => openLineupScreen() }),
         ...(omit ? [omit] : []));
     }
-    if (s.cardWeek) {
-      const lines = cardPairingLines({ ...s, squad });
-      if (lines.length) {
-        const details = el('details', { class: 'nrl-lineup-pairings', attrs: { 'data-lineup-pairings': '' } },
-          el('summary', { text: 'Player combinations' }), ...lines.map(text => el('p', { text })));
-        details.open = pairingsOpen;
-        field.append(details);
-      }
-    }
-    // Under the nine (#1584): the specials the match sheet carries, and the rival's when their squad is known.
-    const specialsOpen = field.querySelector<HTMLDetailsElement>('[data-lineup-specials]')?.open ?? true;
-    const specials = specialsPanel(lineupSpecials(s));
-    if (specials) { specials.open = specialsOpen; field.append(specials); }
     field.toggleAttribute('data-swapping', swapping !== null);
 
     // The side: who is being swapped and who can go there, or the bench and the reserves.
@@ -737,7 +632,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
           el('span', { class: 'nrl-swap-meta' },
             curfewOmitted(s) === p.id ? statusPill('Left out','alert')
               : isAway && trip ? statusPill(tripShort(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
-              : returning ? statusPill('Fit by kickoff', 'pos')
+              : returning ? statusPill('Fit by tip-off', 'pos')
               : fit ? statusPill(fit.tag === 'fits' ? `${POSITION_SHORT[slotPos!]} ✓` : fit.tag === 'plays it' ? `Plays ${POSITION_SHORT[slotPos!]}` : 'Out of pos', fit.tone)
                 : statusPill(POSITION_SHORT[p.position], 'muted'),
             el('span', { class: 'nrl-lineup-where', text: swapFrom(where), attrs: isAway ? { 'data-away': '' } : {} })));
@@ -746,7 +641,6 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         else if (banned) row.setAttribute('data-banned', '');
         if (trip) row.setAttribute(tripAttr(trip), p.id);
         row.title = reservationText(trips,p.id) ?? (slotPos ? `Rating at ${positionLabel(slotPos)}: ${effectiveRating(p, slotPos)} (overall ${Math.round(overallRating(p))})` : `Overall ${Math.round(overallRating(p))}`);
-        if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
         markMiniMission(row, p.id, mission, !!guided?.cover);
         if (intended === p.id && guided?.cover) row.setAttribute('data-mini-cover',p.id);
         else if (intended === p.id && (guided?.run.terms.kind === 'missedCurfew' || guided?.stage === 'bench'))
@@ -754,7 +648,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         return row;
       }));
       hintScroll(list);
-      // The same spot drawn again (a kicker, an injury) leaves the list where it was; another spot
+      // The same spot drawn again (an injury) leaves the list where it was; another spot
       // starts it at the top, where the best man for it is (#614).
       const prev = side.querySelector<HTMLElement>('.nrl-swap-list');
       const keep = prev && swapFor && sameSpot(swapFor, target) ? prev.scrollTop : 0;
@@ -780,7 +674,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
         })
         : reserves.map((p) => card(p, null, null));
       const empty = sideTab === 'reserves' && cards.length === 0
-        ? el('p', { class: 'nrl-lineup-pick', text: 'No reserves. Everyone in the squad is in the nine or on the bench. Sign more from Recruit.' })
+        ? el('p', { class: 'nrl-lineup-pick', text: 'No reserves. Everyone in the squad is in the five or on the bench. Sign more from Recruit.' })
         : null;
       const list = el('div', { class: 'nrl-lineup-bench nrl-side-cards' }, ...cards, ...(empty ? [empty] : []));
       hintScroll(list);
@@ -804,7 +698,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       summary.replaceChildren(el('span', { class: 'nrl-lineup-summary' },
         el('span', { text: `${pickedN}/${LINEUP_SLOTS.length} picked · rated ${avg} ·` }), ' ',
         el('span', { text: `${fitCount}/${s.squad.length} fit` })), notes);
-      sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · nine rated ${avg} as they play · ${fitCount} fit of ${s.squad.length}${notes}`;
+      sub.title = `${pickedN}/${LINEUP_SLOTS.length} picked · five rated ${avg} as they play · ${fitCount} fit of ${s.squad.length}${notes}`;
     }
     swapBtn.setAttribute('aria-pressed', String(choosing || swapping !== null));
   };
@@ -818,7 +712,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     commitLineup(best);
     toast(autoPickNote(lineupChanges(cur, best)));
   }, { class: 'nrl-btn-outline' });
-  autoBtn.title = 'Best nine at kickoff by slot and the next four';
+  autoBtn.title = 'The best five for tip-off, then the best bench';
   autoBtn.setAttribute('data-auto-pick', '');
   // A swap without a long press: Swap, then the card (SuperCOOKED §5).
   const swapBtn = button('Swap', () => {
@@ -833,9 +727,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
   // Roles lives in the title block, not the controls row, which is full at 844×390 with the safe bands.
   const head = screenHead('', { lead: [matchdayTabs('lineup'), el('div', { class: 'nrl-lineup-extras' }, rolesBtn)], sub, controls: [swapBtn, autoBtn] });
   const body = el('div', { class: 'nrl-lineup-body' }, field, side);
-  const fatigueHead = getState().cardWeek ? el('div', { class: 'nrl-weekly-fatigue-heading', attrs: { 'data-lineup-fatigue': '' } }) : null;
-  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: fatigueHead ? { 'data-fatigue': '' } : {} },
-    head, ...(fatigueHead ? [fatigueHead] : []), body);
+  const screen = el('div', { class: 'nrl-screen nrl-sq nrl-lineup', attrs: {} },
+    head, body);
   if (missionEdit) screen.setAttribute('data-mini-edit','');
   openScreen(screen, onLineupClosed, 'lineup');
   unsub = bus.on('state:changed', render);
@@ -853,11 +746,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
 }
 
 function openRolesPicker(opener: HTMLButtonElement): void {
-  const roles = [
-    ['captain', 'Captain', setCaptain],
-    ['kicker', 'Goal-kicker', setKicker],
-  ] as const;
-  let expanded: 'captain' | 'kicker' | null = null;
+  const role = 'captain';
+  let expanded = false;
   const fields = el('div');
   const picker = el('div', { class: 'nrl-lineup-roles', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Roles' } },
     el('h2', { text: 'Roles' }),
@@ -869,66 +759,42 @@ function openRolesPicker(opener: HTMLButtonElement): void {
     const starters = resolveLineup(state.lineup, selectionSquad(state), lineupAbsences(state)).starters
       .filter((p): p is Player => !!p);
     fields.replaceChildren();
-    for (const [role, label, setRole] of roles) {
-      const picked = state.lineup[role];
-      const name = picked ? starters.find(p => p.id === picked)?.name ?? 'Saved pick unavailable' : 'Automatic';
-      const open = expanded === role;
-      const toggle = button(`${label} · ${name} ${open ? '▴' : '▾'}`, () => {
-        expanded = open ? null : role;
-        render();
-        focusRole(role);
-      });
-      if (role === 'captain') toggle.prepend(skillIcon('captain'));
-      toggle.setAttribute('data-lineup-role', role);
-      toggle.setAttribute('aria-expanded', String(open));
-      const row = el('div', { class: 'nrl-role-row' }, toggle);
-      fields.append(row);
-      if (!open) continue;
+    const picked = state.lineup.captain;
+    const name = picked ? starters.find(p => p.id === picked)?.name ?? 'Saved pick unavailable' : 'Automatic';
+    const toggle = button(`Captain · ${name} ${expanded ? '▴' : '▾'}`, () => {
+      expanded = !expanded;
+      render();
+      focusRole();
+    });
+    toggle.prepend(skillIcon('captain'));
+    toggle.setAttribute('data-lineup-role', role);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    const row = el('div', { class: 'nrl-role-row' }, toggle);
+    fields.append(row);
+    if (!expanded) return;
 
-      const choose = (id: string | null): void => {
-        expanded = null;
-        const target = id ?? picked;
-        // Selecting the incumbent toggles the role back to Automatic in the model.
-        if (!target || id === picked || !commitLineup(setRole(state.lineup, target, lineupAbsences(state)))) render();
-        focusRole(role);
-      };
-      const automatic = button('Automatic', () => choose(null));
-      automatic.setAttribute('data-role-auto', role);
-      automatic.setAttribute('aria-pressed', String(!picked));
-      row.append(automatic);
-      fields.append(playerChoices(state, starters, label, picked, choose));
-    }
+    const choose = (id: string | null): void => {
+      expanded = false;
+      const target = id ?? picked;
+      // Selecting the incumbent toggles the role back to Automatic in the model.
+      if (!target || id === picked || !commitLineup(setCaptain(state.lineup, target, lineupAbsences(state)))) render();
+      focusRole();
+    };
+    const automatic = button('Automatic', () => choose(null));
+    automatic.setAttribute('data-role-auto', role);
+    automatic.setAttribute('aria-pressed', String(!picked));
+    row.append(automatic);
+    fields.append(playerChoices(state, starters, 'Captain', picked, choose));
   }
-  function focusRole(role: string): void {
+  function focusRole(): void {
     const toggle = fields.querySelector<HTMLElement>(`[data-lineup-role="${role}"]`);
     toggle?.focus();
-    if (expanded === role) toggle?.scrollIntoView({ block: 'start' });
+    if (expanded) toggle?.scrollIntoView({ block: 'start' });
   }
   render();
   const off = bus.on('state:changed', render);
   openModal(picker, { region: true, onRemove: () => { off(); if (opener.isConnected) opener.focus(); } });
-  focusRole('captain');
-}
-
-/** One side's specials: "J. Mere · Flat chat · Jets III" and its tier, framed as a trait chip is. */
-function specialsList(side: 'own' | 'rival', heading: string, rows: readonly LineupSpecialRow[]): HTMLElement {
-  return el('div', { class: 'nrl-lineup-specials-side', attrs: { 'data-lineup-specials-side': side } },
-    el('h3', { text: heading }),
-    rows.length === 0 ? el('p', { text: 'No specials on the sheet.' }) : el('ul', {}, ...rows.map((r) => el('li', {
-      attrs: { 'data-lineup-special': r.id, 'data-tier': r.tier, 'aria-label': `${r.name}, ${r.special}, ${r.trait}, ${r.tierLabel}` },
-    }, el('span', { class: 'nrl-lineup-special-man', text: shortName(r.name) }),
-      el('span', { text: `${r.special} · ${r.trait}` }),
-      el('span', { class: 'nrl-chip', text: r.tierLabel, attrs: { 'data-tier': r.tier, 'aria-hidden': 'true' } })))));
-}
-
-/** The specials under the nine (#1584): ours, then the rival's when known. Null when neither side has a list to show. */
-export function specialsPanel(v: LineupSpecials): HTMLDetailsElement | null {
-  if (v.own.length === 0 && !v.rival?.rows.length) return null;
-  const count = `${v.own.length} ours${v.rival ? ` · ${v.rival.rows.length} theirs` : ''}`;
-  return el('details', { class: 'nrl-lineup-pairings nrl-lineup-specials', attrs: { 'data-lineup-specials': '' } },
-    el('summary', { text: `Specials · ${count}` }),
-    specialsList('own', 'Our sheet', v.own),
-    ...(v.rival ? [specialsList('rival', v.rival.name, v.rival.rows)] : []));
+  focusRole();
 }
 
 /** "J. Mere": the first initial and the surname, for a card (SuperCOOKED 30). */
@@ -938,111 +804,56 @@ export function shortName(name: string): string {
 }
 
 /**
- * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): attack, defence and the bench
- * rotation. Each pick is kept as it is tapped, and the screen follows the save while it is
- * open. Coach calls ▸ opens the calls the coach can make in the match.
+ * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): the offence, the defence and how
+ * much the bench plays. Each pick is kept as it is tapped, and the screen follows the save
+ * while it is open.
  */
 export function openPlanScreen(): HTMLElement {
   ensureLineupStyles();
-  const rotation = segmented<Rotation>(ROTATIONS.map((r) => ({ id: r, label: ROTATION_LABEL[r], title: ROTATION_TIP[r] })), null,
-    (r) => commitLineup(setRotation(getState().lineup, r)), { class: 'nrl-lineup-rot', label: 'Bench' });
+  const offence = segmented<Offence>(OFFENCES.map((p) => ({ id: p, label: OFFENCE_NAMES[p], title: OFFENCE_BLURB[p] })), null,
+    (p) => commitLineup(setTactics(getState().lineup, { offence: p })), { class: 'nrl-lineup-tac', label: 'Offence' });
+  const defence = segmented<Defence>(DEFENCES.map((p) => ({ id: p, label: DEFENCE_NAMES[p], title: DEFENCE_BLURB[p] })), null,
+    (p) => commitLineup(setTactics(getState().lineup, { defence: p })), { class: 'nrl-lineup-tac', label: 'Defence' });
+  for (const seg of [offence, defence]) for (const [p, b] of seg.buttons as Map<string, HTMLButtonElement>) b.setAttribute('data-tactic', p);
+  const rotation = segmented<Rotation>(ROTATIONS.map((r) => ({ id: r, label: ROTATION_NAMES[r], title: ROTATION_BLURB[r] })), null,
+    (r) => commitLineup(setRotation(getState().lineup, r)), { class: 'nrl-lineup-rot', label: 'Rotation' });
   for (const [r, b] of rotation.buttons) b.setAttribute('data-rotation', r);
   const rotTip = el('span', { class: 'nrl-lineup-rot-tip' });
-  const attack = segmented<AttackPreset>(ATTACK_PRESETS.map((p) => ({ id: p, label: PRESET_LABEL[p], title: TACTIC_BLURB[p] })), null,
-    (p) => commitLineup(setTactics(getState().lineup, { attack: p })), { class: 'nrl-lineup-tac', label: 'Attack' });
-  const defence = segmented<DefencePreset>(DEFENCE_PRESETS.map((p) => ({ id: p, label: PRESET_LABEL[p], title: TACTIC_BLURB[p] })), null,
-    (p) => commitLineup(setTactics(getState().lineup, { defence: p })), { class: 'nrl-lineup-tac', label: 'Defence' });
-  for (const seg of [attack, defence]) for (const [p, b] of seg.buttons as Map<string, HTMLButtonElement>) b.setAttribute('data-tactic', p);
-  // Each side's pick explained in the foot (#351 L2), and what the next opponent plays in the head.
+  // Each pick explained in the foot (#351 L2), and what the next opponent plays in the head.
   const hint = el('p', { class: 'nrl-lineup-tac-hint' });
   const planSub = el('span', { class: 'nrl-lineup-plan-sub' });
   const oppLine = el('span', { class: 'nrl-lineup-opp', attrs: { 'data-plan-opponent': '' } });
-  const calls = button('Coach calls ▸', () => openCoachCallsScreen({ label: 'Game plan', open: openPlanScreen }), { class: 'nrl-btn-outline' });
-  calls.setAttribute('data-plan-calls', '');
+  const label = (text: string): HTMLElement => el('span', { class: 'nrl-lineup-plan-label', text });
   const plan = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-matchday-body' },
     el('div', { class: 'nrl-lineup-plan-head' }, planSub, oppLine),
-    el('div', { class: 'nrl-lineup-plan-rows' },
-      el('span', { class: 'nrl-lineup-plan-label', text: 'Attack' }), attack.el,
-      el('span', { class: 'nrl-lineup-plan-label', text: 'Defence' }), defence.el,
-      el('span', { class: 'nrl-lineup-plan-label', text: 'Bench' }), el('div', { class: 'nrl-lineup-rot-row' }, rotation.el, rotTip)),
-    el('div', { class: 'nrl-lineup-plan-foot' }, hint, calls),
+    el('div', { class: 'nrl-lineup-plan-rows' }, label('Offence'), offence.el, label('Defence'), defence.el,
+      label('Rotation'), el('div', { class: 'nrl-lineup-rot-row' }, rotation.el, rotTip)),
+    el('div', { class: 'nrl-lineup-plan-foot' }, hint),
   );
   const screen = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plan-screen': '' } },
     screenHead('', { lead: [matchdayTabs('plan')] }), plan);
   const render = (): void => {
     const s = getState();
-    const today = resolveLineup(s.lineup, selectionSquad(s), lineupAbsences(s));
-    const lineup = s.lineup;
-    const nine = today.starters.flatMap((p, slot) => (p ? [{ ...p, position: LINEUP_SLOTS[slot]!, stats: statsAt(p, LINEUP_SLOTS[slot]!, learningProp(s)) }] : []));
-    const tactics = validTactics(lineup.tactics);
-    for (const seg of [attack, defence]) for (const [p, b] of seg.buttons) renderPlanFit(b, nine, p);
-    attack.set(tactics.attack);
+    const tactics = validTactics(s.lineup.tactics);
+    offence.set(tactics.offence);
     defence.set(tactics.defence);
-    rotation.set(lineup.rotation);
-    rotTip.textContent = ROTATION_TIP[lineup.rotation];
+    rotation.set(s.lineup.rotation);
+    rotTip.textContent = ROTATION_BLURB[s.lineup.rotation];
     hint.replaceChildren(
-      el('b', { text: `${PRESET_LABEL[tactics.attack]}: ` }), TACTIC_BLURB[tactics.attack], el('br'),
-      el('b', { text: `${PRESET_LABEL[tactics.defence]}: ` }), TACTIC_BLURB[tactics.defence],
+      el('b', { text: `${OFFENCE_NAMES[tactics.offence]}: ` }), OFFENCE_BLURB[tactics.offence], el('br'),
+      el('b', { text: `${DEFENCE_NAMES[tactics.defence]}: ` }), DEFENCE_BLURB[tactics.defence],
     );
     const league = leagueSeasonView(s);
     const next = league ? nextSeasonFixture(s) : nextFixture(s.league.fixtures, s.week, PLAYER_ID);
     const opp = next ? s.league.clubs.find((c) => c.id === (next.homeId === PLAYER_ID ? next.awayId : next.homeId)) : undefined;
-    planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before kick-off';
+    planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before tip-off';
     oppLine.hidden = !opp;
     if (opp) {
-      oppLine.textContent = `${opp.name} play ${styleLine(rivalStyle(opp, playerRivalContext(s)))}`;
+      oppLine.textContent = `${opp.name} play ${tacticsLabel(rivalStyle(opp))}`;
       oppLine.title = oppLine.textContent;
     }
   };
   render();
   const off = bus.on('state:changed', () => { if (plan.isConnected) render(); });
   return openScreen(screen, off, 'plan');
-}
-
-/** MATCHDAY ▸ Plays (#326; a screen since #1377): the plays owned, tap to take or leave out; a way to the Playbook. */
-export function openPlaysScreen(): HTMLElement {
-  ensureLineupStyles();
-  const playsSub = el('span', { class: 'nrl-lineup-plan-sub' });
-  const playsList = el('div', { class: 'nrl-lineup-plays-list', attrs: { 'data-plays-list': '' } });
-  const toBook = button('Playbook ▸', () => openPlaybookScreen({ label: 'Plays', open: openPlaysScreen }), { class: 'nrl-btn-outline' });
-  toBook.setAttribute('data-plays-playbook', '');
-  const body = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-lineup-plays nrl-matchday-body' },
-    el('div', { class: 'nrl-lineup-plan-head' }, playsSub),
-    playsList,
-    el('div', { class: 'nrl-lineup-plan-foot' }, toBook),
-  );
-  const sheet = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plays-sheet': '' } },
-    screenHead('', { lead: [matchdayTabs('plays')] }), body);
-  const render = (): void => {
-    const s = getState();
-    const owned = ownedPlays(s);
-    const taken = validPlays(s.lineup.plays, owned);
-    playsSub.textContent = owned.length === 0 ? 'None bought yet' : `${taken.length} of ${PLAYS.takeMax} · your half calls them in this order`;
-    if (owned.length === 0) {
-      playsList.replaceChildren(el('p', { class: 'nrl-lineup-plays-empty', text: 'Buy plays on the Playbook: hire an attack coach and he opens a family of them.' }));
-      return;
-    }
-    const nine = todaysNine(s);
-    playsList.replaceChildren(...owned.flatMap((id) => {
-      const play = PLAYS_BY_ID[id];
-      if (!play) return [];
-      const at = taken.indexOf(id);
-      const full = at < 0 && taken.length >= PLAYS.takeMax;
-      const short = playFitShort(play, nine);
-      const row = el('button', {
-        class: 'nrl-lineup-play',
-        attrs: { type: 'button', 'data-play': id, 'aria-pressed': String(at >= 0), title: full ? 'Three is the most' : playFitLine(play, nine) },
-        onClick: () => takePlay(id),
-      },
-      el('span', { class: 'nrl-lineup-play-tick', attrs: { 'aria-hidden': 'true' }, text: at >= 0 ? String(at + 1) : '' }),
-      el('span', { class: 'nrl-lineup-play-text' },
-        el('span', { class: 'nrl-lineup-play-name' }, play.name, el('span', { class: `nrl-lineup-play-fit${short.ok ? '' : ' nrl-lineup-play-short'}`, text: short.text })),
-        el('span', { class: 'nrl-lineup-play-when', text: full ? 'Three is the most: leave one out first' : playWhenLine(play) })));
-      if (full) row.setAttribute('data-full', '');
-      return [row];
-    }));
-  };
-  render();
-  const off = bus.on('state:changed', () => { if (sheet.isConnected) render(); });
-  return openScreen(sheet, off, 'plays');
 }

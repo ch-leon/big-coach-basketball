@@ -31,10 +31,6 @@ import { cardFace, ensureCardPartStyles, type CardFact, type CardPrice } from '.
 import { confirmDialog } from './parts';
 import { ADVANCE_FAILED_TEXT } from './hud';
 import { demoBlocked } from '../commercial/demo';
-import { derbyDecisionDue, dueIndividualChallenge } from '../systems/individualChallenges';
-import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { CHALLENGE_EDITIONS } from '../data/individualChallengeRules';
-import { openIndividualChallenge } from './screens/individualChallenges';
 import { weekHeld } from '../core/time';
 import { closingEventOpportunities } from '../systems/eventOpportunities';
 import { openEvents, remindClosingEvents } from './eventOpportunities';
@@ -152,37 +148,21 @@ export function decisionViews(state: GameState): DecisionView[] {
 
 /** The waiting decisions for the inbox's Needs you (#1378; once the grounds' chip): soonest due first, each with when it is due. Pure. */
 export function decisionChipItems(state: GameState): { title: string; note: string }[] {
-  const challenge = dueIndividualChallenge(state);
-  if (!weekHeld() && derbyDecisionDue(state)) return [{title: 'Big Mick’s derby offer', note: challengeAdvanceProblem(state)!},
-    ...decisionViews(state).map(v => ({title:v.title,note:deadlineText(v)}))];
-  const challengeProblem = challenge && !weekHeld() ? challengeAdvanceProblem(state) : null;
-  const event = challenge && challengeProblem
-    ? [{ title: CHALLENGE_EDITIONS[challenge.editionId].name, note: challengeProblem }] : [];
-  return [...event, ...decisionViews(state)
+  return decisionViews(state)
     .slice()
     .sort((a, b) => a.advancesLeft - b.advancesLeft)
-    .map((v) => ({ title: v.title, note: v.waiting ? 'after the league choice' : v.advancesLeft === 1 ? 'due now' : `${v.advancesLeft} wks left` }))];
+    .map((v) => ({ title: v.title, note: v.waiting ? 'after the league choice' : v.advancesLeft === 1 ? 'due now' : `${v.advancesLeft} wks left` }));
 }
 
 /** Number of cards waiting for a choice (the News and Advance Week badges). */
 export function pendingDecisionCount(state: GameState): number {
-  return state.eventDeck.pending.filter(event => eventAvailable(state, event)).length
-    + Number(!weekHeld() && (derbyDecisionDue(state) || !!dueIndividualChallenge(state)) && !!challengeAdvanceProblem(state));
-}
-
-/** A contest never supplies a default coaching decision to an advance. */
-function openRequiredChallenge(): HTMLElement | null {
-  const state = getState();
-  const challenge = dueIndividualChallenge(state);
-  if (!weekHeld() && derbyDecisionDue(state)) return openIndividualChallenge('showground');
-  return !weekHeld() && challenge && challengeAdvanceProblem(state)
-    ? openIndividualChallenge(challenge.editionId) : null;
+  return state.eventDeck.pending.filter(event => eventAvailable(state, event)).length;
 }
 
 /** The card's deadline, in advances rather than calendar weeks. */
 export function deadlineText(v: Pick<DecisionView, 'advancesLeft' | 'defaultLabel' | 'kickoffDeadline' | 'waiting'>): string {
   if (v.waiting) return `Confirm next season's league, then answer before you advance, or it's "${v.defaultLabel}".`;
-  const when = v.kickoffDeadline ? 'Answer before kickoff' : v.advancesLeft === 1 ? 'Answer before you advance' : `${v.advancesLeft} weeks to answer`;
+  const when = v.kickoffDeadline ? 'Answer before tip-off' : v.advancesLeft === 1 ? 'Answer before you advance' : `${v.advancesLeft} weeks to answer`;
   return `${when}, or it's "${v.defaultLabel}".`;
 }
 
@@ -344,8 +324,6 @@ export function openDecisions(opts: {
   then?: { label: string; run: () => void };
   proceed?: { label: (state: GameState) => string; run: () => void };
 } = {}): HTMLElement | null {
-  const challenge = openRequiredChallenge();
-  if (challenge) return challenge;
   const content = el('div', { class: 'nrl-decisions', attrs: { 'data-decisions': '' } });
   const render = (): void => {
     // From the red PLAY WEEK, the cards this week would default come first (the button named the first).
@@ -399,7 +377,6 @@ export function openDecisions(opts: {
  */
 export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlySet<string>, risk?: MiniMissionRisk) => void,
   acknowledged: ReadonlySet<string> = new Set(), bulk = span > 1): void {
-  if (openRequiredChallenge()) return;
   const source = getState();
   const owns = miniMissionOwner();
   const blocked = demoBlocked();
@@ -528,7 +505,6 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
  * the HUD does for its own runs.
  */
 export function advanceUntilAsked(target: AdvanceTarget, run: (t: AdvanceTarget, acknowledged?: ReadonlySet<string>, risk?: MiniMissionRisk) => Promise<AdvanceRun>, opts: { confirmed?: boolean; acknowledged?: ReadonlySet<string> } = {}): void {
-  if (openRequiredChallenge()) return;
   const span = targetSpan(target, getState().week, getState().preseason);
   // With a card waiting, the ask below puts this question instead (one dialog, not two).
   const question = pendingDecisionCount(getState()) === 0 && !opts.confirmed && !demoBlocked() && !miniMissionRisk(getState(),true) ? longAdvanceQuestion(span) : null;
@@ -539,7 +515,6 @@ export function advanceUntilAsked(target: AdvanceTarget, run: (t: AdvanceTarget,
   askBeforeAdvance(span, (acknowledged, risk) => {
     const startSeason = getState().season;
     run(target, acknowledged, risk).then((r) => {
-      if (r.stop.kind === 'challenge-decision') { if (!dialogOpen()) openRequiredChallenge(); return; }
       if (r.stop.kind !== 'decision' && r.stop.kind !== 'event-deadline' && r.stop.kind !== 'mini-mission') return;
       const s = getState();
       const rest = remainingTarget(target, { weeksPlayed: r.weeksPlayed, week: s.week, startSeason, season: s.season,

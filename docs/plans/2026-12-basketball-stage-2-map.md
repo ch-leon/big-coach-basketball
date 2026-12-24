@@ -1,6 +1,9 @@
 # Basketball: the Stage 2 map
 
-**23 December 2026 · Proposal. Stage 2 has not begun.** Nothing here has been run on the game.
+**23 December 2026 · Superseded on 24 December.** Stage 2 was built in fewer, larger steps than this map's
+slices ([#85](https://github.com/ch-leon/big-coach-basketball/issues/85)). The app ids, store entries and name (S2)
+are still to do ([#125](https://github.com/ch-leon/big-coach-basketball/issues/125)). The rename script was used and removed.
+What follows is the map as it was written.
 [Fork plan](2026-12-basketball-fork.md) · [Match design spec](../specs/basketball-live-match.md)
 
 ## The answer

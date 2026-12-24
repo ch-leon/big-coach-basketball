@@ -13,9 +13,7 @@ import { bus, type Events } from '../../src/core/events';
 import { UNDO_MS } from '../../src/systems/undo';
 import { stopToastKind } from '../../src/core/advanceRules';
 import { CSS } from '../../src/ui/dom';
-import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
-import { CLUB_PAGES } from '../../src/ui/guide/pages';
-import { NINES_PAGE } from '../../src/ui/guide/nines';
+import { MATCH_PARTS_CSS } from '../../src/ui/matchParts';
 import { IOS_HINT_MS } from '../../src/fx/pwa';
 import { StubNode, stubDocument } from './stubDom';
 
@@ -86,20 +84,12 @@ describe('one at a time', () => {
   });
   it('in a match it sits in the row under the scoreboard', () => {
     expect(rule(CSS, '.nrl-toast-lane[data-lane="match"]')).toContain('var(--nrl-mo-board');
-    expect(OVERLAY_CSS).not.toContain('.nrl-toast');
-  });
-});
-
-describe('small feedback', () => {
-  it('the guide says the half-time sheet waits for Start 2nd half', () => {
-    const text = JSON.stringify([...CLUB_PAGES, NINES_PAGE]);
-    expect(text).not.toMatch(/by itself|a tap holds it/);
-    expect(text).toMatch(/waits (for|until you tap) Start 2nd half/);
+    expect(MATCH_PARTS_CSS).not.toContain('.nrl-toast');
   });
 });
 
 describe('the Undo toast (#370)', () => {
-  const undo = { text: 'Training Paddock built!', kind: 'success' as const, ms: UNDO_MS, action: { label: 'Undo', run: () => {} } };
+  const undo = { text: 'Outdoor Court built!', kind: 'success' as const, ms: UNDO_MS, action: { label: 'Undo', run: () => {} } };
   const plain = { text: 'Signed Jo', kind: 'success' as const };
 
   it('is an action toast; a plain one is not', () => {

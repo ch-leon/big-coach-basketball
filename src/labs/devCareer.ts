@@ -1,6 +1,5 @@
-// Developer settings' playtest career (#519). A career of its own, set up with a
-// Direct attack coach hired and Block play bought and taken into the match, so a
-// merged feature can be watched straight away without advancing Leon's career.
+// Developer settings' playtest career (#519). A career of its own, so a merged feature can be
+// watched straight away without advancing Leon's career.
 // A fresh one is a League career (#819). Classic is not started here.
 //
 // Isolation: the playtest career lives under DEV_TEST_PREFIX (core/storage/local.ts
@@ -27,8 +26,6 @@ import { weekHeld } from '../core/time';
 import { advanceInProgress } from '../core/advance';
 import { playerMatchPending } from '../systems/matchday';
 import { readLiveMatch } from '../systems/liveMatchRecord';
-import { hireAttackCoach } from '../systems/staff';
-import { buyPlay, ownedPlays, togglePlay } from '../systems/playbook';
 import { releaseBuild, setTestCareer, testCareer, turnAllOff, type TestCareerMarker } from './flags';
 
 /** Every key a career keeps: what the backup holds and what the playtest namespace may hold. */
@@ -168,7 +165,7 @@ export function enterTestCareer(deps: SwitchDeps = pageDeps()): SwitchResult {
     return { ok: false, why: 'There was no room to back up your career, so nothing was switched. Reload to carry on.' };
   }
   clearTestCareer(storage);
-  const marker: TestCareerMarker = { preset: 'block-play', fresh: true, from: getActiveSlot() };
+  const marker: TestCareerMarker = { preset: 'club', fresh: true, from: getActiveSlot() };
   if (!setTestCareer(marker)) {
     storage.removeItem(DEV_TEST_BACKUP_KEY);
     return { ok: false, why: "The switch couldn't be written, so nothing was switched. Reload to carry on." };
@@ -190,7 +187,7 @@ export function returnToNormalCareer(deps: SwitchDeps = pageDeps()): SwitchResul
   const res = restoreNormalCareer(storage);
   clearTestCareer(storage);
   setTestCareer(null);
-  if (res.restored.length) console.warn('nrl-sim: normal career keys put back from the backup', res.restored);
+  if (res.restored.length) console.warn('game: normal career keys put back from the backup', res.restored);
   deps.reload();
   return { ok: true };
 }
@@ -243,7 +240,7 @@ export function bootCareerNamespace(): { fresh: boolean } | null {
 }
 
 /** The playtest career's club, so it reads as a test everywhere it is named. */
-export const PLAYTEST_CLUB = 'Playtest XIII';
+export const PLAYTEST_CLUB = 'Playtest Five';
 export const PLAYTEST_COACH = 'Dev Tester';
 /** One seed, so every playtest career starts from the same club. */
 export const PLAYTEST_SEED = 519;
@@ -268,22 +265,9 @@ export function freshPlaytestLeagueStart(expectedOriginal: string | null = null)
   };
 }
 
-/**
- * The preset, through the game's own routes on a new career already loaded: the
- * tutorial marked done, the match at ×1, a Direct attack coach hired, Block play
- * bought (the starting bank covers it) and taken into the match. Returns what
- * did not take, empty when all did.
- */
-export function applyPlaytestPreset(): string[] {
-  const problems: string[] = [];
+/** The preset on a new career already loaded: the tutorial marked done, the match at ×1. */
+export function applyPlaytestPreset(): void {
   setState({ settings: { ...getState().settings, tutorialDone: true, playbackSpeed: 1 } });
-  if (!hireAttackCoach('direct')) problems.push('attack coach not hired');
-  if (!buyPlay('block-play')) problems.push('Block play not bought');
-  const s = getState();
-  const lineup = togglePlay(s.lineup, 'block-play', ownedPlays(s));
-  if (!lineup.plays?.includes('block-play')) problems.push('Block play not taken in');
-  else setState({ lineup });
-  return problems;
 }
 
 /** Once the preset has saved: a later reload resumes the playtest career instead of building it again. */
@@ -293,7 +277,7 @@ export function markPlaytestBuilt(): void {
 }
 
 /** Said on the club once the playtest career is up. */
-export const PLAYTEST_READY_TEXT = 'Playtest career: your own career is put away untouched. Block play is bought and picked; play the week to call it. Return to it from Settings → Developer settings.';
+export const PLAYTEST_READY_TEXT = 'Playtest career: your own career is put away untouched. Return to it from Settings → Developer settings.';
 
 export function announcePlaytest(): void {
   bus.emit('ui:notify', { text: PLAYTEST_READY_TEXT, kind: 'info', from: 'coach' });

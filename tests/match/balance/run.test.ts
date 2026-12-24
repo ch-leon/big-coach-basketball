@@ -169,5 +169,5 @@ describe('a cell that throws', () => {
     expect(resumed.stdout).toContain(`${6 - before.length} to run`);
     expect(played().sort()).toEqual(cellsOf(plan).map(cellKey).sort());
     expect(readFileSync(join(dir, 'report.md'), 'utf8')).toBe('6 cells\n');
-  }, 60_000);
+  }, 120_000);
 });

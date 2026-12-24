@@ -5,11 +5,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { RivalClub } from '../../src/core/state';
 import { overallRating } from '../../src/data/player';
 import { GOLD_STAR_STRENGTH, TRAITS, goldStarIndex, withGoldStarTrait, type TraitInstance } from '../../src/data/traits';
-import { teamSheetFromRival } from '../../src/match/league/sheets';
+import { teamSheetFromRival } from '../../src/match/club/sheets';
 import { generateRivalSquad, rivalSquadSeed, rolloverRivals, withGoldStar } from '../../src/systems/rivals';
 import { rivalSheet } from '../../src/systems/rivalRound';
 import { migrateState } from '../../src/core/save';
-import { preparePack } from '../../src/content';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { makeRng } from '../../src/utils/rng';
 
@@ -18,34 +17,34 @@ const golds = (traits: readonly TraitInstance[] | undefined): TraitInstance[] =>
 
 describe('withGoldStarTrait', () => {
   it('raises his best field trait to III and keeps the rest', () => {
-    const traits: TraitInstance[] = [{ id: 'jets', level: 1 }, { id: 'finisher', level: 2 }, { id: 'workhorse', level: 2 }];
-    expect(withGoldStarTrait('winger', traits, 7)).toEqual([{ id: 'jets', level: 1 }, { id: 'finisher', level: 3 }, { id: 'workhorse', level: 2 }]);
+    const traits: TraitInstance[] = [{ id: 'jets', level: 1 }, { id: 'marksman', level: 2 }, { id: 'workhorse', level: 2 }];
+    expect(withGoldStarTrait('SG', traits, 7)).toEqual([{ id: 'jets', level: 1 }, { id: 'marksman', level: 3 }, { id: 'workhorse', level: 2 }]);
   });
 
   it('never raises a trait with a downside or a meta trait', () => {
-    const traits: TraitInstance[] = [{ id: 'hothead', level: 2 }, { id: 'workhorse', level: 2 }, { id: 'hitman', level: 1 }];
+    const traits: TraitInstance[] = [{ id: 'hothead', level: 2 }, { id: 'workhorse', level: 2 }, { id: 'shadow', level: 1 }];
     for (let seed = 0; seed < 20; seed++) {
-      expect(golds(withGoldStarTrait('prop', traits, seed))).toEqual([{ id: 'hitman', level: 3 }]);
+      expect(golds(withGoldStarTrait('C', traits, seed))).toEqual([{ id: 'shadow', level: 3 }]);
     }
   });
 
   it('gives a man with no field trait one that fits his position, the same one for the same seed', () => {
     for (let seed = 0; seed < 30; seed++) {
-      const got = withGoldStarTrait('prop', [{ id: 'injuryProne', level: 1 }], seed);
+      const got = withGoldStarTrait('C', [{ id: 'injuryProne', level: 1 }], seed);
       const gold = golds(got);
       expect(gold).toHaveLength(1);
       const def = TRAITS[gold[0]!.id];
       expect(def.bad).toBeFalsy();
       expect(def.group).not.toBe('meta');
-      expect(def.fit === null || def.fit.includes('prop')).toBe(true);
-      expect(withGoldStarTrait('prop', [{ id: 'injuryProne', level: 1 }], seed)).toEqual(got);
+      expect(def.fit === null || def.fit.includes('C')).toBe(true);
+      expect(withGoldStarTrait('C', [{ id: 'injuryProne', level: 1 }], seed)).toEqual(got);
     }
   });
 
   it('a tie is drawn from the seed, and the same seed draws the same trait', () => {
-    const traits: TraitInstance[] = [{ id: 'jets', level: 2 }, { id: 'finisher', level: 2 }];
-    const picks = new Set(Array.from({ length: 8 }, (_, seed) => golds(withGoldStarTrait('winger', traits, seed))[0]!.id));
-    expect(picks).toEqual(new Set(['jets', 'finisher']));
+    const traits: TraitInstance[] = [{ id: 'jets', level: 2 }, { id: 'marksman', level: 2 }];
+    const picks = new Set(Array.from({ length: 8 }, (_, seed) => golds(withGoldStarTrait('SG', traits, seed))[0]!.id));
+    expect(picks).toEqual(new Set(['jets', 'marksman']));
   });
 
   it('goldStarIndex takes the best, the first on a tie, and -1 for nobody', () => {
@@ -120,7 +119,7 @@ describe('generateRivalSquad', () => {
 });
 
 describe('a League Career', () => {
-  beforeAll(async () => { await preparePack('au'); });
+  beforeAll(async () => { });
 
   it('deals every rival of strength 70 or more a Gold star, the same man and trait after a save and a reload, and his sheet carries it', async () => {
     const state = await prepareLeagueCareer({ clubName: 'Gold Star FC', seed: 819 });

@@ -10,12 +10,12 @@ import { POSITION_GROUPS, POSITIONS, shownStats } from '../../data/player';
 import { TRAITS, hasTrait, traitLevel } from '../../data/traits';
 import { validLessonPlay } from './evidence';
 import { LESSON_FEE, lessonPair } from './mentoring';
-import { BENCH } from '../../match/league/bench';
+import { BENCH } from '../../match/club/plans';
 import { normaliseContractForAction } from '../cap';
 import { LINEUP_SLOTS } from '../lineup';
 import { plausibleLessonXp } from '../training';
 import { discoveryUpgrade } from '../potential';
-import { conversionAgreement, conversionAvailable } from './conversion';
+import { conversionAgreement, conversionAvailable, teachesCentre } from './conversion';
 import { CONDITIONING_FEE, CONDITIONING_MAX_AGE, STAMINA_GAIN, conditioningTrainingXp } from './conditioning';
 import { curfewEligible } from './curfew';
 import { miniMissionDiscoveryRoll } from './discovery';
@@ -37,9 +37,8 @@ const exact = (v: object, ...keys: string[]) => record(v) && Object.keys(v).leng
   && keys.every(k => Object.prototype.hasOwnProperty.call(v, k));
 const person = (p: MiniMissionPerson) => exact(p, 'id', 'name') && text(p.id) && text(p.name);
 const role = (n: number) => count(n, 0, LINEUP_SLOTS.length - 1);
-const allowed = (s: GameState, kind: MiniMissionKind) => typeof kind === 'string'
-  && Object.prototype.hasOwnProperty.call(MINI_MISSIONS, kind)
-  && MINI_MISSIONS[kind].mode === (s.cardWeek ? 'cardWeek' : 'league');
+const allowed = (kind: MiniMissionKind) => typeof kind === 'string'
+  && Object.prototype.hasOwnProperty.call(MINI_MISSIONS, kind);
 
 // Signed names survive renames and the veteran may since have improved the skill.
 function lessonParticipants(s: GameState, season: number, teacherId: string, pupilId: string, skill: LessonSkill, level = 1) {
@@ -69,7 +68,7 @@ function trainedHere(s: GameState, player: Player | RetiredPlayerRecord, season:
 }
 
 function validTerms(s: GameState, t: MiniMissionTerms): boolean {
-  if (!record(t) || t.ruleVersion !== 1 || !allowed(s, t.kind) || !count(t.season, 1, s.season)
+  if (!record(t) || t.ruleVersion !== 1 || !allowed(t.kind) || !count(t.season, 1, s.season)
     || t.clubId !== s.clubId || !text(t.eventId) || t.runKey !== miniMissionRunKey(t.season, t.clubId, t.eventId)
     || !count(t.cost) || !Array.isArray(t.people) || !t.people.every(person)) return false;
   const ids = t.people.map(p => p.id);
@@ -101,11 +100,11 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
     case 'rivalUnsettled': {
       if (!fields('rivalId','position','deal') || ids.length !== 2 || !count(t.cost,1) || t.rivalId === s.clubId
         || !s.league.clubs.some(c => c.id === t.rivalId) || !conversionDeal(t)
-        || (t.position !== 'lock' && t.position !== 'second-row')) return false;
+        || t.position !== 'PF') return false;
       const player = miniMissionMember(s,ids[0]);
       const teacher = miniMissionMember(s,ids[1]);
       const week = offerWeek(t);
-      return !!player && player.position === t.position && !!teacher && POSITION_GROUPS[teacher.position] === 'forwards'
+      return !!player && player.position === t.position && !!teacher && teachesCentre(teacher.position)
         && playedHere(s,teacher.id,week,week,t.season) && clubsAt(s,player.id,t.season,week).includes(t.rivalId);
     }
     case 'missedCurfew': {
@@ -141,10 +140,6 @@ function validTerms(s: GameState, t: MiniMissionTerms): boolean {
       return fields() && ids.length === 2;
     case 'stormDamage':
       return fields() && count(ids.length, 1, 2);
-    case 'councilClinics':
-      return fields('position', 'prospects') && ids.length <= 2 && POSITIONS.includes(t.position)
-        && Array.isArray(t.prospects) && t.prospects.length === 2 && t.prospects.every(person)
-        && unique([...ids, ...t.prospects.map(p => p.id)]);
   }
 }
 
@@ -162,7 +157,7 @@ function livePeople(s: GameState, t: MiniMissionTerms, run?: MiniMissionRun): bo
     if (t.kind === 'missedCurfew') return curfewEligible(player,t);
     if (t.kind === 'specialistCoach') return !player.junior && !player.departed && player.ceilings.stamina === t.ceiling
       && hasTrait(player.traits,'workhorse') === !!run;
-    if (t.kind === 'rivalUnsettled' && i === 0) return !player.learnedProp && (!!run
+    if (t.kind === 'rivalUnsettled' && i === 0) return !player.learnedCentre && (!!run
       || conversionAvailable(s,t));
     if (i !== 0 || t.kind !== 'unhappyTalk') return true;
     return !!discoveryUpgrade(player);
@@ -212,7 +207,7 @@ function validInvitation(s: GameState, invitation: MiniMissionInvitation): boole
   }
   return options.every(option => validTerms(s, option) && option.runKey === t.runKey && option.kind === t.kind
     && livePeople(s, option) && (option.kind !== 'rivalUnsettled' || option.rivalId === e.rivalId && option.cost === e.fee)
-    && (['tvFeature', 'preseasonCamp', 'stormDamage', 'councilClinics'].includes(option.kind)
+    && (['tvFeature', 'preseasonCamp', 'stormDamage'].includes(option.kind)
       ? e.subjectId === undefined : e.subjectId === option.people[0]?.id))
     && unique(options.map(canonicalLeagueJson));
 }
@@ -395,7 +390,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
       if (!deal || deal.salary !== promised.salary || deal.startSeason !== promised.startSeason
         || deal.endSeason !== promised.endSeason || promised.renewal && canonicalLeagueJson(conversionAgreement(deal).renewal) !== canonicalLeagueJson(promised.renewal)) return false;
     }
-    if ((r.phase === 'complete') !== (player.learnedProp?.runKey === t.runKey)) return false;
+    if ((r.phase === 'complete') !== (player.learnedCentre?.runKey === t.runKey)) return false;
   }
   if (t.kind === 'specialistCoach') {
     const week = r.acceptedAt - season.startInterval + 1;
@@ -427,10 +422,10 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
       if (!playedHere(s,id,week,week,t.season) || row.proof !== 'pause' && row.proof !== 'miss' && row.proof !== goals[won]) return false;
       if (t.kind === 'missedCurfew' && row.proof === 'bench') {
         const cover = r.curfew!.replacement;
-        if (!cover || !exact(cover,'id','name','tries','tackles','lineBreaks') || !text(cover.name) || !text(cover.id)
+        if (!cover || !exact(cover,'id','name','points','rebounds','assists') || !text(cover.name) || !text(cover.id)
           || cover.id === id || !playedHere(s,cover.id,week,week,t.season)
           || sheet && sheet.starters[r.curfew!.slot] !== cover.id
-          || !count(cover.tries) || !count(cover.tackles) || !count(cover.lineBreaks)) return false;
+          || !count(cover.points) || !count(cover.rebounds) || !count(cover.assists)) return false;
       }
       if (sheet) {
         const actual = sheet.starters.includes(id) ? 'start' : sheet.bench.includes(id) ? 'bench' : 'out';
@@ -450,8 +445,8 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
         || row.proof !== 'miss' && row.proof !== goals[won]) return false;
       if (sheet) {
         const recruit = sheet.starters.indexOf(t.people[0].id);
-        const counted = won ? LINEUP_SLOTS[recruit] === 'prop' : LINEUP_SLOTS[recruit] === 'second-row'
-          && sheet.starters[LINEUP_SLOTS.indexOf('prop')] === t.people[1].id;
+        const counted = won ? LINEUP_SLOTS[recruit] === 'C' : LINEUP_SLOTS[recruit] === 'PF'
+          && sheet.starters[LINEUP_SLOTS.indexOf('C')] === t.people[1].id;
         if (counted !== (row.proof !== 'miss')) return false;
       }
     }
@@ -465,7 +460,7 @@ function validRun(s: GameState, r: MiniMissionRun | MiniMissionResult, active: b
   // has no row yet, but a missing tail must never reopen a missed step.
   if ((t.kind === 'missedCurfew' || t.kind === 'specialistCoach') && active && last !== now) return false;
   if (t.kind === 'specialistCoach' && r.phase !== 'active' && r.closedAt !== last) return false;
-  if ((t.kind === 'councilClinics' || t.kind === 'stormDamage') && won > t.people.length) return false;
+  if (t.kind === 'stormDamage' && won > t.people.length) return false;
   if (r.phase === 'active') return active && possible() && t.season === s.season && livePeople(s, t, r);
   return !active && count(r.closedAt, last, end) && text(r.reason) && typeof r.reviewed === 'boolean'
     && (r.phase === 'complete' ? won === goals.length && last === r.closedAt : r.phase === 'ended' && won < goals.length);
@@ -475,11 +470,9 @@ function validChoice(s: GameState, choice: MiniMissionChoice, now: number): bool
   if (!record(choice)) return false;
   const owner = s.miniMissions.results.find(r => r.terms.runKey === choice.runKey);
   if (!owner || owner.phase !== 'complete' || owner.terms.season !== s.season) return false;
-  if (choice.kind === 'curfew') return exact(choice, 'kind', 'runKey', 'playerId', 'expiresAt')
+  return choice.kind === 'curfew' && exact(choice, 'kind', 'runKey', 'playerId', 'expiresAt')
     && owner.terms.kind === 'missedCurfew' && owner.curfew?.decision === 'pending' && owner.terms.people[0].id === choice.playerId
     && s.squad.some(p => p.id === choice.playerId) && choice.expiresAt === owner.closedAt + 1 && now < choice.expiresAt;
-  return choice.kind === 'junior' && exact(choice, 'kind', 'runKey', 'picksLeft')
-    && owner.terms.kind === 'councilClinics' && count(choice.picksLeft, 1, 2);
 }
 
 function validConditioning(s: GameState, c: ConditioningRecord) {
@@ -556,7 +549,7 @@ function validExchange(s: GameState, x: CurfewExchange) {
 function validBars(before: MiniMissionDiscovery['before']): boolean {
   if (!exact(before,'position','stats','ceilings')) return false;
   const {position,stats,ceilings} = before;
-  const keys = ['speed','strength','stamina','handling','kicking','footyIQ'] as const;
+  const keys = ['speed','strength','stamina','handling','shooting','hoopsIQ'] as const;
   const bar = (v: unknown) => typeof v === 'number' && v >= 1 && v <= 100;
   return POSITIONS.includes(position) && exact(stats,...keys) && keys.every(k => bar(stats[k])) && !!ceilings && record(ceilings)
     && Object.entries(ceilings).every(([key,v]) => keys.some(k => k === key) && bar(v))
@@ -592,11 +585,11 @@ function validDiscovery(s: GameState, d: MiniMissionDiscovery): boolean {
 /** A learned position is owned by the one player who completed the story.
  * Match a dated receipt even after sale or retirement. Later seasons can
  * reduce his grades, so today's bars cannot be proof of the original gain. */
-function validLearnedProp(s: GameState, player: Player | RetiredPlayerRecord): boolean {
-  const d = player.learnedProp;
+function validLearnedCentre(s: GameState, player: Player | RetiredPlayerRecord): boolean {
+  const d = player.learnedCentre;
   if (!d || !exact(d,'runKey','season','week','teacher','rivalId','before') || !text(d.runKey)
     || !count(d.season,1,s.season) || !count(d.week,4) || !person(d.teacher) || d.teacher.id === player.id
-    || !validBars(d.before) || d.before.position !== player.position || !['lock','second-row'].includes(player.position)
+    || !validBars(d.before) || d.before.position !== player.position || player.position !== 'PF'
     || d.rivalId === s.clubId || !s.league.clubs.some(c => c.id === d.rivalId)
     || !playedHere(s,player.id,d.week,d.week,d.season)) return false;
   const {results} = s.miniMissions;
@@ -612,7 +605,7 @@ function validLearnedProp(s: GameState, player: Player | RetiredPlayerRecord): b
   // The mission log rolls off after twelve results. The actual transfer
   // and the two players' spells remain in their career records.
   const teacher = miniMissionMember(s,d.teacher.id);
-  if (!year || !teacher || POSITION_GROUPS[teacher.position] !== 'forwards'
+  if (!year || !teacher || !teachesCentre(teacher.position)
     || results.length !== MINI_MISSION_HISTORY_LIMIT || year.startInterval + d.week > results[results.length-1].acceptedAt
     || year.startInterval + d.week > year.endingInterval) return false;
   let event: unknown;
@@ -672,17 +665,17 @@ export function validMiniMissions(s: GameState): boolean {
   const m = s.miniMissions;
   if (!record(m) || !exact(m, 'season', 'offered', 'lastOfferedAt', 'eligibleDrawsPassed', 'sheets', 'invitation', 'active', 'results', 'choices',
     ...('conditioning' in m ? ['conditioning'] : []), ...('discoveries' in m ? ['discoveries'] : []), ...('lessons' in m ? ['lessons'] : []), ...('exchanges' in m ? ['exchanges'] : []))
-    || 'conditioning' in m && (!Array.isArray(m.conditioning) || !m.conditioning.length || !!s.cardWeek)
-    || 'exchanges' in m && (!Array.isArray(m.exchanges) || !m.exchanges.length || !!s.cardWeek)
-    || 'lessons' in m && (!Array.isArray(m.lessons) || !m.lessons.length || !!s.cardWeek)
-    || 'discoveries' in m && (!Array.isArray(m.discoveries) || !m.discoveries.length || !!s.cardWeek)
+    || 'conditioning' in m && (!Array.isArray(m.conditioning) || !m.conditioning.length)
+    || 'exchanges' in m && (!Array.isArray(m.exchanges) || !m.exchanges.length)
+    || 'lessons' in m && (!Array.isArray(m.lessons) || !m.lessons.length)
+    || 'discoveries' in m && (!Array.isArray(m.discoveries) || !m.discoveries.length)
     || m.season !== s.season || !count(m.eligibleDrawsPassed, 0, 2) || !Array.isArray(m.offered) || m.offered.length > MINI_MISSION_OFFER_LIMIT
-    || !unique(m.offered) || !m.offered.every(k => allowed(s, k)) || !Array.isArray(m.sheets) || m.sheets.length > 2
+    || !unique(m.offered) || !m.offered.every(k => allowed(k)) || !Array.isArray(m.sheets) || m.sheets.length > 2
     || !Array.isArray(m.results) || m.results.length > MINI_MISSION_HISTORY_LIMIT || !Array.isArray(m.choices)) return false;
   const league = s.competitions?.leagueCareer;
   const roles = [...s.squad,...s.freeAgents,...s.playerPopulation.retired,...s.league.clubs.flatMap(c => c.squad ?? [])]
-    .filter(p => 'learnedProp' in p);
-  if (roles.length && (!league?.accepted || s.cardWeek)) return false;
+    .filter(p => 'learnedCentre' in p);
+  if (roles.length && (!league?.accepted)) return false;
   if (!league?.accepted) return !m.conditioning && !m.lessons && !m.discoveries && !m.exchanges && m.invitation === null && m.active === null && m.lastOfferedAt === null
     && !m.eligibleDrawsPassed && !m.offered.length && !m.sheets.length && !m.results.length && !m.choices.length;
   const now = s.competitions!.calendar!.elapsedIntervals;
@@ -704,7 +697,7 @@ export function validMiniMissions(s: GameState): boolean {
   const exchanges = m.exchanges ?? [];
   if (!exchanges.every(x => validExchange(s,x)) || !unique(exchanges.map(x => x.season))
     || !unique(exchanges.map(x => JSON.stringify([x.player.id,x.from])))) return false;
-  if (!roles.every(p => validLearnedProp(s,p)) || !unique(roles.map(p => p.learnedProp!.season))) return false;
+  if (!roles.every(p => validLearnedCentre(s,p)) || !unique(roles.map(p => p.learnedCentre!.season))) return false;
   const live = m.invitation ?? m.active;
   const lessons = m.lessons ?? [];
   if (!lessons.every(l => validLesson(s,l)) || !unique(lessons.map(l => l.season))

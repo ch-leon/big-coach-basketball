@@ -23,7 +23,7 @@ import { getState, setState, type GameState, type Player, type Position, type Ri
 import { bus } from '../core/events';
 import { registerTickHook } from '../core/time';
 import { LEAGUE, ON_FIELD, SQUAD_MIN, SEASON_ROUNDS, STAT_MAX, WEEKS_PER_SEASON } from '../config';
-import { generatePlayerAround, withShownStats, shownStats, marketWage, overallRating, POSITIONS, wageForOverall } from '../data/player';
+import { generatePlayerAround, withShownStats, shownStats, marketWage, overallRating, POSITIONS, wageForOverall, emptyTally } from '../data/player';
 import { admitOpeningSquad, AI_OPENING_CASH, capRoomFor, commitPlayer, freshCapAccount, SINGLE_LEAGUE_TIER, tierCap, salaryDemand, releaseTerms, expireEndedDeals, reconcileProtection, protectAddedDeals, signForRestOfSeason } from './cap';
 import { signingFeeQuote, type FinanceTier } from '../data/financeRules';
 import { makeRng, type Rng } from '../utils/rng';
@@ -36,11 +36,11 @@ import { hasStructuralCalendar } from './competitionCalendar';
 // ── Tuning ───────────────────────────────────────────────────────────────────
 
 /** Players in a freshly generated rival squad: two per position plus two spare. */
-export const RIVAL_SQUAD_SIZE = 20;
+export const RIVAL_SQUAD_SIZE = 12;
 /** Preferred depth filled with funded recruits; emergency births only reach SQUAD_MIN (a full match-day side), so a rival always stays playable. The player's own club has no such floor. */
-export const RIVAL_SQUAD_MIN = 18;
+export const RIVAL_SQUAD_MIN = 10;
 /** A rival at this size releases its weakest player to make room for a signing. */
-export const RIVAL_SQUAD_MAX = 24;
+export const RIVAL_SQUAD_MAX = 12;
 /** Chance per rival per week to look for an upgrade when it needs nobody. ~27 weeks × 0.1 ≈ 2.7 looks a season. */
 export const RIVAL_SIGN_CHANCE = 0.1;
 /**
@@ -80,20 +80,17 @@ export const RIVAL_DEPTH_GAP = 8;
  */
 export const RIVAL_LEAGUE_MEAN: number = LEAGUE.MEAN;
 /**
- * Salary cap on a rival's squad, in weekly market wages: what a 20-man squad of
+ * Salary cap on a rival's squad, in weekly market wages: what a 12-man squad of
  * RIVAL_WAGE_CAP_OVERALL players costs on the wage curve (data/player.ts). A
  * signing that would break it is skipped, so the strongest clubs can't keep
- * buying the best free agents. The cap follows the curve (N6, #167): it was a
- * flat $21,000 under the old straight line, which 240 of 300 rivals at a new
- * game could sign a 65 under; 62.5 on the super-linear curve ($23,000) keeps
- * that same 240, so rivals sign exactly as they did.
+ * buying the best free agents.
  */
 export const RIVAL_WAGE_CAP_OVERALL = 62.5;
-export const RIVAL_WAGE_CAP = Math.round(20 * wageForOverall(RIVAL_WAGE_CAP_OVERALL));
+export const RIVAL_WAGE_CAP = Math.round(12 * wageForOverall(RIVAL_WAGE_CAP_OVERALL));
 /**
  * Each season a rival player's development is nudged this fraction of the way
  * toward RIVAL_LEAGUE_MEAN (stars fade a little faster, battlers catch up), so
- * picking the best nine of a growing squad can't ratchet strength upward.
+ * picking the best five of a growing squad can't ratchet strength upward.
  * Applied a week at a time (developRivalsWeek).
  */
 export const RIVAL_DEVELOPMENT_PULL = 0.1;
@@ -105,7 +102,7 @@ export const RIVAL_DEVELOPMENT_PULL = 0.1;
  * ANCHOR_DEADBAND from LEAGUE.MEAN, at ANCHOR_RATE × the gap a week (capped at
  * ANCHOR_MAX), so the league's centre holds while clubs still rise and fall
  * against each other. Assumed (needs Leon): the rates. For scale, a player's
- * squad on one Training Paddock gains about 9 overall a season.
+ * squad on one Outdoor Court gains about 9 overall a season.
  */
 export const RIVAL_DEVELOPMENT = {
   /** [up to this age, overall points a season]. */
@@ -158,7 +155,7 @@ export function rivalPlayer(rng: Rng, clubId: string, position: Position, target
     ...base,
     id: `${clubId}:${base.id}`,
     morale: 50,
-    career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 },
+    career: emptyTally(),
   };
 }
 
@@ -169,7 +166,7 @@ export function rivalPlayer(rng: Rng, clubId: string, position: Position, target
  */
 export function generateRivalSquad(club: Pick<RivalClub, 'id' | 'strength'>, seed: number, size = RIVAL_SQUAD_SIZE): Player[] {
   const rng = makeRng(seed);
-  const first = club.strength - 1; // picking the best 9 of 11 lifts the mean back up
+  const first = club.strength - 1; // picking the best 5 of 7 lifts the mean back up
   const squad: Player[] = [];
   for (const pos of POSITIONS) {
     squad.push(rivalPlayer(rng, club.id, pos, first));
@@ -307,7 +304,7 @@ function fits(squad: readonly Player[], _target: Player): boolean {
  * position thinner than RIVAL_POSITION_MIN once `target` is in), or null when
  * even that doesn't fit.
  */
-function makeRoom(squad: readonly Player[], target: Player): { squad: Player[]; released: Player | null } | null {
+export function makeRoom(squad: readonly Player[], target: Player): { squad: Player[]; released: Player | null } | null {
   if (fits(squad, target)) return { squad: [...squad], released: null };
   const fit = fitByPosition(squad);
   const spare = (p: Player): boolean => {
@@ -450,13 +447,13 @@ function nudgeStats(p: Player, perSeason: number, rng: Rng, intervals = WEEKS_PE
   const speed = stepStat(s.speed, perSeason, rng.next(), intervals);
   const strength = stepStat(s.strength, perSeason, rng.next(), intervals);
   const stamina = stepStat(s.stamina, perSeason, rng.next(), intervals);
-  // Share the former Skill draw without shifting Footy IQ or the next player.
+  // Share the former Skill draw without shifting Hoops IQ or the next player.
   const handlingRoll = rng.next();
   const stats = withShownStats(p.position, s, {
     speed, strength, stamina,
     handling: stepStat(s.handling, perSeason, handlingRoll, intervals),
-    kicking: stepStat(s.kicking, perSeason, handlingRoll, intervals),
-    footyIQ: stepStat(s.footyIQ, perSeason, rng.next(), intervals),
+    shooting: stepStat(s.shooting, perSeason, handlingRoll, intervals),
+    hoopsIQ: stepStat(s.hoopsIQ, perSeason, rng.next(), intervals),
   });
   // Cap only upward steps after all five original draws, including hidden stats'
   // draws. Full ceilings must not shift the next player or the anchor's stream.

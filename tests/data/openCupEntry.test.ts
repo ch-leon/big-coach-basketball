@@ -13,7 +13,7 @@ import { freezeMatchEffects } from '../../src/systems/matchIncome';
 import { finaliseCalendarFixture, fixtureBridge } from '../../src/systems/competitionCalendar';
 
 function migrated(point: string) {
-  const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/v32-au-' + point + '.json', import.meta.url), 'utf8'));
+  const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/' + point + '.json', import.meta.url), 'utf8'));
   const result = migrateState(raw);
   if (!result.ok) throw Error(result.message);
   return result.state;
@@ -27,6 +27,8 @@ function registered() {
   const c = closeOpenCupRegistration(selected.state).competitions!;
   const active = migrated('week-7');
   active.competitions!.openCupEntry = c.openCupEntry!;
+  // The week-7 save has the cup its own week 6 drew: this one takes its place.
+  active.competitions!.instances = active.competitions!.instances.filter(i => i.id !== c.openCupEntry!.current.instanceId);
   active.competitions!.instances.push(c.instances[c.instances.length - 1]!);
   return active;
 }

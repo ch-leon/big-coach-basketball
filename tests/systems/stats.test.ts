@@ -1,64 +1,54 @@
 import { describe, it, expect } from 'vitest';
-import { mkEvent, type MatchEvent } from '../../src/sim/events';
-import { foldEvents, playerOfTheMatch, applyMatchStats, topTryScorer, applyTenure, addPotm, potmSummary } from '../../src/systems/stats';
+import { foldBox, playerOfTheMatch, applyMatchStats, topScorer, applyTenure, addPotm, potmSummary } from '../../src/systems/stats';
 import { createNewGame } from '../../src/core/state';
+import { playerBox } from '../helpers/result';
 
-const log: MatchEvent[] = [
-  mkEvent(5, 'try', 'player', { player: 'Ann' }),
-  mkEvent(9, 'tackle', 'player', { player: 'Bob' }),
-  mkEvent(10, 'tackle', 'player', { player: 'Bob' }),
-  mkEvent(11, 'big-hit', 'player', { player: 'Bob' }),
-  mkEvent(20, 'break', 'player', { player: 'Ann' }),
-  mkEvent(30, 'try', 'player', { player: 'Ann' }),
-  mkEvent(31, 'try', 'rival', { player: 'Zed' }),
-  mkEvent(40, 'error', 'player', { player: 'Bob' }),
+const log = [
+  playerBox({ teamId: 'player', name: 'Ann', points: 22, rebounds: 3, assists: 4, threesMade: 2, score: 25, best: true }),
+  playerBox({ teamId: 'player', name: 'Bob', points: 6, rebounds: 9, steals: 1, blocks: 2, starter: false, score: 12 }),
+  playerBox({ teamId: 'rival', name: 'Zed', points: 18, score: 17 }),
 ];
+const ann = { points: 22, rebounds: 3, assists: 4, steals: 0, blocks: 0, threes: 2 };
+const bob = { points: 6, rebounds: 9, assists: 0, steals: 1, blocks: 2, threes: 0 };
 
-describe('foldEvents', () => {
-  it('matches a hand-built log', () => {
-    const sheet = { clubId: 'player', roster: [
-      { id: 'a', name: 'Ann', position: 'prop' as const },
-      { id: 'b', name: 'Bob', position: 'centre' as const },
-    ] };
-    const m = foldEvents(log, sheet);
-    expect(m.get('a')).toEqual({ games: 0, tries: 2, tackles: 0, lineBreaks: 1 });
-    expect(m.get('b')).toEqual({ games: 0, tries: 0, tackles: 3, lineBreaks: 0 });
-    expect(m.has('Zed')).toBe(false);
+describe('foldBox', () => {
+  it('gives each man on the sheet his own line, and leaves the other side out', () => {
+    const sheet = { clubId: 'player', roster: [{ id: 'a', name: 'Ann', position: 'C' as const }, { id: 'b', name: 'Bob', position: 'SF' as const }] };
+    expect(foldBox(log, sheet)).toEqual(new Map([['a', { games: 0, ...ann }], ['b', { games: 0, ...bob }]]));
   });
 });
 
 describe('playerOfTheMatch', () => {
-  it('is deterministic and picks from the winning side', () => {
-    const r = { homeScore: 12, awayScore: 4, events: log };
-    const a = playerOfTheMatch(r, 'player', 'rival');
-    expect(a).toEqual(playerOfTheMatch(r, 'player', 'rival'));
-    expect(a?.name).toBe('Ann');
-    expect(playerOfTheMatch({ ...r, homeScore: 0, awayScore: 8 }, 'player', 'rival')?.name).toBe('Zed');
-  });
-  it('breaks ties by name', () => {
-    const ev = [mkEvent(1, 'try', 'player', { player: 'Y' }), mkEvent(2, 'try', 'player', { player: 'X' })];
-    expect(playerOfTheMatch({ homeScore: 8, awayScore: 0, events: ev }, 'player', 'r')?.name).toBe('X');
+  it('is the man the match picked, and nobody when nobody played', () => {
+    expect(playerOfTheMatch({ players: log })).toEqual({ name: 'Ann', teamId: 'player', score: 25, points: 22, rebounds: 3, assists: 4 });
+    expect(playerOfTheMatch({ players: [] })).toBeNull();
   });
 });
 
 describe('applyMatchStats / tenure', () => {
-  it('attributes named events only to players on the frozen sheet, including the bench', () => {
+  it('gives a line only to players on the frozen sheet, including the bench', () => {
     const [starter, bench, absent] = createNewGame('T', 1).squad.slice(0, 3).map((p, i) => ({ ...p, name: i === 0 ? 'Ann' : 'Bob' }));
-    const squad = [absent!, starter!, bench!];
-    const sheet = { clubId: 'player', roster: [starter!], bench: [bench!] };
-    const out = applyMatchStats(squad, log, sheet, 1);
+    const out = applyMatchStats([absent!, starter!, bench!], log, { clubId: 'player', roster: [starter!], bench: [bench!] }, 1);
     expect(out[0]).toBe(absent);
-    expect(out[1]!.career).toEqual({ games: 1, tries: 2, tackles: 0, lineBreaks: 1 });
-    expect(out[2]!.career).toEqual({ games: 0, tries: 0, tackles: 3, lineBreaks: 0 });
+    expect(out[1]!.career).toEqual({ games: 1, ...ann });
+    expect(out[2]!.career).toEqual({ games: 1, ...bob });
   });
 
-  it('adds games, career and season tallies; legend after 3 seasons', () => {
+  it('no game for a man who never got on the floor', () => {
+    const [p] = createNewGame('T', 1).squad.map((x) => ({ ...x, name: 'Ann' }));
+    const sat = [playerBox({ teamId: 'player', name: 'Ann', seconds: 0, starter: false })];
+    expect(applyMatchStats([p!], sat, { clubId: 'player', roster: [], bench: [p!] }, 1)[0]).toBe(p);
+  });
+
+  it('adds career and season tallies; legend after 3 seasons', () => {
     const squad = createNewGame('T', 1).squad.slice(0, 2).map((p, i) => ({ ...p, name: ['Ann', 'Bob'][i]! }));
-    const out = applyMatchStats(squad, log, { clubId: 'player', roster: [squad[0]!], bench: [squad[1]!] }, 1);
-    expect(out[0]!.career).toEqual({ games: 1, tries: 2, tackles: 0, lineBreaks: 1 });
-    expect(out[1]!.career).toEqual({ games: 0, tries: 0, tackles: 3, lineBreaks: 0 });
-    expect(topTryScorer(out, 1)).toEqual({ name: 'Ann', tries: 2 });
-    expect(topTryScorer(out, 2)).toBeUndefined();
+    const sheet = { clubId: 'player', roster: [squad[0]!], bench: [squad[1]!] };
+    const out = applyMatchStats(applyMatchStats(squad, log, sheet, 1), log, sheet, 1);
+    expect(out[0]!.career).toMatchObject({ games: 2, points: 44, threes: 4 });
+    expect(out[0]!.seasonStats).toMatchObject({ season: 1, games: 2, points: 44 });
+    expect(applyMatchStats(out, log, sheet, 2)[0]!.seasonStats).toMatchObject({ season: 2, games: 1, points: 22 });
+    expect(topScorer(out, 1)).toEqual({ name: 'Ann', points: 44 });
+    expect(topScorer(out, 2)).toBeUndefined();
     const stamped = applyTenure(out, 1, 2);
     expect(stamped[0]!.joinedSeason).toBe(1);
     expect(stamped[0]!.traits.map((t) => t.id)).not.toContain('clubLegend');
@@ -66,29 +56,18 @@ describe('applyMatchStats / tenure', () => {
   });
 });
 
-it('uses only the frozen side for legacy identity, and never substitutes a name for an explicit ID', () => {
-  const player = { id: 'p', name: 'Alex', position: 'prop' as const };
+it('matches by ID on the frozen side, and never substitutes a name for an explicit ID', () => {
+  const player = { id: 'p', name: 'Alex', position: 'C' as const };
   const own = { clubId: 'player', roster: [player], bench: [{ ...player, id: 'bench' }] };
-  // Even identical IDs and names on the two sides belong to separate players.
-  const rival = { clubId: 'rival', roster: [player] };
-  const events: MatchEvent[] = [
-    mkEvent(1, 'try', 'player', { player: 'Alex' }),
-    mkEvent(2, 'try', 'player', { player: 'Alex', playerId: 'unknown' }),
-    mkEvent(3, 'try', 'player', { player: 'Display from kickoff', playerId: 'p' }),
-    mkEvent(4, 'tackle', 'player', { player: 'Alex', playerId: 'bench' }),
-    mkEvent(5, 'try', 'rival', { player: 'Alex' }),
-    mkEvent(6, 'tackle', 'rival', { playerId: 'p' }),
+  const players = [
+    playerBox({ teamId: 'player', name: 'Alex', points: 1 }), // two men of that name: nobody's
+    playerBox({ teamId: 'player', name: 'Alex', playerId: 'unknown', points: 2 }),
+    playerBox({ teamId: 'player', name: 'Display from tip-off', playerId: 'p', points: 3 }),
+    playerBox({ teamId: 'player', name: 'Alex', playerId: 'bench', points: 4 }),
+    playerBox({ teamId: 'rival', name: 'Alex', playerId: 'p', points: 5 }),
   ];
-  expect(foldEvents(events, own)).toEqual(new Map([
-    ['p', { games: 0, tries: 1, tackles: 0, lineBreaks: 0 }],
-    ['bench', { games: 0, tries: 0, tackles: 1, lineBreaks: 0 }],
-  ]));
-  expect(foldEvents(events, rival).get('p')).toEqual({ games: 0, tries: 1, tackles: 1, lineBreaks: 0 });
-  const result = { homeScore: 4, awayScore: 4, events };
-  expect(playerOfTheMatch(result, own, rival)).toMatchObject({ teamId: 'rival', playerId: 'p', tries: 1, tackles: 1 });
-  expect(playerOfTheMatch({ ...result, homeScore: 8 }, own, rival)).toMatchObject({
-    teamId: 'player', playerId: 'p', name: 'Display from kickoff', tries: 1, tackles: 0,
-  });
+  expect([...foldBox(players, own)].map(([id, t]) => [id, t.points])).toEqual([['p', 3], ['bench', 4]]);
+  expect(foldBox(players, { clubId: 'rival', roster: [player] }).get('p')?.points).toBe(5);
 });
 
 it('keeps the season awards of namesakes separate and reads historical name counts', () => {

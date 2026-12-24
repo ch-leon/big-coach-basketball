@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createNewGame, newCardWeek } from '../../src/core/state';
+import { createNewGame } from '../../src/core/state';
 import { buildChampionsSeries } from '../../src/data/championsSeries';
 import { careerPath } from '../../src/systems/careerPath';
 import { competitions, progress } from '../data/leagueCareerFixtures';
 
-function career(cardWeek = false) {
+function career() {
   const state = createNewGame('Career Path FC', 574);
-  if (cardWeek) state.cardWeek = newCardWeek(574);
   const saved = competitions(1, false);
   saved.leagueCareer = { ...progress(), phase: 'active' };
   state.competitions = saved;
@@ -61,11 +60,5 @@ describe('career path', () => {
     expect(careerPath(state)).toMatchObject({ next: `Win ${leagues[2]!.name} finals for another try.` });
     expect(careerPath(state)?.seriesLine).toContain('Lost 1–2');
     expect(careerPath(state)?.firstWinSeason).toBeUndefined();
-  });
-
-  it('shows only league steps in Card Week', () => {
-    const { state } = career(true);
-    expect(careerPath(state)?.steps).toHaveLength(3);
-    expect(careerPath(state)?.steps.some(step => step.name === 'Champions Series')).toBe(false);
   });
 });

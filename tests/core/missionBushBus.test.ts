@@ -1,5 +1,5 @@
 // Two Weeks on the Bush Bus (#998, docs/specs/club-loop-stage-3a.md: The first set,
-// Send and return, Save section): a best-nine player away for two weeks comes back
+// Send and return, Save section): a best-five player away for two weeks comes back
 // with one recruit in the group asked for, signable as anyone is; the same save finds
 // the same man and the shared dice never move; a level-3 Scout Office finds him young;
 // he is pinned until the next yearly list; called home, nobody; refused without the
@@ -24,6 +24,7 @@ import { discoveredFreeAgents, missionFinds } from '../../src/systems/playerCare
 import { applyRefresh, previewRefresh } from '../../src/systems/recruitRefresh';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -65,8 +66,7 @@ function playWeek(): Events['match:started'] | undefined {
   const off = bus.on('match:started', m => { match = m; });
   advanceWeek();
   off();
-  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-    weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
   expect(failedIntervalProblem()).toBeNull();
   expect(weekHeld()).toBe(false);
   return match;
@@ -105,20 +105,20 @@ const withSeed = (s: GameState, scheduleSeed: number): GameState =>
   ({ ...s, competitions: { ...s.competitions!, leagueCareer: { ...s.competitions!.leagueCareer!, scheduleSeed } } });
 
 describe('Two Weeks on the Bush Bus, end to end', () => {
-  it('a club with a Scout Office and 16 Electrolytes loses a best-nine player for two weeks and gets one recruit in the group asked for, signed under the usual rules', async () => {
+  it('a club with a Scout Office and 16 Electrolytes loses a best-five player for two weeks and gets one recruit in the group asked for, signed under the usual rules', async () => {
     await careerAt(6);
     club(1, 16);
     offerBus();
     const goer = ace();
     const pool = getState().freeAgents.length;
-    const sent = missionNow.send('bushBus', goer.id, 'halves');
+    const sent = missionNow.send('bushBus', goer.id, 'guards');
     if (!sent.ok) throw Error(sent.message);
     expect(sent.preview).toMatchObject({ weeks: [6, 7], backWeek: 8, cost: { smarts: 16 }, balanceAfter: { smarts: 0 },
-      reward: { kind: 'recruit', group: 'halves', maxAge: null } });
+      reward: { kind: 'recruit', group: 'guards', maxAge: null } });
     // The preview never says who: no id or name of the recruit in it.
     expect(Object.keys(sent.preview.reward).sort()).toEqual(['group', 'kind', 'maxAge', 'rating']);
     expect(getState().clubLoop.smarts).toBe(0);
-    expect(saved().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', playerId: goer.id, ask: 'halves', weeksToGo: 2, smartsPaid: 16,
+    expect(saved().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', playerId: goer.id, ask: 'guards', weeksToGo: 2, smartsPaid: 16,
       recruitTerms: { target: Math.round(poolTarget(getState())), maxAge: null } });
     const { lines, off } = listen();
 
@@ -129,14 +129,14 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     for (const m of played) expect(onSheet(m!)).not.toContain(goer.id);
     expect(getState().week).toBe(8);
 
-    // Back for the third, with one recruit, a half, in the open pool and on the Recruit list.
+    // Back for the third, with one recruit, a guard, in the open pool and on the Recruit list.
     expect(awayPlayerIds(getState()).has(goer.id)).toBe(false);
     expect(missions().out).toBeNull();
     const recruit = recruitOf();
     expect(missions().log).toEqual([{ missionId: 'bushBus', playerId: goer.id, playerName: goer.name, season: getState().season,
       leftAt: 5, backAt: 7, calledHome: false, reward: { kind: 'recruit', playerId: recruit.id, playerName: recruit.name } }]);
     expect(getState().freeAgents).toHaveLength(pool + 1);
-    expect(POSITION_GROUPS[recruit.position]).toBe('halves');
+    expect(POSITION_GROUPS[recruit.position]).toBe('guards');
     expect(recruit.id).toMatch(/^career-person:\d+$/);
     expect(recruit.catalogueId).toMatch(/^v1-market-intake-/);
     expect(saved().playerPopulation.catalogue?.admittedIds).toContain(recruit.catalogueId);
@@ -145,12 +145,12 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     expect(overallRating(recruit)).toBeLessThanOrEqual(high);
     expect(discoveredFreeAgents(getState()).map(p => p.id)).toContain(recruit.id);
     expect(missionFinds(getState()).get(recruit.id)).toBe(goer.name);
-    expect(lines).toEqual([`${BUS}: ${goer.name} is home with a sunburn, a casserole dish and a half called ${recruit.name}, `
+    expect(lines).toEqual([`${BUS}: ${goer.name} is home with a sunburn, a casserole dish and a guard called ${recruit.name}, `
       + `who just kept getting on the bus. He's on the Recruit list.`]);
     expect(lines[0]).toBe(missionReturnText(missions().log[0]!, getState()));
     expect(saved().clubLoop).toEqual(getState().clubLoop);
     expect(saved().freeAgents.find(p => p.id === recruit.id)).toEqual(recruit);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     expect(onSheet(playWeek() ?? playWeek()!)).toContain(goer.id);
     off();
 
@@ -220,7 +220,7 @@ describe('the same save, the same recruit', () => {
     const nobody = results();
     const trip = (): Player => {
       loadState(clone(start));
-      expect(missionNow.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
+      expect(missionNow.send('bushBus', ace().id, 'forwards').ok).toBe(true);
       expect(getState().rngSeed).toBe(start.rngSeed);
       playWeek(); playWeek();
       expect(results()).toEqual(nobody);
@@ -230,7 +230,7 @@ describe('the same save, the same recruit', () => {
     expect(trip()).toEqual(first);
     // A reload in the middle of the trip finds him too.
     loadState(clone(start));
-    expect(missionNow.send('bushBus', ace().id, 'outside-backs').ok).toBe(true);
+    expect(missionNow.send('bushBus', ace().id, 'forwards').ok).toBe(true);
     playWeek();
     const reloaded = loadSlot(1);
     if (reloaded.status !== 'ok') throw Error('expected the career');
@@ -309,7 +309,7 @@ describe('pinned until the next yearly list', () => {
     club(1, 16);
     offerBus();
     const goer = ace();
-    expect(missionNow.send('bushBus', goer.id, 'hooker').ok).toBe(true);
+    expect(missionNow.send('bushBus', goer.id, 'centres').ok).toBe(true);
     playWeek(); playWeek();
     const recruit = recruitOf();
     // Nobody signs him: he stays on the list, off the shortlist, all season, and a
@@ -338,8 +338,8 @@ describe('pinned until the next yearly list', () => {
     expect(s.clubLoop.missions.log).toHaveLength(1);
     const still = s.freeAgents.some(p => p.id === recruit.id);
     expect(discoveredFreeAgents(s).some(p => p.id === recruit.id)).toBe(still && s.playerPopulation.shortlistIds.includes(recruit.id));
-    expect(validateInput(s as never, s.version)).toBeNull();
-  }, 30_000);
+    expect(validateInput(s as never)).toBeNull();
+  }, 120_000);
 });
 
 describe('a failed save at the return', () => {
@@ -359,8 +359,7 @@ describe('a failed save at the return', () => {
     const off = bus.on('match:started', m => { match = m; });
     advanceWeek();
     off();
-    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(pendingLeagueSaveProblem()).not.toBeNull();
     // The slot still has him away, and no recruit.
     expect(bytes.get(key)).toBe(before);

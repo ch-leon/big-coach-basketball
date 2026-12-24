@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState, type PlacedFacility, type SponsorsState } from '../../../src/core/state';
+import { getState, loadState, setState, type GameState, type PlacedFacility, type SponsorsState } from '../../../src/core/state';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../../src/core/time';
 import { advanceWeekAsTapped, registerAllSystems } from '../../../src/qa/soak';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
@@ -27,7 +27,7 @@ import {
 import { setActiveGroundsScene } from '../../../src/world/placement';
 import { StubNode, stubDocument } from '../stubDom';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const q = (sel: string): StubNode | null => body().querySelector(sel);
@@ -106,7 +106,7 @@ describe('the screen', () => {
     const offered = settleMissionOffers(getState(), { final: false, longInjury: false }).state;
     loadState(offered);
     expect(row('crackinBacks').querySelector('[data-sponsor-lunch]')?.textContent).toBe('The Long Lunch invitation · take it by Week 8 · up to 2 steps');
-    expect(row('studsAndDuds').querySelector('[data-sponsor-lunch]')?.textContent).not.toContain('invitation');
+    expect(row('dunksAndDuds').querySelector('[data-sponsor-lunch]')?.textContent).not.toContain('invitation');
     expect(body().querySelectorAll('[data-sponsor-lunch-offer]').map(n => n.attrs['data-sponsor-lunch-offer'])).toEqual(['crackinBacks']);
     q('[data-sponsor-lunch-offer="crackinBacks"]')!.click();
     const card = q('[data-mission-offer="longLunch"]')!;
@@ -148,15 +148,15 @@ describe('the screen', () => {
     expect(perk('crackinBacks')).toBe('Ice baths cost 4 Protein, not 8.');
     expect(perk('wanderingDimSim')).toBe('+2 Snags a week.');
     expect(perk('bigRegs')).toBe('+3 Electrolytes a week.');
-    // #1014: the two gear sponsors show the item and what it does before anyone signs. The store's perk is its boots.
+    // #1014: the two gear sponsors show the item and what it does before anyone signs. The store's perk is its shoes.
     const gear = (id: string): string | undefined => row(id).querySelector('[data-sponsor-gear]')?.textContent;
-    expect(row('studsAndDuds').querySelector('[data-sponsor-perk]')).toBeNull();
-    expect(gear('studsAndDuds')).toBe('Sports Store Specials for the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
+    expect(row('dunksAndDuds').querySelector('[data-sponsor-perk]')).toBeNull();
+    expect(gear('dunksAndDuds')).toBe('Sports Store Specials for the kit bag. A shoe deal: 2.5% of the league\'s match base for every League match the wearer starts.');
     expect(gear('crackinBacks')).toBe('Industrial Strapping Tape for the kit bag. An injured wearer heals one extra week each week.');
-    expect(SPONSOR_IDS.filter(id => gear(id) !== undefined)).toEqual(['crackinBacks', 'studsAndDuds']);
-    expect(row('studsAndDuds').querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs['aria-hidden']).toBe('true');
+    expect(SPONSOR_IDS.filter(id => gear(id) !== undefined)).toEqual(['crackinBacks', 'dunksAndDuds']);
+    expect(row('dunksAndDuds').querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs['aria-hidden']).toBe('true');
     expect(row('crackinBacks').querySelector('[data-gear-icon="strappingTape"]')?.attrs['aria-hidden']).toBe('true');
-    expect(row('studsAndDuds').textContent).not.toContain('on their way');
+    expect(row('dunksAndDuds').textContent).not.toContain('on their way');
     // Dazza's is open: its bar and the next sit-down's price.
     expect(row('dazzasUtes').attrs['data-sponsor-state']).toBe('open');
     expect(row('dazzasUtes').querySelector('[data-sponsor-bar]')!.attrs['data-sponsor-bar']).toBe('0/2');
@@ -168,7 +168,7 @@ describe('the screen', () => {
     expect(why('bigRegs')).toBe('Opens at 3,000 supporters: 1,800 to go');
     expect(why('shedsFm')).toBe('Get on the radio\'s good side: 1 of 3 outreach days');
     expect(why('crackinBacks')).toBe('Show them a treatment table: place a Physio Centre (0 of 1)');
-    expect(why('dummyHalfPizza')).toBe('Win three league or finals matches (0 of 3)');
+    expect(why('noLookPizza')).toBe('Win three league or finals matches (0 of 3)');
     expect(row('shedsFm').querySelector('[data-sponsor-bar]')).toBeNull();
   });
 
@@ -225,15 +225,6 @@ describe('the screen', () => {
     row('dazzasUtes').click();
     expect(sitButton().disabled).toBe(true);
     expect(text('[data-sponsors-status]')).toBe(NO_BOARD_TEXT);
-  });
-
-  it('a Card Week career has no Sponsors screen', () => {
-    install();
-    setState({ cardWeek: newCardWeek(5) });
-    expect(openSponsorsScreen()).toBeNull();
-    expect(q('[data-sponsors-screen]')).toBeNull();
-    openFacilityPopup(getState().facilities[0]!);
-    expect(q('[data-open-sponsors]')).toBeNull();
   });
 
   it('opens Sponsors from the placed board and makes signing and sign removal reachable', () => {
@@ -297,7 +288,7 @@ describe('why a sponsor can\'t be approached, in plain words', () => {
   });
 
   it('a full board says so in Mick\'s words, with the level that holds more', () => {
-    install({ snags: 100, unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'] } });
+    install({ snags: 100, unlockAll: true, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'] } });
     openSponsorsScreen();
     expect(text('[data-sponsors-spaces]')).toBe('Sign spaces: 3 of 3 used, none free.');
     expect(why('shedsFm')).toBe(`${BOARD_FULL_TEXT} A level 2 board holds 5 signs.`);
@@ -306,7 +297,7 @@ describe('why a sponsor can\'t be approached, in plain words', () => {
   });
 
   it('a signed sponsor past the last sign space says it pays and gives nothing until there is room', () => {
-    install({ unlockAll: true, boardLevel: 1, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'bigRegs'] } });
+    install({ unlockAll: true, boardLevel: 1, sponsors: { signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'bigRegs'] } });
     openSponsorsScreen();
     expect(signSpaceLines(getState())).toEqual(['Sign spaces: 3 of 3 used, none free.',
       '1 signed sponsor has no space: no cash and no perk until the board has room.', 'A level 2 board holds 5: 2 more.']);
@@ -366,12 +357,12 @@ describe('a sit-down', () => {
     sitButton().click();
     const signing = q('[data-sitdown-dialog]')!;
     expect(signing.querySelector('[data-sitdown-signs]')).not.toBeNull();
-    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$160 a match, from the next kick-off');
+    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$160 a match, from the next tip-off');
     expect(signing.querySelector('[data-sitdown-gives]')!.textContent).toContain('Chase the Ute costs 6 Protein, not 8');
     q('[data-sitdown-confirm]')!.click();
     expect(q('[data-sitdown-applied]')!.attrs['data-sitdown-applied']).toBe('signed');
     expect(q('[data-sitdown-applied]')!.textContent).toContain('He\'s put the phone number on it twice.');
-    expect(toasts.filter(t => t.text.includes('Dazza'))).toEqual([{ text: 'Dazza\'s Discount Utes signed. Dazza\'s sign is up on the hill. He\'s put the phone number on it twice.', kind: 'success' }]);
+    expect(toasts.filter(t => t.text.includes('Dazza'))).toEqual([{ text: 'Dazza\'s Discount Utes signed. Dazza\'s sign is up on the back wall. He\'s put the phone number on it twice.', kind: 'success' }]);
     q('[data-sitdown-done]')!.click();
     expect(row('dazzasUtes').attrs['data-sponsor-state']).toBe('signed');
     expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
@@ -395,7 +386,7 @@ describe('a sit-down', () => {
   });
 
   it('the step that signs a gear sponsor shows the item first, then puts it in the kit bag with a News line', () => {
-    install({ snags: 60, unlockAll: true, sponsors: { steps: { studsAndDuds: 3, crackinBacks: 2 } } });
+    install({ snags: 60, unlockAll: true, sponsors: { steps: { dunksAndDuds: 3, crackinBacks: 2 } } });
     openSponsorsScreen();
     // A step short of signing says nothing about the kit bag.
     row('crackinBacks').click();
@@ -403,14 +394,14 @@ describe('a sit-down', () => {
     expect(q('[data-sitdown-signs]')).toBeNull();
     expect(q('[data-sitdown-gear]')).toBeNull();
     q('[data-sitdown-cancel]')!.click();
-    row('studsAndDuds').click();
+    row('dunksAndDuds').click();
     sitButton().click();
     const signing = q('[data-sitdown-dialog]')!;
-    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$240 a match, from the next kick-off');
-    // The store's perk is the boots: one line, by name and effect.
+    expect(signing.querySelector('[data-sitdown-pays]')!.textContent).toContain('$240 a match, from the next tip-off');
+    // The store's perk is the shoes: one line, by name and effect.
     expect(signing.querySelector('[data-sitdown-gives]')).toBeNull();
     expect(signing.querySelector('[data-sitdown-gear]')!.attrs['data-sitdown-gear']).toBe('sportsStoreSpecials');
-    expect(signing.querySelector('[data-sitdown-gear]')!.textContent).toBe('Kit bagSports Store Specials. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.');
+    expect(signing.querySelector('[data-sitdown-gear]')!.textContent).toBe('Kit bagSports Store Specials. A shoe deal: 2.5% of the league\'s match base for every League match the wearer starts.');
     // Cancel hands over nothing.
     q('[data-sitdown-cancel]')!.click();
     expect(getState().clubLoop.gear.owned).toEqual([]);
@@ -422,15 +413,15 @@ describe('a sit-down', () => {
     expect(q('[data-sitdown-applied]')!.querySelector('[data-gear-icon="sportsStoreSpecials"]')?.attrs.width).toBe('48');
     expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source])).toEqual([['sportsStoreSpecials', 'sportsStoreSponsor']]);
     expect(toasts.map(t => t.text)).toEqual([
-      'Studs & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.',
-      'Mick put Sports Store Specials in the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.',
+      'Dunks & Duds Sports signed. The sports store\'s sign is up. Half of it is a shoe.',
+      'Mick put Sports Store Specials in the kit bag. A shoe deal: 2.5% of the league\'s match base for every League match the wearer starts.',
     ]);
     q('[data-sitdown-done]')!.click();
     // Signed, the row still names the item.
-    expect(row('studsAndDuds').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
-    expect(row('studsAndDuds').querySelector('[data-sponsor-gear]')!.textContent).toContain('Sports Store Specials for the kit bag');
+    expect(row('dunksAndDuds').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
+    expect(row('dunksAndDuds').querySelector('[data-sponsor-gear]')!.textContent).toContain('Sports Store Specials for the kit bag');
     reload();
-    expect(getState().clubLoop.sponsors.signed).toEqual(['studsAndDuds']);
+    expect(getState().clubLoop.sponsors.signed).toEqual(['dunksAndDuds']);
     expect(getState().clubLoop.gear.owned.map(o => o.gearId)).toEqual(['sportsStoreSpecials']);
   });
 
@@ -506,11 +497,11 @@ describe('taking a sign down (#1062)', () => {
   });
 
   it('says who goes up in its place, and that gear handed over stays', () => {
-    install({ unlockAll: true, sponsors: { signed: ['studsAndDuds', 'wanderingDimSim', 'dazzasUtes', 'bigRegs'] } });
+    install({ unlockAll: true, sponsors: { signed: ['dunksAndDuds', 'wanderingDimSim', 'dazzasUtes', 'bigRegs'] } });
     setState({ clubLoop: { ...getState().clubLoop, gear: { ...getState().clubLoop.gear,
       owned: [{ gearId: 'sportsStoreSpecials', season: getState().season, elapsedIntervals: 4, source: 'sportsStoreSponsor' }] } } });
     openSponsorsScreen();
-    row('studsAndDuds').click();
+    row('dunksAndDuds').click();
     dropButton().click();
     expect(dialogLines()).toEqual({
       stops: 'Their cash and their perk stop now. It costs nothing to take it down.',
@@ -519,14 +510,14 @@ describe('taking a sign down (#1062)', () => {
       space: 'Big Reg\'s Worm Farm has been waiting for a space. Their sign goes up in its place.',
     });
     q('[data-sponsor-drop-confirm]')!.click();
-    expect(toasts.map(t => t.text)).toEqual(['The Studs & Duds Sports sign is down. No hard feelings. Mostly. Big Reg\'s Worm Farm goes up in its place.']);
+    expect(toasts.map(t => t.text)).toEqual(['The Dunks & Duds Sports sign is down. No hard feelings. Mostly. Big Reg\'s Worm Farm goes up in its place.']);
     expect(row('bigRegs').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1');
     expect(text('[data-sponsors-weekly]')).toBe('Each week the sponsors add 3 Electrolytes and 2 Snags.');
     expect(getState().clubLoop.gear.owned.map(o => o.gearId)).toEqual(['sportsStoreSpecials']);
   });
 
   it('a signed sponsor with no space, or with the board gone, can come down too, and frees nothing', () => {
-    install({ unlockAll: true, sponsors: { signed: ['wanderingDimSim', 'dazzasUtes', 'dummyHalfPizza', 'shedsFm'] } });
+    install({ unlockAll: true, sponsors: { signed: ['wanderingDimSim', 'dazzasUtes', 'noLookPizza', 'shedsFm'] } });
     openSponsorsScreen();
     row('shedsFm').click();
     dropButton().click();
@@ -539,7 +530,7 @@ describe('taking a sign down (#1062)', () => {
     expect(dropButton().hidden).toBe(false);
     dropButton().click();
     q('[data-sponsor-drop-confirm]')!.click();
-    expect(getState().clubLoop.sponsors.signed).toEqual(['wanderingDimSim', 'dummyHalfPizza', 'shedsFm']);
+    expect(getState().clubLoop.sponsors.signed).toEqual(['wanderingDimSim', 'noLookPizza', 'shedsFm']);
     expect(toasts.map(t => t.text)).toEqual(['The Dazza\'s Discount Utes sign is down. No hard feelings. Mostly.']);
   });
 
@@ -557,15 +548,15 @@ describe('taking a sign down (#1062)', () => {
 
 describe('what they bring', () => {
   it('totals what the signed sponsors have paid this season, by name, and shows Big Reg\'s Electrolytes', () => {
-    install({ boardLevel: 3, unlockAll: true, sponsors: { signed: ['dazzasUtes', 'dummyHalfPizza', 'bigRegs'] } });
+    install({ boardLevel: 3, unlockAll: true, sponsors: { signed: ['dazzasUtes', 'noLookPizza', 'bigRegs'] } });
     const s = getState();
     setState({ matchIncome: [...s.matchIncome,
-      { season: s.season, receipt: { sponsors: [{ id: 'dazzasUtes', amount: 160 }, { id: 'dummyHalfPizza', amount: 400 }] } },
+      { season: s.season, receipt: { sponsors: [{ id: 'dazzasUtes', amount: 160 }, { id: 'noLookPizza', amount: 400 }] } },
       { season: s.season, receipt: { sponsors: [{ id: 'dazzasUtes', amount: 160 }] } },
     ] as unknown as GameState['matchIncome'] });
     openSponsorsScreen();
     expect(text('[data-sponsors-paid]')).toBe('Signed sponsors have paid $720 this season.');
-    expect(q('[data-sponsors-paid-list]')!.children.map(li => li.textContent)).toEqual(['Dazza\'s Discount Utes: $320', 'Dummy-Half Pizza: $400']);
+    expect(q('[data-sponsors-paid-list]')!.children.map(li => li.textContent)).toEqual(['Dazza\'s Discount Utes: $320', 'No-Look Pizza: $400']);
     expect(row('dazzasUtes').querySelector('[data-sponsor-signed]')!.textContent).toBe('Renewed for season 1 · $320 this season');
     expect(text('[data-sponsors-weekly]')).toBe('Each week the sponsors add 3 Electrolytes.');
   });
@@ -576,7 +567,7 @@ describe('the copy around it', () => {
     expect(sponsorPayText(SPONSORS.dazzasUtes, 12000)).toBe('$240 a match');
     expect(sponsorPayText(SPONSORS.bigRegs, 18000)).toBe('$1,080 a match');
     expect(sponsorPayText(SPONSORS.shedsFm, 8000)).toBe('No cash');
-    expect(sponsorPerkText(SPONSORS.dummyHalfPizza.perk)).toBe('A feed after a win: +3 Protein');
+    expect(sponsorPerkText(SPONSORS.noLookPizza.perk)).toBe('A feed after a win: +3 Protein');
     expect(sponsorPerkText(SPONSORS.boltsAndAll.perk)).toBe('Buildings and upgrades cost 10% less');
   });
 
@@ -584,7 +575,7 @@ describe('the copy around it', () => {
     const brings = (id: string): string => milestoneBrings(SUPPORTER_MILESTONES.find(m => m.id === id)!);
     expect(brings('regulars')).toBe('20 Snags from the supporters\' club, and The Wandering Dim Sim will take a sit-down');
     expect(brings('standingRoom')).toBe('20 Snags from the supporters\' club, and the Grandstand opens');
-    expect(brings('gotASong')).toContain('Club Song Karaoke Night opens, and Studs & Duds Sports will take a sit-down');
+    expect(brings('gotASong')).toContain('Club Song Karaoke Night opens, and Dunks & Duds Sports will take a sit-down');
     expect(brings('awayBus')).toContain('and Bolts & All Hardware will take a sit-down');
     expect(brings('wholeTown')).toContain('and Big Reg\'s Worm Farm will take a sit-down');
   });
@@ -614,13 +605,11 @@ describe('the copy around it', () => {
     expect(words).toContain('are the usual ones, before any perk');
     // #1014: the two that hand over gear, and that the club keeps it.
     expect(words).toContain('Crackin\' Backs Physio (place a Physio Centre; 4 × 25 Snags; 2% of the match base each match; Ice baths cost 4 Protein, not 8, and Industrial Strapping Tape for the kit bag)');
-    expect(words).toContain('Studs & Duds Sports (1,800 supporters; 4 × 30 Snags; 3% of the match base each match; Sports Store Specials for the kit bag)');
+    expect(words).toContain('Dunks & Duds Sports (1,800 supporters; 4 × 30 Snags; 3% of the match base each match; Sports Store Specials for the kit bag)');
     expect(words).toContain('gear a sponsor handed over stays in the kit bag');
     // #1062: taking a sign down.
     expect(words).toContain('A signed sponsor stays signed until you take its sign down: pick it and TAKE SIGN DOWN. It\'s free, any week.');
     expect(words).toContain('Sit-downs again from an empty bar, and no second lot of gear.');
     expect(words).not.toContain('for good');
-    setState({ cardWeek: newCardWeek(5) });
-    expect(guidePageForCareer(money, getState()).sections.some(s => s.heading === 'Sponsors')).toBe(false);
   });
 });

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createNewGame, emptyFinance, getState, loadState, type Player } from '../../src/core/state';
-import { migrateState } from '../../src/core/save';
 import { applyBoardReview } from '../../src/systems/board';
 import { bus } from '../../src/core/events';
 import { registerFinanceSystem, tickContracts } from '../../src/systems/economy';
@@ -12,9 +11,9 @@ import { overallRating } from '../../src/data/player';
 import { SQUAD_MIN } from '../../src/config';
 
 const mk = (id: string, over: Partial<Player> = {}): Player => ({
-  id, name: id, age: 25, position: 'lock',
-  ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, kicking: 100, footyIQ: 100 },
-  stats: { speed: 60, strength: 60, stamina: 60, handling: 60, kicking: 60, footyIQ: 60 },
+  id, name: id, age: 25, heightCm: 205, position: 'PF',
+  ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, shooting: 100, hoopsIQ: 100 },
+  stats: { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 },
   morale: 50, injuryRisk: 10, injuredWeeks: 0, traits: [], wage: 5000, contractWeeks: 20, ...over,
 });
 
@@ -200,7 +199,6 @@ describe('selling', () => {
 });
 
 // The tsconfig has no Node types: the save is read with Vite's JSON import.
-const v17MidSeason = Object.values(import.meta.glob('../fixtures/saves/v17-mid-season.json', { eager: true, import: 'default' }))[0];
 
 describe('the board loan at the rollover and in old saves (N14.3)', () => {
   it('the board review repays it after the grant, and the season\'s books still sum', () => {
@@ -236,13 +234,5 @@ describe('the board loan at the rollover and in old saves (N14.3)', () => {
     expect(getState().boardLoan.owed).toBe(0);
     expect(getState().finance.find((f) => f.season === 2)!.boardGrant).toBe(0);
     expect(getState().finance.find((f) => f.season === 1)!.boardGrant).toBe(0);
-  });
-
-  it('a v17 save requires a new career', () => {
-    const raw = structuredClone(v17MidSeason) as Record<string, unknown>;
-    expect(raw.version).toBe(17);
-    expect(raw.boardLoan).toBeUndefined();
-    const res = migrateState(raw);
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
   });
 });

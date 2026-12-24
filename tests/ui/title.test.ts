@@ -21,10 +21,9 @@ import { bus } from '../../src/core/events';
 import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import * as board from '../../src/systems/board';
-import { __setLabs, setExperiment } from '../../src/labs/flags';
+import { __setLabs } from '../../src/labs/flags';
 import { closeModal, getRoot } from '../../src/ui/dom';
-import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
-import { unlockDevSettings } from '../labs/unlock';
+import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 
 describe('the build label (#350 T1)', () => {
   it('sits in the corner, and after the setup on an iPhone SE on its side, never over the panel', () => {
@@ -167,7 +166,7 @@ it('starts setup with Club and editable defaults before any async loading', () =
     expect(root.querySelector('[data-nrl-town]')).toBeNull();
     expect(root.querySelector('[data-nrl-panel="1"]')?.getAttribute('aria-label')).toBe('Step 1 of 2: Club');
     expect(root.querySelector('[data-nrl-clubname]')?.value).toBe('Cavehole Crushers');
-    expect(root.querySelector('[data-nrl-groundname]')?.value).toBe('Cavehole Oval');
+    expect(root.querySelector('[data-nrl-groundname]')?.value).toBe('Cavehole Hall');
     expect(root.querySelector('[data-nrl-start]')?.textContent).toBe('Start season ▸');
   } finally { vi.unstubAllGlobals(); }
 });
@@ -292,7 +291,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('editable club setup defaults', () => {
-  it('shows the opening prop from both sides without borrowing a previous club’s strip', () => {
+  it('shows the opening centre from both sides without borrowing a previous club’s strip', () => {
     const old = { pattern: 'stripes', trim: '#00ff00', alt: { jersey: '#ffffff', trim: '#000000', pattern: 'v' } } as const;
     setKitDesign('player', old);
     setKitPreviewArt((_, kit, number, facing) => [number, facing, kit.trim.toString(16)].join('/'));
@@ -300,11 +299,11 @@ describe('editable club setup defaults', () => {
       const root = new StubNode('div');
       void showTitleFlow(root as unknown as HTMLElement);
       const views = () => root.querySelectorAll('.nrl-title-jersey').map(img => img.attrs.src);
-      expect(views()).toEqual(['8/front/1a1a2e', '8/back/1a1a2e']);
+      expect(views()).toEqual(['5/front/1a1a2e', '5/back/1a1a2e']);
       root.querySelector('[data-nrl-secondary="#ffffff"]')!.click();
-      expect(views()).toEqual(['8/front/ffffff', '8/back/ffffff']);
+      expect(views()).toEqual(['5/front/ffffff', '5/back/ffffff']);
       root.querySelector('[data-nrl-next]')!.click();
-      expect(root.querySelector('.nrl-title-summary-kit-trial')?.attrs.src).toBe('8/front/ffffff');
+      expect(root.querySelector('.nrl-title-summary-kit-trial')?.attrs.src).toBe('5/front/ffffff');
       expect(kitDesignFor('player')).toEqual(old);
     } finally {
       setKitDesign('player', null);
@@ -372,12 +371,12 @@ describe('one yellow button on the slots screen (#613)', () => {
   });
 
   it('saves with no time kept (from before meta) fall to the first filled slot', async () => {
-    for (const slot of [2, 3]) localStorage.setItem(`nrl-sim-save-slot-${slot}`, JSON.stringify(await leagueSlotState(`Club ${slot}`)));
+    for (const slot of [2, 3]) localStorage.setItem(`hoops-sim-save-slot-${slot}`, JSON.stringify(await leagueSlotState(`Club ${slot}`)));
     expect(yellow(slotsScreen())).toEqual(['data-nrl-continue-2']);
   });
 
   it('with only an unreadable save it is New game on the first empty slot, never the one that replaces it', () => {
-    localStorage.setItem('nrl-sim-save-slot-1', '{not a save');
+    localStorage.setItem('hoops-sim-save-slot-1', '{not a save');
     const root = slotsScreen();
     expect(root.querySelector('[data-nrl-continue-1]')).toBeNull();
     expect(yellow(root)).toEqual(['data-nrl-new-2']);
@@ -617,64 +616,6 @@ describe('the save slots (SuperCOOKED 11)', () => {
   });
 });
 
-describe('retry after a missing UK pack (#1690)', () => {
-  const message = 'Reconnect to the internet, reload, then choose this career again.';
-  const recovery = { retrySlot: 1, message };
-  const ukCareer = () => prepareLeagueCareer({ pack: 'uk', clubName: 'UK career', seed: 819 });
-
-  beforeEach(() => { stubLocalStorage(); stubDocument(); });
-  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-  it('offers a reload on the affected slot and keeps Continue available elsewhere', async () => {
-    const reload = vi.fn();
-    vi.stubGlobal('location', { reload });
-    writeSlot(1, await ukCareer());
-    writeSlot(2, await leagueSlotState('Other career'));
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
-    const notice = root.querySelector('[data-nrl-slot-1]')!.querySelector('[role="alert"]')!;
-    expect(notice.textContent).toBe(message);
-    expect(root.querySelector('[data-nrl-slot-2]')!.querySelector('[role="alert"]')).toBeNull();
-    const retry = root.querySelector('[data-nrl-continue-1]')!;
-    expect(retry.textContent).toBe('Reload to retry');
-    retry.click();
-    expect(reload).toHaveBeenCalledTimes(1);
-    root.querySelector('[data-nrl-continue-2]')!.click();
-    expect(await choice).toEqual({ mode: 'continue' });
-    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'Other career' } });
-  });
-
-  it('omits the retry notice if the slot holds an AU career when the title renders', async () => {
-    writeSlot(1, await leagueSlotState('AU replacement'));
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
-    expect(root.querySelector('[data-nrl-slot-1]')!.querySelector('[role="alert"]')).toBeNull();
-    root.querySelector('[data-nrl-continue-1]')!.click();
-    expect(await choice).toEqual({ mode: 'continue' });
-    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'AU replacement' } });
-  });
-
-  it('continues a replacement saved while the retry card is visible', async () => {
-    const reload = vi.fn();
-    vi.stubGlobal('location', { reload });
-    const replacement = await leagueSlotState('AU replacement');
-    writeSlot(1, await ukCareer());
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement, recovery);
-    const retry = root.querySelector('[data-nrl-continue-1]')!;
-    expect(retry.textContent).toBe('Reload to retry');
-    localStorage.setItem(slotKey(1), JSON.stringify(replacement));
-    const reads = vi.spyOn(localStorage, 'getItem');
-    retry.click();
-    expect(reload).not.toHaveBeenCalled();
-    expect(await choice).toEqual({ mode: 'continue' });
-    expect(reads).toHaveBeenCalledWith(slotKey(1));
-    expect(reads).not.toHaveBeenCalledWith(slotKey(2));
-    expect(reads).not.toHaveBeenCalledWith(slotKey(3));
-    expect(loadCareer()).toMatchObject({ status: 'ok', state: { clubName: 'AU replacement' } });
-  });
-});
-
 describe('the loading screen (SuperCOOKED 10)', () => {
   it('shows the wordmark, a bar with no made-up number, what it is doing and one of the game\'s hints', async () => {
     const { HINTS } = await import('../../src/ui/tutorial');
@@ -808,43 +749,5 @@ describe('Settings on the title', () => {
     } finally {
       createUrl.mockRestore();
     }
-  });
-
-  it('refreshes Card week after closing Developer settings and keeps the setup fields', async () => {
-    unlockDevSettings();
-    const host = getRoot();
-    const root = host as unknown as StubNode;
-    const finished = vi.fn();
-    void showTitleFlow(host).then(finished);
-    await vi.dynamicImportSettled();
-    const club = root.querySelector('[data-nrl-clubname]')!;
-    club.value = 'My New Club';
-    root.querySelector('[data-nrl-next]')!.click();
-    expect(root.querySelector('[data-nrl-setup-step="2"]')).not.toBeNull();
-    const settings = root.querySelector('.nrl-title-head')!.querySelector('[data-nrl-settings]')!;
-    const changeCardWeek = async (on: boolean) => {
-      settings.click();
-      await vi.dynamicImportSettled();
-      root.querySelector('.nrl-labs-open')!.click();
-      await vi.dynamicImportSettled();
-      expect(root.querySelector('.nrl-settings-modal')).toBeNull();
-      expect(root.querySelector('.nrl-labs-panel')).not.toBeNull();
-      setExperiment('card-week', on);
-      root.querySelector('.nrl-screen-x')!.click();
-      expect(root.querySelector('.nrl-labs-panel')).toBeNull();
-      expect(root.querySelector('[data-nrl-clubname]')).toBe(club);
-      expect(club.value).toBe('My New Club');
-      await Promise.resolve();
-      expect(finished).not.toHaveBeenCalled();
-    };
-    expect(root.querySelector('[data-nrl-card-week]')).toBeNull();
-    await changeCardWeek(true);
-    const cardWeek = root.querySelector('[data-nrl-card-week]')!;
-    cardWeek.checked = true;
-    await changeCardWeek(false);
-    expect(root.querySelector('[data-nrl-card-week]')).toBeNull();
-    expect(cardWeek.checked).toBe(false);
-    await changeCardWeek(true);
-    expect(root.querySelector('[data-nrl-card-week]')?.checked).toBe(false);
   });
 });

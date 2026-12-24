@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState } from '../../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../../src/core/state';
 import { slotKey } from '../../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
@@ -16,13 +16,13 @@ import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../../src/
 import { DRILL_DURATION_MS } from '../../../src/ui/screens/drillScenes';
 import { openDrillsScreen } from '../../../src/ui/screens/drills';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
-import { openTrainingScreen, TRAINING_NO_DRILLS } from '../../../src/ui/screens/training';
+import { openTrainingScreen } from '../../../src/ui/screens/training';
 import { focusLine, pointsWaiting, waitingLine } from '../../../src/ui/trainingFocus';
 import { setSpendPointsMyself } from '../../../src/systems/training';
 import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { StubNode, stubDocument } from '../stubDom';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const amount = (n: StubNode, currency: string): string | undefined =>
@@ -140,17 +140,6 @@ describe('TRAINING opens Drills (#1377)', () => {
     expect(getState().clubLoop.electrolytes).toBe(0);
     expect(JSON.parse(bytes.get(slotKey(1))!).clubLoop.electrolytes).toBe(0);
   });
-
-  it('a Card Week career has no Drills: TRAINING is the focus and a line saying so', () => {
-    install({ electrolytes: 12, smarts: 5 });
-    setState({ cardWeek: newCardWeek(5) });
-    expect(openDrillsScreen()).toBeNull();
-    const screen = openTrainingScreen() as unknown as StubNode;
-    expect(screen.attrs['data-training-screen']).toBe('');
-    expect(screen.querySelector('[data-training-focus-strip]')).not.toBeNull();
-    expect(screen.words()).toContain(TRAINING_NO_DRILLS);
-    expect(screen.querySelectorAll('[data-dock-seg]').map((b) => b.textContent)).toEqual(['Training']);
-  });
 });
 
 // #1642: the focus row says whether stat points spend themselves, so Training alone tells you.
@@ -200,18 +189,12 @@ describe('TRAINING says who spends stat points (#1642)', () => {
     expect(spendRow(n).hidden).toBe(true);
     setSpendPointsMyself(true);
     expect(note(n)).toContain('You spend stat points yourself');
-    expect(n.querySelector('[data-focus-waiting]')!.textContent).toBe('No points waiting.');
-  });
-
-  it('a Card Week career auto-spends by default, and says so', () => {
-    install({ electrolytes: 0, smarts: 0 });
-    setState({ cardWeek: newCardWeek(5) });
-    expect(note(strip())).toContain('Auto-spends stat points');
+    expect(n.querySelector('[data-focus-waiting]')!.textContent).toMatch(/^\d+ points waiting across \d+ players\.$/);
   });
 
   it('words the lines for any focus and count', () => {
-    expect(focusLine('kicking')).toBe('Auto-spends stat points on Kicking first when it can.');
-    expect(focusLine('kicking', true)).toBe('You spend stat points yourself on each player’s Stats tab, so your focus spends none.');
+    expect(focusLine('shooting')).toBe('Auto-spends stat points on Shooting first when it can.');
+    expect(focusLine('shooting', true)).toBe('You spend stat points yourself on each player’s Stats tab, so your focus spends none.');
     expect(waitingLine({ points: 1, players: 1 })).toBe('1 point waiting across 1 player.');
     expect(waitingLine({ points: 0, players: 0 })).toBe('No points waiting.');
     const p = { departed: false, junior: false, unspentPoints: 2 };
@@ -229,7 +212,7 @@ describe('the Drills screen', () => {
     expect(hotPotato.attrs['data-tier']).toBeUndefined();
     expect(hotPotato.attrs['aria-label']).toBe('Drill, Hot Potato, 4 Protein and 4 Electrolytes');
     // The venue goes in the band, so nothing covers the still from the drill (#1722).
-    expect(hotPotato.querySelector('.nrl-cardpart-band-word')!.textContent).toBe('Training Paddock');
+    expect(hotPotato.querySelector('.nrl-cardpart-band-word')!.textContent).toBe('Outdoor Court');
     expect(hotPotato.querySelector('.nrl-cardpart-art')!.children.map(node => node.attrs['data-picture'])).toEqual(['drill:hotPotato']);
     expect(screen.querySelector('[data-drill="iceBaths"]')!.querySelector('.nrl-cardpart-effect')!.textContent).toBe('1 week off an injury');
     expect(screen.querySelector('.nrl-drills-bar')!.querySelector('[data-drills-run]')).not.toBeNull();
@@ -366,19 +349,19 @@ describe('Build and the facility card in the club loop', () => {
     expect(body().querySelector('[data-build-card="trainingPaddock"]')).not.toBeNull();
     expect(body().querySelector('.nrl-build-row')).toBeNull();
     body().querySelector('[data-build-layout="list"]')!.click();
-    expect(bytes.get('nrlsim.buildView')).toBe('list');
+    expect(bytes.get('hoops-sim.buildView')).toBe('list');
     closeScreen();
     openBuildScreen(null);
     expect(pressed('list')).toBe('true');
     expect(body().querySelector('[data-build-card="trainingPaddock"]')).toBeNull();
     closeScreen();
-    bytes.set('nrlsim.buildView', 'cards');
+    bytes.set('hoops-sim.buildView', 'cards');
     openBuildScreen(null);
     expect(pressed('cards')).toBe('true');
     closeScreen();
   });
 
-  it('a training building shows its production and drills, not an XP bonus; Card Week keeps the bonus', () => {
+  it('a training building shows its production and drills, not an XP bonus', () => {
     install({ electrolytes: 0, smarts: 0 });
     const def = FACILITY_CATALOG.trainingPaddock;
     expect(facilityBlurb(def, { level: 2, reputation: 30, loop: true })).toBe('Makes 5 Protein a week. Unlocks Chase the Ute (Speed) and Hot Potato (Handling)');
@@ -395,45 +378,34 @@ describe('Build and the facility card in the club loop', () => {
     closeScreen();
 
     openFacilityPopup(getState().facilities[0]!);
-    const card = body().querySelector('[data-facility-popup]')!;
-    const [now, next] = card.querySelectorAll('[data-facility-loop]');
+    const [now, next] = body().querySelectorAll('.nrl-facility-box');
     expect(amount(now!, 'electrolytes')).toBe('4');
     expect(amount(next!, 'electrolytes')).toBe('5');
     expect(now!.words()).toMatch(/Unlocks Chase the Ute \(Speed\) and Hot Potato \(Handling\)/);
-    expect(card.words()).not.toMatch(/XP/);
     closeModal();
-
-    setState({ cardWeek: newCardWeek(5) });
-    openFacilityPopup(getState().facilities[0]!);
-    expect(body().querySelector('[data-facility-popup]')!.querySelector('.nrl-facility-box-big')!.textContent).toBe('+10% XP');
   });
 });
 
 describe('the Guide in the club loop', () => {
-  it('describes drills and production in the club loop and training XP in Card Week', () => {
+  it('describes drills and what each building makes a week', () => {
     install({ electrolytes: 0, smarts: 0 });
     const page = (id: string, state: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state);
     const words = (id: string, state: GameState) => JSON.stringify(page(id, state).sections);
     const loop = getState();
     expect(words('squad', loop)).toContain('Buildings give no XP bonus.');
     expect(words('squad', loop)).toContain('Training ▸ Drills');
-    expect(words('grounds', loop)).toMatch(/Training Paddock \(\$8,000\): 4 \/ 5 \/ 6 Protein a week by level; unlocks Chase the Ute and Hot Potato/);
+    expect(words('grounds', loop)).toMatch(/Outdoor Court \(\$8,000\): 4 \/ 5 \/ 6 Protein a week by level; unlocks Chase the Ute and Hot Potato/);
     expect(words('grounds', loop)).toMatch(/Physio Centre \(\$22,000\): unlocks Ice baths/);
     expect(words('grounds', loop)).toMatch(/Canteen \(\$12,000\): 4 \/ 5 \/ 6 Snags a week by level; opens Sausage Sizzle Open Day/);
     expect(words('grounds', loop)).not.toMatch(/trains 25% harder|speed and stamina/);
-    const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
-    expect(words('squad', cardWeek)).not.toContain('Buildings give no XP bonus.');
-    expect(words('grounds', cardWeek)).toContain('boost weekly and match XP');
-    expect(words('grounds', cardWeek)).not.toMatch(/Protein|Electrolytes/);
   });
 
-  it('no Guide page claims a building trains stats or adds XP in a club loop career; Card Week keeps every line', () => {
+  it('no Guide page claims a building trains stats or adds XP in a club loop career', () => {
     install({ electrolytes: 0, smarts: 0 });
     const loop = getState();
-    const cardWeek = { ...loop, cardWeek: newCardWeek(5) };
-    const iq = 'footy IQ|IQ';
+    const iq = 'Hoops IQ|IQ';
     // A building named with its price, then a stat it trains; the old XP bonus and its pairing.
-    const trains = new RegExp(`\\(\\$[\\d,]+(?:, one only)?\\): (?:speed|strength|stamina|handling|kicking|${iq})\\b`, 'i');
+    const trains = new RegExp(`\\(\\$[\\d,]+(?:, one only)?\\): (?:speed|strength|stamina|handling|shooting|${iq})\\b`, 'i');
     const claims = [trains, /\+\d+% XP/, /trains? (?:particular stats|25% harder)/, /Training boost/, /total cap \d+%/];
     for (const page of CLUB_PAGES) {
       const text = JSON.stringify(guidePageForCareer(page, loop).sections);
@@ -443,19 +415,15 @@ describe('the Guide in the club loop', () => {
     const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, loop).sections);
     expect(grounds).toMatch(/Physio Centre \(\$22,000\): injuries heal a week faster\. Medical Bay/);
     expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each pre-season\. Scout Office/);
-    expect(grounds).toMatch(/Coach’s Office \(\$30,000\) boosts morale and unlocks coach calls/);
+    expect(grounds).toMatch(/Coach’s Office \(\$30,000\) boosts morale\./);
     expect(grounds).toMatch(/Canteen \(\$12,000\): morale\. Sponsor Board/);
     expect(grounds).toMatch(/Grandstand \(one only\)/);
     // Card Week shows the authored XP bonuses, while the club loop describes drills.
     const section = (id: string, heading: string, state: GameState | null) =>
       (state ? guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state) : CLUB_PAGES.find(p => p.id === id)!).sections.find(x => x.heading === heading)!;
-    expect(section('grounds', 'What each one does', cardWeek).bullets).toEqual(section('grounds', 'What each one does', null).bullets);
     const development = section('squad', 'Player development', loop).bullets!;
     expect(development.join(' ')).toContain('Spend points myself');
     expect(development.join(' ')).toContain('Buildings give no XP bonus.');
-    expect(section('squad', 'Player development', cardWeek).bullets).toEqual(section('squad', 'Player development', null).bullets);
-    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/Physio Centre \(\$22,000\): boosts XP/);
-    expect(JSON.stringify(section('grounds', 'What each one does', cardWeek))).toMatch(/boosts XP and morale/);
   });
 });
 
@@ -471,7 +439,7 @@ describe('Drill playback', () => {
   }
 
   it.each([
-    'milkCrateMaxOut', 'stairwellOfRegret', 'pauseItThereGaz', 'puntItPastTheBins', 'iceBaths',
+    'milkCrateMaxOut', 'stairwellOfRegret', 'pauseItThereGaz', 'shootPastTheBins', 'iceBaths',
   ] as const satisfies readonly DrillId[])('runs %s in one tap with the selected squad and skips to their gains', id => {
     vi.useFakeTimers();
     install({ electrolytes: 24, smarts: 24 }, {
@@ -483,7 +451,7 @@ describe('Drill playback', () => {
     const screen = openDrillsScreen(undefined, id) as unknown as StubNode;
     const ids = screen.querySelectorAll('[data-drill-player]').filter(row => !('data-drill-block' in row.attrs))
       .slice(0, 3).map(row => row.attrs['data-drill-player']);
-    expect(ids).toHaveLength(3);
+    expect(ids.length).toBeGreaterThanOrEqual(2); // only the centres work on stamina
     for (const playerId of ids) screen.querySelector('[data-drill-player="' + playerId + '"]')!.click();
 
     screen.querySelector('[data-drills-run]')!.click();

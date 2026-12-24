@@ -96,7 +96,7 @@ export async function runLabsControls(browser) {
       }
       if (!pb.controls.at(-1)?.kind.startsWith('step-')) throw new Error('vertical swipe did not queue a step');
       if (camera.scrollX !== before.x || camera.scrollY !== before.y) throw new Error('control swipe panned the camera');
-      if (!Object.keys(localStorage).filter((k) => k.startsWith('nrl-live-match-')).some((k) => JSON.parse(localStorage.getItem(k)).controls?.length)) throw new Error('attacking swipe was not recorded');
+      if (!Object.keys(localStorage).filter((k) => k.startsWith('hoops-live-match-')).some((k) => JSON.parse(localStorage.getItem(k)).controls?.length)) throw new Error('attacking swipe was not recorded');
       return true;
     }, null, { timeout: 20000 });
     // One speed button (SuperCOOKED 40): it shows the speed playing and moves it on a tap.
@@ -246,7 +246,7 @@ export async function runLabsControls(browser) {
     await page.locator('.nrl-labs-open').tap();
     await page.locator('.nrl-labs-off').tap();
     await page.locator('.nrl-labs-panel').waitFor({ state: 'detached' });
-    const off = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-labs')));
+    const off = await page.evaluate(() => JSON.parse(localStorage.getItem('hoops-sim-labs')));
     if (off.visible || Object.values(off.on).some(Boolean)) throw new Error('Turn all off retained Labs');
     log(`ok  labs controls (${((Date.now() - started) / 1000).toFixed(1)}s)`);
     return 0;

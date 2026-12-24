@@ -40,7 +40,7 @@ export type UndoKind = 'build' | 'sign' | 'demolish';
 /** An action that can still be taken back. */
 export interface UndoOffer {
   kind: UndoKind;
-  /** The toast's line ("Training Paddock built!"). */
+  /** The toast's line ("Outdoor Court built!"). */
   text: string;
   /** Date.now() past which the offer is gone. */
   expiresAt: number;
@@ -123,7 +123,7 @@ export function offerBuild(f: PlacedFacility, cost: number, now = Date.now()): v
  * Offer to take back a signing: `asWas` (the free agent before he signed) goes
  * back into the pool at `poolIndex` and the fee comes back. Only while he is
  * still in the squad (not sold or released in the meantime). `lineup` is the
- * nine before he went into it and the one he left (#416): the old one comes
+ * five before he went into it and the one he left (#416): the old one comes
  * back while the lineup is still as he left it.
  */
 export function offerSign(
@@ -196,7 +196,7 @@ export function signWithUndo(playerId: string): SignResult {
   const res = signPlayer(s, playerId, { toast: false, intoLineup: true });
   const after = getState();
   const signed = after.squad.find((p) => p.id === playerId);
-  // "Signed Deakin Cronky: goes straight into the nine at second-row" (#416).
+  // "Signed Deakin Cronky: goes straight into the five at centre" (#416).
   const text = res.placed && signed ? `Signed ${signed.name}: ${signingNote(res.placed)}` : undefined;
   if (res.ok && asWas && signed) offerSign(signed, asWas, index, fee, Date.now(), { stamp: careerActionClock(s), ...(text ? { text } : {}), shortlistIndex: s.playerPopulation.shortlistIds.indexOf(playerId), lineup: { before: s.lineup, after: after.lineup } });
   return res;

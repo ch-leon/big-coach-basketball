@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CSS } from '../../src/ui/dom';
-import { OVERLAY_CSS } from '../../src/ui/screens/matchOverlay';
 import { REPORT_CSS } from '../../src/ui/screens/matchReport';
 
 const UI = join(__dirname, '../../src/ui');
@@ -43,20 +42,16 @@ describe('motion tokens (#597)', () => {
   });
 
   it('one reduced-motion rule: no travel, no scaling, and the fades left alone', () => {
-    expect(CSS).toContain('@media (prefers-reduced-motion: reduce) { :root { --nrl-rise: 0px; --nrl-pop: 1; --nrl-press: 1; --nrl-play-press: 1; } }');
-    // Switched off outright: only what never ends (the speed pill's pulse, the rotate card's turn).
-    const off = SOURCES.flatMap(({ file, text }) => (text.match(/@media \(prefers-reduced-motion: reduce\) \{[^@]*?animation: none[^@]*?\}\s*\}/g) ?? []).map((block) => ({ file, block })));
-    expect(off.map((o) => o.file).sort()).toEqual(['orientation.ts', 'screens/matchOverlay.ts']);
-    const overlay = off.find((o) => o.file === 'screens/matchOverlay.ts')!.block;
-    expect(overlay).toContain('.nrl-mo-speed[data-slow]');
-    // The score box's flash has no movement, the entrances keep their fade: neither is in that list.
-    for (const sel of ['.nrl-mo-scored', '.nrl-mo-banner-in', '.nrl-mo-tray', '.nrl-mo-plan-sheet', '.nrl-mo-sheet-card', '.nrl-mo-call-result']) expect(overlay).not.toContain(sel);
+    expect(CSS).toContain('@media (prefers-reduced-motion: reduce) { :root { --nrl-rise: 0px; --nrl-pop: 1; --nrl-press: 1; } }');
+    // Switched off outright: only what never ends (the rotate card's turn).
+    const off = SOURCES.filter(({ text }) => /@media \(prefers-reduced-motion: reduce\) \{[^@]*?animation: none[^@]*?\}\s*\}/.test(text));
+    expect(off.map((o) => o.file)).toEqual(['orientation.ts']);
   });
 
   it('a keyframe that moves takes its distance from the tokens, so that rule reaches it', () => {
     const moving = SOURCES.flatMap(({ file, text }) => keyframes(text).map((k) => ({ file, ...k })))
       .filter((k) => k.file !== 'orientation.ts' && /translate|scale\(/.test(k.body));
-    expect(moving.map((k) => k.name).sort()).toEqual(expect.arrayContaining(['nrl-mo-in-left', 'nrl-sheet-up', 'nrl-toast-in']));
+    expect(moving.map((k) => k.name).sort()).toEqual(expect.arrayContaining(['nrl-ft-slide', 'nrl-sheet-up', 'nrl-toast-in']));
     for (const k of moving) {
       for (const t of k.body.match(/translate[XY]?\([^;}]*/g) ?? []) expect(t, `${k.file} @keyframes ${k.name}`).toContain('var(--nrl-rise)');
       for (const t of k.body.match(/scale\([^;}]*/g) ?? []) expect(t, `${k.file} @keyframes ${k.name}`).toMatch(/var\(--nrl-(pop|press)\)/);
@@ -68,8 +63,7 @@ describe('motion tokens (#597)', () => {
     expect(all.filter((k) => k.name === 'nrl-sheet-up').map((k) => k.file)).toEqual(['dom.ts']);
     expect(all.some((k) => k.name === 'nrl-mo-up')).toBe(false);
     for (const { file, text } of SOURCES) expect(text, file).not.toContain('nrl-mo-up');
-    // The match cards and the full-time card rise on it.
-    expect(OVERLAY_CSS.match(/animation: nrl-sheet-up var\(--nrl-dur-sheet\) var\(--nrl-ease-out\)/g)).toHaveLength(4);
+    // The full-time card rises on it.
     expect(REPORT_CSS).toContain('animation: nrl-sheet-up var(--nrl-dur-sheet) var(--nrl-ease-out)');
   });
 
@@ -95,6 +89,5 @@ describe('motion tokens (#597)', () => {
     // The match's LOG switch (its knob and fill transitions) went with SuperCOOKED 40's bottom bar.
     expect(CSS).toContain('.nrl-toast-in { animation: nrl-toast-in var(--nrl-dur-fast) var(--nrl-ease-out); }');
     expect(CSS).toContain('transform: translateY(calc(var(--nrl-rise) / -3));');
-    expect(OVERLAY_CSS).toContain('.nrl-mo-banner-in { animation: nrl-mo-in-left var(--nrl-dur-fast) var(--nrl-ease-out) both; }');
   });
 });

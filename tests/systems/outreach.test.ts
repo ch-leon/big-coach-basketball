@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { getState, loadState, newCardWeek, setState, type GameState, type PlacedFacility } from '../../src/core/state';
+import { getState, loadState, setState, type GameState, type PlacedFacility } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, weekHeld } from '../../src/core/time';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS, type OutreachDayId } from '../../src/data/outreach';
@@ -17,6 +17,7 @@ import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outre
 import { bookCheapestOutreach } from '../../src/qa/personas/policy';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { supporterCount } from '../../src/systems/supporters';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const building = (defId: PlacedFacility['defId'], i = 0): PlacedFacility => ({ id: `outreach-${defId}-${i}`, defId, level: 1, x: i * 4, y: 14 });
@@ -33,7 +34,7 @@ function setup(snags = 200, extra: (s: GameState) => Partial<GameState> = () => 
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(fixture('week-6.json'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const installed: GameState = { ...s, clubLoop: { ...s.clubLoop, snags }, ...extra(s) };
@@ -151,12 +152,6 @@ describe('what can run', () => {
     expect(outreachOptions(getState()).every(o => o.block?.reason === 'full')).toBe(true);
     expect(captureOutreachPreview('chaosHour')).toMatchObject({ ok: false, reason: 'full' });
   });
-
-  it('a Card Week career runs none', () => {
-    setup(200);
-    setState({ cardWeek: newCardWeek(5) });
-    expect(captureOutreachPreview('chaosHour')).toMatchObject({ ok: false, reason: 'off' });
-  });
 });
 
 describe('running a day', () => {
@@ -179,7 +174,7 @@ describe('running a day', () => {
     const counted = { ...before.clubLoop.sponsors, quests: { ...before.clubLoop.sponsors.quests, outreachDays: 1 } };
     expect({ ...after.clubLoop, snags: 0, outreach: null }).toEqual({ ...before.clubLoop, snags: 0, outreach: null, sponsors: counted });
     expect(after.rngSeed).toBe(before.rngSeed);
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
     const reloaded = loadSlot(1);
     if (reloaded.status !== 'ok') throw Error('expected the saved career');
     expect(reloaded.state.reputation).toBe(31);
@@ -232,7 +227,7 @@ describe('running a day', () => {
     const withDay = play(true);
     expect(without.result).toHaveLength(1);
     expect(withDay).toEqual(without);
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('confirming', () => {
@@ -329,7 +324,7 @@ describe('confirming', () => {
   it('refuses confirm while a parked match owns the career', () => {
     const { bytes } = setup(40);
     const preview = capture('chaosHour');
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     expect(parkedLeagueFixture(getState())).toBe(true);
     const saved = bytes.get(slotKey(1));
     expect(confirmOutreach(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('outreach') });

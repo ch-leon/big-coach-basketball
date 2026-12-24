@@ -5,7 +5,8 @@ import { careerFixture } from '../helpers/playerCareer';
 import { applyPlayerSale, confirmPlayerSale, quotePlayerSale, transferBetweenClubs } from '../../src/systems/playerTransfers';
 import { ownerOf, validatePlayerPopulation } from '../../src/systems/playerCareer';
 import { saleOfferQuote } from '../../src/data/financeRules';
-import { salaryDemand } from '../../src/systems/cap';
+import { releaseTerms, salaryDemand } from '../../src/systems/cap';
+import { SQUAD_CAP } from '../../src/config';
 import { registerFinanceSystem } from '../../src/systems/economy';
 import { getActiveSlot, migrateState, setActiveSlot } from '../../src/core/save';
 import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, weekHeld } from '../../src/core/time';
@@ -13,13 +14,13 @@ import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, weekHeld 
 function fixture() {
   const s = structuredClone(careerFixture());
   const p = s.squad[0]!;
-  p.stats = { speed: 85, strength: 85, stamina: 85, handling: 85, kicking: 85, footyIQ: 85 };
+  p.stats = { speed: 85, strength: 85, stamina: 85, handling: 85, shooting: 85, hoopsIQ: 85 };
   p.deal = { salary: 1000, startSeason: 1, endSeason: 2, renewal: { salary: 2000, startSeason: 3, endSeason: 3 } };
   p.contractWeeks = 40;
   s.league.clubs.forEach(c => { if (c.squad) c.cash = 0; });
   const buyer = s.league.clubs.find(c => c.squad)!;
   buyer.cash = 1_000_000;
-  buyer.squad = buyer.squad!.map(x => ({ ...x, deal: { salary: 1000, startSeason: 1, endSeason: 3 } }));
+  buyer.squad = buyer.squad!.slice(0, -1).map(x => ({ ...x, deal: { salary: 1000, startSeason: 1, endSeason: 3 } }));
   return { s, p, buyer };
 }
 beforeEach(() => { bus.clear(); clearTickHooks(); clearHeldWeek(); });
@@ -65,10 +66,33 @@ describe('funded player transfers', () => {
       expect(getState()).toBe(before);
     } finally {setActiveSlot(originalSlot);}
   });
+  it('has a full rival pay out its weakest spare man to make room, since every rival opens at the cap', () => {
+    const s = structuredClone(careerFixture()); const p = s.squad[0]!;
+    p.stats = { speed: 85, strength: 85, stamina: 85, handling: 85, shooting: 85, hoopsIQ: 85 };
+    const q = quotePlayerSale(s, p.id); if (!q.ok) throw Error(q.message);
+    const before = s.league.clubs.find(c => c.id === q.offer.buyerId)!;
+    expect(before.squad).toHaveLength(SQUAD_CAP);
+    const r = applyPlayerSale(s, q.offer); if (!r.ok) throw Error(r.message);
+    const after = r.state.league.clubs.find(c => c.id === q.offer.buyerId)!;
+    expect(after.squad).toHaveLength(SQUAD_CAP);
+    const gone = before.squad!.filter(x => !after.squad!.some(y => y.id === x.id));
+    expect(gone).toHaveLength(1);
+    const payout = releaseTerms(gone[0]!, s.season, s.week).payout;
+    expect(payout).toBeGreaterThan(0);
+    expect(after.cash).toBe(before.cash! - q.offer.fee - payout);
+    const free = r.state.freeAgents.find(x => x.id === gone[0]!.id)!;
+    expect(free.deal).toBeUndefined();
+    expect(free.clubHistory!.spells.slice(-1)[0]).toMatchObject({ clubId: before.id, departure: 'release' });
+    expect(validatePlayerPopulation(r.state)).toBeNull();
+    expect(migrateState(JSON.parse(JSON.stringify(r.state))).ok).toBe(true);
+    // Paying him out counts: a club that can fund the fee alone cannot do the deal.
+    before.cash = q.offer.fee;
+    expect(transferBetweenClubs(s, s.clubId, before.id, p.id, q.offer.fee)).toMatchObject({ ok: false, reason: 'insufficient-funds' });
+  });
   it('does not refuse a thin squad (no minimum, 4 Dec 2026) but still refuses restricted emergency grants', () => {
-    const { s, p } = fixture(); s.squad = s.squad.slice(0, 13);
+    const { s, p } = fixture(); s.squad = s.squad.slice(0, 10);
     expect(quotePlayerSale(s, p.id)).toMatchObject({ ok: true });
-    const thin = fixture(); thin.s.squad = thin.s.squad.slice(0, 11);
+    const thin = fixture(); thin.s.squad = thin.s.squad.slice(0, 7);
     expect(quotePlayerSale(thin.s, thin.p.id)).toMatchObject({ ok: true });
     const f = fixture(); f.p.emergencyDealEndSeason = f.s.season;
     expect(quotePlayerSale(f.s, f.p.id)).toMatchObject({ ok: false, reason: 'scholarship' });
@@ -111,13 +135,13 @@ describe('funded player transfers', () => {
   it('removes seller protection and lineup references without granting buyer protection', () => {
     const { s, p, buyer } = fixture(); s.capAccount.protectedIds = [p.id];
     s.capAccount.protectedTerms = [{playerId: p.id, salary: p.deal!.salary, startSeason: p.deal!.startSeason, endSeason: p.deal!.endSeason}];
-    s.lineup.captain = p.id; s.lineup.kicker = p.id; s.lineup.starters[0] = p.id;
+    s.lineup.captain = p.id; s.lineup.starters[0] = p.id;
     const q = quotePlayerSale(s, p.id); if (!q.ok) throw Error(q.message);
     const r = applyPlayerSale(s, q.offer); if (!r.ok) throw Error(r.message);
     expect(r.state.capAccount.protectedIds).not.toContain(p.id);
     expect(r.state.capAccount.protectedTerms).toEqual([]);
     expect(r.state.league.clubs.find(c => c.id === buyer.id)!.capAccount!.protectedIds).not.toContain(p.id);
-    expect(r.state.lineup.captain).toBeNull(); expect(r.state.lineup.kicker).toBeNull();
+    expect(r.state.lineup.captain).toBeNull();
     expect(r.state.lineup.starters).not.toContain(p.id);
   });
   it('preserves a rival contract and credits the actual seller for an authored event fee', () => {

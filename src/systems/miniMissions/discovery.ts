@@ -27,10 +27,9 @@ export function miniMissionDiscoveryCandidate(s: GameState, player: Player, star
 
 const person = ({id,name}: Player) => ({id,name});
 const clues = {
-  forwards: 'He spots a gap before the halves do.',
-  halves: 'He can land a kick on a ten-cent piece.',
-  'outside-backs': 'Nobody catches him over the first twenty.',
-  hooker: 'Even the wet ball sticks in his hands.',
+  guards: 'He has the ball on a string and does not know it yet.',
+  forwards: 'Nobody catches him over the first ten metres.',
+  centres: 'Every rebound seems to land in his hands.',
 };
 
 function qualified(s: GameState, player: Player, incumbent: Player, slot: number) {
@@ -44,7 +43,7 @@ function qualified(s: GameState, player: Player, incumbent: Player, slot: number
 export const discovery: MiniMissionVariant = {
   options(s,base) {
     const {sheets} = s.miniMissions;
-    if (s.cardWeek || !hasRecentMiniMissionSheets(s)) return [];
+    if (!hasRecentMiniMissionSheets(s)) return [];
     const options: MiniMissionTerms[] = [];
     for (const player of s.squad) {
       if (!discovered(s,player.id)) continue;
@@ -63,7 +62,7 @@ export const discovery: MiniMissionVariant = {
     return options;
   },
   problem(s,t) {
-    if (t.kind !== 'unhappyTalk' || s.cardWeek) return 'This selection is no longer available.';
+    if ((t.kind !== 'unhappyTalk')) return 'This selection is no longer available.';
     const [kid,starter] = t.people.map(who => s.squad.find(p => p.id === who.id));
     return kid && starter && qualified(s,kid,starter,t.slot) ? null : 'The bench run, starter or rating gap has changed.';
   },

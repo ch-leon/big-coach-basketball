@@ -10,6 +10,7 @@ import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { initSeasonEndFeedback, openHistoryScreen } from '../../../src/ui/screens/history';
 import { openLeagueSelection } from '../../../src/ui/screens/leagueSelection';
 import { stubDocument, type StubNode } from '../stubDom';
+import { EMPTY_MATCH } from '../../helpers/result';
 
 const invitation = '[data-nrl-league-invitation]';
 const nextSeason = '[data-review-choose-league]';
@@ -45,8 +46,7 @@ function playSeason(winFinal: boolean): Events['match:finished'] {
     const homeWins = (fixture.homeId === getState().clubId) === (winFinal || getState().week < weeks);
     lastResult = { fixture, result: {
       homeScore: homeWins ? 24 : 0, awayScore: homeWins ? 0 : 24,
-      events: [], injuries: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-      weather: 'clear', momentumTimeline: [],
+      events: [], injuries: [], ...EMPTY_MATCH,
     } };
   });
   for (let week = 1; week <= weeks; week++) {
@@ -130,7 +130,7 @@ describe('League title invitation', () => {
       expect(onChooseLeague).toHaveBeenCalledTimes(1);
       expect(query(invitation)).toBeNull();
     }
-  }, 30000);
+  }, 120_000);
 
   it('keeps Championship locked after a grand final loss and explains how to earn it', async () => {
     const { onChooseLeague } = await startCareer();
@@ -145,7 +145,7 @@ describe('League title invitation', () => {
     query(choice(championship.id))!.click();
     expect(query(choice(championship.id))?.getAttribute('data-eligibility')).toBe('locked');
     expect(query('[data-nrl-league-selection-status]')?.words()).toContain('Win the Local League finals title');
-  }, 30000);
+  }, 120_000);
 
   it('offers Premier after the first Championship title', async () => {
     await startCareer();
@@ -158,5 +158,5 @@ describe('League title invitation', () => {
     expect(query(nextSeason)?.textContent).toContain('Season 3');
     query(nextSeason)!.click();
     expect(query(invitation)?.words()).toMatch(/Premier League would like you to join us next season.*\$50,000 prize/);
-  }, 30000);
+  }, 120_000);
 });

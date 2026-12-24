@@ -6,7 +6,7 @@
 // the purchase, its Undo and the "can't afford" reason all read it, so the price
 // shown is the price charged. A purchase keeps what it paid (`constructionSpend`,
 // the Undo's own copy), so an Undo after the perk stops still refunds what was paid.
-// Not staff, set plays, signing fees, cap upgrades, Card Week blueprints, the
+// Not staff, signing fees, cap upgrades, the
 // move fee or the demolish refund. Pure.
 import type { GameState } from '../core/state';
 import { SPONSORS } from '../data/sponsors';
@@ -19,13 +19,12 @@ export interface BuildPriceState {
   season?: number | undefined;
   clubLoop?: GameState['clubLoop'] | undefined;
   competitions?: GameState['competitions'] | undefined;
-  cardWeek?: GameState['cardWeek'] | undefined;
   facilities?: readonly { defId: string; level?: number }[] | undefined;
 }
 
 /** The percent off buildings and upgrades: Bolts & All's, in the club loop while its perk is on; else 0. */
 export function buildDiscountPercent(state: BuildPriceState): number {
-  if (!state.clubLoop || !state.facilities || !clubLoopOn({ competitions: state.competitions, cardWeek: state.cardWeek } as Pick<GameState, 'competitions' | 'cardWeek'>)) return 0;
+  if (!state.clubLoop || !state.facilities || !clubLoopOn({ competitions: state.competitions } as Pick<GameState, 'competitions'>)) return 0;
   const perk = SPONSORS.boltsAndAll.perk;
   if (perk.kind !== 'buildDiscount') return 0;
   return sponsorPerkOn({ season: state.season, clubLoop: state.clubLoop, facilities: state.facilities as GameState['facilities'] }, 'boltsAndAll') ? perk.percent : 0;

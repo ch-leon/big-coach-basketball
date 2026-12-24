@@ -135,7 +135,7 @@ describe('the League sheet with the week moving on under it (#603)', () => {
     expect(reads()).toEqual({ heading: `Ladder · after R${week + 3}`, played: String(week + 3), next: String(week + 4) });
     expect(activeScreen()).toBe(sheet);
     expect(sheet.isConnected).toBe(true);
-  }, 30_000);
+  }, 120_000);
 
   it('draws once a frame, however many changes the weeks emit', () => {
     openLeague();

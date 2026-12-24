@@ -1,17 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { activePack, selectPack } from '../../src/content';
 import * as saveValidation from '../../src/core/saveValidation';
 import { loadState } from '../../src/core/state';
-import { BENCH } from '../../src/match/league/bench';
-import { NINES } from '../../src/match/league/rules';
-import { applyTuning } from '../../src/match/league/tuning';
+import { BENCH } from '../../src/match/club/plans';
+import { HOOPS } from '../../src/match/hoops/knobs';
 import { isPlayableLeagueCareer, structuralAdvanceProblem } from '../../src/systems/competitionCalendar';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
-const initialPack = activePack().id;
-afterEach(() => { selectPack(initialPack); vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 async function activeLeagueState() {
   const opening = await leagueSlotState();
@@ -23,10 +20,9 @@ async function activeLeagueState() {
 }
 
 it.each([
-  { knob: 'rules.halfMinutes', value: () => NINES.halfMinutes + 1, message: 'This competition rules snapshot needs a supported match engine.' },
-  { knob: 'bench.size', value: () => BENCH.size + 1, message: 'This competition lineup policy is not enabled yet.' },
-])('refreshes admission when $knob is tuned and restored without replacing the save', async ({ knob, value, message }) => {
-  selectPack('au');
+  { knob: 'quarter length', tuned: HOOPS.clock as Record<string, number>, key: 'quarter', message: 'This competition rules snapshot needs a supported match engine.' },
+  { knob: 'bench size', tuned: BENCH as Record<string, number>, key: 'size', message: 'This competition lineup policy is not enabled yet.' },
+])('refreshes admission when $knob is tuned and restored without replacing the save', async ({ tuned, key, message }) => {
   const state = await activeLeagueState();
   loadState(state);
 
@@ -34,7 +30,8 @@ it.each([
   expect(isPlayableLeagueCareer(state)).toBe(true);
   expect(structuralAdvanceProblem(state)).toBeNull();
   const tunedFirst = structuredClone(state);
-  const restore = applyTuning({ [knob]: value() });
+  const before = tuned[key]!;
+  tuned[key] = before + 1;
   try {
     const unsupported = { reason: 'unsupported', message };
     expect(leagueCareerStateProblem(tunedFirst)).toEqual(unsupported);
@@ -43,7 +40,7 @@ it.each([
     expect(structuralAdvanceProblem(tunedFirst)).toBe(message);
     expect(isPlayableLeagueCareer(state)).toBe(true); // the saved shape is unchanged
   } finally {
-    restore();
+    tuned[key] = before;
   }
 
   expect(leagueCareerStateProblem(state)).toBeNull();

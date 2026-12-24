@@ -4,8 +4,6 @@ import { getState, stateInstallation } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import { advanceWeek, failedIntervalProblem } from '../core/time';
 import { awaitingCampReplay } from '../systems/parkedLeagueFixture';
-import { dueIndividualChallenge } from '../systems/individualChallenges';
-import { acknowledgeChallengeOutcome, challengeOutcomeVisible } from '../systems/individualChallengeCommit';
 import { button, el, ensureStyles } from './dom';
 import { ROTATE_ON_CLASS } from './orientation';
 
@@ -68,15 +66,9 @@ export function showAssignmentRecovery(backToTitle: () => void): (() => void) | 
     failure = '';
     refresh();
     try {
-      const contest = dueIndividualChallenge(getState());
-      if (contest?.status === 'ready-for-interval' && !challengeOutcomeVisible(getState(), contest.editionId)) {
-        const confirmed = await acknowledgeChallengeOutcome(contest.editionId);
-        if (!isCurrent()) return;
-        if (!confirmed.ok) failure = confirmed.message;
-      }
       if (!failure) advanceWeek();
     } catch (error) {
-      console.error('nrl-sim: could not restart the saved match', error);
+      console.error('hoops-sim: could not restart the saved match', error);
       failure = 'The saved match could not be resumed. Try again or return to the title screen.';
     }
     resuming = false;

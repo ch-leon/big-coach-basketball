@@ -3,11 +3,10 @@
 // a Physio Centre each count in the change that makes them; a done quest stays done;
 // and Card Week careers count nothing. The saved shape is in tests/core/sponsorsSave.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
 import { loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek } from '../../src/core/time';
@@ -37,7 +36,6 @@ const SYDNEY = { town: 'Sydney', country: 'AU', lat: -33.8688, lon: 151.2093 };
 
 /** A club loop career opening in the bottom league. */
 async function career(seed = 42): Promise<GameState> {
-  await preparePack('au');
   const started = await startLeagueCareer({ clubName: 'Quest FC', seed });
   if (!started.ok) throw Error(started.message);
   const s = getState();
@@ -55,7 +53,6 @@ function completed(fixture: CompetitionFixture, winnerId?: string, decider: Comp
   return { ...fixture, status: 'completed', result: { homeScore: winnerId ? 24 : 12, awayScore: winnerId ? 0 : 12, ...(winnerId ? { winnerId } : {}), decider } };
 }
 /** The same career with Card Week on. */
-const cardWeekOn = (s: GameState): GameState => ({ ...s, cardWeek: newCardWeek(s.rngSeed) });
 
 it('keeps the three-win quest even if an old save still carries coordinates', async () => {
   const opening = await career();
@@ -89,8 +86,8 @@ describe('win three league or finals matches', () => {
       quests: { ...quests(s), winDerby: 3 },
     } } };
     expect(sponsorQuestDone(won, 'winDerby')).toBe(true);
-    expect(sponsorUnlocked(won, 'dummyHalfPizza')).toBe(true);
-    expect(validateInput(JSON.parse(JSON.stringify(won)), won.version)).toBeNull();
+    expect(sponsorUnlocked(won, 'noLookPizza')).toBe(true);
+    expect(validateInput(JSON.parse(JSON.stringify(won)))).toBeNull();
   });
 
   it('counts nothing for a trial or a Cup tie regardless of opponent', async () => {
@@ -125,10 +122,10 @@ describe('win three league or finals matches', () => {
     for (const played of [completed(own[1]!, other(own[1]!)), completed(own[1]!), completed(own[1]!, s.clubId, 'forfeit')])
       expect(countSponsorQuestFixture(next, league(s), played)).toBe(next);
     next = countSponsorQuestFixture(next, league(s), completed(own[1]!, s.clubId));
-    expect(sponsorUnlocked(next, 'dummyHalfPizza')).toBe(false);
+    expect(sponsorUnlocked(next, 'noLookPizza')).toBe(false);
     next = countSponsorQuestFixture(next, league(s), completed(own[2]!, s.clubId));
     expect(sponsorQuestProgress(next, 'winDerby')).toMatchObject({ count: 3, target: 3, done: true });
-    expect(sponsorUnlocked(next, 'dummyHalfPizza')).toBe(true);
+    expect(sponsorUnlocked(next, 'noLookPizza')).toBe(true);
     expect(countSponsorQuestFixture(next, league(s), completed(own[3]!, s.clubId))).toBe(next);
   });
 
@@ -205,21 +202,10 @@ describe('sponsorUnlocked', () => {
     const s = await career();
     expect(SPONSOR_IDS.filter(id => sponsorUnlocked(s, id))).toEqual(['dazzasUtes']);
     const reached: GameState = { ...s, clubLoop: { ...s.clubLoop, supporters: { ...s.clubLoop.supporters, reached: ['regulars', 'gotASong'] } } };
-    expect(SPONSOR_IDS.filter(id => sponsorUnlocked(reached, id))).toEqual(['dazzasUtes', 'wanderingDimSim', 'studsAndDuds']);
+    expect(SPONSOR_IDS.filter(id => sponsorUnlocked(reached, id))).toEqual(['dazzasUtes', 'wanderingDimSim', 'dunksAndDuds']);
     const full = Object.fromEntries(Object.keys(quests(s)).map(q => [q, sponsorQuestFull(q as keyof typeof SPONSOR_QUESTS)]));
     const done: GameState = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, quests: full as GameState['clubLoop']['sponsors']['quests'] } } };
-    expect(SPONSOR_IDS.filter(id => sponsorUnlocked(done, id))).toEqual(['dazzasUtes', 'dummyHalfPizza', 'shedsFm', 'crackinBacks']);
-  });
-});
-
-describe('a Card Week career', () => {
-  it('counts nothing', async () => {
-    const loop = await career();
-    const s = cardWeekOn({ ...loop, facilities: [...loop.facilities, { id: 'quest-physio', defId: 'physioCentre', level: 1 as const, x: 0, y: 0 }] });
-    expect(countSponsorQuestOutreach(s)).toBe(s);
-    expect(settleSponsorQuestSlot(s)).toBe(s);
-    const due = { season: s.season, elapsedIntervals: s.clubLoop.lastPaidSlot.elapsedIntervals + 1 };
-    expect(payClubLoopSlot(s, due)).toBe(s);
+    expect(SPONSOR_IDS.filter(id => sponsorUnlocked(done, id))).toEqual(['dazzasUtes', 'noLookPizza', 'shedsFm', 'crackinBacks']);
   });
 });
 
@@ -243,10 +229,10 @@ describe('the league-wins quest in the League loop', () => {
     toThirdHomeWin();
     // The pizza shop says so once, in News and a toast (#1023).
     const notices: string[] = [];
-    const offNotices = bus.on('ui:notify', n => { if (n.text.includes('Dummy-Half Pizza')) notices.push(n.text); });
+    const offNotices = bus.on('ui:notify', n => { if (n.text.includes('No-Look Pizza')) notices.push(n.text); });
     playSlot();
     expect(sponsorQuestDone(getState(), 'winDerby')).toBe(true);
-    expect(notices).toEqual(['Dummy-Half Pizza will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.']);
+    expect(notices).toEqual(['No-Look Pizza will take a sit-down now, coach. Club ▸ Sponsors, and bring a tray of snags.']);
     playSlot();
     expect(notices).toHaveLength(1);
     offNotices();

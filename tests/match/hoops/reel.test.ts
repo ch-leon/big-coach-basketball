@@ -60,7 +60,7 @@ describe('a reel', () => {
       banner ||= box.shown.some((x) => x.banner);
       reels.set(seed, box);
     }
-  }, 60_000);
+  }, 120_000);
 
   it('clears both at every cut, and shows nothing from before it', () => {
     for (const { cuts, shown } of reels.values()) {

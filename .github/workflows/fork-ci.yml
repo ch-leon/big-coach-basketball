@@ -2,11 +2,9 @@ name: Fork CI
 
 # The basketball fork's own checks. The inherited `CI` workflow is switched off in this
 # repository's settings: its unit shards passed their 15-minute cap on the runners this
-# repository had while it was private, and most of it checks the rugby league game,
-# which Stage 1 does not change. This runs what a basketball change can break:
-# both typechecks, the production build, the basketball tests, the shared match code's
-# tests and the two boundary tests. The whole suite runs beside it, in
-# fork-full-suite.yml.
+# repository had while it was private. This is the quick answer: both typechecks, the
+# production build, the match tests and the boundary test. The whole suite, club game
+# included, runs beside it in fork-full-suite.yml.
 
 on:
   pull_request:
@@ -34,8 +32,7 @@ jobs:
         run: npx tsc --noEmit -p tsconfig.tools.json
       - name: Typecheck and build for production
         run: npm run build
-      - name: Basketball, shared match code and boundary tests
+      - name: Match and boundary tests
         run: >
-          npx vitest run tests/match/hoops tests/match/core tests/match/lab
-          tests/qa/sportBoundary.test.ts tests/qa/sportNeutral.test.ts
+          npx vitest run tests/match tests/qa/sportNeutral.test.ts
           --testTimeout=30000

@@ -21,12 +21,12 @@ export function careerPath(state: GameState) {
   const higher = divisions.find(d => d.rank === division.rank + 1);
   const earnedDivisions = divisions.filter(d => d.rank > division.rank && access.has(d.id));
   const earned = earnedDivisions[earnedDivisions.length - 1];
-  const series = state.cardWeek ? undefined : c.instances.find(i => i.season === state.season
+  const series = c.instances.find(i => i.season === state.season
     && i.entrantIds.includes(state.clubId) && isChampionsSeries(i));
   const result = championsSeriesResult(series, state.clubId);
   const rivalId = series?.entrantIds.find(id => id !== state.clubId);
   const rival = state.league.clubs.find(club => club.id === rivalId)?.name ?? rivalId;
-  const historicalWin = state.cardWeek ? undefined : state.history.find(row => row.league?.championsSeries?.wins === 2);
+  const historicalWin = state.history.find(row => row.league?.championsSeries?.wins === 2);
   const firstWinSeason = historicalWin?.season ?? (result?.wins === 2 ? state.season : undefined);
   const invitation = championsSeriesInvitation(state);
   const nextGame = series && (series.status === 'active' || series.status === 'scheduled')
@@ -46,12 +46,10 @@ export function careerPath(state: GameState) {
   } else if (rival && result) {
     seriesLine = `${result.wins === 2 ? 'Won' : 'Lost'} ${tally} v ${rival}`;
   }
-  if (!state.cardWeek) {
-    const detail = nextGame ? (wins + losses > 0 ? 'Series in progress' : 'Series scheduled')
-      : invitation ? 'Invitation ready' : firstWinSeason !== undefined
-      ? `First won in Season ${firstWinSeason}` : `Win ${premier.name} finals`;
-    steps.push({ name: CHAMPIONS_SERIES_NAME, current: !!nextGame, detail });
-  }
+  const detail = nextGame ? (wins + losses > 0 ? 'Series in progress' : 'Series scheduled')
+    : invitation ? 'Invitation ready' : firstWinSeason !== undefined
+    ? `First won in Season ${firstWinSeason}` : `Win ${premier.name} finals`;
+  steps.push({ name: CHAMPIONS_SERIES_NAME, current: !!nextGame, detail });
 
   let next: string;
   if (state.sacked) next = 'Career ended at this club.';
@@ -64,7 +62,7 @@ export function careerPath(state: GameState) {
   else if (earned) next = `${earned.name} unlocked. Choose it at season end.`;
   else if (!hasFinals) next = 'No finals this season.';
   else next = higher ? `Win the ${division.name} finals title to unlock ${higher.name} permanently.`
-    : state.cardWeek ? `Win ${division.name} finals.` : `Win ${division.name} finals to earn a Series invitation.`;
+    : `Win ${division.name} finals to earn a Series invitation.`;
 
   const prize = progress.phase === 'active' && instance.status !== 'completed' && hasFinals
     ? leagueTitlePrize(c.world, state.history.flatMap(h => h.season < state.season && h.premiership && h.league

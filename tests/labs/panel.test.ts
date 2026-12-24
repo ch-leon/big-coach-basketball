@@ -1,16 +1,10 @@
 import { expect, it } from 'vitest';
-import { fieldSelectionModel, labsPanelModel, overridesModel, playtestModel } from '../../src/labs/panel';
-it('describes every switch, its effect and when it applies', () => {
-  expect(labsPanelModel(() => false)).toEqual([{
-    id: 'match-controls', label: 'Match controls',
-    note: 'Retro Bowl style: swipe to pass, step and kick on your own sets. Results count.',
-    on: false, smallPrint: 'Changes take effect at the next match.',
-  }, {
-    id: 'card-week', label: 'Card week',
-    note: 'Adds Card week (test) to new League careers and the Silver City presets to Roguelite starts.',
-    on: false, smallPrint: 'Existing careers keep their cards when you switch this off.',
-  }]);
-  expect(labsPanelModel((id) => id === 'match-controls')[0]!.on).toBe(true);
+import { EXPERIMENTS } from '../../src/labs/experiments';
+import { labsPanelModel, overridesModel, playtestModel } from '../../src/labs/panel';
+it('lists every experiment with its effect and when it applies', () => {
+  const model = labsPanelModel(() => true);
+  expect(model.map((row) => row.id)).toEqual(EXPERIMENTS.map((e) => e.id));
+  for (const row of model) expect(row).toMatchObject({ on: true, label: expect.stringMatching(/\S/), note: expect.stringMatching(/\S/), smallPrint: expect.stringMatching(/\S/) });
 });
 it('describes the screen override honestly: browser-local, and real changes stay', () => {
   const [row] = overridesModel(() => false);
@@ -27,21 +21,4 @@ it('offers the old resolution as a browser-local fallback that needs a reload (#
 it('offers one playtest action at a time, with the reason it must wait', () => {
   expect(playtestModel(false, null)).toMatchObject({ action: 'enter', label: 'Set up playtest career', wait: null });
   expect(playtestModel(true, 'Finish the match first, then come back here.')).toMatchObject({ action: 'return', label: 'Return to my career', wait: 'Finish the match first, then come back here.' });
-});
-
-it('offers the default 60m field and the two other lengths with explicit reload wording', () => {
-  expect(fieldSelectionModel()).toMatchObject({
-    selected: 60, label: 'Field length', applyLabel: 'Apply', wait: null,
-    options: [{ value: 100, label: '100m' }, { value: 80, label: '80m' }, { value: 60, label: '60m (default)' }],
-  });
-  expect(fieldSelectionModel().note).toMatch(/browser only/);
-  expect(fieldSelectionModel().smallPrint).toMatch(/reloads between matches/);
-});
-it('says the lines scale on every length (no 40/20 limit any more) and the current reason applying must wait', () => {
-  const wait = 'A match is waiting to resume. Play it out first.';
-  expect(fieldSelectionModel(80, wait)).toMatchObject({ selected: 80, wait });
-  for (const length of [100, 80, 60] as const) {
-    expect(fieldSelectionModel(length).smallPrint).not.toMatch(/40\/20 is off/);
-    expect(fieldSelectionModel(length).smallPrint).toMatch(/marked lines \(and the 40\/20\) scale with the field/);
-  }
 });

@@ -1,14 +1,12 @@
 // The club loop's saved balances (#963): new careers, the v53 migration, the save
 // boundary, and the payout as League slots settle (#965; clubLoopPayout.test.ts has every case).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, writeSlot } from '../../src/core/save';
+import { exportSave, importSave, installImportedSave, loadSlot, writeSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { ACADEMY_CLUB_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
-import { createNewGame, getState, openClubLoop, openMiniMissions, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
+import { createNewGame, getState, openClubLoop, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { addFacility } from '../../src/data/club';
-import { withoutClubLoop } from '../helpers/clubLoop';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -21,8 +19,6 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe('a new career', () => {
   it('starts with nothing banked and its opening slot marked as paid', () => {
-    expect(CLUB_LOOP_SAVE_VERSION).toBeLessThan(ACADEMY_CLUB_SAVE_VERSION);
-    expect(ACADEMY_CLUB_SAVE_VERSION).toBeLessThan(SAVE_VERSION);
     expect(createNewGame('Loop FC', 7).clubLoop).toMatchObject({ electrolytes: 0, smarts: 0, snags: 0, lastPaidSlot: { season: 1, elapsedIntervals: 0 } });
   });
 
@@ -33,46 +29,8 @@ describe('a new career', () => {
   });
 });
 
-describe('v53 migration', () => {
-  it('migrates v50 through the v51 to v53 jump and leaves the original untouched', () => {
-    expect([ROGUELITE_OPENING_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION]).toEqual([51, 53]);
-    expect(MIGRATIONS.find(m => m.to === CLUB_LOOP_SAVE_VERSION)?.from).toBe(ROGUELITE_OPENING_SAVE_VERSION);
-    expect(MIGRATIONS.some(m => m.from === 52 || m.to === 52)).toBe(false);
-    const old = { ...withoutClubLoop(clone(createNewGame('Old', 9))), version: 50, season: 3 };
-    const original = JSON.stringify(old);
-    const result = migrateState(old);
-    if (!result.ok) throw Error(result.message);
-    expect(result.state).toEqual({ ...old, version: SAVE_VERSION, clubLoop: openClubLoop(3, 0), miniMissions: openMiniMissions(3) });
-    expect(JSON.stringify(old)).toBe(original);
-  });
-
-  it('marks a v50 League career\'s current slot as paid, with nothing banked', async () => {
-    await leagueCareer();
-    for (let i = 0; i < 3; i++) playSlot();
-    const s = getState();
-    const old = { ...withoutClubLoop(clone(s)), version: 50 };
-    const result = migrateState(old);
-    if (!result.ok) throw Error(result.message);
-    expect(result.state.clubLoop).toEqual(openClubLoop(s.season, 3));
-    expect(withoutClubLoop(result.state)).toEqual(withoutClubLoop(s));
-  });
-
-  it('refuses club loop balances stamped with an older version', () => {
-    const s = clone(createNewGame('Forged', 9));
-    const forged = { ...s, version: 50 };
-    expect(migrateState(forged)).toMatchObject({ ok: false, reason: 'corrupt', message: expect.stringMatching(/club loop balances from a later format/) });
-    expect(validateInput(forged as never, 50)).toBe('Invalid save data: club loop.');
-  });
-});
-
 describe('save validation', () => {
   const fresh = (): GameState => clone(createNewGame('Valid', 11));
-  it('needs the club loop at v53', () => {
-    expect(validateInput(fresh() as never, SAVE_VERSION)).toBeNull();
-    expect(validateInput(withoutClubLoop(fresh()) as never, SAVE_VERSION)).toBe('Invalid save data: club loop.');
-    expect(validateInput(withoutClubLoop(fresh()) as never, CLUB_LOOP_SAVE_VERSION)).toBe('Invalid save data: club loop.');
-    expect(migrateState(withoutClubLoop(fresh())).ok).toBe(false);
-  });
 
   it.each([
     ['a negative balance', { electrolytes: -1 }],
@@ -88,7 +46,7 @@ describe('save validation', () => {
   ])('refuses %s', (_name, patch) => {
     const s = fresh();
     const clubLoop = JSON.parse(JSON.stringify({ ...s.clubLoop, ...patch }));
-    expect(validateInput({ ...s, clubLoop } as never, SAVE_VERSION)).toBe('Invalid save data: club loop.');
+    expect(validateInput({ ...s, clubLoop } as never)).toBe('Invalid save data: club loop.');
   });
 });
 

@@ -9,8 +9,8 @@ import { expireCurfewChoice } from './curfew';
 // Older player records may carry unrelated fields. Freeze only the six
 // supported stats while leaving the original player intact.
 export function miniMissionBars({position,stats,ceilings}: Player) {
-  const {speed,strength,stamina,handling,kicking,footyIQ} = stats;
-  return {position,stats:{speed,strength,stamina,handling,kicking,footyIQ},ceilings:{...ceilings}};
+  const {speed,strength,stamina,handling,shooting,hoopsIQ} = stats;
+  return {position,stats:{speed,strength,stamina,handling,shooting,hoopsIQ},ceilings:{...ceilings}};
 }
 
 export function miniMissionMember(s: GameState, id: string) {
@@ -42,7 +42,7 @@ export function requiredMiniMissionPeople(t: MiniMissionTerms, won = 0, used = 0
     case 'specialistCoach': return won < 2 ? t.people : [];
     case 'rivalUnsettled': return won ? [t.people[0]] : t.people;
     case 'homesick': return won >= 2 ? [t.people[0]] : t.people;
-    case 'stormDamage': case 'councilClinics': return t.people.slice(won);
+    case 'stormDamage': return t.people.slice(won);
     case 'tvFeature': return t.people.filter(p => t.votes.slice(used).some(v => v.reserveId === p.id));
     default: return t.people;
   }

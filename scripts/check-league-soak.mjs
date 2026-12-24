@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 
 const cases = [
-  { label: 'Standard', persona: 'casual-weekly', cardWeek: false },
-  { label: 'Card Week', persona: 'min-maxer', cardWeek: true },
+  { label: 'Casual', persona: 'casual-weekly' },
+  { label: 'Min-maxer', persona: 'min-maxer' },
 ];
 const paths = process.argv.slice(2);
 if (paths.length !== cases.length) {
-  console.error('Usage: node scripts/check-league-soak.mjs <standard.json> <card-week.json>');
+  console.error('Usage: node scripts/check-league-soak.mjs <casual.json> <min-maxer.json>');
   process.exit(1);
 }
 
-function check(path, { label, persona, cardWeek }) {
+function check(path, { label, persona }) {
   const report = JSON.parse(readFileSync(path, 'utf8'));
-  if (report?.careerMode !== 'league' || report.cardWeek !== cardWeek || report.pack !== 'au'
+  if (report?.careerMode !== 'league' || report.pack !== 'au'
     || report.seasons !== 2 || report.seeds !== 1 || report.climb !== true) {
     throw new Error(`Expected a two-season climbing ${label} League report for one AU seed.`);
   }
@@ -20,7 +20,7 @@ function check(path, { label, persona, cardWeek }) {
     throw new Error('Expected exactly one career in the report.');
   }
   const [run] = report.results;
-  if (run?.careerMode !== 'league' || run.cardWeek !== cardWeek || run.pack !== 'au'
+  if (run?.careerMode !== 'league' || run.pack !== 'au'
     || run.persona !== persona || run.difficulty !== 'normal' || run.seed !== 7919) {
     throw new Error(`Expected the ${label} career for ${persona}, AU Normal, seed 7919.`);
   }

@@ -709,8 +709,7 @@ Three engineering notes for whoever builds M1:
    basketball snapshot get their own modules in `hoops/`; those two are left alone.
 2. Build the sim as state plus phase modules, not as a chain of classes. Each contest in
    [§5](#5-contests) should be a function that can be tested with a seed and a situation.
-3. Flag codes from `core/flag.ts` start `nrl1`, in both games, until the cutover gives
-   the fork its own prefix. `core/ball.ts` has kick and grubber flights beside
+3. Flag codes from `core/flag.ts` start `hoops1`. `core/ball.ts` has kick and grubber flights beside
    `passFlight`, which a pass or a shot can use; the extra ones are unused, not in the way.
 
 **The same match on every device (23 December 2026).** Browsers may round `Math.sin`, `exp`, `pow`, `hypot`

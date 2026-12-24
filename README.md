@@ -1,11 +1,10 @@
-# NRL Sim
+# Big Coach Basketball (working name)
 
-A Kairosoft-style rugby league club management sim. Build your grounds, recruit
-and train a squad, and watch Nines matches play out. Phaser 3 + TypeScript, with
-every pixel of art generated in code.
+A Kairosoft-style basketball club management sim. Build your club, recruit and train a squad of 12, and
+watch the matches play out. Phaser 3 + TypeScript, with every pixel of art generated in code. It began as
+a fork of the rugby league game [nrl-sim](https://github.com/ch-leon/nrl-sim) in December 2026.
 
-**Play it:** https://ch-leon.github.io/nrl-sim/ (deployed from `main`; installable
-as an app from the browser's share / install menu)
+**Watch a match:** https://ch-leon.github.io/big-coach-basketball/ (the match lab, deployed from `main`)
 
 **Project docs:** Start at the [project hub](docs/hub/README.md) for the roadmap,
 current features, decisions and project library.
@@ -20,16 +19,10 @@ npm run dev      # http://localhost:5173 (add `-- --host` to open it on a phone 
 npm test         # vitest
 npm run build    # typecheck + production build into dist/
 npm run soak         # headless 5 seasons × 20 seeds through every club system, with invariant checks
-npm run e2e:season   # phone-sized (844×390) playthrough of a full season in Chromium, screenshots in e2e-output/
 ```
 
-`e2e:season` uses `playwright-core` with an existing Chromium (`/opt/pw-browsers/chromium`,
-or set `CHROMIUM_PATH`); it never downloads a browser.
-
-CI runs the typecheck, tests and build on every PR. Merges to `main` deploy to
-GitHub Pages and to the dev site (https://nrl-sim-dev.pages.dev) automatically; prod
-(https://play.straightcooked.com) only updates for a release tag. How to cut, check and roll back
-a release: [docs/deployment.md](docs/deployment.md). Architecture notes live in `docs/ARCHITECTURE.md`
+Every PR runs two checks: `fork check` (typecheck, build, match tests) and `full suite` (every test).
+Merges to `main` deploy the match lab to GitHub Pages. Architecture notes live in `docs/ARCHITECTURE.md`
 and feature specs in `docs/specs/`.
 
 ### Starting a fresh Codex Cloud chat

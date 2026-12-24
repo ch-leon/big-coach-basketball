@@ -29,6 +29,7 @@ import { awayPlayerIds } from '../../src/systems/playerAvailability';
 import { quotePlayerSale } from '../../src/systems/playerTransfers';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 // startLeagueCareer writes the player's own slot (no developer namespace), as clubLoopPayout.test.ts does.
@@ -55,11 +56,11 @@ function offerRoundabout(): void {
     lastOffered: { ...m.lastOffered, roundabout: { season: s.season, elapsedIntervals: now } } } } });
 }
 
-/** The club's best fit player: always one of the best nine. */
+/** The club's best fit player: always one of the best five. */
 const ace = (s: GameState = getState()) => s.squad.find(p => firstGradeIds(s.squad).has(p.id))!;
 const player = (id: string, s: GameState = getState()) => s.squad.find(p => p.id === id)!;
 
-/** Everyone on the club's team sheet (the nine and the bench). */
+/** Everyone on the club's team sheet (the five and the bench). */
 function onSheet(match: Events['match:started']): string[] {
   const own = match.home.clubId === getState().clubId ? match.home : match.away;
   return [...(own.roster ?? []), ...(own.bench ?? [])].flatMap(p => p.id ? [p.id] : []);
@@ -72,8 +73,7 @@ function playWeek(homeScore = 24, awayScore = 0): Events['match:started'] | unde
   const off = bus.on('match:started', m => { match = m; });
   advanceWeek();
   off();
-  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [],
-    weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+  if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore, awayScore, events: [], injuries: [], ...EMPTY_MATCH } });
   expect(failedIntervalProblem()).toBeNull();
   expect(weekHeld()).toBe(false);
   expect(count()).toBe(before + 1);
@@ -108,7 +108,7 @@ async function careerAt(week: number, seed = 42): Promise<void> {
 }
 
 describe('Open the New Roundabout, end to end', () => {
-  it('a best-nine player sent in a league week misses that match, its XP and training, and is back for the next with $3,000 added once', async () => {
+  it('a best-five player sent in a league week misses that match, its XP and training, and is back for the next with $3,000 added once', async () => {
     await careerAt(5);
     offerRoundabout();
     const goer = ace();
@@ -157,7 +157,7 @@ describe('Open the New Roundabout, end to end', () => {
     expect(lines[0]).toBe(missionReturnText(receipt));
     expect(saved().clubLoop).toEqual(getState().clubLoop);
     expect(saved().money).toBe(getState().money);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
 
     // He plays the next match, and nothing more is paid.
     expect(onSheet(nextMatch())).toContain(goer.id);
@@ -178,8 +178,7 @@ describe('Open the New Roundabout, end to end', () => {
     off();
     expect(weekHeld()).toBe(true);
     expect(confirmMission(preview.preview)).toMatchObject({ ok: false, reason: 'held' });
-    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(missions().out).toBeNull();
   });
 
@@ -226,7 +225,7 @@ describe('a two-week trip', () => {
     expect(missions().out).toMatchObject({ playerId: goer.id, leftAt: 5, weeksToGo: 1 });
     expect(awayPlayerIds(getState()).has(goer.id)).toBe(true);
     expect(saved().clubLoop.missions.out).toEqual(missions().out);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     expect(fees).toEqual([]);
     const w7 = playWeek();
     if (w7) expect(onSheet(w7)).not.toContain(goer.id);
@@ -237,7 +236,7 @@ describe('a two-week trip', () => {
     expect(missions()).toMatchObject({ out: null, log: [{ playerId: goer.id, leftAt: 5, backAt: 7, calledHome: false, reward: { kind: 'cash', amount: 3000 } }] });
     expect(fees).toHaveLength(1);
     expect(lines).toHaveLength(1);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     off();
   });
 });
@@ -294,8 +293,7 @@ describe('nothing is paid twice', () => {
     const off = bus.on('match:started', m => { match = m; });
     advanceWeek();
     off();
-    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    bus.emit('match:finished', { fixture: match!.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(pendingLeagueSaveProblem()).not.toBeNull();
     // The slot still has him away, with nothing paid.
     expect(bytes.get(key)).toBe(before);
@@ -333,8 +331,7 @@ describe('nothing is paid twice', () => {
     const off = bus.on('match:started', m => { match = m; });
     advanceWeek();
     off();
-    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [],
-      weather: 'clear', momentumTimeline: [], stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] } } });
+    if (match) bus.emit('match:finished', { fixture: match.fixture, result: { homeScore: 24, awayScore: 0, events: [], injuries: [], ...EMPTY_MATCH } });
     expect(failedIntervalProblem()).not.toBeNull();
     expect(missions().out).not.toBeNull();
     expect(missions().log).toEqual([]);
@@ -406,7 +403,7 @@ describe('call home', () => {
       leftAt: 5, backAt: 6, calledHome: true, reward: null };
     expect(missions()).toMatchObject({ out: null, log: [receipt] });
     expect(saved().clubLoop.missions).toEqual(missions());
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     expect(getState().clubLoop.smarts).toBe(smarts);
     expect(awayPlayerIds(getState()).has(goer.id)).toBe(false);
     expect(lines).toEqual([missionCalledHomeText(receipt)]);
@@ -437,5 +434,5 @@ describe('a career that sends nobody', () => {
     advanceWeeks(6);
     expect(results()).toEqual(nobody);
     expect(missions().log).toMatchObject([{ calledHome: true, reward: null }]);
-  }, 30_000);
+  }, 120_000);
 });

@@ -124,7 +124,7 @@ describe('advanceUntil — weeks target', () => {
     expect(toasts[toasts.length - 1]?.kind).toBe('info');
   });
 
-  it('forfeit risk: stops before playing only when nobody at all is fit (4 Dec 2026: a short club plays a man down)', async () => {
+  it('forfeit risk: stops before playing only when nobody at all is fit (4 Dec 2026: a short club plays a man short)', async () => {
     const s = getState();
     setState({ squad: s.squad.map((p) => ({ ...p, injuredWeeks: 2 })) });
     const start = getState().week;

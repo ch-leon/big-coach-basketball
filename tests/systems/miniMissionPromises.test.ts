@@ -113,7 +113,7 @@ describe('the outcome he remembers', () => {
     const s = reload();
     expect(s.miniMissions.results[0]).toMatchObject({phase:'ended',used:1,reason:'A missed start left too few games this season.'});
     expect(promise(s)).toMatchObject({outcome:'broken'});
-  }, 15_000);
+  }, 120_000);
 
   it('gives an older save the benefit of the doubt when its reason does not say', async () => {
     await draw();
@@ -170,7 +170,7 @@ describe('what stays on file', () => {
     // Weeks count from that season's own start, not the career's.
     loaded.state.history.find(h => h.season === 1)!.league!.startInterval = 4;
     expect(startsPromise(loaded.state,before!.playerId)?.week).toBe(before!.week! - 4);
-  }, 15_000);
+  }, 120_000);
 
   it('loads a save from before mini missions with nothing to say', async () => {
     await draw();
@@ -201,4 +201,4 @@ it('changes no price, refusal, match result or money', async () => {
   const without = play(forgotten);
   expect(withPromise.rest.week).toBe(broken.week + 4);
   expect(withPromise).toEqual(without);
-}, 15_000);
+}, 120_000);

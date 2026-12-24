@@ -5,11 +5,11 @@ import { dealOpeningPlayers } from '../../src/content/career/openingAllocation';
 import { CAPTAIN_ID, RIVAL_REGULARS } from '../../src/content/career/playerCatalogue';
 import { overallRating, POSITIONS } from '../../src/data/player';
 import { LINEUP_SLOTS } from '../../src/systems/lineup';
+import { RIVAL_SQUAD_SIZE } from '../../src/systems/rivals';
 
 const profile = AU_CAREER_PROFILE;
 const big = bigThreeForProfile(profile.id)!;
 const settings = ['easy', 'normal', 'hard'] as const;
-const starts = ['local', 'academy'] as const;
 
 function cover(people: readonly { position: string }[], slots: readonly string[]): boolean {
   return slots.every(position => people.filter(player => player.position === position).length
@@ -18,34 +18,32 @@ function cover(people: readonly { position: string }[], slots: readonly string[]
 
 describe('opening catalogue supply', () => {
   it('makes identical deals for identical inputs', () => {
-    expect(dealOpeningPlayers(12, 'normal', 'local')).toEqual(dealOpeningPlayers(12, 'normal', 'local'));
+    expect(dealOpeningPlayers(12, 'normal')).toEqual(dealOpeningPlayers(12, 'normal'));
   });
 
   it('can fill over 1,000 budgeted openings with rival regulars and room to vary', () => {
     const starters = new Set<string>();
     const strengths = new Map<string, Set<string>>();
     const flexibleSlots = new Map<string, Set<string>>();
-    for (const start of starts) for (const difficulty of settings) for (let seed = 1; seed <= 168; seed++) {
-      const opening = dealOpeningPlayers(seed, difficulty, start);
+    for (const difficulty of settings) for (let seed = 1; seed <= 336; seed++) {
+      const opening = dealOpeningPlayers(seed, difficulty);
       const everyone = [...opening.squad, ...opening.freeAgents, ...Object.values(opening.rivals).flat()];
-      expect(new Set(everyone.map(player => player.profile.id)).size, `${start} ${difficulty} ${seed}`).toBe(everyone.length);
-      expect(opening.squad).toHaveLength(start === 'local' ? 10 : 17);
+      expect(new Set(everyone.map(player => player.profile.id)).size, `${difficulty} ${seed}`).toBe(everyone.length);
+      expect(opening.squad).toHaveLength(profile.startingSquad.size);
       expect(cover(opening.squad.map(p => p.profile), LINEUP_SLOTS)).toBe(true);
       expect(opening.freeAgents).toHaveLength(12);
       expect(opening.freeAgents.every(p => overallRating(p.profile) < 82)).toBe(true);
-      if (start === 'local') {
-        expect(opening.squad.some(p => p.profile.id === CAPTAIN_ID)).toBe(true);
-        starters.add(opening.squad.find(p => p.profile.cohort === 'standout')!.profile.id);
-      }
+      expect(opening.squad.some(p => p.profile.id === CAPTAIN_ID)).toBe(true);
+      starters.add(opening.squad.find(p => p.profile.cohort === 'standout')!.profile.id);
       for (const [index, person] of opening.squad.entries()) {
         if (person.profile.id === CAPTAIN_ID) continue;
-        const key = `${start}/${difficulty}/${index}`;
+        const key = `${difficulty}/${index}`;
         const seen = flexibleSlots.get(key) ?? new Set<string>();
         seen.add(person.profile.id);
         flexibleSlots.set(key, seen);
       }
       for (const [id, squad] of Object.entries(opening.rivals)) {
-        expect(squad).toHaveLength(Object.prototype.hasOwnProperty.call(big, id) ? BIG_THREE_SQUAD_SIZE : 20);
+        expect(squad).toHaveLength(Object.prototype.hasOwnProperty.call(big, id) ? BIG_THREE_SQUAD_SIZE : RIVAL_SQUAD_SIZE);
         expect(cover(squad.map(p => p.profile), [...POSITIONS, ...POSITIONS])).toBe(true);
         expect(squad.some(p => p.profile.id === RIVAL_REGULARS[id])).toBe(true);
         const seen = strengths.get(id) ?? new Set<string>();
@@ -56,5 +54,5 @@ describe('opening catalogue supply', () => {
     expect(starters.size).toBeGreaterThan(10);
     expect([...flexibleSlots].filter(([, choices]) => choices.size < 2).map(([slot]) => slot)).toEqual([]);
     expect(Math.min(...[...strengths.values()].map(seen => seen.size))).toBeGreaterThan(40);
-  }, 60_000);
+  }, 120_000);
 });

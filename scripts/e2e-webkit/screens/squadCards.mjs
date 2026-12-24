@@ -84,7 +84,7 @@ async function checkCards(page, inset) {
 
 async function checkWeekRecovery(context, reduced) {
   await context.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+    localStorage.setItem('hoops-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -128,7 +128,7 @@ export async function compareSquadPortraits(browser, out) {
     viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true,
     deviceScaleFactor: 2, userAgent: IPHONE_UA, reducedMotion: 'reduce',
   });
-  await context.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+  await context.addInitScript(() => localStorage.setItem('hoops-sim.iosInstallHintShown', '1'));
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   try {
@@ -182,7 +182,7 @@ export async function runSquadCards(browser) {
       viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, userAgent: IPHONE_UA,
     });
     await context.addInitScript((inset) => {
-      localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+      localStorage.setItem('hoops-sim.iosInstallHintShown', '1');
       document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.style.setProperty('--nrl-safe-l', `${inset}px`);
         document.documentElement.style.setProperty('--nrl-safe-r', `${inset}px`);
@@ -246,7 +246,7 @@ export async function runSquadCards(browser) {
       viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
       reducedMotion: reduced ? 'reduce' : 'no-preference',
     });
-    await cardWeek.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    await cardWeek.addInitScript(() => localStorage.setItem('hoops-sim.iosInstallHintShown', '1'));
     try {
       await checkWeekRecovery(cardWeek, reduced);
       console.log(`ok Squad Cards week-start fatigue ${reduced ? 'cross-fades' : 'drops'}`);
@@ -275,7 +275,7 @@ export async function runSquadDialog(browser) {
     viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
     hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
-  await context.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+  await context.addInitScript(() => localStorage.setItem('hoops-sim.iosInstallHintShown', '1'));
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const failures = [];

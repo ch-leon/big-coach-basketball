@@ -3,7 +3,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { preparePack, selectPack } from '../src/content';
 import { buildNewGameState } from '../src/core/state';
 import { runSponsorSeasonTable, sponsorSeasonMarkdown } from '../src/qa/sponsorSeasonTable';
 
@@ -14,8 +13,6 @@ const { values } = parseArgs({
 if (values.help) {
   console.log('Usage: npm run qa:sponsors -- [--out <directory>]');
 } else {
-  await preparePack('au');
-  selectPack('au');
   // No dice in the table: the new game only gives the scripted clubs a career's shape.
   const report = runSponsorSeasonTable(buildNewGameState('Table FC', 9));
   const markdown = sponsorSeasonMarkdown(report);

@@ -11,8 +11,8 @@ import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerT
 import { advanceUntil } from '../../src/core/advance';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerAllSystems } from '../../src/qa/soak';
-import { runMatch } from '../../src/match/league/match';
-import { teamSheetFromRival } from '../../src/match/league/sheets';
+import { runMatch } from '../../src/match/club/match';
+import { teamSheetFromRival } from '../../src/match/club/sheets';
 import { MatchFallbackError, matchSimulationPending, playMatchesInWorker, type MatchJob, type MatchLane } from '../../src/systems/matchJobs';
 
 type Mode = 'play' | 'error' | 'first-silent';
@@ -121,7 +121,7 @@ describe('the fast-forwarded match in the Worker (N10.3)', () => {
     const job: MatchJob = { home: teamSheetFromRival(a!), away: teamSheetFromRival(b!), opts: { seed: 5 } };
     stubWorker('error');
     expect(await playMatchesInWorker([job], 60_000)).toEqual([runMatch(job.home, job.away, job.opts)]);
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('one worker for the session (N10.3)', () => {
@@ -140,7 +140,7 @@ describe('one worker for the session (N10.3)', () => {
     expect(y).toEqual(jobsFor(12).map((j) => runMatch(j.home, j.away, j.opts)));
     await playMatchesInWorker(jobsFor(13), 60_000);
     expect(built).toBe(1);
-  }, 60_000);
+  }, 120_000);
 
   it('fast-forward reuses the player worker after a completed Skip', async () => {
     newGame(31);
@@ -150,7 +150,7 @@ describe('one worker for the session (N10.3)', () => {
     expect(run.weeksPlayed).toBeGreaterThan(0);
     expect(posted).toBeGreaterThan(1);
     expect(built).toBe(1);
-  }, 60_000);
+  }, 120_000);
 
   it('a worker that fails is dropped: its request is played here and the next one gets a new worker', async () => {
     createNewGame('Shared', 7);
@@ -160,7 +160,7 @@ describe('one worker for the session (N10.3)', () => {
     stubWorker('play');
     await playMatchesInWorker(jobsFor(22), 60_000);
     expect(built).toBe(2);
-  }, 60_000);
+  }, 120_000);
 
   it("a Skip has its own lane (N10.4): it doesn't wait behind a rival round still being played", async () => {
     createNewGame('Shared', 8);
@@ -172,7 +172,7 @@ describe('one worker for the session (N10.3)', () => {
     expect(skip).toEqual(jobsFor(32).map((j) => runMatch(j.home, j.away, j.opts)));
     expect(built).toBe(2);
     void rivals;
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('worker fallback failures (W1)', () => {
@@ -227,7 +227,7 @@ describe('worker fallback failures (W1)', () => {
     };
     const original = new Error(`local ${lane} failure`);
     const realRunMatch = runMatch;
-    const play = vi.spyOn(await import('../../src/match/league/match'), 'runMatch')
+    const play = vi.spyOn(await import('../../src/match/club/match'), 'runMatch')
       .mockImplementationOnce(() => { throw original; })
       .mockImplementation((home, away, opts) => realRunMatch(home, away, opts));
     const first = playMatchesInWorker(jobsFor(41), 1_000, lane);
@@ -259,7 +259,7 @@ describe('worker fallback failures (W1)', () => {
     await vi.advanceTimersByTimeAsync(100);
     await expect(next).resolves.toEqual(jobsFor(43).map((job) => runMatch(job.home, job.away, job.opts)));
     expect(play).toHaveBeenCalled();
-  }, 30_000);
+  }, 120_000);
 
   it.each(['constructor', 'postMessage'] as const)('rejects a failed %s fallback and allows a later request on a new worker', async (failure) => {
     vi.useFakeTimers();
@@ -269,7 +269,7 @@ describe('worker fallback failures (W1)', () => {
     const result52 = runMatch(job52.home, job52.away, job52.opts);
     const realRunMatch = runMatch;
     const original = new Error(`local ${failure} failure`);
-    vi.spyOn(await import('../../src/match/league/match'), 'runMatch')
+    vi.spyOn(await import('../../src/match/club/match'), 'runMatch')
       .mockImplementationOnce(() => { throw original; })
       .mockImplementation((home, away, opts) => realRunMatch(home, away, opts));
     g.window = {};

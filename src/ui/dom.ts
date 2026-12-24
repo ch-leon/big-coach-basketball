@@ -487,7 +487,7 @@ function trackDockInset(wrap: HTMLElement): void {
  * property to 0px. `observeFirst` also uses the observer for the first size
  * when available, avoiding a forced layout while the chrome mounts.
  */
-export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { defer?: boolean; observeFirst?: boolean } = {}): () => void {
+export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { observeFirst?: boolean } = {}): () => void {
   const rootStyle = document.documentElement.style;
   const publish = (height = node.offsetHeight): void => {
     rootStyle.setProperty(cssVar, `${Math.round(height)}px`);
@@ -496,25 +496,14 @@ export function trackChromeInset(node: HTMLElement, cssVar: string, opts: { defe
     publish();
     return () => rootStyle.setProperty(cssVar, '0px');
   }
-  // The rail's card tray can use the observer for its first size. It publishes a frame
-  // later because resizing the sheet from this callback triggers a ResizeObserver loop error (#1633).
-  const defer = opts.defer && typeof requestAnimationFrame === 'function';
-  if (!defer && !opts.observeFirst) publish();
-  let frame: number | undefined;
-  let height: number | undefined;
-  const onResize: ResizeObserverCallback = ([entry]) => {
-    height = entry?.borderBoxSize?.[0]?.blockSize;
-    if (!defer) return publish(height);
-    frame ??= requestAnimationFrame(() => { frame = undefined; publish(height); });
-  };
-  const ro = new ResizeObserver(onResize);
+  if (!opts.observeFirst) publish();
+  const ro = new ResizeObserver(([entry]) => publish(entry?.borderBoxSize?.[0]?.blockSize));
   ro.observe(node, { box: 'border-box' });
   const publishNow = (): void => publish();
   insetPublishers.add(publishNow);
   return () => {
     ro.disconnect();
     insetPublishers.delete(publishNow);
-    if (frame !== undefined) cancelAnimationFrame(frame);
     rootStyle.setProperty(cssVar, '0px');
   };
 }
@@ -897,12 +886,10 @@ const MOTION_TOKENS = `--nrl-dur-press: 120ms;
   --nrl-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --nrl-rise: 12px;
   --nrl-pop: 0.97;
-  --nrl-press: 0.97;
-  --nrl-play-press: 0.92;`;
+  --nrl-press: 0.97;`;
 // The one reduced-motion rule (#597): travel and scale go, the fade stays. A keyframe that
 // moves does it by --nrl-rise (calc() for up, left and part-way), so it needs no rule of its own.
-// --nrl-play-press is the set-play tile's harder tap (#825); it flattens with the other scales.
-const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce) { :root { --nrl-rise: 0px; --nrl-pop: 1; --nrl-press: 1; --nrl-play-press: 1; } }';
+const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce) { :root { --nrl-rise: 0px; --nrl-pop: 1; --nrl-press: 1; } }';
 /** The same tokens for the title, whose sheet is up before this one is injected (#604). */
 export const MOTION_CSS = `:root { ${MOTION_TOKENS} }
 ${REDUCED_MOTION}`;
@@ -1025,13 +1012,6 @@ ${REDUCED_MOTION}
   transform: scale(var(--nrl-press));
   transition: background-color var(--nrl-dur-press) ease, transform var(--nrl-dur-press) var(--nrl-ease-out);
 }
-/* A set play (#825): the tile shrinks the frame the finger lands, and the move is done
-   inside 100ms. --nrl-play-press is 1 under reduced motion, so the fill stays and the scale goes. */
-.nrl-btn.nrl-mo-tray-play:active:not(:disabled),
-.nrl-btn.nrl-mo-tray-play[data-pressed]:not(:disabled) {
-  transform: scale(var(--nrl-play-press));
-  transition: transform var(--nrl-dur-hit) var(--nrl-ease-out), background-color var(--nrl-dur-hit) ease;
-}
 /* The browser's own tap box goes (the presses above replace it), and a control's label can't be
    long-press selected, pop a callout or double-tap zoom. Fields, the Guide and News stay selectable. */
 #ui-root, #ui-root * { -webkit-tap-highlight-color: transparent; }
@@ -1043,7 +1023,7 @@ ${REDUCED_MOTION}
 }
 /* Tiles and chips that are not .nrl-btn shrink like one; full-width rows only take their fill. */
 :is(.nrl-lineup-tile, .nrl-lineup-play, button.nrl-club-home-row, .nrl-kit-swatch, button.nrl-finance-contracts,
-  button.nrl-league-chip, .nrl-tray-picks:not(:disabled), .nrl-tray-hand, .nrl-tray-in-play,
+  button.nrl-league-chip,
   .nrl-toast:not(.nrl-toast-action), .nrl-mo-coach, .nrl-mo-scoreboard):active {
   transform: scale(var(--nrl-press));
   transition: transform var(--nrl-dur-press) var(--nrl-ease-out);
@@ -1978,7 +1958,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
    The dock stands down the left: the week, the tabs, then PLAY WEEK at the foot. Its width is
    published as --nrl-rail-w (--nrl-nav-h is just its foot: the home bar's inset), so the strip, the sheets, the Club sheet and the
    toasts start right of it and a sheet runs from under the strip to the foot of the screen. */
-:root { --nrl-rail-w: 0px; --nrl-tray-h: 0px; }
+:root { --nrl-rail-w: 0px; }
 @media ${RAIL_QUERY} {
   html:root .nrl-dock-wrap { top: 0; right: auto; bottom: 0; padding: calc(4px + var(--nrl-safe-t)) 0 max(4px, var(--nrl-safe-b)) calc(4px + var(--nrl-safe-l)); }
   html:root .nrl-dock { height: 100%; width: clamp(118px, 18vw, 9.5rem); flex-flow: column nowrap; align-items: stretch; gap: 2px; padding: 6px; }
@@ -2013,9 +1993,7 @@ body.nrl-match-active .nrl-update-toast { display: none; }
   }
   html:root .nrl-resource-strip { left: calc(var(--nrl-rail-x) + 6px); max-width: calc(100vw - 70px - var(--nrl-rail-w) - var(--nrl-safe-r)); }
   html:root body:has(.nrl-inbox-btn:not([hidden])) .nrl-resource-strip { max-width: calc(100vw - 70px - var(--nrl-inbox-w, 48px) - var(--nrl-rail-w) - var(--nrl-safe-r)); }
-  /* A card career's tray (cardTray.ts) lies along the foot beside the rail, not on top of it. */
-  html:root .nrl-dock-wrap > .nrl-card-tray { position: fixed; left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(2px, var(--nrl-safe-b)); padding: 0; }
-  html:root .nrl-screen-region { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-tray-h, 0px) + var(--nrl-toast-lift, 0px)); max-width: none; }
+  html:root .nrl-screen-region { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); top: calc(var(--nrl-hud-h, 0px) + 4px + var(--nrl-safe-t)); bottom: calc(max(4px, var(--nrl-safe-b)) + var(--nrl-toast-lift, 0px)); max-width: none; }
   html:root .nrl-dialog-region { left: var(--nrl-rail-w); padding-left: calc(var(--nrl-rail-x) - var(--nrl-rail-w) + 6px); }
   html:root .nrl-nav-sheet { left: calc(var(--nrl-rail-x) + 6px); right: calc(6px + var(--nrl-safe-r)); bottom: max(4px, var(--nrl-safe-b)); max-height: calc(100dvh - 8px - var(--nrl-safe-t, 0px)); max-width: none; }
   html:root .nrl-placebar {
@@ -2028,10 +2006,9 @@ body.nrl-match-active .nrl-update-toast { display: none; }
     left: calc(50% + (var(--nrl-rail-x) - var(--nrl-safe-r)) / 2);
     width: min(30rem, calc(100vw - 1rem - var(--nrl-rail-x) - var(--nrl-safe-r)));
   }
-  /* The rail inset only tracks the bottom safe area. Clear the separately mounted
-     Card Week tray as well as any week receipt so a toast cannot take a tray tap. */
+  /* The rail inset only tracks the bottom safe area. Clear any week receipt as well. */
   html:root .nrl-toast-lane[data-lane="dock"] {
-    bottom: calc(max(4px, var(--nrl-nav-h, 0px)) + 20px + max(var(--nrl-tray-h, 0px), var(--nrl-week-receipt-h, 0px)));
+    bottom: calc(max(4px, var(--nrl-nav-h, 0px)) + 20px + var(--nrl-week-receipt-h, 0px));
   }
   html:root .nrl-toast-lane[data-lane="beside"] { left: calc(var(--nrl-rail-x) + 6px); }
 }
@@ -2166,8 +2143,6 @@ button.nrl-event-choice:is(:disabled, [aria-disabled="true"]) { cursor: default;
   .nrl-event-card { grid-template-columns: minmax(0, 1fr); padding-right: 4px; }
   .nrl-event-story { padding-right: 44px; }
 }
-/* A full-screen results surface owns the controls until it closes. */
-#ui-root:has(> [data-last-match-impact]) > .nrl-toast-lane { display: none; }
 /* The decisions popup and Advance Week's ask (#338, #345): a region dialog, one card. */
 .nrl-dialog-region .nrl-decisions-modal { width: min(100%, 680px); }
 @media ${RAIL_QUERY} and (max-width: 740px) {

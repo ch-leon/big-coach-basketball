@@ -1,13 +1,11 @@
-import { withoutPopulationMetadata } from '../helpers/playerCareer';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { createNewGame, getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { earnMoney, spendMoney } from '../../src/data/club';
 import { FINANCE_STARTING_CASH, FINANCE_TIERS } from '../../src/data/financeRules';
 import { bus } from '../../src/core/events';
 import {
-  __setStorage, __unlockSaves, exportOriginalSave, importSave, installImportedSave, LAST_PRE_FINANCE_VERSION, loadSlot, save, setActiveSlot, writeSlot,
+  __setStorage, __unlockSaves, importSave, loadSlot, save, setActiveSlot,
 } from '../../src/core/save';
-import { slotKey } from '../../src/core/storageKeys';
 import { initLeague } from '../../src/systems/fixtures';
 import { applyEconomy, registerEconomySystem } from '../../src/systems/economy';
 import { advanceWeek, advanceWeeks, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
@@ -129,31 +127,6 @@ describe('relegation', () => {
     expect(shrunk.protectedExcess).toBe(totals.protectedExcess - 40_000);
     const inside = relegateCap(players.slice(0, 8), state.capAccount, 1, 'local');
     expect(inside.protectedIds).toEqual([]);
-  });
-});
-
-describe('rejected import', () => {
-  it('refuses a pre-finance career and leaves the destination and the original bytes', () => {
-    const destination = started();
-    save(destination);
-    const destinationBytes = bytes.get(slotKey(1));
-    const old = JSON.stringify({ ...destination, version: 27 });
-    expect(importSave(old)).toMatchObject({ ok: false, message: expect.stringMatching(/older version.*start a new career/i) });
-    expect(installImportedSave(old, 1)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(bytes.get(slotKey(1))).toBe(destinationBytes);
-    expect(exportOriginalSave(1)).toBe(destinationBytes);
-    expect(JSON.parse(destinationBytes!).version).toBe(SAVE_VERSION);
-    writeSlot(2, destination);
-    expect(installImportedSave(old, 2).ok).toBe(false);
-    expect(JSON.parse(bytes.get(slotKey(2))!).clubName).toBe('Cap');
-  });
-
-  it('refuses version 27 and still loads a v28 finance career', () => {
-    expect(LAST_PRE_FINANCE_VERSION).toBe(27);
-    expect(SAVE_VERSION).toBeGreaterThan(LAST_PRE_FINANCE_VERSION);
-    const current = started();
-    expect(importSave(JSON.stringify({ ...current, version: LAST_PRE_FINANCE_VERSION })).ok).toBe(false);
-    expect(importSave(JSON.stringify({ ...withoutPopulationMetadata(current), version: LAST_PRE_FINANCE_VERSION + 1 })).ok).toBe(true);
   });
 });
 

@@ -1,9 +1,9 @@
-// src/scenes/titleScene.ts: the picture behind the title screen (#1723). The art worker paints
-// the ground; the players are drawn here, one per idle slice; the two fade in together
+// src/scenes/titleScene.ts: the picture behind the title screen (#1723). The court
+// is painted in one idle slice and the players one per slice after it; the two fade in together
 // once both are done. The title is up and can be tapped long before that.
 import { titlePlayerArt, type TitlePlayer, type TitleStance } from '../art/titleTeam';
 import { kitFromColors, type Kit } from '../art/match/kit';
-import { TITLE_H, TITLE_PX, TITLE_W } from '../art/match/titleGround';
+import { TITLE_H, TITLE_PX, TITLE_W } from '../art/titleSize';
 import type { PixelBuffer } from '../art/pixel';
 import { DEFAULT_PLAYER_COLORS } from '../config';
 import { CAPTAIN_ID, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
@@ -12,7 +12,6 @@ import { profileAppearanceKey } from '../data/playerAppearance';
 import { PLAYER_ID } from '../systems/fixtures';
 import { clubHonourCaptain } from '../ui/honoursArt';
 import type { TitleArt } from '../ui/titleArt';
-import { titleGround } from './matchArtAhead';
 
 /** Players are drawn at twice the world's scale, as in a match. */
 const SCALE = 2;
@@ -26,8 +25,8 @@ const CAPTAIN_FOOT = 10;
 const STEP_X = 26;
 const STEP_BACK = 2;
 /** A match frame's middle and sole. */
-const FRAME_X = 38;
-const FRAME_FOOT = 76;
+const FRAME_X = 56;
+const FRAME_FOOT = 110;
 
 export interface TitleClub {
   home: Kit;
@@ -124,9 +123,8 @@ export const mountTitleScene: TitleArt = (overlay) => {
       if (!wanted()) return;
       const club = look();
       const colours = JSON.stringify(club.home);
-      const still = groundFor === colours ? undefined : await titleGround({ home: club.home, away: club.away }, wanted);
+      const still = groundFor === colours ? undefined : (await import('../art/titleCourt')).paintTitleCourt(club.home, club.away);
       if (!wanted()) return;
-      if (still === null) return scene.removeAttribute('data-ready');
       const names = colours + club.team.map((p) => p.id ?? p.name).join();
       const line = view === 'slots' && teamFor !== names ? await drawTeam(club, wanted) : undefined;
       if (line === null || !wanted()) return;
@@ -143,7 +141,7 @@ export const mountTitleScene: TitleArt = (overlay) => {
       }
       scene.setAttribute('data-view', view);
       scene.setAttribute('data-ready', '');
-    })().catch(() => { /* the plain background stays */ });
+    })().catch(() => { if (turn === asked) scene.removeAttribute('data-ready'); }); // back to the plain background
   };
 
   let setupFor = '';

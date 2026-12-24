@@ -84,14 +84,14 @@ describe('the parts on the page', () => {
   });
 
   it('a stat tile: label, number, the bar now and its ceiling; the focus is marked', () => {
-    const tile = node(statTile({ key: 'kicking', label: 'Kicking', value: 74, ceiling: 85, focus: true }));
-    expect(byClass(tile, 'nrl-stat-label')[0]!.textContent).toBe('Kicking');
-    expect(tile.querySelector('[data-skill-icon="kicking"]')?.attrs).toMatchObject({ alt: '', 'aria-hidden': 'true' });
+    const tile = node(statTile({ key: 'shooting', label: 'Shooting', value: 74, ceiling: 85, focus: true }));
+    expect(byClass(tile, 'nrl-stat-label')[0]!.textContent).toBe('Shooting');
+    expect(tile.querySelector('[data-skill-icon="shooting"]')?.attrs).toMatchObject({ alt: '', 'aria-hidden': 'true' });
     expect(byClass(tile, 'nrl-stat-value')[0]!.textContent).toBe('74');
     expect(byClass(tile, 'nrl-stat-fill')[0]!.style.width).toBe('74%');
     expect(byClass(tile, 'nrl-stat-cap')[0]!.style.width).toBe('85%');
     expect(tile.hasAttribute('data-focus')).toBe(true);
-    expect(tile.attrs['aria-label']).toBe('Kicking 74, can reach 85, training focus');
+    expect(tile.attrs['aria-label']).toBe('Shooting 74, can reach 85, training focus');
     const plain = node(statTile({ key: 'speed', label: 'Speed', value: 60.4 }));
     expect(byClass(plain, 'nrl-stat-cap')).toHaveLength(0);
     expect(plain.hasAttribute('data-focus')).toBe(false);
@@ -114,8 +114,8 @@ describe('the parts on the page', () => {
     expect(card.attrs['aria-label']).toBe('J. Mere, FB, 4 stars, Fit 92%, captain');
     card.click();
     expect(open).toHaveBeenCalledOnce();
-    const both = node(playerCard({ portrait: '', name: 'Kai', stars: 2.5, position: 'HB', fitness: { tone: 'alert', word: 'Injured' }, captain: true, kicker: true }));
-    expect(byClass(both, 'nrl-pcard-tag')[0]!.textContent).toBe('C K');
+    const both = node(playerCard({ portrait: '', name: 'Kai', stars: 2.5, position: 'PG', fitness: { tone: 'alert', word: 'Injured' }, captain: true }));
+    expect(byClass(both, 'nrl-pcard-tag')[0]!.textContent).toBe('C');
     expect(byClass(both, 'nrl-pcard-face')[0]!.children).toHaveLength(0);
     const none = node(playerCard({ portrait: '', name: 'Lui', stars: 3, position: 'PR', fitness: { tone: 'neg', word: 'Fit 70%' } }));
     expect(byClass(none, 'nrl-pcard-tag')).toHaveLength(0);

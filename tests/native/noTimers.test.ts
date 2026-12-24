@@ -49,7 +49,6 @@ describe('no timers and no push in the iPhone code', () => {
   it('scans the Swift, the entitlements and plists, and src/native', () => {
     expect(SCANNED.some((f) => f.endsWith('MatchLiveActivity.swift'))).toBe(true);
     expect(SCANNED.some((f) => f.endsWith('LiveMatchPlugin.swift'))).toBe(true);
-    expect(SCANNED.some((f) => f.endsWith('liveMatch.ts'))).toBe(true);
     for (const f of ['ClubWidget.swift', 'ClubWidgetsPlugin.swift', 'ClubSnapshot.swift', 'clubWidgets.ts', 'clubSnapshot.ts']) {
       expect(SCANNED.some((p) => p.endsWith(f)), f).toBe(true);
     }

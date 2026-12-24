@@ -27,7 +27,7 @@ function cross(buf: PixelBuffer, x: number, y: number, color: number): void {
 }
 
 function shield(b: PixelBuffer): void {
-  // Timber bevel, hammered plate and an enamel rugby ball.
+  // Timber bevel, hammered plate and an enamel basketball.
   poly(b, gold.shadow, [[4,5],[10,5],[16,2],[22,5],[28,5],[29,17],[27,23],[23,28],[16,32],[9,28],[5,23],[3,17]]);
   poly(b, gold.light, [[5,6],[11,6],[16,3],[22,6],[27,6],[28,16],[25,24],[21,28],[16,31],[10,27],[6,23],[4,17]]);
   poly(b, gold.mid, [[6,8],[12,7],[16,5],[22,7],[26,8],[27,17],[24,24],[21,27],[16,30],[10,26],[7,22],[5,16]]);
@@ -38,7 +38,7 @@ function shield(b: PixelBuffer): void {
   b.line(10, 12, 10, 16, metal.light);
   b.line(15, 11, 16, 10, metal.shine);
   b.sprite([
-    '.....jjj', '...jjllj', '..jllmmj', '.jlmmij.', 'jmmimj..', 'jmiij...', 'jjjj....',
+    '..jjj..', '.jljmj.', 'jlmjmmj', 'jjjjjjj', 'jmmjmij', '.jmjij.', '..jjj..',
   ], { j: dark, l: metal.shine, i: metal.seam, m: metal.light }, 12, 14);
   for (const [x, y] of [[6, 10], [25, 10], [16, 26]] as const) b.set(x, y, gold.shine);
 }

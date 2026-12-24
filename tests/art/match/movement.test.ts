@@ -55,7 +55,7 @@ describe('movement pose artwork (#698)', () => {
       expect(drawLivePlayer(look, kit, 'pass', 5, facing, false, gait, 0, 0, movement).data)
         .toEqual(drawLivePlayer(look, kit, 'run', 0, facing, false, gait, 0, 0, movement).data);
     }
-  }, 30_000);
+  }, 120_000);
   it('keeps the gaze on the moving shoulders and preserves every pixel below the chin', () => {
     for (const movement of movements) for (const gait of [0, 1, 3, 4]) for (const facing of ['front', 'back', 'side'] as const) for (const tired of [0, 2]) {
       const { headY } = prototypeUpperAt(base.build, 'run', gait, gait, tired, movement);

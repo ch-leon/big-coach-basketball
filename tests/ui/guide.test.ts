@@ -3,31 +3,24 @@
 import { describe, it, expect, vi } from 'vitest';
 import { GUIDE_PAGES, GUIDE_SCREENS, guidePage, renderGuidePage } from '../../src/ui/guide/guide';
 import { CLUB_PAGES, guidePageForCareer, sponsorBullet } from '../../src/ui/guide/pages';
-import { NINES_FACTS, NINES_PAGE } from '../../src/ui/guide/nines';
-import { NINES } from '../../src/match/league/rules';
-import { BIN } from '../../src/match/league/sinbin';
-import { DEFAULT_FIELD_LENGTH } from '../../src/labs/fieldLength';
-import { GOALS } from '../../src/match/league/goals';
-import { PENALTY } from '../../src/match/league/penalties';
-import { BENCH } from '../../src/match/league/bench';
-import { ATTACK_PRESETS, DEFENCE_PRESETS, PRESET_LABEL } from '../../src/match/league/presets';
-import { TACTIC_BLURB } from '../../src/ui/tacticsBlurbs';
+import { MATCH_PAGE } from '../../src/ui/guide/match';
+import { clubMatchRules } from '../../src/match/club/rules';
+import { HOOPS } from '../../src/match/hoops/knobs';
+import { DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES } from '../../src/match/club/plans';
 import { STAFF, STAFF_ROLES } from '../../src/systems/staff';
-import { BOARD, DIFFICULTY, ECON, ON_FIELD, PRIZE, PROGRESSION, SET_TACKLES } from '../../src/config';
-import { createNewGame, newCardWeek, setState } from '../../src/core/state';
+import { BOARD, DIFFICULTY, ECON, PRIZE, PROGRESSION } from '../../src/config';
+import { createNewGame, setState } from '../../src/core/state';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, releasePayoutQuote, signingFeeQuote, STAFF_APPOINTMENT_PRICES } from '../../src/data/financeRules';
 import { weeklyIncome } from '../../src/systems/economy';
 import { fmtMoney } from '../../src/utils/money';
-import { IN_GOAL } from '../../src/match/core/field';
-import { bonusZoneSvg, zonePictureGeometry } from '../../src/ui/guide/zonePicture';
 import { stubDocument, type StubNode } from './stubDom';
 
 describe('GUIDE_PAGES', () => {
-  it('is the club pages then How Nines works, each with an id, a title and something to read', () => {
-    expect(GUIDE_PAGES.map((p) => p.id)).toEqual(['week', 'money', 'squad', 'tactics', 'events', 'ladder', 'grounds', 'nines']);
+  it('is the club pages then How a match works, each with an id, a title and something to read', () => {
+    expect(GUIDE_PAGES.map((p) => p.id)).toEqual(['week', 'money', 'squad', 'tactics', 'events', 'ladder', 'grounds', 'match']);
     expect(GUIDE_PAGES.length).toBe(CLUB_PAGES.length + 1);
-    expect(GUIDE_PAGES[GUIDE_PAGES.length - 1]).toBe(NINES_PAGE);
+    expect(GUIDE_PAGES[GUIDE_PAGES.length - 1]).toBe(MATCH_PAGE);
     expect(new Set(GUIDE_PAGES.map((p) => p.id)).size).toBe(GUIDE_PAGES.length);
     for (const p of GUIDE_PAGES) {
       expect(p.title.length).toBeGreaterThan(0);
@@ -42,10 +35,11 @@ describe('GUIDE_PAGES', () => {
   it('the Tactics page (N11) names every preset in its chip words and quotes the training focus', () => {
     const tactics = GUIDE_PAGES.find((p) => p.id === 'tactics')!;
     const text = tactics.sections.flatMap((s) => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
-    for (const p of [...ATTACK_PRESETS, ...DEFENCE_PRESETS]) expect(text).toContain(`${PRESET_LABEL[p]}: ${TACTIC_BLURB[p]}`);
+    for (const p of OFFENCES) expect(text).toContain(`${OFFENCE_NAMES[p]}: ${OFFENCE_BLURB[p]}`);
+    for (const p of DEFENCES) expect(text).toContain(`${DEFENCE_NAMES[p]}: ${DEFENCE_BLURB[p]}`);
     expect(text).toContain('When points are spent automatically');
     expect(text).toContain('Balanced spends each point on the rating with the most room');
-    expect(text).toContain('On Matchday ▸ Lineup, open Roles to choose a starter as Captain or Goal-kicker.');
+    expect(text).toContain('On Matchday ▸ Lineup, open Roles to choose a starter as captain.');
   });
 
   it('explains XP and stat points on the Squad page and facility XP on Grounds', () => {
@@ -56,10 +50,10 @@ describe('GUIDE_PAGES', () => {
     expect(pageText('grounds')).toContain(`combined cap of +${PROGRESSION.FACILITY_XP_CAP * 100}%`);
   });
 
-  it('the Ladder page quotes golden point from the rule', () => {
+  it('the Ladder page says a level match goes to overtime', () => {
     const ladder = GUIDE_PAGES.find((p) => p.id === 'ladder')!;
     const text = ladder.sections.flatMap((s) => [s.text ?? '', ...(s.bullets ?? [])]).join(' ');
-    expect(text).toContain(`golden point: ${NINES.goldenPointMinutes} more minutes`);
+    expect(text).toContain('A match level at full time goes to overtime');
   });
 
   it('teaches the League season, not the retired Classic one (#819)', () => {
@@ -69,7 +63,6 @@ describe('GUIDE_PAGES', () => {
     expect(ladder).toContain('Local League: 8 clubs play 14 rounds');
     expect(ladder).toContain('The top 4 play the finals');
     expect(ladder).not.toMatch(/top eight|quarter final|1 v 8/);
-    expect(ladder).toContain('an old Classic save is no longer loadable');
     expect(ladder).not.toMatch(/deleted/);
     expect(ladder).not.toMatch(/exported/);
     const week = page('week');
@@ -78,7 +71,7 @@ describe('GUIDE_PAGES', () => {
   });
 
   it('falls back to the first page for an unknown id', () => {
-    expect(guidePage('nines').id).toBe('nines');
+    expect(guidePage('match').id).toBe('match');
     expect(guidePage('nope').id).toBe('week');
     expect(guidePage(undefined).id).toBe('week');
   });
@@ -118,37 +111,13 @@ describe('the Money page stays true to the economy', () => {
   });
 });
 
-describe('How Nines works stays true to the live sim', () => {
-  // The page is a data file owned by the match session (src/ui/guide/nines.ts).
-  // When one of these fails, the rules moved: update NINES_FACTS and the text.
-  it('quotes the rule constants', () => {
-    expect(NINES_FACTS.aSide).toBe(ON_FIELD);
-    expect(NINES_FACTS.halfMinutes).toBe(NINES.halfMinutes);
-    expect(NINES_FACTS.tackles).toBe(SET_TACKLES);
-    expect(NINES_FACTS.tryPoints).toBe(NINES.tryPoints);
-    expect(NINES_FACTS.bonusTryPoints).toBe(NINES.bonusTryPoints);
-    expect(NINES_FACTS.conversionPoints).toBe(NINES.conversionPoints);
-    expect(NINES_FACTS.fieldGoalPoints).toBe(NINES.fieldGoalPoints);
-    expect(NINES_FACTS.penaltyGoalPoints).toBe(PENALTY.goalPoints);
-    expect(NINES_FACTS.benchSize).toBe(BENCH.size);
-    expect(NINES_FACTS.fieldGoalLastS).toBe(GOALS.fieldGoalLastS);
-    expect(NINES_FACTS.fieldGoalRangeM).toBe(GOALS.fieldGoalRangeM);
-    expect(NINES_FACTS.halfTimeLegsBack).toBe(NINES.halfTimeLegsBack);
-    expect(NINES_FACTS.sinBinMinutes).toBe(BIN.minutes);
-    expect(NINES_FACTS.goldenPointMinutes).toBe(NINES.goldenPointMinutes);
-    expect(NINES_FACTS.postGapM).toBe(2 * GOALS.halfPosts);
-    expect(NINES_FACTS.inGoalM).toBe(IN_GOAL);
-    expect(NINES_FACTS.fieldM).toBe(DEFAULT_FIELD_LENGTH);
-  });
-
-  it('puts the numbers in the text', () => {
-    const text = NINES_PAGE.sections.map((s) => `${s.text ?? ''} ${s.bullets?.join(' ') ?? ''}`).join(' ');
-    expect(text).toContain(`${NINES_FACTS.aSide} a side`);
-    expect(text).toContain(`two halves of ${NINES_FACTS.halfMinutes} minutes`);
-    expect(text).toContain(`A set is ${NINES_FACTS.tackles} tackles`);
-    expect(text).toContain(`A try is ${NINES_FACTS.tryPoints} points`);
-    expect(text).toContain(`it is ${NINES_FACTS.bonusTryPoints}`);
-    expect(text).toContain(`bench of ${NINES_FACTS.benchSize}`);
+describe('How a match works stays true to the match', () => {
+  const text = MATCH_PAGE.sections.map((s) => `${s.text ?? ''} ${s.bullets?.join(' ') ?? ''}`).join(' ');
+  it('quotes the rules the club plays under', () => {
+    const rules = clubMatchRules();
+    expect(text).toContain(`${rules.quarters} quarters of ${rules.quarterSeconds / 60} minutes`);
+    expect(text).toContain(`${HOOPS.clock.shot} seconds to get a shot off`);
+    expect(text).toContain(`${HOOPS.foul.out} fouls and a player is out`);
   });
 });
 
@@ -220,27 +189,6 @@ describe('the Squad page\'s Staff section stays true to the hires (N14.5)', () =
   });
 });
 
-// Nines (#77): the page shows the bonus zone, drawn to the rule's measurements.
-describe('the bonus zone picture', () => {
-  it('sits on the Nines page under its own heading', () => {
-    const sec = NINES_PAGE.sections.find((x) => x.figure === 'bonus-zone');
-    expect(sec?.heading).toBe('The bonus zone');
-    expect(sec?.text).toContain(`${NINES_FACTS.postGapM} m wide and ${NINES_FACTS.inGoalM} m deep`);
-  });
-
-  it('draws the zone as wide as the posts are apart and as deep as the in-goal, at one scale', () => {
-    const g = zonePictureGeometry();
-    expect(g.zone.y).toBe(g.deadBallY);
-    expect(g.zone.y + g.zone.h).toBe(g.tryLineY);
-    expect(g.zone.w / g.zone.h).toBeCloseTo(NINES_FACTS.postGapM / NINES_FACTS.inGoalM);
-    const svg = bonusZoneSvg();
-    expect(svg.startsWith('<svg')).toBe(true);
-    expect(svg).toContain(`width="${g.zone.w}" height="${g.zone.h}"`);
-    expect(svg).toContain('stroke-dasharray');
-    expect(svg).toContain(`>${NINES_FACTS.bonusTryPoints}</text>`);
-  });
-});
-
 describe('League career guide pages (#836)', () => {
   it('explains rival recruiting at the start of a new League season', async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
@@ -251,17 +199,6 @@ describe('League career guide pages (#836)', () => {
     expect(text).toContain('can sign free agents');
     expect(text).toContain('cash and salary-cap room');
     expect(text).not.toMatch(/\bnews\b/i);
-  });
-
-  it('explains Common, Rare and Gold only in Card week careers', async () => {
-    const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
-    const state = await prepareLeagueCareer({ clubName: 'Guide FC', seed: 575 });
-    const week = CLUB_PAGES.find(page => page.id === 'week')!;
-    const cardSection = (sections: typeof week.sections) => sections.find(section => section.heading === 'Card week');
-    expect(cardSection(guidePageForCareer(week, state).sections)).toBeUndefined();
-    const text = cardSection(guidePageForCareer(week, { ...state, cardWeek: newCardWeek(575) }).sections)?.text;
-    expect(text).toContain('Common, Rare or Gold');
-    expect(text).not.toMatch(/\bgrey\b/i);
   });
 
   it('quotes what a title pays in supporters, in the top league and below it (#833)', async () => {
@@ -316,7 +253,7 @@ describe('League career guide pages (#836)', () => {
       }
       expect(money).toContain(`Home venue income adds ${rate(home)} of that base, plus ${grandstand}`);
       expect(money).toContain(`Wins add ${rate(matchCashQuote({ ...quote, result: 'win' }).performance)}`);
-      expect(money).toContain(`draws add ${rate(matchCashQuote({ ...quote, result: 'draw' }).performance)}`);
+      expect(money).not.toContain('draws');
       expect(money).toContain(`Trials pay ${rate(matchCashQuote({ ...quote, kind: 'trial' }).base)} of the base only`);
       expect(money).toContain(`A Sponsor Board pays ${sponsor}`);
       expect(money).toContain(`A new one would pay ${fmtMoney(matchCashQuote({ ...quote, sponsorLevel: 1 }).sponsor)} per eligible match`);

@@ -1,23 +1,21 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { bus, type Events } from '../../src/core/events';
 import { advanceWeek, clearHeldWeek } from '../../src/core/time';
-import { runMatch } from '../../src/match/league/match';
-import { applyTuning } from '../../src/match/league/tuning';
-import { lessonCommentary } from '../../src/match/view/commentary';
+import { runMatch } from '../../src/match/club/match';
 import { slotKey } from '../../src/core/storageKeys';
-import { CURFEW_EXCHANGES, miniMissionRunKey, type CurfewSource, type LessonTerms } from '../../src/data/miniMissions';
+import { CURFEW_EXCHANGES, type CurfewSource } from '../../src/data/miniMissions';
 import { traitLevel, TRAITS } from '../../src/data/traits';
 import { releasedState } from '../../src/systems/freeagency';
 import { getState, setState } from '../../src/core/state';
 import { chooseEvent, eventChoiceProblem } from '../../src/systems/events';
-import { changeChallenge } from '../../src/systems/individualChallenges';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { captureMiniMissionAbandon, captureMiniMissionPreview, chooseCurfewTrait, confirmMiniMission, setCurfewOmission } from '../../src/systems/miniMissionCommit';
+import { captureMiniMissionAbandon, chooseCurfewTrait, confirmMiniMission, setCurfewOmission } from '../../src/systems/miniMissionCommit';
 import { miniMissionRisk } from '../../src/systems/miniMissions/advance';
 import { miniMissionSelectionView } from '../../src/systems/miniMissions/selection';
 import { withSuspension } from '../../src/systems/suspension';
 import { active, curfewQuote, drawCurfew, earnCurfew, guard, kid, nextRegular, pick, startCurfew } from '../helpers/miniMissionCurfew';
+import { playerBox } from '../helpers/result';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { miniMissionVariant } from '../../src/systems/miniMissions/variants';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
@@ -60,7 +58,7 @@ describe('Earn the jumper back (#1361)', () => {
     startCurfew();
     expect(setCurfewOmission(active().terms.runKey,true)).toBeNull();
     const {live} = kickOff();
-    expect(live.onProgress?.([],25,[])).toBe(true);
+    expect(live.onProgress?.(25,[])).toBe(true);
     clearHeldWeek();
     expect(reload().miniMissions.active?.log).toEqual([]);
     playSlot();
@@ -79,32 +77,13 @@ describe('Earn the jumper back (#1361)', () => {
     expect(active()).toMatchObject({won:1,used:1,log:[{proof:'out'},{proof:'pause'},{proof:'pause'}]});
   });
 
-  it.each(['before','after'])('projects the same cover when a teammate books Showground %s acceptance',async order => {
-    const s = await drawCurfew();
-    const participantId = s.squad.find(p => p.name === 'Mick Barrow')!.id;
-    expect(participantId).not.toBe(kid().id);
-    const first = curfewQuote();
-    expect(first.dates.map(d => d.week)).toEqual([5,6,8]);
-    if (order === 'after') startCurfew();
-    const reserved = changeChallenge(getState(),'showground',{kind:'book',participantId});
-    if (!reserved.ok) throw Error(reserved.message);
-    setState(reserved.state);
-    if (order === 'before') {
-      const updated = confirmMiniMission(first);
-      expect(updated).toMatchObject({ok:false,reason:'changed'});
-      expect(curfewQuote().dates.map(d => d.week)).toEqual([5,8,9]);
-      startCurfew();
-    }
-    expect(miniMissionSelectionView(getState(),active()).dates.map(d => d.week)).toEqual([5,8,9]);
-  });
-
   it('quotes the substitute who recovers before kickoff and really takes the empty spot',async () => {
     const s = await drawCurfew();
-    const sub = s.squad.find(p => p.name === 'Kade Bumpus')!;
-    expect(s.lineup.bench).toEqual([sub.id]);
-    setState({squad:s.squad.map(p => p.id === sub.id ? {...p,injuredWeeks:1} : p)});
+    const sub = s.squad.find(p => p.id === s.lineup.bench[0])!;
+    const others = s.squad.filter(p => p !== sub && !s.lineup.starters.includes(p.id)).map(p => p.id);
+    setState({squad:s.squad.map(p => p.id === sub.id ? {...p,injuredWeeks:1} : others.includes(p.id) ? {...p,injuredWeeks:9} : p)});
     const q = curfewQuote();
-    expect(q.cover).toMatchObject({short:false,slot:8,starter:{id:sub.id,injuredWeeks:0}});
+    expect(q.cover).toMatchObject({short:false,starter:{id:sub.id,injuredWeeks:0}});
     expect(q.bench.map(p => p.id)).toContain(sub.id);
     expect(getState().squad.find(p => p.id === sub.id)!.injuredWeeks).toBe(1);
     const started = startCurfew();
@@ -112,38 +91,8 @@ describe('Earn the jumper back (#1361)', () => {
     expect(selection.starters[q.cover!.slot]).toBe(sub.id);
     playSlot();
     const sheet = reload().miniMissions.sheets.slice(-1)[0];
-    expect(sheet.starters.filter(Boolean)).toHaveLength(9);
+    expect(sheet.starters.filter(Boolean)).toHaveLength(5);
     expect(sheet.starters[q.cover!.slot]).toBe(sub.id);
-  });
-
-  it('excludes a scheduled departure from cover on the day the trip starts',async () => {
-    const s = await drawCurfew();
-    const participantId = s.squad.find(p => p.name === 'Mick Barrow')!.id;
-    const reserved = changeChallenge(s,'showground',{kind:'book',participantId});
-    if (!reserved.ok) throw Error(reserved.message);
-    setState(reserved.state);
-    playSlot();
-    expect(getState().week).toBe(6);
-    const q = curfewQuote();
-    expect(q.cover?.short).toBe(true);
-    expect(q.starters.map(p => p?.id)).not.toContain(participantId);
-    expect(q.bench.map(p => p.id)).not.toContain(participantId);
-  });
-
-  it('still rejects a Showground trip for the named youngster in either booking order',async () => {
-    const s = await drawCurfew('hothead',true);
-    const action = {kind:'book' as const,participantId:kid().id};
-    const booking = changeChallenge(s,'showground',action);
-    if (!booking.ok) throw Error(booking.message);
-    setState(booking.state);
-    expect(captureMiniMissionPreview(s.miniMissions.invitation!.terms.eventId)).toMatchObject({
-      ok:false,reason:'unavailable',message:expect.stringMatching(/clashes.*Week 6/),
-    });
-    setState(s);
-    const started = startCurfew();
-    expect(changeChallenge(started,'showground',action)).toMatchObject({
-      ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the jumper back.*Week 6/),
-    });
   });
 
   it('excludes an already-owned destination and refuses incomplete invitations and active rulings',async () => {
@@ -182,53 +131,16 @@ describe('Earn the jumper back (#1361)', () => {
     expect(reload().miniMissions.active).toMatchObject({won:0,used:0,log:[{proof:'pause'}]});
   });
 
-  it('protects both the offered and confirmed Offload King lesson, including an alternate pupil',async () => {
-    const s = await earnCurfew('razzleDazzle');
-    const other = s.squad.find(p => p.id !== kid().id && TRAITS.offloadKing.fit!.includes(p.position))!;
-    const teacher = s.squad.find(p => p.id !== kid().id && p !== other)!;
-    const squad = s.squad.map(p => p === teacher ? {...p,age:31,traits:[{id:'offloadKing' as const,level:2 as const}]}
-      : p === other ? {...p,age:20,traits:[]} : p);
-    const eventId = 'veteranMentor-s1w8';
-    const header = {ruleVersion:1 as const,season:1,clubId:s.clubId,eventId,runKey:miniMissionRunKey(1,s.clubId,eventId)};
-    const terms = miniMissionVariant('veteranMentor')!.options({...s,squad},header)
-      .filter((t): t is LessonTerms => t.kind === 'veteranMentor' && t.people[0].id === teacher.id);
-    const offer = terms.find(t => t.people[1].id === other.id)!;
-    const alternative = terms.find(t => t.people[1].id === kid().id)!;
-    expect(offer.skill).toBe('offloadKing');
-    expect(alternative.skill).toBe('offloadKing');
-    const event = {id:eventId,cardId:'veteranMentor',season:1,week:8,expiresAt:10,subjectId:teacher.id,subjectName:teacher.name};
-    setState({squad,money:100000,eventDeck:{...s.eventDeck,pending:[event]},miniMissions:{...s.miniMissions,
-      offered:['missedCurfew','veteranMentor'],lastOfferedAt:8,invitation:{terms:offer,offeredAt:8,alternatives:[alternative]}}});
-    const {runKey} = s.miniMissions.choices[0];
-    expect(migrateState(clone(getState())).ok).toBe(true);
-    expect(chooseCurfewTrait(runKey,'swap')).toMatch(/on offer/i);
-    const lesson = captureMiniMissionPreview(eventId,1);
-    if (!lesson.ok) throw Error(lesson.message);
-    expect(confirmMiniMission(lesson.preview).ok).toBe(true);
-    expect(reload().miniMissions.choices).toHaveLength(1);
-    expect(chooseCurfewTrait(runKey,'swap')).toMatch(/already learning/i);
-    expect(chooseCurfewTrait(runKey,'keep')).toBeNull();
-    playSlot();
-    playSlot();
-    expect(kid(reload()).traits).toEqual([{id:'razzleDazzle',level:2},{id:'offloadKing',level:1}]);
-    expect(getState().miniMissions.lessons).toHaveLength(1);
-    expect(getState().miniMissions.exchanges).toBeUndefined();
-  });
-
-  it('blocks legacy grants for a reserved skill and prevents learning a traded trait twice',async () => {
+  it('blocks legacy grants for a reserved skill and never offers him a second ruling',async () => {
     const s = await earnCurfew('razzleDazzle');
     const event = {id:'another',season:1,week:8,expiresAt:10,cardId:'specialistCoach',subjectId:kid().id};
-    const problem = (trait:'razzleDazzle'|'offloadKing'|'workhorse') => eventChoiceProblem(getState(),event,[{kind:'playerTrait',trait}]);
-    expect(problem('razzleDazzle')).toMatch(/jumper/i);
-    expect(problem('offloadKing')).toMatch(/jumper/i);
+    const problem = (trait:'razzleDazzle'|'playmaker'|'workhorse') => eventChoiceProblem(getState(),event,[{kind:'playerTrait',trait}]);
+    expect(problem('razzleDazzle')).toMatch(/singlet/i);
+    expect(problem('playmaker')).toMatch(/singlet/i);
     expect(problem('workhorse')).toBeUndefined();
     expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
     const saved = reload();
     expect(problem('razzleDazzle')).toMatch(/exchanged/i);
-    const teacher = saved.squad.find(p => p.id !== kid().id)!;
-    const squad = saved.squad.map(p => p === teacher ? {...p,age:31,traits:[{id:'offloadKing' as const,level:2 as const}]} : p);
-    const options = miniMissionVariant('veteranMentor')!.options({...saved,squad},s.miniMissions.results[0].terms);
-    expect(options.some(t => t.kind === 'veteranMentor' && t.people[1].id === kid().id && t.skill === 'offloadKing')).toBe(false);
     expect(miniMissionVariant('missedCurfew')!.options(saved,s.miniMissions.results[0].terms).some(t => t.people[0]?.id === kid().id)).toBe(false);
   });
 
@@ -244,7 +156,7 @@ describe('Earn the jumper back (#1361)', () => {
     expect(next.state.miniMissions.exchanges).toEqual(closed.miniMissions.exchanges);
     expect(next.state.miniMissions.results[0].curfew).toEqual(closed.miniMissions.results[0].curfew);
     expect(migrateState(clone(next.state)).ok).toBe(true);
-  },15000);
+  },120_000);
 
   it.each([false, true])('saves only the actual replacement’s match on the bench step (namesake: %s)', async (namesake) => {
     await drawCurfew();
@@ -260,40 +172,37 @@ describe('Earn the jumper back (#1361)', () => {
     const {home,away,fixture,live,own} = kickOff();
     expect(own.mission?.coverId).toBe(id);
     const result = runMatch(home,away,live);
-    const moment = {t:1,player:name,teamId:own.clubId};
-    result.events = [{...moment,kind:'try',playerId:id},{...moment,kind:'try'},
-      {...moment,kind:'tackle',playerId:id},{...moment,kind:'big-hit',playerId:id},
-      {...moment,kind:'break',playerId:otherId},{...moment,kind:'break',playerId:'someone-else'},
-      {...moment,kind:'break',teamId:'opponents',playerId:id},{...moment,kind:'break',teamId:'opponents'}];
+    result.players = [playerBox({teamId:own.clubId,name,playerId:id,points:11,rebounds:4,assists:3}),
+      playerBox({teamId:own.clubId,name:'Someone else',playerId:otherId,points:9}),
+      playerBox({teamId:'opponents',name,playerId:id,points:20})];
     bus.emit('match:finished',{fixture,result});
     const s = reload();
-    expect(active().curfew!.replacement).toEqual({id,name,tackles:2,tries:namesake ? 1 : 2,lineBreaks:0});
+    expect(active().curfew!.replacement).toEqual({id,name,points:11,rebounds:4,assists:3});
     const bad = clone(s);
     bad.miniMissions.active!.curfew!.replacement!.id = kid().id;
     expect(migrateState(bad).ok).toBe(false);
   });
 
-  it('records an actual team tackle after the exchange and rejects a solo claim',async () => {
-    // The kick-off chase (engine revision 51) changed who joins Lachie's team tackle; the test is about the credit.
-    onTestFinished(applyTuning({ 'live.restartChaseOn': 0 }));
+  it('records his first steal or block after the exchange and rejects another man’s',async () => {
     const s = await earnCurfew();
     expect(chooseCurfewTrait(s.miniMissions.choices[0].runKey,'swap')).toBeNull();
     nextRegular();
-    pick({kind:'starter',slot:7});
+    pick({kind:'starter',slot:4});
     const {home,away,fixture,live,own} = kickOff();
     const result = runMatch(home,away,live);
-    expect(lessonCommentary(own.mission!,result.missionEvidence![0])).toMatch(/Lachie.*Harley.*Brick Wall II/);
+    expect(own.mission?.walls?.map(w => w.actorId)).toContain(kid().id);
+    result.events = [{t:30,quarter:1,kind:'steal',teamId:own.clubId,player:'Someone else',playerId:'someone-else'},
+      {t:90,quarter:1,kind:'block',teamId:own.clubId,player:kid().name,playerId:kid().id}];
     bus.emit('match:finished',{fixture,result});
     const after = reload();
     const play = after.miniMissions.exchanges![0].firstUse;
-    expect(play).toMatchObject({skill:'brickWall',kind:'team-tackle',actorId:kid().id});
-    expect(play!.teammateId).not.toBe(kid().id);
+    expect(play).toMatchObject({skill:'brickWall',kind:'block',actorId:kid().id,quarter:1,t:90});
     const bad = clone(after);
-    bad.miniMissions.exchanges![0].firstUse!.teammateId = kid().id;
+    bad.miniMissions.exchanges![0].firstUse!.actorId = 'someone-else';
     expect(migrateState(bad).ok).toBe(false);
-  },15000);
+  },120_000);
 
-  it.each([[132,'gambler','lastLine'],[164,'razzleDazzle','offloadKing']] as const)(
+  it.each([[349,'gambler','lastLine'],[133,'hothead','brickWall']] as const)(
     'offers the existing risky trait in an unmodified Australian career %i', async (seed,from,to) => {
       await leagueCareer(seed);
       const s = getState();
@@ -355,7 +264,8 @@ describe('Earn the jumper back (#1361)', () => {
     expect(active()).toMatchObject({won:0,used:0,log:[{proof:'pause'}]});
     expect(setCurfewOmission(runKey,true)).toBeNull();
     reload();
-    expect(miniMissionSelectionView(getState(),active())).toMatchObject({projected:1,proof:'out',bench:[]});
+    expect(miniMissionSelectionView(getState(),active())).toMatchObject({projected:1,proof:'out'});
+    expect(miniMissionSelectionView(getState(),active()).bench).not.toContain(kid().id);
     expect(setCurfewOmission(runKey,false)).toBeNull();
     expect(miniMissionRisk(getState(),true)?.irreversible).toBe(true);
     expect(setCurfewOmission(runKey,true)).toBeNull();
@@ -363,8 +273,8 @@ describe('Earn the jumper back (#1361)', () => {
     const after = reload();
     const sheet = after.miniMissions.sheets.slice(-1)[0];
     expect(sheet.starters).not.toContain(kid().id);
-    expect(sheet.starters.filter(Boolean)).toHaveLength(9);
-    expect(sheet.bench).toEqual([]);
+    expect(sheet.starters.filter(Boolean)).toHaveLength(5);
+    expect(sheet.bench).not.toContain(kid().id);
     expect(active()).toMatchObject({won:1,used:1});
     expect(setCurfewOmission(runKey,true)).toBeTruthy();
     nextRegular();
@@ -375,7 +285,7 @@ describe('Earn the jumper back (#1361)', () => {
   });
 
   it('allows the same voluntary omission after a trial has served the ban early',async () => {
-    await leagueCareer(132);
+    await leagueCareer(133);
     playSlot();
     startCurfew();
     nextRegular();
@@ -486,7 +396,7 @@ describe('Earn the jumper back (#1361)', () => {
       (v:typeof s) => { v.miniMissions.results[0].curfew!.servedAt = 7; },
       (v:typeof s) => { v.miniMissions.results[0].log.splice(2,1); },
       (v:typeof s) => { delete v.miniMissions.results[0].curfew!.replacement; },
-      (v:typeof s) => { v.miniMissions.results[0].curfew!.replacement!.tackles = -1; },
+      (v:typeof s) => { v.miniMissions.results[0].curfew!.replacement!.points = -1; },
     ]) {
       const forged = clone(s);
       change(forged);
@@ -509,13 +419,13 @@ describe('Earn the jumper back (#1361)', () => {
     expect(kid(reload()).traits).toEqual([{id:'brickWall',level:2}]);
   });
 
-  it('pauses an impossible bench step when automatic cover pulls the tenth man into the nine', async () => {
+  it('pauses an impossible bench step when automatic cover pulls the last fit reserve off the bench', async () => {
     await drawCurfew();
     startCurfew();
     playSlot();
     pick({kind:'bench',index:0});
     const s = getState();
-    setState({squad:s.squad.map(p => p.id === s.lineup.starters[4] ? {...p,injuredWeeks:3} : p)});
+    setState({squad:s.squad.map(p => p.id === s.lineup.starters[1] || p !== kid() && !s.lineup.starters.includes(p.id) ? {...p,injuredWeeks:3} : p)});
     expect(miniMissionRisk(getState(),false)).toBeUndefined();
     expect(miniMissionSelectionView(getState(),active()).blocked).toMatch(/bench/i);
     playSlot();

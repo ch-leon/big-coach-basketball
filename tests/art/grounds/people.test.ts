@@ -1,10 +1,11 @@
+import { mix } from '../../../src/art/pixel';
 import { describe, it, expect } from 'vitest';
 import { personAtlas, personFrameX, personKey, personLook, lifePropTextures, PERSON_FRAMES, PERSON_FRAMES_PER_DIR } from '../../../src/art/grounds/people';
 import { CHAR_DIRS, CHAR_W, CHAR_H, CHAR_FOOT_Y, managerHead, type CharDir } from '../../../src/art/grounds/manager';
 import { buildKit, kitFromColors } from '../../../src/art/match/kit';
 import { LOOKS, lookForPlayer } from '../../../src/art/match/players';
 import { appearanceFor } from '../../../src/art/prototype/player';
-import { mix, PixelBuffer } from '../../../src/art/pixel';
+import { PixelBuffer } from '../../../src/art/pixel';
 import { facesCamera, figureFrame, idleFigureFrame, type FigureFrame } from '../../../src/art/grounds/figure';
 import { complexion } from '../../../src/labs/art/chibi/ink';
 import { groundsHead } from '../../../src/art/grounds/playerHead';
@@ -78,27 +79,27 @@ describe('people art', () => {
     expect(used.has(0xf4c430)).toBe(false); // manager gold fully swapped out
   });
 
-  it('distinguishes Ollie Whakarua’s mullet and Tama Yeomans’ cap in every walk direction', () => {
+  it('distinguishes Ollie Whakarua’s mullet and Tama Yeomans’ headband in every walk direction', () => {
     expect(lookForPlayer('opening:uqjuql:v1-local-022')).toBe(lookForPlayer('opening:uqjuql:v1-local-170'));
     const mullet = personLook('player', 'profile-art-v1:v1-local-022', kit);
-    const cap = personLook('player', 'profile-art-v1:v1-local-170', kit);
+    const band = personLook('player', 'profile-art-v1:v1-local-170', kit);
     expect(mullet.player?.head).toBe('mullet');
-    expect(cap.player?.headwear?.kind).toBe('cap');
-    expect(personKey(mullet)).not.toBe(personKey(cap));
-    expect(personKey(mullet)).not.toBe(personKey({ ...mullet, player: cap.player! }));
-    expect(personKey(cap)).not.toBe(personKey({ ...cap, player: { ...cap.player!, headwear: { kind: 'cap', color: 0x112233 } } }));
+    expect(band.player?.headwear?.kind).toBe('band');
+    expect(personKey(mullet)).not.toBe(personKey(band));
+    expect(personKey(mullet)).not.toBe(personKey({ ...mullet, player: band.player! }));
+    expect(personKey(band)).not.toBe(personKey({ ...band, player: { ...band.player!, headwear: { kind: 'band', color: 0x112233 } } }));
     const mulletAtlas = personAtlas(mullet);
-    const capAtlas = personAtlas(cap);
+    const bandAtlas = personAtlas(band);
     for (const dir of CHAR_DIRS) {
       for (const frame of [null, 0, 1, 2, 3]) {
         const a = rows(mulletAtlas, dir, frame, 0, 16);
-        const b = rows(capAtlas, dir, frame, 0, 16);
+        const b = rows(bandAtlas, dir, frame, 0, 16);
         const silhouette = (pixels: PixelBuffer) => pixels.data.filter((_, i) => i % 4 === 3);
         expect(silhouette(a)).not.toEqual(silhouette(b));
         expect(complexion({ ...mullet, head: 'mullet' }).hair.some(c => colours(a).has(c))).toBe(true);
-        expect(colours(b)).toContain(cap.player?.headwear?.color);
+        expect(colours(b)).toContain(band.player?.headwear?.color);
         expect(colours(a)).toContain(mullet.skin);
-        expect(colours(b)).toContain(cap.skin);
+        expect(colours(b)).toContain(band.skin);
       }
     }
   });

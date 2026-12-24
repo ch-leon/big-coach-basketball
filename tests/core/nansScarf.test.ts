@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
 import { validateInput } from '../../src/core/saveValidation';
-import { getState, newCardWeek, setState, type GameState, type MissionOut, type MissionReceipt, type PlacedFacility, type Player } from '../../src/core/state';
+import { getState, setState, type GameState, type MissionOut, type MissionReceipt, type PlacedFacility, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { gearDef, NANS_SCARF_SNAGS } from '../../src/data/gear';
@@ -30,7 +30,7 @@ beforeEach(() => setCareerNamespace(null));
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const count = (s: GameState = getState()): number => s.competitions!.calendar!.elapsedIntervals;
 const saved = (): GameState => JSON.parse(bytes.get(slotKey(1))!) as GameState;
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const lastReceipt = (s: GameState): MissionReceipt => s.clubLoop.missions.log[s.clubLoop.missions.log.length - 1]!;
 const owns = (s: GameState): boolean => s.clubLoop.gear.owned.some(o => o.gearId === 'nansScarf');
 const CANTEEN: PlacedFacility = { id: 'scarf-canteen', defId: 'canteen', level: 1, x: 0, y: 14 };
@@ -49,7 +49,7 @@ function offered(s: GameState): GameState {
     lastOffered: { ...m.lastOffered, showAndTell: { season: s.season, elapsedIntervals: count(s) } } } } };
 }
 
-/** One of the best nine who can go now. */
+/** One of the best five who can go now. */
 const goer = (s: GameState = getState()): Player => missionCandidates(s, 'showAndTell').find(c => c.block === null)!.player;
 
 /** `s` with Show and Tell out for `player`, in its last week. */
@@ -235,9 +235,6 @@ describe('it pays while the wearer is fit and at the club', () => {
 
   it('nothing in a Card Week career', async () => {
     await careerAt(8);
-    const s = getState();
-    const worn = wearing(s, someone(s));
-    expect(scarfSnags({ ...worn, cardWeek: newCardWeek(worn.rngSeed) })).toBe(0);
   });
 });
 

@@ -64,41 +64,23 @@ export function fmtFinalsOutcome(entry: SeasonHistoryEntry): string {
   return '';
 }
 
-/** Extra detail line for v4+ entries, e.g. "W12 L10 D2 · PF 480 PA 400 · Top try-scorer: X (9)". */
+/** Extra detail line for v4+ entries, e.g. "W12 L10 · PF 480 PA 400 · Top scorer: X (210)". */
 export function fmtSeasonDetail(e: SeasonRecord): string {
   if (e.wins === undefined) return '';
-  const parts = [`W${e.wins} L${e.losses ?? 0} D${e.draws ?? 0}`, `PF ${e.pointsFor ?? 0} PA ${e.pointsAgainst ?? 0}`];
-  if (e.topScorer) parts.push(`Top try-scorer: ${e.topScorer.name} (${e.topScorer.tries})`);
+  const parts = [`W${e.wins} L${e.losses ?? 0}`, `PF ${e.pointsFor ?? 0} PA ${e.pointsAgainst ?? 0}`];
+  if (e.topScorer) parts.push(`Top scorer: ${e.topScorer.name} (${e.topScorer.points})`);
   return parts.join(' · ');
-}
-
-/** The History note on a season played before the Nines rules (#77). */
-export const PRE_NINES_NOTE = 'Before Nines: 80-minute matches, no bonus tries';
-
-/**
- * Was this season played before the Nines rules (#77)? Derived, not stored: the
- * old engine's 80-minute matches gave way to the Nines sim (#162) after the season
- * review arrived (save v12, #190), and every season recorded since carries a review,
- * so a season without one was played on the old rules.
- */
-export function playedBeforeNines(e: SeasonRecord): boolean {
-  return e.review === undefined && e.league === undefined;
-}
-
-/** The season's rules note for History, or '' for a Nines season. */
-export function fmtRulesNote(e: SeasonRecord): string {
-  return playedBeforeNines(e) ? PRE_NINES_NOTE : '';
 }
 
 export interface ClubRecords {
   premierships: number;
   bestFinish: number | null;
   mostPoints: { season: number; points: number } | null;
-  mostTries: { name: string; tries: number; season: number } | null;
-  careerTries: { name: string; value: number } | null;
-  careerTackles: { name: string; value: number } | null;
-  careerLineBreaks: { name: string; value: number } | null;
-  seasonTries: { name: string; value: number } | null;
+  mostScored: { name: string; points: number; season: number } | null;
+  careerPoints: { name: string; value: number } | null;
+  careerRebounds: { name: string; value: number } | null;
+  careerAssists: { name: string; value: number } | null;
+  seasonPoints: { name: string; value: number } | null;
 }
 
 function leader(squad: readonly Player[], pick: (p: Player) => number): { name: string; value: number } | null {
@@ -115,19 +97,19 @@ export function computeRecords(state: Pick<GameState, 'history' | 'squad' | 'sea
   const h = state.history;
   const ranked = h.filter((e) => e.ladderPosition > 0);
   let mostPoints: ClubRecords['mostPoints'] = null;
-  let mostTries: ClubRecords['mostTries'] = null;
+  let mostScored: ClubRecords['mostScored'] = null;
   for (const e of h) {
     if (e.pointsFor !== undefined && (!mostPoints || e.pointsFor > mostPoints.points)) mostPoints = { season: e.season, points: e.pointsFor };
-    if (e.topScorer && (!mostTries || e.topScorer.tries > mostTries.tries)) mostTries = { ...e.topScorer, season: e.season };
+    if (e.topScorer && (!mostScored || e.topScorer.points > mostScored.points)) mostScored = { ...e.topScorer, season: e.season };
   }
   return {
     premierships: h.filter((e) => e.premiership).length,
     bestFinish: ranked.length ? Math.min(...ranked.map((e) => e.ladderPosition)) : null,
-    mostPoints, mostTries,
-    careerTries: leader(state.squad, (p) => p.career?.tries ?? 0),
-    careerTackles: leader(state.squad, (p) => p.career?.tackles ?? 0),
-    careerLineBreaks: leader(state.squad, (p) => p.career?.lineBreaks ?? 0),
-    seasonTries: leader(state.squad, (p) => (p.seasonStats?.season === state.season ? p.seasonStats.tries : 0)),
+    mostPoints, mostScored,
+    careerPoints: leader(state.squad, (p) => p.career?.points ?? 0),
+    careerRebounds: leader(state.squad, (p) => p.career?.rebounds ?? 0),
+    careerAssists: leader(state.squad, (p) => p.career?.assists ?? 0),
+    seasonPoints: leader(state.squad, (p) => (p.seasonStats?.season === state.season ? p.seasonStats.points : 0)),
   };
 }
 
@@ -179,9 +161,9 @@ export interface HistoryRowView {
   pfpa: string;
   /** Ladder points: two a win, one a draw. */
   pts: string;
-  /** The player of the season: most player-of-the-match awards, else the top try-scorer. */
+  /** The player of the season: most player-of-the-match awards, else the top scorer. */
   player: string;
-  /** The rest of the season in a line: how it ended past the ladder, the top try-scorer, the rules it was played under. */
+  /** The rest of the season in a line: how it ended past the ladder, the top scorer, the rules it was played under. */
   note: string;
   /** The season's net from its books, or null where none were kept. */
   net: number | null;
@@ -196,9 +178,7 @@ export function historyRowView(entry: SeasonHistoryEntry, state: Pick<GameState,
   const out = fmtFinalsOutcome(entry);
   if (out) notes.push(out[0]!.toUpperCase() + out.slice(1));
   if (potm) notes.push(`${potm.count} player-of-the-match award${potm.count === 1 ? '' : 's'}`);
-  if (top && (potm || top.tries > 0)) notes.push(`top try-scorer ${top.name} (${top.tries})`);
-  const rules = fmtRulesNote(entry);
-  if (rules) notes.push(rules);
+  if (top && (potm || top.points > 0)) notes.push(`top scorer ${top.name} (${top.points})`);
   const w = entry.wins;
   const d = entry.draws ?? 0;
   // One shape down the column: W–D–L once any season had a draw.
@@ -272,12 +252,12 @@ function buildRecords(state: GameState): HTMLElement {
   const rows: [string, string][] = [
     ['Premierships', String(r.premierships)],
     ['Best finish', r.bestFinish ? ordinal(r.bestFinish) : '—'],
-    ['Most points in a season', r.mostPoints ? `${r.mostPoints.points} (Season ${r.mostPoints.season})` : '—'],
-    ['Most tries in a season', r.mostTries ? `${r.mostTries.name} (${r.mostTries.tries}, Season ${r.mostTries.season})` : '—'],
-    ['This season\'s try leader', fmt(r.seasonTries)],
-    ['Career tries', fmt(r.careerTries)],
-    ['Career tackles', fmt(r.careerTackles)],
-    ['Career line breaks', fmt(r.careerLineBreaks)],
+    ['Most points as a club in a season', r.mostPoints ? `${r.mostPoints.points} (Season ${r.mostPoints.season})` : '—'],
+    ['Most points by a player in a season', r.mostScored ? `${r.mostScored.name} (${r.mostScored.points}, Season ${r.mostScored.season})` : '—'],
+    ['This season\'s top scorer', fmt(r.seasonPoints)],
+    ['Career points', fmt(r.careerPoints)],
+    ['Career rebounds', fmt(r.careerRebounds)],
+    ['Career assists', fmt(r.careerAssists)],
   ];
   return el('div', { class: 'nrl-history-records' },
     ...rows.map(([label, value]) => el('div', { class: 'nrl-history-record' }, el('span', { class: 'nrl-label', text: label }), el('span', { class: 'nrl-name-wrap', text: value }))));
@@ -354,9 +334,9 @@ export function openHistoryScreen(seriesSeason?: number): HTMLElement {
   return opened;
 }
 
-/** The line at the top of a season's books: "Season 2 — finished 4th · W12 L10 D2 · PF 480 PA 400". */
+/** The line at the top of a season's books: "Season 2 — finished 4th · W12 L10 · PF 480 PA 400". */
 export function fmtBooksHeading(entry: SeasonHistoryEntry): string {
-  const detail = fmtSeasonDetail(entry).split(' · Top try-scorer')[0];
+  const detail = fmtSeasonDetail(entry).split(' · Top scorer')[0];
   return detail ? `${fmtSeasonSummary(entry)} · ${detail}` : fmtSeasonSummary(entry);
 }
 

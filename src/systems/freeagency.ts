@@ -137,7 +137,7 @@ export function signingFeeBasis(state: Pick<GameState, 'facilities'>, agent: Pla
  * On success emits 'player:signed' and a 'ui:notify' success, unless
  * `opts.toast` is false (the Recruit screen and the player page show the Undo
  * toast instead, #370). With `opts.intoLineup` (the coach's own tap, #416) a
- * man who out-rates a starter goes into the nine and `placed` says where;
+ * man who out-rates a starter goes into the five and `placed` says where;
  * without it (the soak, tests) the lineup is left alone.
  */
 export function signPlayer(state: GameState, playerId: string, opts: { toast?: boolean; intoLineup?: boolean } = {}): SignResult {
@@ -236,7 +236,7 @@ export function releasePlayer(state: GameState, playerId: string): SignResult {
  * booked, and his salary leaves this season's cap. A camp
  * booking and a held week are the caller's checks (there is no squad minimum). Refuses (changing nothing)
  * when he isn't in the squad, holds an unfinished emergency scholarship, or the
- * cash is short. The card week's swaps (#846) use it as well.
+ * cash is short.
  */
 export function releasedState(s: GameState, playerId: string): { state: GameState; released: Player; expired: boolean; terms: ReturnType<typeof releaseTerms>; notices: ReturnType<typeof returnDepartingGear>['notices'] } | SignResult {
   const clock = careerActionClock(s);

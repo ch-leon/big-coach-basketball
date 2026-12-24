@@ -1,19 +1,18 @@
 // Version-one decision stories (#1353). Definitions do not put a card in the draw.
-import type { Player, Position, TraitLevel } from '../core/state';
+import type { Player, TraitLevel } from '../core/state';
 import type { PositionGroup } from './player';
 
 export const MINI_MISSIONS = {
-  unhappyTalk:     { title: 'Give me three games', mode: 'league', unit: 'league', goals: ['start', 'start', 'start'], budget: 4 },
-  veteranMentor:   { title: 'Pass it on', mode: 'league', unit: 'training', goals: ['lesson', 'lesson'], budget: 2 },
-  rivalUnsettled:  { title: 'Make me a prop', mode: 'league', unit: 'league', goals: ['beside', 'prop', 'prop'], budget: 4 },
-  missedCurfew:    { title: 'Earn the jumper back', mode: 'league', unit: 'league', goals: ['out', 'bench', 'start'], budget: 3 },
-  preseasonCamp:   { title: 'Find each other', mode: 'league', unit: 'league', goals: ['pair', 'pair'], budget: 3 },
-  specialistCoach: { title: 'Two weeks on the stairs', mode: 'league', unit: 'league', goals: ['bench', 'bench'], budget: 3 },
-  tvFeature:       { title: 'The fans pick', mode: 'league', unit: 'league', goals: ['vote', 'vote'], budget: 3 },
-  homesick:        { title: 'A reason to stay', mode: 'league', unit: 'league', goals: ['leave', 'leave', 'homeStart'], budget: 3 },
-  stormDamage:     { title: 'Build the fourth rack', mode: 'league', unit: 'league', goals: ['crew', 'crew'], budget: 2 },
-  captainFuming:   { title: 'Give him the whistle', mode: 'league', unit: 'league', goals: ['filmAndCaptain', 'filmAndCaptain'], budget: 3 },
-  councilClinics:  { title: 'Who spotted him?', mode: 'cardWeek', unit: 'recovery', goals: ['clinic', 'clinic'], budget: 3 },
+  unhappyTalk:     { title: 'Give me three games', unit: 'league', goals: ['start', 'start', 'start'], budget: 4 },
+  veteranMentor:   { title: 'Pass it on', unit: 'training', goals: ['lesson', 'lesson'], budget: 2 },
+  rivalUnsettled:  { title: 'Make me a centre', unit: 'league', goals: ['beside', 'centre', 'centre'], budget: 4 },
+  missedCurfew:    { title: 'Earn the singlet back', unit: 'league', goals: ['out', 'bench', 'start'], budget: 3 },
+  preseasonCamp:   { title: 'Find each other', unit: 'league', goals: ['pair', 'pair'], budget: 3 },
+  specialistCoach: { title: 'Two weeks on the stairs', unit: 'league', goals: ['bench', 'bench'], budget: 3 },
+  tvFeature:       { title: 'The fans pick', unit: 'league', goals: ['vote', 'vote'], budget: 3 },
+  homesick:        { title: 'A reason to stay', unit: 'league', goals: ['leave', 'leave', 'homeStart'], budget: 3 },
+  stormDamage:     { title: 'Build the fourth rack', unit: 'league', goals: ['crew', 'crew'], budget: 2 },
+  captainFuming:   { title: 'Give him the whistle', unit: 'league', goals: ['filmAndCaptain', 'filmAndCaptain'], budget: 3 },
 } as const;
 
 export type MiniMissionKind = keyof typeof MINI_MISSIONS;
@@ -30,9 +29,9 @@ export const miniMissionTickKey = (runKey: string, season: number, slot: number)
 export interface MiniMissionPerson { id: string; name: string }
 export const LESSON_MIN_TEACHER_AGE = 30;
 export const LESSON_MAX_PUPIL_AGE = 21;
-export const TEACHABLE_TRAITS = ['offloadKing', 'bigBoot', 'finisher'] as const;
+export const TEACHABLE_TRAITS = ['playmaker', 'brickWall', 'jets'] as const;
 export type LessonSkill = typeof TEACHABLE_TRAITS[number];
-export const CURFEW_EXCHANGES = { hothead:'brickWall', gambler:'lastLine', razzleDazzle:'offloadKing' } as const;
+export const CURFEW_EXCHANGES = { hothead:'brickWall', gambler:'lastLine', razzleDazzle:'playmaker' } as const;
 export type CurfewSource = keyof typeof CURFEW_EXCHANGES;
 export type CurfewTarget = typeof CURFEW_EXCHANGES[CurfewSource];
 type Pair = [MiniMissionPerson, MiniMissionPerson];
@@ -46,7 +45,7 @@ export interface MiniMissionHeader {
 export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'unhappyTalk'; people: Pair; profile: PositionGroup; slot: number }
   | { kind: 'veteranMentor'; people: Pair; skill: LessonSkill; teacherLevel: TraitLevel }
-  | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'lock' | 'second-row'; deal: NonNullable<Player['deal']> }
+  | { kind: 'rivalUnsettled'; people: Pair; rivalId: string; position: 'PF'; deal: NonNullable<Player['deal']> }
   | { kind: 'missedCurfew'; people: [MiniMissionPerson]; from: CurfewSource; to: CurfewTarget; level: TraitLevel }
   | { kind: 'preseasonCamp'; people: Pair; slots: [number, number] }
   | { kind: 'specialistCoach'; people: [MiniMissionPerson]; stamina: number; ceiling: number }
@@ -54,7 +53,6 @@ export type MiniMissionTerms = MiniMissionHeader & { cost: number } & (
   | { kind: 'homesick'; people: Pair }
   | { kind: 'stormDamage'; people: [MiniMissionPerson] | Pair }
   | { kind: 'captainFuming'; people: [MiniMissionPerson] }
-  | { kind: 'councilClinics'; people: [] | [MiniMissionPerson] | Pair; position: Position; prospects: Pair }
 );
 
 /** Dates count settled calendar intervals across seasons. The log doubles as the
@@ -75,7 +73,7 @@ export interface CurfewRecord {
   /** One voluntary omission on a particular League date. */
   omitAt?: number;
   /** The actual starter in his spot in the game he spent on the bench. */
-  replacement?: MiniMissionPerson & {tries:number; tackles:number; lineBreaks:number};
+  replacement?: MiniMissionPerson & {points:number; rebounds:number; assists:number};
   decision?: 'pending' | 'keep' | 'swap' | 'default' | 'left';
 }
 interface MiniMissionProgress {
@@ -88,9 +86,7 @@ export interface MiniMissionRun extends MiniMissionProgress { phase: 'active' }
 export interface MiniMissionResult extends MiniMissionProgress {
   phase: 'complete' | 'ended'; closedAt: number; reason: string; reviewed: boolean;
 }
-export type MiniMissionChoice =
-  | { kind: 'curfew'; runKey: string; playerId: string; expiresAt: number }
-  | { kind: 'junior'; runKey: string; picksLeft: 1 | 2 };
+export type MiniMissionChoice = { kind: 'curfew'; runKey: string; playerId: string; expiresAt: number };
 
 /** IDs in LINEUP_SLOTS order, frozen before substitutions. */
 export interface MiniMissionSheet {
@@ -105,7 +101,7 @@ export interface MiniMissionDiscovery {
 export type ConversionTerms = Extract<MiniMissionTerms, {kind: 'rivalUnsettled'}>;
 /** The earned role goes with the player. Keep the original bars so the coach
  * can still see the gain after training, annual entry and a change of clubs. */
-export interface LearnedProp {
+export interface LearnedCentre {
   runKey: string; season: number; week: number; teacher: MiniMissionPerson; rivalId: string;
   before: Pick<Player, 'position' | 'stats' | 'ceilings'>;
 }
@@ -114,7 +110,7 @@ export type CurfewTerms = Extract<MiniMissionTerms, {kind: 'missedCurfew'}>;
 /** Permanent evidence for a trait exchange even after the story rolls off. */
 export interface CurfewExchange extends Pick<CurfewTerms,'runKey'|'season'|'from'|'to'|'level'> {
   week: number; player: MiniMissionPerson;
-  firstUse?: Extract<import('../sim/events').MissionEvidence,{skill:'brickWall'}> & {opponent:string};
+  firstUse?: import('../sim/events').MissionEvidence & { opponent: string };
 }
 /** Independent of the twelve most recent stories. Both names are signed snapshots. */
 export interface MiniMissionLesson {

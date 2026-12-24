@@ -57,7 +57,7 @@ export function chooseCurfewTrait(runKey: string, choice: 'keep' | 'swap') {
 }
 
 /** Viewing a result only dismisses the reminder. Keep the same installation so
- * the week receipt, Card Week hand and the coach's other screens keep ownership. */
+ * the week receipt and the coach's other screens keep ownership. */
 export function reviewMiniMission(runKey: string): boolean {
   const state = getState();
   const m = state.miniMissions;
@@ -71,7 +71,7 @@ export function reviewMiniMission(runKey: string): boolean {
 }
 
 function fingerprint(s: GameState, preview: Preview): string {
-  return JSON.stringify([preview, s.capAccount, s.clubLoop, s.money, s.lineup, s.squad, s.cardWeek?.weeklyFatigue]);
+  return JSON.stringify([preview, s.capAccount, s.clubLoop, s.money, s.lineup, s.squad, undefined]);
 }
 
 function remember<T extends Preview>(s: GameState, preview: T): T {

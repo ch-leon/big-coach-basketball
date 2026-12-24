@@ -1,9 +1,8 @@
 // Static opening-roster audit, not a match or season simulator (#556).
 // npx vite-node scripts/finance-inventory.ts -- --seeds 20 --out report.json
 import { writeFileSync } from 'node:fs';
-import { activePack, preparePack, selectPack } from '../src/content';
+import { activePack } from '../src/content';
 import { AU_CAREER_PROFILE } from '../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../src/content/career/uk';
 import { createDivisionWorld } from '../src/data/divisions';
 import { annualSalaryQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers, type FinanceTier } from '../src/data/financeRules';
 import { overallRating, shownStats } from '../src/data/player';
@@ -15,8 +14,8 @@ if (!Number.isSafeInteger(seeds) || seeds < 1 || seeds > 1_000) throw new Error(
 const rows: Array<{ pack: string; difficulty: string; tier: FinanceTier; bills: number[]; playerBills: number[] }> = [];
 const tiers: FinanceTier[] = ['local', 'championship', 'premier'];
 const overCapCases: Array<{ pack: string; difficulty: string; seed: number; clubId: string; tier: FinanceTier; marketBill: number; offeredBill: number | null }> = [];
-for (const [pack, profile] of [['au', AU_CAREER_PROFILE], ['uk', UK_CAREER_PROFILE]] as const) {
-  await preparePack(pack); selectPack(pack);
+for (const [pack, profile] of [['au', AU_CAREER_PROFILE]] as const) {
+
   for (const difficulty of ['easy', 'normal', 'hard'] as const) {
     const buckets = tiers.map(tier => ({ pack, difficulty, tier, bills: [] as number[], playerBills: [] as number[] }));
     for (let seed = 1; seed <= seeds; seed++) {

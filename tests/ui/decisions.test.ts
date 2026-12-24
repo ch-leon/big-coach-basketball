@@ -54,7 +54,7 @@ describe('decisionViews (#345, #346)', () => {
     expect(pendingDecisionCount(getState())).toBe(1);
   });
 
-  it('names the storm match and marks kickoff as the deadline', () => {
+  it('names the storm match and marks tip-off as the deadline', () => {
     initLeague(getState());
     const s = getState();
     const visitor = s.league.clubs.find(club => club.id !== s.clubId)!;
@@ -62,7 +62,7 @@ describe('decisionViews (#345, #346)', () => {
     expect(plantPending('matchDayStorm')).toBe(true);
     const storm = decisionViews(getState())[0]!;
     expect(storm.text).toContain(`Week ${s.week} v ${visitor.name}`);
-    expect(deadlineText(storm)).toContain('Answer before kickoff');
+    expect(deadlineText(storm)).toContain('Answer before tip-off');
     expect(advanceAsk(getState(), 1)?.rows[0]?.due).toBe(true);
   });
 

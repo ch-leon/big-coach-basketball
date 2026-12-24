@@ -1,21 +1,19 @@
-// src/data/traits.ts — the trait catalogue (BAK-208 §3): rare special skills
-// with a level I–III. Stats make players good; traits make them memorable, so
-// each one fires in a specific moment and is announced when it does. Pure
-// data + helpers, shared by generation, the save migration, the squad UI, the
-// old event-log engine and the live sim. No Phaser, no store.
-import type { Position } from '../core/state';
+// src/data/traits.ts — the trait catalogue: rare special skills with a level I–III. Each one
+// lifts a stat or two on match day (`traitStats`), and a few cost one. Pure data and helpers,
+// shared by generation, the squad screens and the club's match sheets. No Phaser, no store.
+import type { PlayerStats, Position } from '../core/state';
 import type { CardTier } from './cards';
 import type { Rng } from '../utils/rng';
 
 export type TraitId =
-  // Attack
-  | 'dancingFeet' | 'wreckingBall' | 'dontArgue' | 'offloadKing' | 'finisher' | 'jets' | 'playmaker' | 'bigBoot'
-  // Defence
-  | 'hitman' | 'lastLine' | 'pickpocket' | 'brickWall' | 'poacher'
-  // Double-edged: brilliant some days, costly on others
+  // With the ball
+  | 'marksman' | 'dancingFeet' | 'jets' | 'playmaker' | 'wreckingBall' | 'lowBlockBully'
+  // Without it
+  | 'boardHog' | 'lastLine' | 'pickpocket' | 'brickWall' | 'poacher' | 'shadow'
+  // Double-edged: something for something
   | 'hothead' | 'razzleDazzle' | 'gambler'
   // Meta (training, career, injuries)
-  | 'workhorse' | 'youngGun' | 'veteran' | 'clubLegend' | 'injuryProne';
+  | 'sparkPlug' | 'workhorse' | 'youngGun' | 'veteran' | 'clubLegend' | 'injuryProne';
 
 export type TraitLevel = 1 | 2 | 3;
 
@@ -27,19 +25,14 @@ export interface TraitInstance {
 export type TraitGroup = 'attack' | 'defence' | 'edge' | 'meta';
 
 export interface TraitDef {
-  /** Footy-slang display name. */
   name: string;
   /** Badge label on a player card (3–5 characters). */
   short: string;
   group: TraitGroup;
-  /** One line for the tooltip / codex: when it fires and what it does at level I. */
+  /** One line for the tooltip: what he is like. The match-day stats are added by `traitTip`. */
   blurb: string;
-  /**
-   * What a firing looks like on the pitch (N15.4), appended on the player page as
-   * "You will see it as …". Absent only for the off-field traits (Young Gun, Veteran,
-   * Club Legend, Injury Prone); every on-field trait has a cue (traitLayer.ts, sprintLayer.ts).
-   */
-  seen?: string;
+  /** Match-day stat points at level I (`LEVEL_MULT` scales them). */
+  stats?: Readonly<Partial<PlayerStats>>;
   /** Positions it is rolled for most often; null = any. */
   fit: readonly Position[] | null;
   /** Rolled at generation (meta traits arrive by age / tenure instead). */
@@ -48,29 +41,28 @@ export interface TraitDef {
   bad?: boolean;
 }
 
-const FORWARDS: readonly Position[] = ['prop', 'second-row', 'lock', 'hooker'];
-const OUTSIDE: readonly Position[] = ['fullback', 'winger', 'centre'];
-const HALVES: readonly Position[] = ['five-eighth', 'halfback'];
-const BALL_PLAYERS: readonly Position[] = ['five-eighth', 'halfback', 'hooker', 'fullback'];
+const GUARDS: readonly Position[] = ['PG', 'SG'];
+const WINGS: readonly Position[] = ['SG', 'SF'];
+const BIGS: readonly Position[] = ['PF', 'C'];
 
 export const TRAITS: Readonly<Record<TraitId, TraitDef>> = {
-  dancingFeet: { name: 'Dancing Feet', short: 'FEET', group: 'attack', blurb: 'Steps a lone defender more often (+15% at I)', seen: 'a sidestep cut', fit: OUTSIDE, pool: true },
-  wreckingBall: { name: 'Wrecking Ball', short: 'WRECK', group: 'attack', blurb: 'Busts tackles (+12% at I) and keeps driving when held', seen: 'a drive through the tackle', fit: FORWARDS, pool: true },
-  dontArgue: { name: "Don't Argue", short: 'FEND', group: 'attack', blurb: 'Palms off tacklers (+12% fend at I)', seen: 'a straight arm', fit: [...OUTSIDE, 'second-row'], pool: true },
-  offloadKing: { name: 'Offload King', short: 'OFFL', group: 'attack', blurb: 'Gets the ball away in the tackle (+12% offload at I)', seen: 'the ball arcing out the back of the tackle to his support', fit: FORWARDS, pool: true },
-  finisher: { name: 'Finisher', short: 'FIN', group: 'attack', blurb: 'Inside the opposition 20 m: busts and steps more, and gets over', seen: 'the step, the fend or the drive', fit: ['winger', 'centre', 'fullback'], pool: true },
-  jets: { name: 'Jets', short: 'JETS', group: 'attack', blurb: 'A bigger gas tank for sprinting (×1.4 at I); quicker on the kick chase (+8% at I)', seen: 'a long streak and a trail of dust behind him when he is flat out', fit: OUTSIDE, pool: true },
-  playmaker: { name: 'Playmaker', short: 'PLAY', group: 'attack', blurb: 'Reads the shift: passes more, throws the cut-out ball', seen: 'a line through the man he skips', fit: BALL_PLAYERS, pool: true },
-  bigBoot: { name: 'Big Boot', short: 'BOOT', group: 'attack', blurb: 'Kicks longer (+10% at I) and more accurately', seen: 'a longer, higher kick', fit: HALVES, pool: true },
-  hitman: { name: 'Hitman', short: 'HIT', group: 'defence', blurb: 'Square one-on-one: the big hit (+12% at I)', seen: 'a shock on the big hit', fit: FORWARDS, pool: true },
-  lastLine: { name: 'Last Line', short: 'LAST', group: 'defence', blurb: 'Cover defender: quicker chasing a break, harder to beat one-on-one', seen: 'a marker over him as the last man, and a held frame on his tackle of a runner who has broken the line', fit: ['fullback', 'winger'], pool: true },
-  pickpocket: { name: 'Pickpocket', short: 'PICK', group: 'defence', blurb: 'Strips the ball one-on-one (+8% at I)', seen: 'a spark where the ball comes loose and a line to his hands', fit: null, pool: true },
-  brickWall: { name: 'Brick Wall', short: 'WALL', group: 'defence', blurb: 'In a two-man tackle the carrier busts and offloads less (−10% at I)', seen: 'a brick wall and a shock where a two-man tackle stops the carrier dead', fit: FORWARDS, pool: true },
-  poacher: { name: 'Poacher', short: 'POACH', group: 'defence', blurb: 'Picks off passes in his lane (+10% at I)', seen: 'a line down the pass lane and a spark in his hands as he plucks it', fit: OUTSIDE, pool: true },
-  hothead: { name: 'Hothead', short: 'HOT', group: 'edge', blurb: 'Hits hard (+12% big hit at I) but flies out of the line: busted and stepped more', seen: 'a red flash of temper over him after a penalty against him', fit: FORWARDS, pool: true, bad: true },
-  razzleDazzle: { name: 'Razzle Dazzle', short: 'RAZZ', group: 'edge', blurb: 'Throws the miracle offload (+20% at I) — and spills a few', seen: 'sparkles round the flick pass, whether it sticks or is spilled', fit: null, pool: true, bad: true },
-  gambler: { name: 'Gambler', short: 'GAMB', group: 'edge', blurb: 'Shoots for the intercept (+15% at I); a wrong read leaves him beaten', seen: 'a lunge and a tumbling die over him, gold if the intercept comes off and red if he is beaten', fit: OUTSIDE, pool: true, bad: true },
-  workhorse: { name: 'Workhorse', short: 'WORK', group: 'meta', blurb: 'Trains harder (×1.2 at I)', seen: 'a horseshoe over him on his third tackle of a set', fit: null, pool: true },
+  marksman: { name: 'Marksman', short: 'AIM', group: 'attack', blurb: 'Leave him open and it is already in', stats: { shooting: 6 }, fit: WINGS, pool: true },
+  dancingFeet: { name: 'Dancing Feet', short: 'FEET', group: 'attack', blurb: 'Leaves defenders guarding thin air', stats: { handling: 6 }, fit: GUARDS, pool: true },
+  jets: { name: 'Jets', short: 'JETS', group: 'attack', blurb: 'First man down the floor every time', stats: { speed: 6 }, fit: WINGS, pool: true },
+  playmaker: { name: 'Playmaker', short: 'PLAY', group: 'attack', blurb: 'Sees the pass before the cutter does', stats: { handling: 3, hoopsIQ: 3 }, fit: ['PG'], pool: true },
+  wreckingBall: { name: 'Wrecking Ball', short: 'WRECK', group: 'attack', blurb: 'Goes to the rim through people', stats: { strength: 6 }, fit: ['SF', 'PF'], pool: true },
+  lowBlockBully: { name: 'Low Block Bully', short: 'BULLY', group: 'attack', blurb: 'Backs his man down until he is in the front row', stats: { strength: 4, shooting: 2 }, fit: BIGS, pool: true },
+  boardHog: { name: 'Board Hog', short: 'BOARD', group: 'defence', blurb: 'Every miss is his ball', stats: { strength: 4, hoopsIQ: 2 }, fit: BIGS, pool: true },
+  lastLine: { name: 'Last Line', short: 'LAST', group: 'defence', blurb: 'Always back at the rim when it matters', stats: { speed: 2, hoopsIQ: 4 }, fit: BIGS, pool: true },
+  pickpocket: { name: 'Pickpocket', short: 'PICK', group: 'defence', blurb: 'Count your fingers after you dribble past', stats: { hoopsIQ: 4, handling: 2 }, fit: GUARDS, pool: true },
+  brickWall: { name: 'Brick Wall', short: 'WALL', group: 'defence', blurb: 'Nobody moves him, nobody goes around him', stats: { strength: 6 }, fit: BIGS, pool: true },
+  poacher: { name: 'Poacher', short: 'POACH', group: 'defence', blurb: 'Lives in the passing lanes', stats: { speed: 3, hoopsIQ: 3 }, fit: WINGS, pool: true },
+  shadow: { name: 'Shadow', short: 'SHAD', group: 'defence', blurb: 'Follows his man to the drinks table', stats: { speed: 4, stamina: 4 }, fit: ['SG', 'SF'], pool: true },
+  hothead: { name: 'Hothead', short: 'HOT', group: 'edge', blurb: 'Plays angry, thinks later', stats: { strength: 8, hoopsIQ: -6 }, fit: BIGS, pool: true, bad: true },
+  razzleDazzle: { name: 'Razzle Dazzle', short: 'RAZZ', group: 'edge', blurb: 'Behind the back, sometimes to a teammate', stats: { handling: 8, hoopsIQ: -6 }, fit: GUARDS, pool: true, bad: true },
+  gambler: { name: 'Gambler', short: 'GAMB', group: 'edge', blurb: 'Goes for every steal, including the ones that are not there', stats: { speed: 7, hoopsIQ: -5 }, fit: WINGS, pool: true, bad: true },
+  sparkPlug: { name: 'Spark Plug', short: 'SPARK', group: 'meta', blurb: 'Never seems to get tired', stats: { stamina: 10 }, fit: null, pool: true },
+  workhorse: { name: 'Workhorse', short: 'WORK', group: 'meta', blurb: 'Trains harder (×1.2 at I)', fit: null, pool: true },
   youngGun: { name: 'Young Gun', short: 'YNG', group: 'meta', blurb: 'Develops quickly (training ×1.3)', fit: null, pool: false },
   veteran: { name: 'Veteran', short: 'VET', group: 'meta', blurb: 'Been around', fit: null, pool: false },
   clubLegend: { name: 'Club Legend', short: 'LEG', group: 'meta', blurb: 'Club legend', fit: null, pool: false },
@@ -94,11 +86,6 @@ export function hasTrait(traits: readonly TraitInstance[] | undefined, id: Trait
 /** 0 when absent, else 1–3. */
 export function traitLevel(traits: readonly TraitInstance[] | undefined, id: TraitId): 0 | TraitLevel {
   return traits?.find((t) => t.id === id)?.level ?? 0;
-}
-
-/** Either trait can finish the Card Week cut-out on its open edge. */
-export function hasWingFinish(traits: readonly TraitInstance[] | undefined): boolean {
-  return traitLevel(traits, 'finisher') > 0 || traitLevel(traits, 'jets') > 0;
 }
 
 /** The level multiplier for a trait the player has, or 0. */
@@ -138,7 +125,7 @@ export function playerTraitTier(traits: readonly TraitInstance[]): CardTier | un
   return levels.length > 0 ? traitTier(Math.max(...levels) as TraitLevel) : undefined;
 }
 
-/** "Wrecking Ball II" → the trait and its level; a bare name ("Big Boot") is level I. Null for anything else. */
+/** "Wrecking Ball II" → the trait and its level; a bare name ("Marksman") is level I. Null for anything else. */
 export function traitOfLabel(label: string): TraitInstance | null {
   for (const id of TRAIT_IDS) {
     const name = TRAITS[id].name;
@@ -150,16 +137,8 @@ export function traitOfLabel(label: string): TraitInstance | null {
   return null;
 }
 
-/**
- * One existing trait to lead with: Offload King for the forward position group,
- * otherwise the highest level, with catalogue order breaking ties. Traitless
- * players have no headline. Pure derived copy: no mutation, saved field or dice.
- */
-export function headlineTrait(position: Position, traits: readonly TraitInstance[]): TraitInstance | null {
-  if (position === 'prop' || position === 'second-row' || position === 'lock') {
-    const offloader = traits.find((t) => t.id === 'offloadKing');
-    if (offloader) return offloader;
-  }
+/** The trait to lead with: the highest level, catalogue order breaking ties. Null when he has none. */
+export function headlineTrait(traits: readonly TraitInstance[]): TraitInstance | null {
   let best: TraitInstance | null = null;
   for (const t of traits) {
     if (!isTraitId(t.id)) continue;
@@ -168,10 +147,29 @@ export function headlineTrait(position: Position, traits: readonly TraitInstance
   return best;
 }
 
-/** The player-page line: the blurb, and "You will see it as …" when the trait has a move (N15.4). */
-export function traitTip(id: TraitId): string {
-  const d = TRAITS[id];
-  return d.seen ? `${d.blurb}. You will see it as ${d.seen}` : d.blurb;
+const STAT_WORDS: Readonly<Record<keyof PlayerStats, string>> = {
+  speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', shooting: 'Shooting', hoopsIQ: 'Hoops IQ',
+};
+
+/** A trait's match-day stat points at a level, whole numbers. */
+export function traitGains(t: TraitInstance): Partial<PlayerStats> {
+  const stats = TRAITS[t.id]?.stats ?? {};
+  return Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, Math.round(v * LEVEL_MULT[t.level])]));
+}
+
+/** His stats on match day, every trait counted, kept within 1 to 100. */
+export function traitStats(stats: PlayerStats, traits: readonly TraitInstance[] | undefined): PlayerStats {
+  const out = { ...stats };
+  for (const t of traits ?? []) for (const [k, v] of Object.entries(traitGains(t)) as [keyof PlayerStats, number][]) out[k] += v;
+  for (const k of Object.keys(out) as (keyof PlayerStats)[]) out[k] = Math.max(1, Math.min(100, out[k]));
+  return out;
+}
+
+/** The player-page line: the blurb, and what it is worth on match day. */
+export function traitTip(id: TraitId, level: TraitLevel = 1): string {
+  const gains = Object.entries(traitGains({ id, level })) as [keyof PlayerStats, number][];
+  const text = gains.map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${STAT_WORDS[k]}`).join(', ');
+  return text ? `${TRAITS[id].blurb}. ${text} in matches` : TRAITS[id].blurb;
 }
 
 /** Add a trait, or raise its level if already held (never above III). */
@@ -264,19 +262,4 @@ export function goldStarIndex<T>(men: readonly T[], score: (m: T) => number): nu
   let best = -1;
   men.forEach((m, i) => { if (best < 0 || score(m) > score(men[best]!)) best = i; });
   return best;
-}
-
-// ── Migration from the pre-level string traits (save v5 and earlier) ─────────
-
-const LEGACY: Readonly<Record<string, TraitId>> = { hardMan: 'hitman' };
-
-/** Old `Trait[]` names → instances at level I (unknown names are dropped, repeats merged). */
-export function fromLegacy(names: readonly unknown[]): TraitInstance[] {
-  let out: TraitInstance[] = [];
-  for (const n of names) {
-    if (typeof n !== 'string') continue;
-    const id = LEGACY[n] ?? n;
-    if (isTraitId(id)) out = withTrait(out, id, 1);
-  }
-  return out;
 }

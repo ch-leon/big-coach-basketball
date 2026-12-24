@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, toGrounds, topRightProblems } from '../common.mjs';
 
-const SAVE = 'nrl-sim-save-slot-1';
+const SAVE = 'hoops-sim-save-slot-1';
 const state = page => page.evaluate(() => window.__nrlState());
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
 const elapsed = s => s.competitions.calendar.elapsedIntervals;

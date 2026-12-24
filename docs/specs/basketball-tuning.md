@@ -41,7 +41,7 @@ arrived), `decide.firstLook` 0.5 → 0.15 (every close-out landed before the sho
 ## Measured (M2, 22 December 2026)
 
 Whole games, 200 seeds a cell, with the basketball balance harness
-(`npx vite-node src/match/hoops/balance/cli.ts -- --plan src/match/hoops/balance/m2.json`).
+(`npm run balance -- --plan src/match/hoops/balance/m2.json`).
 Baseline is four 2:00 quarters (the default); the variant is 3:00 quarters (O1).
 
 | Measure | Spec §12 band | Even 60 v 60, 2:00 | Red v Blue, 2:00 | Even 60 v 60, 3:00 | Red v Blue, 3:00 |
@@ -80,7 +80,7 @@ turnovers on even sides. What moved, and why:
 
 ### Fouls and free throws (23 December 2026)
 
-800 seeds a cell (`npx vite-node src/match/hoops/balance/cli.ts -- --plan src/match/hoops/balance/m3.json --seeds 800`).
+800 seeds a cell (`npm run balance -- --plan src/match/hoops/balance/m3.json --seeds 800`).
 M2 is the same plan on the code before M3.
 
 | Measure | Spec §12 band | M2, even 60 v 60 | Even 60 v 60 | Red v Blue |
@@ -163,7 +163,7 @@ What moved, and why:
 
 ## Measured (believable results, 24 December 2026)
 
-2,000 seeds a cell (`npx vite-node src/match/hoops/balance/cli.ts -- --plan src/match/hoops/balance/believable.json`).
+2,000 seeds a cell (`npm run balance -- --plan src/match/hoops/balance/believable.json`).
 Before it, a 70 side beat a 50 in about 94% of the games not level, centres took 76% of the rebounds and
 nobody blocked a shot.
 

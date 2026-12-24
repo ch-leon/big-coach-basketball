@@ -1,6 +1,6 @@
 // src/ui/boardGoals.ts — "The board wants" (#1379, docs/specs/club-dock.md rule 3): every
-// board objective with how it stands and, on a tap, its detail; then board patience, Card
-// Week strikes and, in Roguelite, the academy goal. One block, two homes: the top of
+// board objective with how it stands and, on a tap, its detail; then board
+// patience. One block, two homes: the top of
 // SEASON ▸ Ladder (open from round 1) and CLUB ▸ Staff & Board's Board segment. Also the
 // Staff & Board tile's status line, which names the worst goal.
 // Each goal's state is objectiveRisk's, the read boardChip takes its worst from, and its
@@ -11,11 +11,6 @@ import type { GameState, Objective } from '../core/state';
 import { BOARD } from '../config';
 import { FINALS_OBJECTIVE_CLAUSE, RISK_WORD, ladderStanding, objectiveRisk, type ObjectiveRisk } from '../systems/board';
 import { runwayWeeks } from '../systems/runway';
-import { strikeText } from '../systems/cardWeek';
-import { academyGoalPinned } from '../core/rogueliteProfile';
-import { ACADEMY_GOAL } from '../data/roguelite';
-import { academyProgress } from '../systems/academyClub';
-import { OPENING_GAMES, openingRecord, openingRecordText } from '../systems/perfectStart';
 import { uiScreenLockReason } from '../labs/screenOverride';
 import { fmtMoneyShort } from '../utils/money';
 import { ordinal } from '../utils/ordinal';
@@ -163,7 +158,7 @@ function goalRow(goal: BoardGoal, home: BoardWantsHome): HTMLElement {
   return el('div', { class: 'nrl-board-goal', attrs: { 'data-board-goal': o.kind, 'data-objective': o.kind, 'data-status': goal.state } }, row, detail);
 }
 
-/** Board patience as pips (SuperCOOKED 52), red at two or less; Card Week's strikes beside it. */
+/** Board patience as pips (SuperCOOKED 52), red at two or less. */
 function patienceRow(state: GameState): HTMLElement {
   const p = state.boardPatience;
   const pips = Array.from({ length: BOARD.MAX_PATIENCE }, (_, i) => el('i', { class: i < p ? 'nrl-board-pip-on' : '' }));
@@ -173,51 +168,9 @@ function patienceRow(state: GameState): HTMLElement {
     el('span', { class: 'nrl-num', text: `${p}/${BOARD.MAX_PATIENCE}` }));
 }
 
-/** Card Week's strikes this season, with the last one's reason; null outside Card Week. */
-function strikesRow(state: GameState): HTMLElement | null {
-  const cw = state.cardWeek;
-  if (!cw) return null;
-  const strikes = cw.strikes.season === state.season ? cw.strikes : { count: 0, log: [] };
-  const last = strikes.log[strikes.log.length - 1];
-  const text = strikes.count === 0 ? 'No strikes this season'
-    : `${plural(strikes.count, 'strike')} this season · last: ${strikeText(last!, false).replace(/^Strike: /, '')}${last!.absorbed ? ' (absorbed)' : ''}`;
-  return el('p', { class: 'nrl-board-strikes', text, attrs: { 'data-board-strikes': '' } });
-}
-
-/** The first five League games of a fresh Roguelite career (#1278), under the board's goals; null otherwise. */
-function openingRecordBlock(state: GameState): HTMLElement | null {
-  const record = openingRecord(state);
-  if (!record) return null;
-  const perfect = record.wins === OPENING_GAMES;
-  const title = perfect ? 'Perfect start · 5–0' : `League start · ${record.played}/${OPENING_GAMES}`;
-  const detail = perfect ? 'Won the first 5 League games' : record.played ? openingRecordText(record) : 'Win your first 5 League games';
-  return el('div', { class: 'nrl-board-academy', attrs: { 'data-opening-record': '', role: 'status' } },
-    el('span', { class: 'nrl-board-academy-title', text: title }),
-    el('span', { class: 'nrl-board-academy-line', text: detail }));
-}
-
-/** The Roguelite academy goal (pinned), under the board's goals; null otherwise. */
-function academyGoal(state: GameState): HTMLElement | null {
-  const goal = state.roguelite && academyGoalPinned() ? academyProgress(state) : null;
-  if (!goal) return null;
-  const lines: (string | HTMLElement)[] = [];
-  if (goal.status === 'tracking') {
-    lines.push(goal.finalsQualified === undefined ? `${ordinal(goal.position)} of ${goal.fieldSize} · Top ${goal.finalsCut} qualify`
-      : goal.finalsQualified ? 'Qualified for finals' : 'Missed finals');
-    const count = goal.juniors.filter((player) => player.starts >= ACADEMY_GOAL.starts).length;
-    lines.push(`${count}/${ACADEMY_GOAL.players} juniors at ${ACADEMY_GOAL.starts} starts`);
-    for (const junior of goal.juniors) lines.push(el('span', {}, el('bdi', { text: junior.name }), ` · ${junior.starts}/${ACADEMY_GOAL.starts} starts`));
-  } else {
-    lines.push(goal.status === 'outside-local' ? 'Play in Local League to work on this goal.' : 'Progress starts in your next Local season.');
-  }
-  return el('div', { class: 'nrl-board-academy', attrs: { 'data-academy-progress': '' } },
-    el('span', { class: 'nrl-board-academy-title', text: 'Academy Club goal' }),
-    ...lines.map((line) => typeof line === 'string' ? el('span', { class: 'nrl-board-academy-line', text: line }) : (line.classList.add('nrl-board-academy-line'), line)));
-}
-
 /**
  * "The board wants" (club-dock.md rule 3): each objective with its state, its detail on a tap,
- * then patience, Card Week strikes and the Roguelite academy goal. On the ladder it links to
+ * then patience. On the ladder it links to
  * Staff & Board once that is open. Null once sacked.
  */
 export function boardWantsBlock(state: GameState, home: BoardWantsHome, runway: number | null = runwayWeeks(state)): HTMLElement | null {
@@ -234,12 +187,6 @@ export function boardWantsBlock(state: GameState, home: BoardWantsHome, runway: 
   if (goals.length) box.append(el('div', { class: 'nrl-board-goals' }, ...goals.map((g) => goalRow(g, home))));
   else box.append(el('p', { class: 'nrl-board-empty', text: 'The board will set goals once the season is under way.' }));
   box.append(patienceRow(state));
-  const strikes = strikesRow(state);
-  if (strikes) box.append(strikes);
-  const opening = openingRecordBlock(state);
-  if (opening) box.append(opening);
-  const academy = academyGoal(state);
-  if (academy) box.append(academy);
   return box;
 }
 

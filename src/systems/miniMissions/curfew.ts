@@ -1,4 +1,4 @@
-// Earn the jumper back (#1361). Only a risky trait already owned by the
+// Earn the singlet back (#1361). Only a risky trait already owned by the
 // youngster can be offered, and only while the replacement is still new.
 import { elapsedInterval } from '../../core/season';
 import type { GameState, Player } from '../../core/state';
@@ -41,7 +41,7 @@ export function curfewSwapProblem(s: GameState, t: CurfewTerms) {
   const i = s.miniMissions.invitation;
   if (i && [i.terms,...(i.alternatives ?? []),...(i.otherMentors ?? [])].some(o =>
     o.kind === 'veteranMentor' && o.people[1].id === id && o.skill === t.to))
-    return 'Offload King is also on offer in Pass it on. Answer that decision first.';
+    return 'Playmaker is also on offer in Pass it on. Answer that decision first.';
   return;
 }
 
@@ -51,12 +51,12 @@ export function curfewTraitConflict(s: GameState, playerId: string | undefined, 
   const m = s.miniMissions;
   if (!m || !playerId) return;
   if (m.exchanges?.some(x => x.player.id === playerId && x.from === skill))
-    return 'This trait was exchanged in Earn the jumper back.';
+    return 'This trait was exchanged in Earn the singlet back.';
   const i = m.invitation;
   const terms = [m.active?.terms,i?.terms,...(i?.alternatives ?? []),
     ...m.results.filter(r => r.curfew?.decision === 'pending').map(r => r.terms)];
   if (terms.some(t => t?.kind === 'missedCurfew' && t.people[0].id === playerId && (t.from === skill || t.to === skill)))
-    return 'Resolve Earn the jumper back before changing this trait.';
+    return 'Resolve Earn the singlet back before changing this trait.';
   return;
 }
 
@@ -122,7 +122,6 @@ export const curfew: MiniMissionVariant = {
     return standDown ? {standDown} : {};
   },
   options(s,base) {
-    if (s.cardWeek) return [];
     const options: CurfewTerms[] = [];
     for (const p of s.squad) {
       if (!isFieldable(p) || p.age > 21) continue;
@@ -136,7 +135,7 @@ export const curfew: MiniMissionVariant = {
     return options;
   },
   problem(s,t) {
-    return !s.cardWeek && t.kind === 'missedCurfew' && s.squad.some(p => p.id === t.people[0].id && curfewEligible(p,t))
+    return (t.kind === 'missedCurfew') && s.squad.some(p => p.id === t.people[0].id && curfewEligible(p,t))
       ? null : 'The player or trait has changed. Check the decision again.';
   },
   reward(_s,t) {

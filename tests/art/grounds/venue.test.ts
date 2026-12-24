@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CLUB_STAND_ANCHOR, clubPitchArt, clubPostArt, clubStandArt } from '../../../src/art/grounds/clubPitch';
+import { CLUB_STAND_ANCHOR, clubHoopArt, clubPitchArt, clubStandArt } from '../../../src/art/grounds/clubPitch';
 import { IsoPainter } from '../../../src/art/grounds/iso3d';
 import { awayBusArt } from '../../../src/art/grounds/matchWeek';
 import { kitFromColors } from '../../../src/art/match/kit';
@@ -17,16 +17,16 @@ function clearEdges(buf: PixelBuffer): boolean {
 }
 
 describe('grounds venue art', () => {
-  it('preserves every club pitch pixel from the isometric polygon renderer', () => {
+  it('preserves every club court pixel from the isometric polygon renderer', () => {
     const pitch = clubPitchArt();
     const digest = createHash('sha256').update(pitch.data).digest('hex');
-    expect(digest).toBe('9ee573eeded84e70b56c7107ae732550b4464283aaee08a9d0000a18e442a86d');
+    expect(digest).toBe('19a7e927790e3d56267e07166db1ef201ba624e49c92d6f76e9f59d0dc6e1a66');
   });
 
-  it('keeps the coach roof, wheels and both post pads inside their textures', () => {
+  it('keeps the coach roof, wheels and both hoops inside their textures', () => {
     const coach = awayBusArt(kitFromColors(['#e7bb20', '#28477d'], 'home'));
     expect(clearEdges(coach)).toBe(true);
-    expect(clearEdges(clubPostArt())).toBe(true);
+    for (const facing of [1, -1] as const) expect(clearEdges(clubHoopArt(facing))).toBe(true);
   });
 
   it('continues the roof corrugations on both sides of the press box', () => {

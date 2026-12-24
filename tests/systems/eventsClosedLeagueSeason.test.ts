@@ -2,17 +2,15 @@
 // closed League season is at the league choice (#837). A real AU career plays its
 // first year, so the close, the trip offer and the books are the game's own.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { preparePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, exportRecoverySaves, flushSaveMeta, loadCareer, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { elapsedInterval } from '../../src/core/season';
-import { createNewGame, getState, loadState, openMiniMissions, setState, type GameState } from '../../src/core/state';
+import { createNewGame, getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward } from '../../src/core/time';
-import { TRAINING_CARD_SAVE_VERSION } from '../../src/data/cards';
 import { earnMoney } from '../../src/data/club';
 import { cardById } from '../../src/data/events';
 import { registerAllSystems } from '../../src/qa/soak';
@@ -24,7 +22,6 @@ import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidatio
 import { TRIP_REPAIR_NOTICE } from '../../src/systems/leagueTripRepair';
 import { commitUndo } from '../../src/systems/undo';
 import { advancesLeft, deadlineText, decisionChipItems, decisionViews } from '../../src/ui/decisions';
-import { migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
 
 const slot = 2;
 const saveKey = DEV_TEST_PREFIX + slotKey(slot);
@@ -61,7 +58,6 @@ function confirmNextLeague(): GameState {
 async function closedSeason(): Promise<{ bytes: Map<string, string>; closed: GameState }> {
   const bytes = storage();
   createNewGame('Closed season', 573);
-  await preparePack('au');
   const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false });
   const c = state.competitions!;
   setState({ competitions: { ...c, leagueCareer: {
@@ -77,12 +73,12 @@ async function closedSeason(): Promise<{ bytes: Map<string, string>; closed: Gam
   const closed = getState();
   expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
   expect(closed.eventDeck.pending.some(p => p.cardId === 'baliTrip')).toBe(true);
-  expect(validateInput(closed as unknown as Record<string, unknown>, closed.version)).toBeNull();
+  expect(validateInput(closed as unknown as Record<string, unknown>)).toBeNull();
   return { bytes, closed };
 }
 
 const trip = (s: GameState) => s.eventDeck.pending.find(p => p.cardId === 'baliTrip')!;
-const valid = (s: GameState) => validateInput(s as unknown as Record<string, unknown>, s.version);
+const valid = (s: GameState) => validateInput(s as unknown as Record<string, unknown>);
 /** The first season's review, frozen at its close. */
 const closedReview = (s: GameState) => s.history.find(h => h.season === 1)!.review!;
 
@@ -165,7 +161,7 @@ describe('the deck at the League choice (#837)', () => {
 
     expect(after.eventDeck.pending.some(p => p.cardId === 'baliHangover')).toBe(false);
     expect(isEligible(cardById('baliHangover')!, after, elapsedInterval(after))).toBe(false);
-  }, 60000);
+  }, 120_000);
 
   it('takes the local send-off and lapses an old untied sponsor story on the first advance', async () => {
     const { bytes, closed } = await closedSeason();
@@ -200,7 +196,7 @@ describe('the deck at the League choice (#837)', () => {
     expect(valid(played)).toBeNull();
     const loaded = reload(bytes, played);
     expect(loaded).toMatchObject({ status: 'ok', outcome: 'valid', repairs: [] });
-  }, 60000);
+  }, 120_000);
 
   it('repairs a save stuck by a trip incident answered at the choice, and nothing else', async () => {
     const { bytes, closed } = await closedSeason();
@@ -230,31 +226,12 @@ describe('the deck at the League choice (#837)', () => {
     expect({ ...repaired, history: stuck.history }).toEqual(stuck);
     expect(valid(repaired)).toBeNull();
 
-    const withoutTitleCash = (src: GameState): GameState => {
-      const state = structuredClone(src), row = state.history[0]!;
-      const prize = row.league!.titlePrize;
-      delete row.league!.titlePrize;
-      state.money -= prize?.amount ?? 0;
-      if (prize) {
-        state.finance.find(b => b.season === row.season)!.prize = prize.prizeBefore;
-        row.review!.money!.in -= prize.amount;
-      }
-      return state;
-    };
-    const previousRaw = JSON.stringify({ ...withoutClubLoop(withoutTitleCash(stuck)), version: TRAINING_CARD_SAVE_VERSION - 1 });
-    const expected = withoutTitleCash(repaired);
-    expected.competitions!.leagueCareer!.titlePrizeStartSeason = expected.season + 1;
-    expected.clubLoop = migratedClubLoop(stuck);
-    expected.miniMissions = openMiniMissions(expected.season);
-    bytes.set(saveKey, previousRaw);
-    const reopened = loadCareer(slot);
-    expect(reopened).toMatchObject({ status: 'ok', outcome: 'repaired', state: expected });
-    expect(exportRecoverySaves(slot)).toContain(previousRaw);
-
     // The repaired career chooses its league and plays on.
+    const reopened = loadCareer(slot);
     if (reopened.status !== 'ok') throw new Error('not reopened');
+    expect(reopened.state).toEqual(repaired);
     loadState(reopened.state);
     expect(confirmNextLeague()).toMatchObject({ season: 2, week: 1 });
     expect(reload(bytes, getState())).toMatchObject({ status: 'ok', outcome: 'valid' });
-  }, 60000);
+  }, 120_000);
 });

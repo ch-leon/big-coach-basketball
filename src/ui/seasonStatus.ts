@@ -1,7 +1,7 @@
 // src/ui/seasonStatus.ts — what the grounds' chips said, at its new home in SEASON (#1378,
 // docs/specs/club-dock.md rule 1). Nothing is pinned to the grounds any more:
 // - finals / minor premiers: the top of SEASON ▸ Fixtures (the fixtures column);
-// - the board's objectives and, in Roguelite, the academy goal: "The board wants" block
+// - the board's objectives: "The board wants" block
 //   (boardGoals.ts, #1379) at the top of SEASON ▸ Ladder and in CLUB ▸ Staff & Board;
 // - SEASON's dot: an event or mission on offer, a mini mission on the go, or finals on.
 // The board chip's words (boardObjectiveLine, boardChip) live here so the week summary,

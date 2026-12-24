@@ -1,23 +1,18 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { activePack, preparePack, selectPack } from '../../src/content';
+import { describe, expect, it } from 'vitest';
+import { activePack } from '../../src/content';
 import { AU_PACK } from '../../src/content/au';
-import { UK_PACK } from '../../src/content/uk';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
-import { createNewGame, getState, SAVE_VERSION } from '../../src/core/state';
+import { createNewGame, getState } from '../../src/core/state';
 import { validateInput, isPlayer } from '../../src/core/saveValidation';
 import { validateCompetitions } from '../../src/data/competition';
 import { createDivisionWorld, divisionPairings, validateRegionalCareerProfile, type RegionalCareerProfile } from '../../src/data/divisions';
 import { overallRating, shownStats } from '../../src/data/player';
 import { LINEUP_SLOTS } from '../../src/systems/lineup';
 
-beforeAll(async () => { await preparePack('uk'); });
-afterEach(() => { selectPack('au'); });
 
 const player = { name: 'Prototype Club', colors: ['#123456', '#abcdef'] as [string, string] };
 const regions = [
   { pack: AU_PACK, profile: AU_CAREER_PROFILE, additions: 8 },
-  { pack: UK_PACK, profile: UK_CAREER_PROFILE, additions: 12 },
 ];
 const copy = (): RegionalCareerProfile => JSON.parse(JSON.stringify(AU_CAREER_PROFILE));
 
@@ -45,11 +40,9 @@ describe('authored regional career profiles', () => {
     expect(profile).not.toHaveProperty('budget');
   });
 
-  it('keeps the supported AU and UK league shapes unchanged', () => {
+  it('keeps the supported league shape unchanged', () => {
     expect(AU_PACK.clubs).toHaveLength(15);
     expect(AU_PACK.league.seasonRounds).toBe(24);
-    expect(UK_PACK.clubs).toHaveLength(11);
-    expect(UK_PACK.league.seasonRounds).toBe(22);
   });
 
   it.each([
@@ -64,7 +57,7 @@ describe('authored regional career profiles', () => {
     ['impossible finals', (p: RegionalCareerProfile) => ({ ...p, divisions: p.divisions.map(d => ({ ...d, finalsSize: 16 })) })],
     ['short calendar', (p: RegionalCareerProfile) => ({ ...p, slotCount: 15 })],
     ['infinite target', (p: RegionalCareerProfile) => ({ ...p, divisions: p.divisions.map(d => ({ ...d, ratingMean: Infinity })) })],
-    ['invalid squad size', (p: RegionalCareerProfile) => ({ ...p, startingSquad: { ...p.startingSquad, size: 9 } })],
+    ['invalid squad size', (p: RegionalCareerProfile) => ({ ...p, startingSquad: { ...p.startingSquad, size: 5 } })],
   ])('rejects %s before generating a world', (_name, change) => {
     const p = change(copy());
     expect(validateRegionalCareerProfile(p, AU_PACK).length).toBeGreaterThan(0);
@@ -114,18 +107,17 @@ describe('explicit-length round robins', () => {
 
 describe('dormant regional world construction', () => {
   it.each(regions)('builds one legal persistent $pack.id registry and valid league metadata', ({ pack, profile }) => {
-    selectPack(pack.id);
     const world = createDivisionWorld(profile, pack, 573, player);
     expect(world.clubs).toHaveLength(24);
-    // A new Local career starts small (Leon, 4 Dec 2026): a star and one first-grader for each place in the nine.
+    // A new Local career starts small (Leon, 4 Dec 2026): a star and one first-grader for each place in the five.
     expect(world.squad).toHaveLength(10);
     expect(world.clubs.find(c => c.id === 'player')).not.toHaveProperty('squad');
-    // The Big Three (#840) carry 18-player squads; every other rival carries 20.
+    // The Big Three (#840) carry 10-player squads; every other rival carries 12.
     expect(Object.keys(world.bigThree!)).toHaveLength(3);
-    expect(world.clubs.filter(c => c.id !== 'player').every(c => c.squad?.length === (c.id in world.bigThree! ? 18 : 20))).toBe(true);
+    expect(world.clubs.filter(c => c.id !== 'player').every(c => c.squad?.length === (c.id in world.bigThree! ? 10 : 12))).toBe(true);
     const allPlayers = [...world.squad, ...world.clubs.flatMap(c => c.squad ?? [])];
-    expect(allPlayers).toHaveLength(464);
-    expect(new Set(allPlayers.map(p => p.id)).size).toBe(464);
+    expect(allPlayers).toHaveLength(280);
+    expect(new Set(allPlayers.map(p => p.id)).size).toBe(280);
     expect(allPlayers.every(p => isPlayer(p))).toBe(true);
     expect(allPlayers.every(p => p.xp === 0 && p.level === 1 && p.unspentPoints === 0)).toBe(true);
     expect(allPlayers.every(p => shownStats(p.position).every(key => p.ceilings[key]! >= p.stats[key]))).toBe(true);
@@ -148,7 +140,6 @@ describe('dormant regional world construction', () => {
   });
 
   it('is deterministic, independent of display names and isolated from the live state/RNG', () => {
-    selectPack('au');
     const live = createNewGame('Existing', 5150);
     const before = JSON.stringify(live);
     const source = JSON.stringify(AU_CAREER_PROFILE);
@@ -165,7 +156,6 @@ describe('dormant regional world construction', () => {
   });
 
   it('constructs a different legal field size without changing the world algorithm', () => {
-    selectPack('au');
     const clubs = AU_CAREER_PROFILE.clubs.slice(0, 5);
     const profile: RegionalCareerProfile = {
       ...AU_CAREER_PROFILE, id: 'six-club-prototype', slotCount: 14, trialSlots: [1, 2],
@@ -182,7 +172,6 @@ describe('dormant regional world construction', () => {
   });
 
   it('uses the existing starting-difficulty offsets without changing hero ability', () => {
-    selectPack('au');
     const normal = createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 44, player);
     const easy = createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 44, { ...player, difficulty: 'easy' });
     const hard = createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 44, { ...player, difficulty: 'hard' });
@@ -201,7 +190,6 @@ describe('dormant regional world construction', () => {
   });
 
   it('retains the source registry and snapshots rather than sharing mutable career objects', () => {
-    selectPack('au');
     const p = copy();
     const original = JSON.stringify(p);
     const world = createDivisionWorld(p, AU_PACK, 5, player);
@@ -217,7 +205,6 @@ describe('dormant regional world construction', () => {
   });
 
   it('has lower, overlapping initial strength bands without repricing stats or ceilings', () => {
-    selectPack('au');
     const world = createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 73, player);
     const mean = (rank: number): number => {
       const ids = new Set(world.instances[rank]!.entrantIds);
@@ -233,19 +220,16 @@ describe('dormant regional world construction', () => {
   });
 
   it('accepts a constructed world at the existing save boundary without installing or activating it', () => {
-    selectPack('au');
     const existing = createNewGame('Dormant', 9);
     const world = createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 9, player);
     const draft = { ...existing, clubName: player.name, squad: world.squad, league: { clubs: world.clubs, fixtures: [], ladder: [] }, competitions: { schemaVersion: 1, instances: world.instances } };
-    expect(validateInput(draft, SAVE_VERSION)).toBeNull();
+    expect(validateInput(draft)).toBeNull();
     expect(getState()).toBe(existing);
     expect(existing).not.toHaveProperty('competitions');
   });
 
-  it('rejects the wrong active region, invalid seed and invalid player before changing anything', () => {
-    selectPack('au');
+  it('rejects an invalid seed and invalid player before changing anything', () => {
     const live = createNewGame('Still here', 4);
-    expect(() => createDivisionWorld(UK_CAREER_PROFILE, UK_PACK, 4, player)).toThrow('Invalid regional career');
     expect(() => createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, -1, player)).toThrow('Invalid regional career');
     expect(() => createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 4, { ...player, name: '' })).toThrow('Invalid regional career');
     expect(() => createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 4, { ...player, colors: ['red', '#ffffff'] })).toThrow('Invalid regional career');

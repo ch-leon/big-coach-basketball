@@ -107,7 +107,7 @@ try {
   // Career uses LivePlayback, while the lab above drives LiveView directly.
   const career=await browser.newPage({viewport:{width:844,height:390}});
   career.on('pageerror',e=>errors.push(e.message));
-  await career.addInitScript(()=>localStorage.setItem('nrlsim.iosInstallHintShown','1'));
+  await career.addInitScript(()=>localStorage.setItem('hoops-sim.iosInstallHintShown','1'));
   await career.goto(`${process.env.E2E_URL ?? 'http://localhost:5173/'}?e2e`);
   await setupStep(career);
   await career.locator('[data-nrl-start]').click();

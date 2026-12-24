@@ -2,9 +2,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setStorage, deleteSlot, listSlotMeta, loadSlot, save, setActiveSlot, type StorageLike } from '../../src/core/save';
 import { createNewGame, getState } from '../../src/core/state';
-import { FINALS_PREFIX, FINALS_RUN_KEY } from '../../src/core/storageKeys';
 import {
-  ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, COMMERCIAL_FIRST_RUN_KEY, CORRUPT_SAVE_KEY, DEV_SETTINGS_UNLOCK_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY,
+  COMMERCIAL_FIRST_RUN_KEY, CORRUPT_SAVE_KEY, DEV_SETTINGS_UNLOCK_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY,
   ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY, LEGACY_SAVE_KEY,
   liveMatchKey, recoveryKey, saveMetaKey, slotKey,
 } from '../../src/core/storageKeys';
@@ -110,30 +109,27 @@ describe('which keys are mirrored', () => {
     const mirrored = [
       ...[1, 2, 3].flatMap((s) => [slotKey(s), saveMetaKey(s), liveMatchKey(s), recoveryKey(s)]),
       LEGACY_SAVE_KEY, DEVICE_ID_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, IOS_INSTALL_HINT_KEY,
-      ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX + 'blueprint:academy',
       ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, COMMERCIAL_FIRST_RUN_KEY,
-      // The launch demo's finals club, so iOS cannot lose it between the two weeks (#1321).
-      FINALS_RUN_KEY, ...[slotKey(1), saveMetaKey(1), liveMatchKey(1), recoveryKey(1)].map(key => FINALS_PREFIX + key),
     ];
     for (const key of mirrored) expect(isMirroredKey(key), key).toBe(true);
     expect(mirrored).toEqual(expect.arrayContaining([
-      'nrl-sim-save-slot-1', 'nrl-sim-save-meta-2', 'nrl-live-match-3', 'nrl-sim-save-recovery-1', 'nrl-sim-save-v1',
-      'nrl-sim-device-id', 'nrl-sim-labs', 'nrl-sim-dev-settings-unlocked', 'nrlsim.iosInstallHintShown',
-      'nrl-sim-entitlements-cache', 'nrl-sim-entitlements-stub', 'nrl-sim-commercial-first-run',
+      'hoops-sim-save-slot-1', 'hoops-sim-save-meta-2', 'hoops-live-match-3', 'hoops-sim-save-recovery-1', 'hoops-sim-save-v1',
+      'hoops-sim-device-id', 'hoops-sim-labs', 'hoops-sim-dev-settings-unlocked', 'hoops-sim.iosInstallHintShown',
+      'hoops-sim-entitlements-cache', 'hoops-sim-entitlements-stub', 'hoops-sim-commercial-first-run',
     ]));
   });
 
   it('leaves out the playtest career, corrupt copies, retired keys and third-party keys', () => {
     for (const key of [
       DEV_TEST_PREFIX + slotKey(1), DEV_TEST_PREFIX + saveMetaKey(1), DEV_TEST_PREFIX + DEVICE_ID_KEY,
-      DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, CORRUPT_SAVE_KEY, DEV_TEST_PREFIX + ACADEMY_CLUB_KEY,
-      'nrlsim.logMode', 'ph_phc_abc_posthog', 'nrl-sim-save-slot-', 'nrl-sim-save-slot-x', 'nrl-sim-save-slot-01', 'nrl-sim-other',
+      DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, CORRUPT_SAVE_KEY,
+      'hoops-sim.logMode', 'ph_phc_abc_posthog', 'hoops-sim-save-slot-', 'hoops-sim-save-slot-x', 'hoops-sim-save-slot-01', 'hoops-sim-other',
     ]) expect(isMirroredKey(key), key).toBe(false);
   });
 
   it('the commercial keys use their shared storage names and layer', () => {
     expect([CACHE_KEY, STUB_KEY, FIRST_RUN_KEY]).toEqual([
-      'nrl-sim-entitlements-cache', 'nrl-sim-entitlements-stub', 'nrl-sim-commercial-first-run',
+      'hoops-sim-entitlements-cache', 'hoops-sim-entitlements-stub', 'hoops-sim-commercial-first-run',
     ]);
     const wrapped = fakeStorage();
     setMirroredStorage(wrapped);
@@ -152,7 +148,7 @@ describe('which keys are mirrored', () => {
   });
 
   it('file names round-trip any key and tell the parts apart', () => {
-    for (const key of ['nrl-sim-save-slot-1', 'a/b%c.txt', 'x.txt.ready']) {
+    for (const key of ['hoops-sim-save-slot-1', 'a/b%c.txt', 'x.txt.ready']) {
       expect(keyForFile(F(key))).toEqual({ key, part: 'final' });
       for (const part of ['ready', 'tmp', 'gone'] as const) expect(keyForFile(`${F(key)}.${part}`)).toEqual({ key, part });
     }

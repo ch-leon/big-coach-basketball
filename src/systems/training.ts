@@ -1,5 +1,3 @@
-import { CARD_WEEK } from '../data/cards';
-import { currentDecree } from './cardBonuses';
 // src/systems/training.ts — XP, level points, focus spending and injury recovery.
 // See BAK-180 (WU-10). Pure TypeScript, no Phaser. All maths deterministic and
 // unit-tested; stats stay fractional in state (UI rounds for display).
@@ -24,7 +22,7 @@ import { isSelectable } from './lineup';
 import { shownStats } from '../data/player';
 import { hasTrait, traitBoost, traitLevel, withTrait } from '../data/traits';
 import { LESSON_MAX_PUPIL_AGE } from '../data/miniMissions';
-import { foldEvents, playerOfTheMatch } from './stats';
+import { foldBox, playerOfTheMatch } from './stats';
 import type { MatchResult, TeamSheet } from '../sim/events';
 
 /** Stats floor. Stats are clamped to [STAT_FLOOR, STAT_MAX] after each tick. */
@@ -55,10 +53,10 @@ export function ageMod(age: number): number {
 
 /**
  * The buildings whose shared XP bonus a career's weekly and match XP use. A League
- * career with Card Week off runs the club loop instead and gets none (#965);
- * Card Week careers and Classic keep it.
+ * career runs the club loop instead and gets none (#965);
+ * Classic keeps it.
  */
-export function xpBonusFacilities(state: Pick<GameState, 'facilities' | 'competitions' | 'cardWeek'>): PlacedFacility[] {
+export function xpBonusFacilities(state: Pick<GameState, 'facilities' | 'competitions'>): PlacedFacility[] {
   return clubLoopOn(state) ? [] : state.facilities;
 }
 
@@ -101,7 +99,7 @@ export function setSpendMode(mode: LevelPointSpendMode): void {
   spendMode = mode;
 }
 /** Standard League banks new points by default. Other careers keep their training focus. */
-export function spendsPointsMyself(state: Pick<GameState, 'settings' | 'competitions' | 'cardWeek'>): boolean {
+export function spendsPointsMyself(state: Pick<GameState, 'settings' | 'competitions'>): boolean {
   return state.settings.spendPointsMyself ?? clubLoopOn(state);
 }
 
@@ -116,10 +114,10 @@ function spendIfAuto(player: Player, focus: TrainingFocus, byHand = false): Play
 // What the coach sets on the Squad screen, its labels, and the managed manager's
 // pick (the squad's weakest stat). Focus controls point spending, never XP.
 
-export const TRAINING_FOCI: readonly TrainingFocus[] = ['balanced', 'speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
+export const TRAINING_FOCI: readonly TrainingFocus[] = ['balanced', 'speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
 
 const LABEL: Readonly<Record<TrainingFocus, string>> = {
-  balanced: 'Balanced', speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', kicking: 'Kicking', get footyIQ() { return activePack().vocab.iqStat; },
+  balanced: 'Balanced', speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling', shooting: 'Shooting', get hoopsIQ() { return activePack().vocab.iqStat; },
 };
 
 export function focusLabel(f: TrainingFocus): string {
@@ -248,20 +246,23 @@ export function awardAppearanceXp(p: Player, starter: boolean, facilities: Place
   return spendIfAuto(awardXp(p,base + performanceXp,facilities),focus,byHand);
 }
 
-/** Match XP uses the sheets and recorded moments, never the simulation RNG. */
+/** Match XP uses the sheets and box score, never the simulation RNG. */
+/** XP for what a man did in the match, before his multipliers: points, rebounds and assists, and player of the match. */
+export function performanceXp(result: MatchResult, own: TeamSheet, id: string, assistantCoach = false): number {
+  const tally = foldBox(result.players, own).get(id);
+  const potm = playerOfTheMatch(result);
+  return (assistantCoach ? PROGRESSION.ASSISTANT_COACH_MULT : 1) * (Math.floor((tally?.points ?? 0) / 5) * PROGRESSION.SCORING_XP
+    + Math.floor(((tally?.rebounds ?? 0) + (tally?.assists ?? 0)) / 5) * PROGRESSION.PLAY_XP
+    + (potm && potm.teamId === own.clubId && potm.playerId === id ? PROGRESSION.POTM_XP : 0));
+}
+
 export function applyMatchXp(squad: readonly Player[], own: TeamSheet, result: MatchResult,
-  homeId: string, awayId: string, facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, opponent?: TeamSheet): Player[] {
+  facilities: PlacedFacility[], focus: TrainingFocus = 'balanced', byHand = false, assistantCoach = false): Player[] {
   const starters = new Set((own.roster ?? []).map(p => p.id));
   const bench = new Set((own.bench ?? []).map(p => p.id));
-  const moments = foldEvents(result.events, own);
-  const potm = playerOfTheMatch(result, own.clubId === homeId ? own : (opponent ?? homeId),
-    own.clubId === awayId ? own : (opponent ?? awayId));
   return squad.map(p => {
     if (!starters.has(p.id) && !bench.has(p.id)) return p;
-    const tally = moments.get(p.id);
-    const performanceXp = (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
-      + (potm && potm.teamId === own.clubId && potm.playerId === p.id ? PROGRESSION.POTM_XP : 0);
-    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp);
+    return awardAppearanceXp(p,starters.has(p.id),facilities,focus,byHand,performanceXp(result, own, p.id, assistantCoach));
   });
 }
 
@@ -316,12 +317,11 @@ function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefine
 // The pre-match forecast uses the same training as the live hook. Only the
 // live interval can record a lesson and replace a pupil's weekly award.
 export function trainedSquad(state: GameState, away: ReadonlySet<string>, pupilId?: string): Player[] {
-  const youthFirst = currentDecree(state) === 'youthFirst';
   const facilities = xpBonusFacilities(state);
   const manual = spendsPointsMyself(state);
   return state.squad.map(p => trainWeek(p, facilities, state.training?.focus ?? 'balanced', manual, {
     skipXp: away.has(p.id) || p.id === pupilId,
-    xpFactor: youthFirst && p.age <= CARD_WEEK.YOUTH_MAX_AGE ? CARD_WEEK.YOUTH_XP_FACTOR : 1,
+    xpFactor: 1,
   }));
 }
 

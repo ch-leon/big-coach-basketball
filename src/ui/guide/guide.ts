@@ -3,27 +3,24 @@
 // A nav screen (it sits between the HUD and the nav like Fixtures) with a row
 // of page tabs, the page, and a footer with the build label, an update button
 // when a new build is waiting and Replay tutorial; the ✕ closes it. Pages are data
-// (pages.ts for the club, nines.ts for the match) so they can be edited without
+// (pages.ts for the club, match.ts for the match) so they can be edited without
 // touching this file. No Phaser.
 
 import { buildLabel } from '../buildInfo';
 import { button, closeScreen, el, openModal, screenHead } from '../dom';
 import { startTutorial } from '../tutorial';
 import { reloadForUpdate, updateReady } from '../../fx/pwa';
-import { CLUB_PAGES, guidePageForCareer, type GuideFigure, type GuidePage, type GuideScreen, type GuideSection } from './pages';
+import { CLUB_PAGES, guidePageForCareer, type GuidePage, type GuideScreen, type GuideSection } from './pages';
 import { openFinanceScreen } from '../screens/finance';
 import { openSquadScreen } from '../screens/squad';
 import { openLineupScreen } from '../screens/lineup';
 import { openLadderScreen } from '../screens/fixtures';
 import { openBuildScreen } from '../screens/build';
-import { openCoachCallsScreen } from '../screens/coachCalls';
-import { openPlaybookScreen } from '../screens/playbook';
 import { openInboxScreen } from '../inbox';
-import { NINES_PAGE } from './nines';
-import { bonusZoneSvg } from './zonePicture';
+import { MATCH_PAGE } from './match';
 
 /** Every page, in tab order. */
-export const GUIDE_PAGES: readonly GuidePage[] = [...CLUB_PAGES, NINES_PAGE];
+export const GUIDE_PAGES: readonly GuidePage[] = [...CLUB_PAGES, MATCH_PAGE];
 
 /** The page by id, or the first. */
 export function guidePage(id: string | undefined): GuidePage {
@@ -38,13 +35,6 @@ export const GUIDE_SCREENS: Record<GuideScreen, { label: string; open: () => voi
   news: { label: 'Open Inbox', open: () => openInboxScreen() },
   ladder: { label: 'Open Ladder', open: () => openLadderScreen() },
   build: { label: 'Open Build', open: () => openBuildScreen() },
-  calls: { label: 'Open Coach calls', open: () => openCoachCallsScreen() },
-  playbook: { label: 'Open Playbook', open: () => openPlaybookScreen() },
-};
-
-/** Each picture's markup (a static SVG built from the page's facts). */
-const GUIDE_FIGURES: Record<GuideFigure, () => string> = {
-  'bonus-zone': bonusZoneSvg,
 };
 
 /** A link to a screen (a page's, under its title; a section's, under its text): closes the Guide and opens it. */
@@ -65,7 +55,6 @@ function renderSection(s: GuideSection): HTMLElement[] {
   const out: HTMLElement[] = [];
   if (s.heading) out.push(el('h3', { text: s.heading }));
   if (s.text) out.push(el('p', { text: s.text }));
-  if (s.figure) out.push(el('figure', { class: 'nrl-guide-figure', html: GUIDE_FIGURES[s.figure](), attrs: { 'data-guide-figure': s.figure, style: 'margin: 0.3rem 0' } }));
   if (s.bullets && s.bullets.length > 0) out.push(el('ul', {}, ...s.bullets.map((b) => el('li', { text: b }))));
   if (s.link) out.push(screenLink(s.link));
   return out;

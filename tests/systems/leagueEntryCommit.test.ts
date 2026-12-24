@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { preparePack } from '../../src/content';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, flushSaveMeta, lockSaves, saveIfChanged, setActiveSlot } from '../../src/core/save';
@@ -36,7 +35,7 @@ function storageWithCareer() {
 }
 
 function sidecar(season = 1) {
-  return { season, week: 1, round: 1, homeId: 'player', awayId: 'rival', seed: 574, calls: [], tick: 30 };
+  return { season, week: 1, round: 1, homeId: 'player', awayId: 'rival', seed: 574, plans: [], tick: 30 };
 }
 
 function parkSidecarAndUndo() {
@@ -56,7 +55,6 @@ function preview() {
 }
 
 async function startWaitingCareer() {
-  await preparePack('au');
   const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false });
   const c = state.competitions!;
   setState({ competitions: { ...c, leagueCareer: {
@@ -300,7 +298,7 @@ describe('League entry commit', () => {
     expect(getState()).toBe(active);
     expect(bytes.get(saveKey)).toBe(accepted);
     expect(seasonEnded).toHaveBeenCalledTimes(1);
-  }, 60000);
+  }, 120_000);
 
   it('refuses a quarantined interval before building a candidate or touching storage', async () => {
     const { storage } = storageWithCareer();

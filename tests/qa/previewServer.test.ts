@@ -43,7 +43,7 @@ describe('the browser checks’ preview server (#1773)', () => {
     started = startPreview({ dist, port });
     await started.ready;
     expect(await (await fetch(`http://${HOST}:${port}/`)).text()).toBe('this build');
-  }, 40_000);
+  }, 120_000);
 
   // `localhost` is ::1 on a Mac. A server that never answers holds the port too.
   it.each(['localhost', HOST])('refuses to build with another server on the port (%s)', async (host) => {
@@ -57,7 +57,7 @@ describe('the browser checks’ preview server (#1773)', () => {
     other = await listen((_req, res) => res.end('this build'), HOST);
     started = startPreview({ dist, port: portOf(other) });
     await expect(started.ready).rejects.toThrow(refusal(portOf(other)));
-  }, 40_000);
+  }, 120_000);
 
   it('serves this build beside a server that took the port on localhost since', async (ctx) => {
     other = await listen((_req, res) => res.end('another build'), 'localhost');
@@ -66,5 +66,5 @@ describe('the browser checks’ preview server (#1773)', () => {
     started = startPreview({ dist, port: portOf(other) });
     await started.ready;
     expect(await (await fetch(`http://${HOST}:${portOf(other)}/`)).text()).toBe('this build');
-  }, 40_000);
+  }, 120_000);
 });

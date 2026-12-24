@@ -181,6 +181,10 @@ is intended, not observed.
 
 ## Lock screen and Dynamic Island
 
+> **Not in the basketball game (24 December 2026).** The web side of this went with the rugby league match, so
+> nothing starts a Live Activity. The Swift plugin and widget are still here and are
+> [#130](https://github.com/ch-leon/big-coach-basketball/issues/130). The rest of this section is the rugby league game's.
+
 Phase 3 of the spec: a match you are playing shows as a **Live Activity** on the lock
 screen and, on phones that have one, in the Dynamic Island.
 

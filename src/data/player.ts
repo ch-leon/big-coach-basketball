@@ -2,42 +2,40 @@
 // The Player/PlayerStats/Position/Trait TYPES live in ../core/state (ARCHITECTURE
 // §4) — imported here, never redefined. Pure TypeScript, no Phaser.
 
-import type { Player, Position, PlayerStats } from '../core/state';
+import type { Player, Position, PlayerStats, StatTally } from '../core/state';
 import type { Rng } from '../utils/rng';
 import { WEEKS_PER_SEASON, STAT_MAX, STAR_BANDS } from '../config';
 import { createCeilings } from '../systems/potential';
+import { heightBand } from '../match/hoops/sheets';
 import { randomName } from './names';
 import { rollTraits, withTrait } from './traits';
 
-/** The 9 positions from ARCHITECTURE §4. */
-export const POSITIONS: readonly Position[] = [
-  'fullback', 'winger', 'centre', 'five-eighth', 'halfback',
-  'hooker', 'prop', 'second-row', 'lock',
-];
+/** The five positions, in the order a side lines up. */
+export const POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-/** Short position labels for tiles and badges. */
-export const POSITION_SHORT: Readonly<Record<Position, string>> = {
-  fullback: 'FB', winger: 'WG', centre: 'CE', 'five-eighth': '5/8', halfback: 'HB', hooker: 'HK', prop: 'PR', 'second-row': 'SR', lock: 'LK',
+/** Position labels for tiles and badges. */
+export const POSITION_SHORT: Readonly<Record<Position, string>> = { PG: 'PG', SG: 'SG', SF: 'SF', PF: 'PF', C: 'C' };
+
+const POSITION_NAMES: Readonly<Record<Position, string>> = {
+  PG: 'Point guard', SG: 'Shooting guard', SF: 'Small forward', PF: 'Power forward', C: 'Centre',
 };
-
-/** Title-case a position, hyphens kept: "five-eighth" → "Five-Eighth". */
+/** A position in words: "Point guard". */
 export function positionLabel(pos: string): string {
-  return pos.replace(/(^|-)([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+  return POSITION_NAMES[pos as Position] ?? pos;
 }
+/** The same mid-sentence: "point guard". */
+export const positionWord = (pos: string): string => positionLabel(pos).toLowerCase();
 
-export type PositionGroup = 'outside-backs' | 'halves' | 'hooker' | 'forwards';
+export type PositionGroup = 'guards' | 'forwards' | 'centres';
 
 export const POSITION_GROUPS: Readonly<Record<Position, PositionGroup>> = {
-  fullback: 'outside-backs', winger: 'outside-backs', centre: 'outside-backs',
-  'five-eighth': 'halves', halfback: 'halves', hooker: 'hooker',
-  prop: 'forwards', 'second-row': 'forwards', lock: 'forwards',
+  PG: 'guards', SG: 'guards', SF: 'forwards', PF: 'forwards', C: 'centres',
 };
 
 const SHOWN_STATS: Readonly<Record<PositionGroup, readonly (keyof PlayerStats)[]>> = {
-  'outside-backs': ['speed', 'handling', 'strength', 'footyIQ'],
-  halves: ['handling', 'kicking', 'footyIQ', 'speed'],
-  hooker: ['handling', 'footyIQ', 'stamina', 'strength'],
-  forwards: ['strength', 'stamina', 'speed', 'footyIQ'],
+  guards: ['handling', 'shooting', 'speed', 'hoopsIQ'],
+  forwards: ['shooting', 'strength', 'speed', 'hoopsIQ'],
+  centres: ['strength', 'stamina', 'speed', 'hoopsIQ'],
 };
 
 /** Order is also the order of the four bars on the player page. */
@@ -45,8 +43,13 @@ export function shownStats(position: Position): readonly (keyof PlayerStats)[] {
   return SHOWN_STATS[POSITION_GROUPS[position]];
 }
 
+/** A height for the position, cm, from the match's own bands. */
+export function rollHeight(rng: Rng, position: Position): number {
+  return rng.int(...heightBand(position));
+}
+
 /** Off-role stats remain usable in matches, but start low regardless of quality. */
-export const HIDDEN_STAT_BAND = [10, 25] as const;
+export const HIDDEN_STAT_BAND = [35, 50] as const;
 
 /** Preserve the created off-role values when a generator replaces shown stats. */
 export function withShownStats(position: Position, created: PlayerStats, rolled: PlayerStats): PlayerStats {
@@ -54,6 +57,9 @@ export function withShownStats(position: Position, created: PlayerStats, rolled:
   for (const key of shownStats(position)) stats[key] = rolled[key];
   return stats;
 }
+
+/** A record with nothing on it. */
+export const emptyTally = (): StatTally => ({ games: 0, points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, threes: 0 });
 
 export type Quality = 'rookie' | 'average' | 'star';
 
@@ -144,10 +150,10 @@ function rollStats(rng: Rng, quality: Quality, position: Position): PlayerStats 
     speed: roll(),
     strength: roll(),
     stamina: roll(),
-    handling: roll(), kicking: 0,
-    footyIQ: roll(),
+    handling: roll(),
+    shooting: roll(),
+    hoopsIQ: roll(),
   };
-  stats.kicking = stats.handling;
   const shown = shownStats(position);
   for (const key of Object.keys(stats) as (keyof PlayerStats)[]) {
     if (!shown.includes(key)) stats[key] = rng.int(...HIDDEN_STAT_BAND);
@@ -188,6 +194,7 @@ export function generatePlayer(rng: Rng, opts: GenPlayerOpts = {}): Player {
     name,
     age,
     position,
+    heightCm: rollHeight(rng, position),
     stats,
     ceilings: createCeilings({ id, age, position, stats }),
     xp: 0, level: 1, unspentPoints: 0,
@@ -218,8 +225,7 @@ export function qualityFor(target: number): Quality {
 export function generatePlayerAround(rng: Rng, target: number, opts: Omit<GenPlayerOpts, 'quality'> = {}): Player {
   const base = generatePlayer(rng, { ...opts, quality: qualityFor(target) });
   const roll = (): number => clampStat(target + rng.int(-AROUND_SPREAD, AROUND_SPREAD));
-  const stats: PlayerStats = { speed: roll(), strength: roll(), stamina: roll(), handling: roll(), kicking: 0, footyIQ: roll() };
-  stats.kicking = stats.handling;
+  const stats: PlayerStats = { speed: roll(), strength: roll(), stamina: roll(), handling: roll(), shooting: roll(), hoopsIQ: roll() };
   const finalStats = withShownStats(base.position, base.stats, stats);
   return { ...base, stats: finalStats, ceilings: createCeilings({ ...base, stats: finalStats }), wage: marketWage({ stats: finalStats, position: base.position }) };
 }

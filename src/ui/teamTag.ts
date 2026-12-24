@@ -1,7 +1,5 @@
 // src/ui/teamTag.ts — each side's tag, so home and away read apart without their
-// colours (#371): the score bug's code beside its stripe, the stats' column heads,
-// the momentum line's leaning end and, with Team letters on, the letter over each
-// player. Pure (tests/ui/teamTag.test.ts).
+// colours (#371): the score bug's code beside its stripe and the stats' column heads. Pure (tests/ui/teamTag.test.ts).
 
 /**
  * Three letters for a club (3m): the initials of a three-word name ("Live Test FC" → LTF),
@@ -39,26 +37,6 @@ export function teamTags(home: string, away: string): [string, string] {
     if (t !== h) return [h, t];
   }
   return [h, `${h.slice(0, 2)}2`];
-}
-
-/** The letter over each side's players (Team letters on): their tags' first letters, or H and A when those are the same. */
-export function teamLetters(tags: readonly [string, string]): [string, string] {
-  const h = tags[0][0] ?? 'H';
-  const a = tags[1][0] ?? 'A';
-  return h === a ? ['H', 'A'] : [h, a];
-}
-
-/**
- * Whether Team letters are on (#371): off when absent, and off with no save at all
- * (the match lab plays without one, so `read` throws there), the way the match's
- * key moments and remembered speed read their settings.
- */
-export function teamLettersOn(read: () => { teamLetters?: boolean }): boolean {
-  try {
-    return read().teamLetters === true;
-  } catch {
-    return false;
-  }
 }
 
 /** A name's words, punctuation dropped. */

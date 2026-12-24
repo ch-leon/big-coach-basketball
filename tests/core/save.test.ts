@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   save, load, clearSave, hasSave, enableAutosave, writeSlot,
   SAVE_KEY, CORRUPT_KEY, __setStorage, slotKey, setActiveSlot, getSlotSummaries, deleteSlot,
-  migrateState, exportSave, importSave, importIntoSlot, MIGRATIONS, loadCareer,
+  migrateState, exportSave, importSave, importIntoSlot, loadCareer,
   type StorageLike,
 } from '../../src/core/save';
 import { showTitleFlow, type TitleChoice } from '../../src/ui/title';
@@ -20,7 +19,6 @@ function classicCareer(name: string, seed: number): GameState {
 import { bus } from '../../src/core/events';
 import { DEFAULT_PLAYER_COLORS, isValidColorPair } from '../../src/config';
 import { leagueSlotState } from '../helpers/leagueSlot';
-import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 import * as saveApi from '../../src/core/save';
 import { LEGACY_SAVE_KEY, liveMatchKey, saveMetaKey } from '../../src/core/storageKeys';
 
@@ -88,7 +86,7 @@ describe('load absence & corruption', () => {
     storage.map.set(slotKey(1), '{not valid json');
     const result = load();
     expect(result).toBeNull();
-    expect(warn).toHaveBeenCalledWith('nrl-sim: corrupt save, ignoring');
+    expect(warn).toHaveBeenCalledWith('hoops-sim: corrupt save, ignoring');
     expect(storage.map.get(CORRUPT_KEY)).toBe('{not valid json');
     expect(storage.map.has(slotKey(1))).toBe(true);
   });
@@ -443,39 +441,6 @@ describe('showTitleFlow', () => {
 // ── Migration, future versions, export/import, slots ─────────────────────────
 
 describe('migrateState', () => {
-  it.each(Array.from({ length: 23 }, (_, i) => i + 1))('rejects v%i without migration or mutation', version => {
-    const raw = { ...createNewGame('Old', 7), version };
-    const before = JSON.stringify(raw);
-    const result = migrateState(raw);
-    expect(result).toMatchObject({ ok: false, outcome: 'unrecoverable', message: expect.stringMatching(/older version.*start a new career/i) });
-    expect(JSON.stringify(raw)).toBe(before);
-  });
-  it('has no migration from 23 to 24', () => {
-    expect(MIGRATIONS.some(m => m.from === 23)).toBe(false);
-  });
-  it('migrates a v35 Classic save to v36 untouched, with no card week', () => {
-    const raw = { ...withoutClubLoop(createNewGame('Old', 7)), version: 35 };
-    const before = JSON.stringify(raw);
-    const result = migrateState(raw);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.state).toEqual(asCurrent(raw));
-    expect(result.state.cardWeek).toBeUndefined();
-    expect(JSON.stringify(raw)).toBe(before);
-    expect(MIGRATIONS.find(m => m.from === 35)).toMatchObject({ to: 36 });
-  });
-  it('migrates a v35 League career to v36 with no card week', () => {
-    const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-5.json', import.meta.url), 'utf8'));
-    const result = migrateState({ ...raw, version: 35 });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.state.version).toBe(SAVE_VERSION);
-    expect(result.state.cardWeek).toBeUndefined();
-  });
-  it('refuses a v35 save that carries a card week', () => {
-    const raw = { ...createNewGame('Old', 7), version: 35, cardWeek: { rng: 1, owed: 3, offer: null, history: [], cardPlayers: [] } };
-    expect(migrateState(raw)).toMatchObject({ ok: false, message: expect.stringMatching(/card week/i) });
-  });
   it('refuses a future version with a clear message', () => {
     expect(migrateState({ version: SAVE_VERSION + 1 })).toMatchObject({ ok: false, reason: 'future', message: expect.stringMatching(/newer version/i) });
   });

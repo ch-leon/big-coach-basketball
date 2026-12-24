@@ -34,9 +34,9 @@ public class LaunchTest {
     private static final String EMPTY_SLOTS = "[1, 2, 3].every(slot => find(`[data-nrl-slot-${slot}][data-empty]`))";
     private static final String SETUP_STEP_ONE = "visible(find('[data-nrl-setup-step=\"1\"]'))";
     private static final String NO_CAREER_DATA = """
-            !Object.keys(localStorage).some(key => key.startsWith('nrl-sim-save-')
-                || key.startsWith('nrl-live-match-') || key.startsWith('nrl-sim-devtest')
-                || key.startsWith('nrl-sim-roguelite-club:') || key === 'nrl-sim-roguelite-pin:academy')
+            !Object.keys(localStorage).some(key => key.startsWith('hoops-sim-save-')
+                || key.startsWith('hoops-live-match-') || key.startsWith('hoops-sim-devtest')
+                || key.startsWith('hoops-sim-roguelite-club:') || key === 'hoops-sim-roguelite-pin:academy')
             """;
     private static final long UI_TIMEOUT_MS = 60_000;
 

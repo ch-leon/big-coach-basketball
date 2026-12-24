@@ -1,13 +1,13 @@
 // One scene for each outreach day, on the same lots and with the same people as the grounds.
 import type { OutreachDayId } from '../../data/outreach';
-import { castShadow, finish, lawn, makeLot, planter, pole, prop, slab, type Lot } from '../grounds/facilities';
+import { castShadow, finish, lawn, makeLot, planter, pole, yardHoop, prop, slab, type Lot } from '../grounds/facilities';
 import { CHAR_FOOT_Y, CHAR_H, CHAR_W, facesCamera, figureFrame, type CharDir, type FigureFrame } from '../grounds/figure';
 import { pmod, type IsoPainter } from '../grounds/iso3d';
 import { CLUB, METAL, OUTLINE, RED, WHITE, WOOD } from '../grounds/palette';
 import { flatRoof, glassDoorV, hipRoof, plaster, walls, windowU, windowV, type Block } from '../grounds/parts';
 import { personHead, personLook, type PersonKind, type PersonLook } from '../grounds/people';
 import type { Kit } from '../match/kit';
-import { drawBall } from '../match/props';
+import { drawBall } from '../basketball';
 import { mix, PixelBuffer, shade } from '../pixel';
 import { nameBoard, tarmac } from './sponsorLots';
 
@@ -63,11 +63,8 @@ function chaosHour(lot: Lot, kit: Kit): void {
   lawn(lot);
   for (const v of [6, V - 6]) iso.top(5, v - 1, U - 5, v + 1, 0, WHITE);
   for (const u of [6, U - 6]) iso.top(u - 1, 5, u + 1, V - 5, 0, WHITE);
-  // Kid-sized posts.
-  lot.layer(l => {
-    for (const v of [25, 39]) pole(l, 7, v, 0, 27, WHITE, true);
-    l.line([7, 25, 11], [7, 39, 11], WHITE);
-  });
+  // A kid-sized hoop.
+  lot.layer(l => yardHoop(l, 46, 7, 24));
   const cone = ['.o.', '.w.', 'ooo', 'OOO'];
   for (const [u, v] of [[14, 57], [57, 13], [30, 8]] as const) {
     lot.layer(l => prop(l, cone, { o: 0xff8a1f, O: 0xd9620f, w: WHITE }, u, v));
@@ -83,7 +80,7 @@ function chaosHour(lot: Lot, kit: Kit): void {
   kid(lot, kit, 'g7', 19, 55, { frame: 1, dir: 's' });
   kid(lot, kit, 'hh8', 43, 50, { frame: 0 });
   const ball = iso.p(57, 45, 12);
-  lot.buf.blit(drawBall(), Math.round(ball.x) - 7, Math.round(ball.y) - 5);
+  lot.buf.blit(drawBall(), Math.round(ball.x) - 4, Math.round(ball.y) - 5);
 }
 
 function sausageSizzle(lot: Lot, kit: Kit): void {

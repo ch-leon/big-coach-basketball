@@ -38,7 +38,7 @@ const sponsors = () => getState().clubLoop.sponsors;
 const lastReceipt = () => missions().log[missions().log.length - 1]!;
 /** The Long Lunch's own offer: a Roundabout can be open in the same week. */
 const lunchOffers = () => missions().offers.filter(o => o.missionId === 'longLunch');
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'lunch-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
 const ALL_MILESTONES = ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'] as const;
 
@@ -95,7 +95,7 @@ describe('the catalogue', () => {
   });
 
   it('its four offer reasons name the four lunch sponsors, and its price is one sit-down with that sponsor', () => {
-    expect(LUNCH_OFFER_REASONS).toEqual(['lunch:crackinBacks', 'lunch:studsAndDuds', 'lunch:boltsAndAll', 'lunch:bigRegs']);
+    expect(LUNCH_OFFER_REASONS).toEqual(['lunch:crackinBacks', 'lunch:dunksAndDuds', 'lunch:boltsAndAll', 'lunch:bigRegs']);
     for (const why of LUNCH_OFFER_REASONS) expect(MISSION_OFFER_REASONS).toContain(why);
     expect(LUNCH_SPONSOR_IDS.map(id => missionCost('longLunch', id).snags)).toEqual([25, 30, 40, 50]);
     for (const id of LUNCH_SPONSOR_IDS) expect(missionCost('longLunch', id)).toEqual({ electrolytes: 0, smarts: 0, snags: SPONSORS[id].price });
@@ -127,17 +127,17 @@ describe('how it turns up', () => {
       settleMissionOffers(armed(getState(), { ...opts, sponsors: { steps, ...patch } }), { final: false, longInjury: false }).posted
         .filter(o => o.missionId === 'longLunch').map(o => o.why);
     expect(at({ crackinBacks: 2, bigRegs: 4 })).toEqual(['lunch:bigRegs']); // 2 of 4 against 4 of 6
-    expect(at({ crackinBacks: 2, studsAndDuds: 2 })).toEqual(['lunch:crackinBacks']);
+    expect(at({ crackinBacks: 2, dunksAndDuds: 2 })).toEqual(['lunch:crackinBacks']);
     // Under half, or one step from the end: nobody asks. Nor do the three short bars.
     expect(at({ crackinBacks: 1, boltsAndAll: 2, bigRegs: 2 })).toEqual([]);
     expect(at({ crackinBacks: 3, boltsAndAll: 4, bigRegs: 5 })).toEqual([]);
-    expect(at({ wanderingDimSim: 2, dummyHalfPizza: 2, shedsFm: 2, dazzasUtes: 1 })).toEqual([]);
+    expect(at({ wanderingDimSim: 2, noLookPizza: 2, shedsFm: 2, dazzasUtes: 1 })).toEqual([]);
     // One lunch for each sponsor, and never for a signed one.
     expect(at({ crackinBacks: 2 }, { lunched: ['crackinBacks'] })).toEqual([]);
     expect(at({ bigRegs: 3 }, { lunched: ['crackinBacks'] })).toEqual(['lunch:bigRegs']);
     // No Sponsor Board, or no sign space free: no offer.
     expect(at({ crackinBacks: 2 }, {}, { boardLevel: 0 })).toEqual([]);
-    expect(at({ crackinBacks: 2 }, { signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'] })).toEqual([]);
+    expect(at({ crackinBacks: 2 }, { signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'] })).toEqual([]);
   });
 
   it('not before Week 5, not within four weeks of the last Long Lunch offer, and one open or out at a time', async () => {
@@ -227,7 +227,7 @@ describe('who can go and what it costs', () => {
 
   it('with the board full the preview is one step short, and a lunch that would move nothing can’t be taken', async () => {
     await careerAt(6);
-    const full: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'];
+    const full: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'];
     arm({ sponsors: { steps: { boltsAndAll: 3 }, signed: full } });
     offer('boltsAndAll');
     expect(previewMission(getState(), 'longLunch', star().id)).toMatchObject({ ok: true, preview: { reward: { steps: 1, stepsBefore: 3, stepsAfter: 4, signs: false } } });
@@ -319,7 +319,7 @@ describe('sent and back', () => {
     arm({ sponsors: { steps: { boltsAndAll: 3 }, signed: ['dazzasUtes', 'wanderingDimSim'] } });
     offer('boltsAndAll');
     send();
-    setSponsors({ signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'] });
+    setSponsors({ signed: ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'] });
     const lines = heard(() => playSlot());
     expect(sponsorSigned(getState(), 'boltsAndAll')).toBe(false);
     expect(sponsorSteps(getState(), 'boltsAndAll')).toBe(4);
@@ -331,8 +331,8 @@ describe('sent and back', () => {
 
   it('called home early: no steps, no refund, and that sponsor’s lunch is used up', async () => {
     await careerAt(6);
-    arm({ snags: 100, sponsors: { steps: { studsAndDuds: 2 } } });
-    offer('studsAndDuds');
+    arm({ snags: 100, sponsors: { steps: { dunksAndDuds: 2 } } });
+    offer('dunksAndDuds');
     const goer = star();
     send();
     expect(getState().clubLoop.snags).toBe(70);
@@ -341,13 +341,13 @@ describe('sent and back', () => {
     expect(missions().out).toBeNull();
     expect(lastReceipt()).toMatchObject({ missionId: 'longLunch', calledHome: true, reward: null });
     expect(getState().clubLoop.snags).toBe(70);
-    expect(sponsorSteps(getState(), 'studsAndDuds')).toBe(2);
-    expect(sponsors().lunched).toEqual(['studsAndDuds']);
+    expect(sponsorSteps(getState(), 'dunksAndDuds')).toBe(2);
+    expect(sponsors().lunched).toEqual(['dunksAndDuds']);
     expect(sponsorAtLunch(getState())).toBeNull();
     expect(sponsorReadyForLunch(getState())).toBeNull();
     expect(valid(saved())).toBeNull();
     playSlot();
-    expect(sponsorSteps(getState(), 'studsAndDuds')).toBe(2);
+    expect(sponsorSteps(getState(), 'dunksAndDuds')).toBe(2);
   });
 });
 

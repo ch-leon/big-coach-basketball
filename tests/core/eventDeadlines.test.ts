@@ -12,7 +12,7 @@ function install(): void {
   const bytes = new Map<string,string>();
   __setStorage({getItem:key=>bytes.get(key) ?? null, setItem:(key,value)=>{bytes.set(key,value);},removeItem:key=>{bytes.delete(key);}});
   setActiveSlot(1);
-  const raw = readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8');
+  const raw = readFileSync(new URL('../fixtures/saves/league-career/week-4.json', import.meta.url), 'utf8');
   const saved = installImportedSave(raw, 1);
   if (!saved.ok) throw Error(saved.message);
   loadState(saved.state);
@@ -27,8 +27,8 @@ it('stops before ticking the final camp booking week without altering career sta
 it('a deliberate camp skip can play that week and still stops for the next unacknowledged event', async () => {
   install();
   const seen = new Set(closingEventOpportunities(getState(), 1).map(e=>e.key));
-  expect(await advanceUntil({kind:'weeks',weeks:4}, async()=>{}, seen)).toMatchObject({weeksPlayed:1,stop:{kind:'event-deadline'}});
-  expect(getState().week).toBe(5);
+  expect(await advanceUntil({kind:'weeks',weeks:4}, async()=>{}, seen)).toMatchObject({weeksPlayed:2,stop:{kind:'event-deadline'}});
+  expect(getState().week).toBe(6);
   expect(getState().competitions!.assignments ?? []).toEqual([]);
 });
 it('an acknowledged single-week run finishes without a repeated deadline stop', async () => {

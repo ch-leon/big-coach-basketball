@@ -34,12 +34,8 @@ export interface EventProps {
   first_kickoff: { fixture_type: FixtureType; time_to_kickoff: KickoffDelay };
   second_fixture_started: { fixture_type: FixtureType };
   match_finished: { result: MatchOutcome; difficulty: Difficulty; fixture_type: FixtureType; finish_method: FinishMethod };
-  first_live_call: { fixture_type: FixtureType };
-  first_call_payoff: { fixture_type: FixtureType };
-  halftime_plan_shown: { fixture_type: FixtureType };
-  halftime_plan_changed: { fixture_type: FixtureType };
   first_signing: Record<string, never>;
-  first_starting_nine_change: Record<string, never>;
+  first_starting_five_change: Record<string, never>;
   first_facility_built: Record<string, never>;
   career_returned_later_day: Record<string, never>;
   demo_completed: Record<string, never>;
@@ -80,12 +76,8 @@ const SCHEMA: { [K in EventName]: { [P in keyof EventProps[K]]-?: Check } } = {
   first_kickoff: { ...fixture, time_to_kickoff: oneOf(...KICKOFF_DELAYS) },
   second_fixture_started: fixture,
   match_finished: { ...fixture, result: oneOf('win', 'loss', 'draw'), difficulty: DIFFICULTY, finish_method: oneOf(...FINISH_METHODS) },
-  first_live_call: fixture,
-  first_call_payoff: fixture,
-  halftime_plan_shown: fixture,
-  halftime_plan_changed: fixture,
   first_signing: {},
-  first_starting_nine_change: {},
+  first_starting_five_change: {},
   first_facility_built: {},
   career_returned_later_day: {},
   demo_completed: {},

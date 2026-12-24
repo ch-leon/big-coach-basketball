@@ -52,7 +52,7 @@ export async function runSignBuildReload(browser) {
   mkdirSync(out, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, userAgent: IPHONE_UA });
   await ctx.addInitScript(() => {
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+    localStorage.setItem('hoops-sim.iosInstallHintShown', '1');
     // A new club's seed is the clock when its setup opens. This is Recruit Cards' seed: its pool has
     // someone the club can sign. First load only, so the reload runs on the real clock.
     if (sessionStorage.getItem('e2e-seeded')) return;

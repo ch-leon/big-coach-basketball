@@ -4,7 +4,6 @@
 // verdict, so the whole decision table is unit-tested in isolation. The impure
 // loop that gathers these inputs lives in ./advance.ts.
 
-import { activeLeague, onPackChange } from '../content';
 import { ECON, MORALE, ON_FIELD, SEASON_ROUNDS, WEEKS_PER_SEASON } from '../config';
 import { fmtMoney } from '../utils/money';
 
@@ -38,7 +37,7 @@ export interface SquadMember {
 }
 
 /** First week of the finals block (QF). */
-export let FINALS_START_WEEK = SEASON_ROUNDS + 1;
+export const FINALS_START_WEEK = SEASON_ROUNDS + 1;
 
 /** Contract with this many weeks or fewer left counts as unsettled (shared with morale). */
 const EXPIRING_WEEKS = MORALE.EXPIRING_WEEKS;
@@ -47,7 +46,7 @@ const EXPIRING_WEEKS = MORALE.EXPIRING_WEEKS;
 
 /**
  * Stop before a week whose player fixture has nobody fit to play it. There is no
- * minimum squad (a short club plays a man down), so only an empty fit list
+ * minimum squad (a short club plays a man short), so only an empty fit list
  * stops the week: that match would be forfeited.
  */
 export function forfeitRisk(input: {
@@ -85,7 +84,7 @@ export function newlyInjuredStarters<T extends SquadMember>(
   before: readonly T[],
   after: readonly T[],
   rating: (p: T) => number,
-  /** The coach's picked starters (#69); the best nine by rating when absent. */
+  /** The coach's picked starters (#69); the best five by rating when absent. */
   picked?: ReadonlySet<string>,
 ): string[] {
   const starters = picked ?? regularStarterIds(before, rating);
@@ -261,10 +260,5 @@ export function targetLabel(target: AdvanceTarget): string {
 }
 
 /** Maximum weeks any target can span from the start of a season. */
-export let MAX_RUN_WEEKS = 2 * WEEKS_PER_SEASON;
+export const MAX_RUN_WEEKS = 2 * WEEKS_PER_SEASON;
 
-onPackChange(() => {
-  const league = activeLeague();
-  FINALS_START_WEEK = league.seasonRounds + 1;
-  MAX_RUN_WEEKS = 2 * (league.seasonRounds + league.finalsWeeks);
-});

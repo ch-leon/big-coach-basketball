@@ -4,7 +4,7 @@
 // wiring and the notification. Rival strength itself now follows each rival's
 // squad (systems/rivals.ts, #74) instead of a random walk.
 
-import type { Fixture, GameState, Player, Position, RivalClub, WeatherKind } from '../core/state';
+import type { Fixture, GameState, Player, Position, RivalClub } from '../core/state';
 import { overallRating } from '../data/player';
 import { REP_MAX, REP_MIN } from '../data/reputation';
 import { ON_FIELD, SEASON_ROUNDS } from '../config';
@@ -162,7 +162,7 @@ export function matchStage(round: number): MatchStage {
 }
 
 /** Mean overall of a squad's best ON_FIELD players (0 for no squad); what a rival's strength is. */
-export function bestNineMean(squad: readonly Player[]): number {
+export function bestFiveMean(squad: readonly Player[]): number {
   if (squad.length === 0) return 0;
   const best = squad.map(overallRating).sort((a, b) => b - a).slice(0, ON_FIELD);
   return Math.round(best.reduce((t, n) => t + n, 0) / best.length);
@@ -200,18 +200,15 @@ export interface NextMatchPreview {
   bestThree: PreviewPlayer[];
   /** This season's meetings so far, from the player's side, oldest first. */
   headToHead: ClubResult[];
-  /** Match-day conditions when known (the fixtures system rolls them on the day). */
-  weather?: WeatherKind;
 }
 
 /**
  * The card for the player's next match, or null when there is none left this
- * season (out of the finals, or the season is over). Pure: pass `weather` only
- * when it is this match's.
+ * season (out of the finals, or the season is over). Pure.
  */
 export function nextMatchPreview(
   state: Pick<GameState, 'league' | 'week' | 'squad'> & Partial<Pick<GameState, 'clubId' | 'season' | 'competitions'>>,
-  opts: { clubId?: string; weather?: WeatherKind } = {},
+  opts: { clubId?: string } = {},
 ): NextMatchPreview | null {
   const clubId = opts.clubId ?? state.clubId ?? 'player';
   const view = leagueSeasonView(state);
@@ -241,10 +238,9 @@ export function nextMatchPreview(
     ...(dated ? { ...(dated.slot === null ? {} : { slot: dated.slot }), label: `${dated.dateLabel} · ${dated.stageLabel}`, neutral: dated.fixture.neutral } : {}),
     home,
     opponent: side(opp, opp.strength),
-    you: side(me, bestNineMean(state.squad)),
+    you: side(me, bestFiveMean(state.squad)),
     bestThree,
     headToHead: seasonClubResults(state, clubId).filter((r) => r.opponentId === oppId),
-    ...(opts.weather ? { weather: opts.weather } : {}),
   };
 }
 

@@ -23,8 +23,6 @@ const INDEX_HTML = Object.values(import.meta.glob('../index.html', { query: '?ra
 const { BRAND } = await import('../src/brand');
 const { titleHeading } = await import('../src/ui/title');
 const { rotateText } = await import('../src/ui/orientation');
-const { brandSign, panelsFor } = await import('../src/art/match/stadium');
-const { kitFromColors } = await import('../src/art/match/kit');
 const { exportFilename, importSave } = await import('../src/core/save');
 const { createNewGame, SAVE_VERSION } = await import('../src/core/state');
 const { PWA_MANIFEST, brandIndexHtml } = await import('../src/brandBuild');
@@ -68,14 +66,6 @@ describe('renaming the game is one file (dry run)', () => {
     expect(rotateText()).toBe('In Footy Manager, the game plays in landscape. Turn your phone sideways to carry on.');
   });
 
-  it('6. the stadium sign', () => {
-    const home = kitFromColors(['#f4d03f', '#1a1a2e'], 'a');
-    const away = kitFromColors(['#2e6fd8', '#ffffff'], 'b');
-    expect(brandSign()).toBe('FOOTY MANAGER');
-    expect(panelsFor(home, away).map((p) => p.text)).toContain('FOOTY MANAGER');
-    expect(panelsFor(home, away).map((p) => p.text)).not.toContain('NRL SIM');
-  });
-
   it('the newer-save message and the export file name', () => {
     const res = importSave(JSON.stringify({ ...createNewGame('F', 1), version: SAVE_VERSION + 1 }));
     expect(res.ok).toBe(false);
@@ -84,10 +74,10 @@ describe('renaming the game is one file (dry run)', () => {
   });
 
   it('the storage keys do not move: no key is derived from the brand', () => {
-    expect(SAVE_SLOT_PREFIX).toBe('nrl-sim-save-slot-');
-    expect(LEGACY_SAVE_KEY).toBe('nrl-sim-save-v1');
-    expect(CORRUPT_SAVE_KEY).toBe('nrl-sim-save-corrupt');
-    expect(SAVE_META_PREFIX).toBe('nrl-sim-save-meta-');
-    expect(DEVICE_ID_KEY).toBe('nrl-sim-device-id');
+    expect(SAVE_SLOT_PREFIX).toBe('hoops-sim-save-slot-');
+    expect(LEGACY_SAVE_KEY).toBe('hoops-sim-save-v1');
+    expect(CORRUPT_SAVE_KEY).toBe('hoops-sim-save-corrupt');
+    expect(SAVE_META_PREFIX).toBe('hoops-sim-save-meta-');
+    expect(DEVICE_ID_KEY).toBe('hoops-sim-device-id');
   });
 });

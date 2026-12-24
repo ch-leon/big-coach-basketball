@@ -76,7 +76,7 @@ describe('JavaScript error tracking (#548)', () => {
   });
 
   it('keeps test careers off even with developer settings hidden', async () => {
-    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'block-play', fresh: false, from: 1 } });
+    __setLabs({ visible: false, on: {}, hintsSeen: [], testCareer: { preset: 'club', fresh: false, from: 1 } });
     vi.stubGlobal('window', target);
     installExceptionTracking({ env: PROD }, target);
     await startAnalytics({ env: PROD, load, defer: (run) => run() });
@@ -204,11 +204,10 @@ describe('JavaScript error tracking (#548)', () => {
 
   it('keeps positions from the shared web chunks without retaining URLs or arbitrary chunk names', () => {
     const e = error();
-    e.stack = ['match', 'ukNames', 'matchPrivate'].map((name) =>
+    e.stack = ['match', 'privateNames', 'matchPrivate'].map((name) =>
       `    at privateName (https://game.test/nrl-sim/assets/${name}-AbCd1234.js?secret=value:4:5)`).join('\n');
     expect(sanitizeException(e).frames).toEqual([
       { filename: 'app:///assets/match.js', lineno: 4, colno: 5 },
-      { filename: 'app:///assets/ukNames.js', lineno: 4, colno: 5 },
     ]);
   });
 

@@ -3,7 +3,7 @@
 import { activeScreen, button, closeModal, dialogOpen, el, getRoot, openModal } from './dom';
 import { PORTRAIT_QUERY } from './orientation';
 
-export const ANNOUNCEMENT_SEEN_KEY = 'nrl-sim-announcement-seen';
+export const ANNOUNCEMENT_SEEN_KEY = 'hoops-sim-announcement-seen';
 export type AnnouncementSurface = 'title' | 'between-matches' | 'unavailable';
 const ACTIONS = ['settings', 'guide', 'league'] as const;
 const TITLE_ID = 'nrl-announcement-title';

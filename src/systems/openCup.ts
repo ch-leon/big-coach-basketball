@@ -146,7 +146,7 @@ export function openCupByes(instance: CompetitionInstance): string[] {
  * retain their own definition and future progression owners. */
 export const isOpenCupInstance = (instance: CompetitionInstance): boolean => isOpenCupDefinitionId(instance.definition.id);
 
-/** Apply only after the match's bounded golden point. This never changes scores or state. */
+/** Apply only after the match's bounded overtime. This never changes scores or state. */
 export function openCupResult(instance: CompetitionInstance, fixtureId: string,
   score: { homeScore: number; awayScore: number }, forfeit = false): CompetitionResult {
   assertInstance(instance);

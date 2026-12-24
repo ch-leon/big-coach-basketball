@@ -3,7 +3,6 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { bus } from '../../src/core/events';
 import { getState, setState } from '../../src/core/state';
 import { TICK_ORDER } from '../../src/core/time';
-import { openingLineup } from '../../src/qa/personas/cardWeek';
 import { kickoffRoster } from '../../src/systems/rivalRound';
 import { EVENTS_TICK_ORDER } from '../../src/systems/events';
 import { getCurrentFixture } from '../../src/systems/fixtures';
@@ -68,7 +67,6 @@ describe('kickoff fitness', () => {
       ...p, injuredWeeks: p.id === back ? 1 : p.id === out ? 2 : 0,
     })) });
     const s = getState();
-    expect(openingLineup(s).starters.map(p => p?.id)).toContain(back);
     expect(kickoffRoster(s).map(p => p.id)).toContain(back);
     const pick = autoPickKeepingPlan(kickoffSquad(s), s.lineup);
     expect(pick.starters).toContain(back);

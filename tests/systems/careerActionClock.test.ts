@@ -41,7 +41,7 @@ function marked(planning = true): GameState {
 beforeEach(() => { isolateMiniatureLeagueProgression(); bus.clear(); commitUndo(); });
 afterEach(() => vi.restoreAllMocks());
 describe('League management action clock', () => {
-  it.each(['au','uk'] as const)('uses authored duration for %s final-slot payout and zero expired obligation', pack => {
+  it.each(['au'] as const)('uses authored duration for %s final-slot payout and zero expired obligation', pack => {
     const s = marked(false); s.pack = pack;
     const clock = careerActionClock(s);
     expect(clock).toMatchObject({season:1,week:25,duration:25,remaining:1});
@@ -110,7 +110,7 @@ describe('League management action clock', () => {
   });
   it('quotes rival signings from the authored action clock; the player club gets no emergency scholarship (4 Dec 2026)', () => {
     const s=marked(false);const buyer=s.league.clubs.find(c=>c.squad)!;
-    buyer.squad=buyer.squad!.slice(0,13);buyer.cash=1_000_000;
+    buyer.squad=buyer.squad!.slice(0,11);buyer.cash=1_000_000;
     const rng=makeRng(5);rng.next=()=>0;
     const r=rivalSigningTick([buyer],s.freeAgents,rng,{perClub:1,actionClock:careerActionClock(s)});
     expect(r.signed).toHaveLength(1);
@@ -119,11 +119,11 @@ describe('League management action clock', () => {
     expect(signed.clubHistory!.spells.slice(-1)[0]!.start).toEqual({season:1,week:25});
     const annual=marked();annual.season=2;annual.week=1;
     const vacancy=annual.squad[0]!;
-    annual.squad=annual.squad.slice(1,13);
+    annual.squad=annual.squad.slice(1,11);
     annual.freeAgents.push({...vacancy,contractWeeks:0,departed:true,clubHistory:{...vacancy.clubHistory!,spells:vacancy.clubHistory!.spells.map(spell=>({...spell,end:{season:2,week:1},departure:'expiry' as const}))}});
     const y=applyAnnualYouth(annual);expect(y.ok).toBe(true);if(!y.ok)return;
     expect(y.state.squad.find(p=>p.emergencyForPlayerId===vacancy.id)).toBeUndefined();
-    expect(y.state.squad).toHaveLength(12);
+    expect(y.state.squad).toHaveLength(10);
   });
   it('uses the effective contract and cap date in management read models', () => {
     const s=marked(); const p=s.squad[0]!;
@@ -138,7 +138,7 @@ describe('League management action clock', () => {
   });
   it('rejects a pending sale quote after acceptance even at the same effective date', () => {
     const s=marked();const p=s.squad[0]!;
-    p.stats={speed:85,strength:85,stamina:85,handling:85,kicking:85,footyIQ:85};
+    p.stats={speed:85,strength:85,stamina:85,handling:85,shooting:85,hoopsIQ:85};
     p.deal!.renewal={salary:2000,startSeason:2,endSeason:2};
     s.league.clubs.forEach(c=>{if(c.squad)c.cash=1_000_000;});
     const q=quotePlayerSale(s,p.id);expect(q.ok).toBe(true);if(!q.ok)return;
@@ -172,7 +172,7 @@ function verifiedPending(finance?: GameState['finance']): GameState {
   if(finance) s.finance=finance;
   return closeLeagueSeason(s);
 }
-const inputProblem = (s:GameState) => validateInput(s as unknown as Record<string,unknown>,s.version);
+const inputProblem = (s:GameState) => validateInput(s as unknown as Record<string,unknown>);
 describe('verified pending history upper bound', () => {
   it('keeps source-year emergency vacancy metadata legal while the annual owners wait', () => {
     const s=verifiedPending();const p=s.squad[0]!;const source=s.freeAgents[0]!;

@@ -1,7 +1,7 @@
 // The scouts' rules (#993), pure: who can send them, the price, the new faces by
 // Scout Office level, the rebuilt shortlist and the scouts' own dice.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createNewGame, newCardWeek, openGear, openMissions, openOutreach, openSponsors, openSupporters, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
+import { createNewGame, openGear, openMissions, openOutreach, openSponsors, openSupporters, type GameState, type PlacedFacility, type Player } from '../../src/core/state';
 import { generateFreeAgent } from '../../src/data/player';
 import { makeRng } from '../../src/utils/rng';
 import { poolTarget } from '../../src/systems/freeagency';
@@ -10,7 +10,7 @@ import { applyRefresh, previewRefresh, refreshPrice, refreshSeed, type RefreshPr
 
 const office = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'scout-office', defId: 'scoutOffice', level, x: 0, y: 0 });
 
-/** A League career with Card Week off, a Scout Office at `level` and `smarts` banked. */
+/** A League career, a Scout Office at `level` and `smarts` banked. */
 function league(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState> = {}): GameState {
   const s = createNewGame('Scouts FC', 993);
   return { ...s, facilities: level ? [office(level)] : [],
@@ -100,7 +100,6 @@ describe('refusals (#993)', () => {
     ['no Scout Office', league(0, 40), 'locked'],
     ['too little Electrolytes', league(1, 39), 'funds'],
     ['too little Electrolytes for the second', league(1, 79, { clubLoop: { ...league().clubLoop, smarts: 79, recruitRefresh: { season: 1, used: 1 } } }), 'funds'],
-    ['a Card Week career', league(3, 400, { cardWeek: newCardWeek(5) }), 'off'],
     ['a Classic career', { ...createNewGame('Classic', 5), facilities: [office(1)] } as GameState, 'off'],
   ] as const)('refuses with %s', (_label, s: GameState, reason) => {
     expect(previewRefresh(s)).toMatchObject({ ok: false, reason });

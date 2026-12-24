@@ -3,35 +3,19 @@ import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vite
 import {
   clampVolume,
   masterGainFor,
-  sfxForMatchEventKind,
-  sfxForTry,
-  soundsForMatchEvent,
   stingForResult,
-  pitchVariation,
-  crowdLevel,
-  crowdSwellFor,
-  playHitSwell,
-  CROWD_OUT,
-  CROWD_EASE,
-  crowdCutoff,
   SFX_SAMPLES,
-  CROWD_BASE,
-  CROWD_LOOP,
-  crowdForGoalKick,
   AudioEngine,
   initAudio,
   _resetAudioForTest,
   installAudioUnlock,
   UNLOCK_EVENTS,
-  MUSIC_CUES,
-  MUSIC_DUCK,
-  introCue,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 
 // Vitest runs in Node. Tests inject fake audio contexts and event targets where
-// needed, and the pure sample table and crowd math is tested directly.
+// needed, and the pure helpers are tested directly.
 
 describe('clampVolume', () => {
   it('clamps to [0,1] and maps NaN to 0', () => {
@@ -55,8 +39,15 @@ describe('masterGainFor', () => {
   });
 });
 
+describe('stingForResult', () => {
+  it('is a win or a loss by the score', () => {
+    expect(stingForResult(80, 71)).toBe('stingWin');
+    expect(stingForResult(71, 80)).toBe('stingLoss');
+  });
+});
+
 describe('SFX_SAMPLES', () => {
-  const files = [...new Set([CROWD_LOOP.file, ...Object.values(SFX_SAMPLES).flatMap((x) => x.files)])].sort();
+  const files = [...new Set([...Object.values(SFX_SAMPLES).flatMap((x) => x.files)])].sort();
 
   it('every sound is a recording that ships, and every recording that ships is used', () => {
     for (const f of files) expect(existsSync(`public/audio/sfx/${f}.m4a`), f).toBe(true);
@@ -69,104 +60,6 @@ describe('SFX_SAMPLES', () => {
       expect(credits, f).toContain(`\`${f}\``);
       expect(cuts, f).toMatch(new RegExp(`^(cut|tackle|catch|src=\\$tmp cut) ${f} `, 'm'));
     }
-  });
-  it('a big hit is louder than an ordinary tackle, and the sounds heard most have several takes', () => {
-    expect(SFX_SAMPLES.tackleBig.gain).toBeGreaterThan(SFX_SAMPLES.tackle.gain);
-    for (const name of ['tackle', 'tackleBig', 'boot', 'click', 'coin'] as const) expect(SFX_SAMPLES[name].files.length, name).toBeGreaterThan(2);
-  });
-  it('a set play lifts the crowd by how well it came off (#825)', () => {
-    expect(playHitSwell('try')).toBeGreaterThan(playHitSwell('break'));
-    expect(playHitSwell('break')).toBeGreaterThan(playHitSwell('bust'));
-    expect(playHitSwell('miss')).toBe(0);
-  });
-});
-
-describe('sfxForMatchEventKind', () => {
-  it('maps try/big-hit/tackle and ignores others', () => {
-    expect(sfxForMatchEventKind('try')).toBe('try');
-    expect(sfxForMatchEventKind('big-hit')).toBe('tackleBig');
-    expect(sfxForMatchEventKind('tackle')).toBe('tackle');
-    expect(sfxForMatchEventKind('kickoff')).toBeNull();
-    expect(sfxForMatchEventKind('penalty')).toBeNull();
-  });
-});
-
-describe('sfxForTry (#634)', () => {
-  it('our try is the roar; a try against a groan', () => {
-    expect(sfxForTry(true)).toEqual(['try']);
-    expect(sfxForTry(false)).toEqual(['groan']);
-  });
-});
-
-describe('soundsForMatchEvent (#635)', () => {
-  const names = (kind: string, detail?: string, cheers = true) => soundsForMatchEvent({ kind, teamId: 'x', ...(detail ? { detail } : {}) }, cheers).map((c) => c.name);
-  it('the referee: kick-off and a sin bin a whistle, half-time and full time the long blast and the siren', () => {
-    expect(names('kickoff')).toEqual(['whistle']);
-    expect(names('sin-bin')).toEqual(['whistle']);
-    expect(names('half-time')).toEqual(['whistleLong', 'siren']);
-    expect(names('full-time')).toEqual(['whistleLong', 'siren']);
-  });
-  it('every kick is a boot; the stands answer a kick at goal', () => {
-    expect(names('kick')).toEqual(['boot']);
-    expect(names('conversion', 'good')).toEqual(['boot', 'goal']);
-    expect(names('conversion', 'missed')).toEqual(['boot', 'miss']);
-    expect(names('penalty-goal', 'good')).toEqual(['boot', 'goal']);
-    expect(names('field-goal', 'missed')).toEqual(['boot', 'miss']);
-  });
-  it("the other side's kick at goal gets the opposite answer, and a quieter one", () => {
-    expect(names('conversion', 'good', false)).toEqual(['boot', 'groan']);
-    expect(names('conversion', 'missed', false)).toEqual(['boot', 'goal']);
-    expect(crowdForGoalKick(true, false).gain).toBeLessThan(1);
-    expect(crowdForGoalKick(false, false).gain).toBeLessThan(1);
-  });
-  it('a break the sim counts is silent (only a clean one whooshes, on its own bus event); runs and the rest too', () => {
-    expect(names('break')).toEqual([]);
-    expect(names('run')).toEqual([]);
-    expect(names('error')).toEqual([]);
-  });
-  it('a tackle and a big hit are different sounds, and both vary in pitch', () => {
-    const [t] = soundsForMatchEvent({ kind: 'tackle', teamId: 'x' }, true);
-    const [b] = soundsForMatchEvent({ kind: 'big-hit', teamId: 'x' }, true);
-    expect(t.name).toBe('tackle');
-    expect(b.name).toBe('tackleBig');
-    expect(t.vary && b.vary).toBe(true);
-  });
-  it('tries follow who is cheered', () => {
-    expect(names('try', undefined, true)).toEqual(['try']);
-    expect(names('try', undefined, false)).toEqual(['groan']);
-  });
-  it('the sting follows the coached side result', () => {
-    expect(stingForResult(20, 10)).toBe('stingWin');
-    expect(stingForResult(10, 10)).toBe('stingDraw');
-    expect(stingForResult(4, 30)).toBe('stingLoss');
-  });
-});
-
-describe('pitchVariation', () => {
-  it('is repeatable, stays within about 7%, and does vary', () => {
-    const run = (): number[] => Array.from({ length: 50 }, (_, i) => pitchVariation(i));
-    expect(run()).toEqual(run());
-    for (const v of run()) { expect(v).toBeGreaterThanOrEqual(0.93); expect(v).toBeLessThanOrEqual(1.07); }
-    expect(new Set(run().map((v) => v.toFixed(3))).size).toBeGreaterThan(10);
-  });
-});
-
-describe('crowdLevel (#635)', () => {
-  it('is louder inside either 30 m than at halfway, and louder again with momentum', () => {
-    const mid = crowdLevel(50, 0);
-    expect(crowdLevel(10, 0)).toBeGreaterThan(mid);
-    expect(crowdLevel(90, 0)).toBeGreaterThan(mid);
-    expect(crowdLevel(10, 0)).toBeCloseTo(crowdLevel(90, 0), 6);
-    expect(crowdLevel(2, 0)).toBeGreaterThan(crowdLevel(18, 0));
-    expect(crowdLevel(50, 80)).toBeGreaterThan(mid);
-    expect(crowdLevel(50, -80)).toBeCloseTo(crowdLevel(50, 80), 6);
-    expect(crowdLevel(null, 0)).toBe(mid);
-  });
-  it('a break and a try swell it; a try for us more than one against', () => {
-    expect(crowdSwellFor({ kind: 'break', teamId: 'x' }, true)).toBeGreaterThan(0);
-    expect(crowdSwellFor({ kind: 'try', teamId: 'x' }, true)).toBeGreaterThan(crowdSwellFor({ kind: 'break', teamId: 'x' }, true));
-    expect(crowdSwellFor({ kind: 'try', teamId: 'x' }, true)).toBeGreaterThan(crowdSwellFor({ kind: 'try', teamId: 'x' }, false));
-    expect(crowdSwellFor({ kind: 'tackle', teamId: 'x' }, true)).toBe(0);
   });
 });
 
@@ -228,9 +121,9 @@ class FakeAudioContext {
   destination = {};
   /** Every buffer source started, with the file it plays (decoded buffers carry their url). */
   sources: { buffer: { url?: string } | null; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; playbackRate: FakeParam }[] = [];
-  /** The recordings started so far, by file name, without the looping crowd bed. */
+  /** The recordings started so far, by file name. */
   get played(): string[] {
-    return this.sources.filter((x) => x.start.mock.calls.length > 0).map((x) => fileOf(x.buffer?.url)).filter((f) => f !== CROWD_LOOP.file);
+    return this.sources.filter((x) => x.start.mock.calls.length > 0).map((x) => fileOf(x.buffer?.url));
   }
 
   createGain() {
@@ -313,16 +206,16 @@ describe('AudioEngine (fake context)', () => {
   it('stays silent rather than late when a recording has not arrived, and tries a failed one again', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
     await wake();
-    engine.playSfx('whistle');
+    engine.playSfx('stingLoss');
     await settle();
     expect(fake.played).toEqual([]);
     serveAudio();
     fake.currentTime += 2;
-    engine.playSfx('whistle'); // asks for it again
+    engine.playSfx('stingLoss'); // asks for it again
     await settle();
     expect(fake.played).toEqual([]);
-    engine.playSfx('whistle');
-    expect(fake.played).toEqual(['whistle']);
+    engine.playSfx('stingLoss');
+    expect(fake.played).toEqual(['crowd-groan']);
   });
 
   it('waits longer each time for a recording that will not load, and gets it once the network is back', async () => {
@@ -330,59 +223,38 @@ describe('AudioEngine (fake context)', () => {
     await wake();
     for (let i = 0; i < 10; i += 1) {
       fake.currentTime += 1;
-      engine.playSfx('tackle');
+      engine.playSfx('build');
       await settle();
     }
-    const asked = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/tackle-1.m4a'));
+    const asked = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/build-1.m4a'));
     expect(asked).toHaveLength(3);
     serveAudio();
     fake.currentTime += 60;
-    engine.playSfx('tackle');
+    engine.playSfx('build');
     await settle();
     fake.currentTime += 1;
-    engine.playSfx('tackle');
+    engine.playSfx('build');
     expect(fake.played).toHaveLength(1);
-  });
-
-  it('starts the crowd when its recording arrives after kick-off, unless the match is over by then', async () => {
-    engine.subscribeBus();
-    fake.state = 'running';
-    bus.emit('match:event', { t: 0, kind: 'run', teamId: 'player' });
-    expect(engine.crowdGain).toBeNull();
-    await settle();
-    expect(engine.crowdGain).not.toBeNull();
-    const bed = fake.sources.find((x) => fileOf(x.buffer?.url) === CROWD_LOOP.file) as unknown as { loop: boolean; loopStart: number; loopEnd: number };
-    expect(bed.loop).toBe(true);
-    expect(bed.loopEnd - bed.loopStart).toBeCloseTo(CROWD_LOOP.seconds, 6);
-
-    const late = new FakeAudioContext();
-    late.state = 'running';
-    const other = new AudioEngine(late as unknown as AudioContext);
-    other.startCrowd();
-    other.stopCrowd();
-    await settle();
-    expect(other.crowdGain).toBeNull();
-    other.dispose();
   });
 
   it('gives the stands one voice: a new reaction fades the last one out, and a thud does not', async () => {
     await wake();
-    engine.playSfx('try');
+    engine.playSfx('stingWin');
     const roar = fake.sources[fake.sources.length - 1]!;
-    engine.playSfx('tackle');
+    engine.playSfx('build');
     expect(roar.stop).not.toHaveBeenCalled();
-    engine.playSfx('miss', { delay: 0.6 });
+    engine.playSfx('stingLoss', { delay: 0.6 });
     expect(roar.stop).toHaveBeenCalledTimes(1);
     expect(roar.stop.mock.calls[0]![0]).toBeGreaterThan(0.6);
   });
 
-  it('plays a lab whistle from the preview mixer without touching career settings', async () => {
+  it('plays a sound from the preview mixer without touching career settings', async () => {
     engine.setMuted(true);
     const ctx = new FakeAudioContext();
     const preview = new AudioEngine(ctx as unknown as AudioContext, { volume: .45, muted: false });
     await wake(preview);
-    preview.playSfx('whistle');
-    expect(ctx.played).toEqual(['whistle']);
+    preview.playSfx('stingLoss');
+    expect(ctx.played).toEqual(['crowd-groan']);
     expect(getState().settings.muted).toBe(true);
     preview.dispose();
   });
@@ -399,50 +271,16 @@ describe('AudioEngine (fake context)', () => {
     expect(getState().settings.muted).toBe(false);
   });
 
-  it('a muted game downloads no recordings, match or not, until it is unmuted, then misses nothing', async () => {
+  it('a muted game downloads no recordings until it is unmuted, then misses nothing', async () => {
     engine.subscribeBus();
     engine.setMuted(true);
     await wake();
-    bus.emit('match:event', { t: 0, kind: 'run', teamId: 'player' });
     await settle();
     expect(fetch).not.toHaveBeenCalled();
     engine.setMuted(false);
     await settle();
-    expect(engine.crowdGain).not.toBeNull();
     engine.playSfx('build');
     expect(fake.played).toHaveLength(1);
-  });
-
-  it('the crowd starts at its own brightness, not at the default a browser gives the filter', async () => {
-    await wake();
-    // As in a browser: a scheduled value does not show in .value yet.
-    const frequency = { ...makeParam(350), setValueAtTime: vi.fn() };
-    vi.spyOn(fake, 'createBiquadFilter').mockReturnValue({ type: 'lowpass', frequency, Q: makeParam(), connect: vi.fn() });
-    engine.startCrowd();
-    expect(frequency.setValueAtTime).toHaveBeenLastCalledWith(crowdCutoff(CROWD_BASE), fake.currentTime);
-  });
-
-  it('keeps commentary behind the master mute and ducks the crowd on a separate gain', async () => {
-    const buffer = {} as AudioBuffer;
-    const ended = vi.fn();
-    const source = vi.spyOn(fake, 'createBufferSource');
-    expect(engine.playCommentaryClip(buffer, ended)).toBeNull();
-    await wake();
-    engine.setMuted(true);
-    expect(engine.playCommentaryClip(buffer, ended)).toBeNull();
-    expect(source).not.toHaveBeenCalled();
-
-    engine.setMuted(false);
-    source.mockRestore();
-    const gains = vi.spyOn(fake, 'createGain');
-    engine.startCrowd();
-    const crowd = gains.mock.results[0]!.value;
-    const crowdBus = gains.mock.results[1]!.value;
-    expect(crowd.connect).toHaveBeenCalledWith(crowdBus);
-    engine.duckCrowdForCommentary(true);
-    expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.25, 0, 0.04);
-    engine.duckCrowdForCommentary(false);
-    expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.16);
   });
 
   it('setVolume clamps and persists through the store', () => {
@@ -469,136 +307,8 @@ describe('AudioEngine (fake context)', () => {
     bus.emit('money:changed', { delta: -50, reason: 'wages', balance: 50 });
     expect(spy).not.toHaveBeenCalledWith('coin');
 
-    bus.emit('match:event', { t: 20, kind: 'try', teamId: 'player' });
-    expect(spy).toHaveBeenCalledWith('try', expect.anything());
-
-    bus.emit('match:event', { t: 21, kind: 'big-hit', teamId: 'player' });
-    expect(spy).toHaveBeenCalledWith('tackleBig', expect.anything());
-
     bus.emit('ui:notify', { text: 'hi', kind: 'info' });
     expect(spy).toHaveBeenCalledWith('click');
-  });
-
-  it('a try plays the roar for the coached club and a groan against it (#634)', async () => {
-    await wake();
-    engine.subscribeBus();
-    const spy = vi.spyOn(engine, 'playSfx');
-    const sheet = (clubId: string) => ({ clubId }) as never;
-    bus.emit('match:started', { fixture: { round: 1, homeId: 'r1', awayId: 'player' }, home: sheet('r1'), away: sheet('player') } as never);
-    spy.mockClear();
-    bus.emit('match:event', { t: 5, kind: 'try', teamId: 'player' });
-    expect(spy.mock.calls.map((c) => c[0])).toEqual(['try']);
-    spy.mockClear();
-    fake.currentTime += 1;
-    bus.emit('match:event', { t: 9, kind: 'try', teamId: 'r1' });
-    expect(spy.mock.calls.map((c) => c[0])).toEqual(['groan']);
-  });
-
-  it('the lab, where nobody is coached, cheers both sides', async () => {
-    await wake();
-    engine.subscribeBus();
-    const spy = vi.spyOn(engine, 'playSfx');
-    bus.emit('match:event', { t: 5, kind: 'try', teamId: 'r1' });
-    bus.emit('match:event', { t: 9, kind: 'try', teamId: 'r2' });
-    expect(spy.mock.calls.map((c) => c[0])).toEqual(['try', 'try']);
-  });
-
-  it('a burst of match events in one moment starts each SFX once (a skipped match, QA finding 16)', async () => {
-    await wake();
-    engine.subscribeBus();
-    // Skip lands the rest of the match's events in one synchronous go: the audio clock doesn't move.
-    for (let t = 0; t < 200; t++) bus.emit('match:event', { t, kind: 'big-hit', teamId: 'player' });
-    expect(fake.played).toEqual(['tackle-big-1']);
-    // A tackle a moment later is a new sound.
-    fake.currentTime += 0.1;
-    bus.emit('match:event', { t: 201, kind: 'big-hit', teamId: 'player' });
-    expect(fake.played).toEqual(['tackle-big-1', 'tackle-big-2']);
-  });
-
-  it('the crowd bed starts on match:started, follows the ball to the try line and swells on a break', async () => {
-    await wake();
-    engine.subscribeBus();
-    const sheet = (clubId: string) => ({ clubId }) as never;
-    bus.emit('match:started', { fixture: { round: 1, homeId: 'player', awayId: 'r1' }, home: sheet('player'), away: sheet('r1') } as never);
-    expect(engine.crowdGain).not.toBeNull();
-    bus.emit('match:event', { t: 1, kind: 'tackle', teamId: 'r1', x: 50, y: 50 });
-    const mid = engine.crowdTarget;
-    fake.currentTime += 1;
-    bus.emit('match:event', { t: 2, kind: 'tackle', teamId: 'r1', x: 8, y: 50 });
-    const near = engine.crowdTarget;
-    expect(near).toBeGreaterThan(mid);
-    const ramps = engine.crowdGain!.linearRampToValueAtTime as unknown as ReturnType<typeof vi.fn>;
-    ramps.mockClear();
-    fake.currentTime += 1;
-    bus.emit('match:event', { t: 3, kind: 'break', teamId: 'player', x: 8, y: 50 });
-    // The swell goes past the steady level before settling back to it.
-    expect(Math.max(...ramps.mock.calls.map((c) => c[0] as number))).toBeGreaterThan(near * CROWD_OUT);
-    // A clean break (#638) swells further than a break the sim merely counts.
-    const half = Math.max(...ramps.mock.calls.map((c) => c[0] as number));
-    ramps.mockClear();
-    fake.currentTime += 3;
-    bus.emit('match:clean-break', { tick: 60 });
-    expect(Math.max(...ramps.mock.calls.map((c) => c[0] as number))).toBeGreaterThan(half);
-  });
-
-  it('eases to a new place on the field: a kick taken 60 m away is no burst of crowd', async () => {
-    await wake();
-    engine.subscribeBus();
-    bus.emit('match:event', { t: 1, kind: 'kick', teamId: 'r1', x: 50 });
-    fake.currentTime += 3;
-    const gain = engine.crowdGain! as unknown as FakeParam;
-    const filter = fake.filters[fake.filters.length - 1]!.frequency;
-    filter.setValueAtTime.mockClear();
-    bus.emit('match:event', { t: 1, kind: 'set-start', teamId: 'player', x: 6 });
-    expect(gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(engine.crowdTarget * CROWD_OUT, fake.currentTime + CROWD_EASE);
-    expect(filter.linearRampToValueAtTime).toHaveBeenLastCalledWith(crowdCutoff(engine.crowdTarget), fake.currentTime + CROWD_EASE);
-    // Anchored at now: a ramp left to run from the last event lands most of its change at once.
-    expect(filter.setValueAtTime).toHaveBeenCalledWith(expect.any(Number), fake.currentTime);
-  });
-
-  it('a kick taken on the full is a catch, and nothing else', async () => {
-    await wake();
-    engine.subscribeBus();
-    bus.emit('match:kick-caught', { tick: 40 });
-    expect(fake.played).toHaveLength(1);
-    expect(fake.played[0]).toMatch(/^catch-/);
-  });
-
-  it('roars louder for the coached side saving a try than the opposition', async () => {
-    await wake();
-    engine.subscribeBus();
-    const home = { clubId: getState().clubId }, away = { clubId: 'rival' };
-    bus.emit('match:started', { home, away } as never);
-    const gain = engine.crowdGain! as unknown as FakeParam;
-    const peak = (side: 'home' | 'away', teamId: string) => {
-      gain.linearRampToValueAtTime.mockClear();
-      bus.emit('match:try-saved', { side, teamId });
-      return Math.max(...gain.linearRampToValueAtTime.mock.calls.map(c => c[0] as number));
-    };
-    const theirs = peak('away', away.clubId);
-    expect(theirs).toBeGreaterThan(engine.crowdTarget * CROWD_OUT);
-    expect(peak('home', home.clubId)).toBeGreaterThan(theirs);
-  });
-
-  it('holds the crowd lift through routine play after a repeat set, then returns to the bed', async () => {
-    await wake();
-    engine.subscribeBus();
-    const tackle = { t: 1, kind: 'tackle', teamId: 'r1', x: 8 } as const;
-    bus.emit('match:event', tackle);
-    const bed = engine.crowdTarget * CROWD_OUT;
-    const gain = engine.crowdGain! as unknown as FakeParam;
-    const ramps = gain.linearRampToValueAtTime.mock.calls;
-    const lastRamp = () => ramps[ramps.length - 1]![0];
-    bus.emit('match:goal-line-stand', { side: 'away', x: 8 });
-    const peak = lastRamp();
-    expect(peak).toBeGreaterThan(bed);
-    fake.currentTime += 1;
-    bus.emit('match:event', tackle);
-    expect(lastRamp()).toBeGreaterThan(bed);
-    expect(lastRamp()).toBeLessThan(peak);
-    fake.currentTime += 10;
-    bus.emit('match:event', tackle);
-    expect(lastRamp()).toBe(bed);
   });
 
   it('a loss plays the loss sting', async () => {
@@ -626,24 +336,6 @@ describe('AudioEngine (fake context)', () => {
     }
   });
 
-  it('a penalty whistles; mute and a suspended context silence the whole match', async () => {
-    await wake();
-    engine.subscribeBus();
-    bus.emit('match:penalty', { tick: 10 });
-    expect(fake.played).toEqual(['whistle']);
-    engine.setMuted(true);
-    const before = fake.played;
-    fake.currentTime += 1;
-    for (const kind of ['kickoff', 'kick', 'tackle', 'big-hit', 'break', 'half-time', 'try'] as const) bus.emit('match:event', { t: 1, kind, teamId: 'player', x: 5 });
-    bus.emit('match:penalty', { tick: 11 });
-    expect(fake.played).toEqual(before);
-    engine.setMuted(false);
-    fake.state = 'suspended';
-    fake.currentTime += 1;
-    bus.emit('match:event', { t: 2, kind: 'kick', teamId: 'player' });
-    expect(fake.played).toEqual(before);
-  });
-
   describe('the anthem at the big moments (#977)', () => {
     /** The music files asked for, and the music's buffer sources (the crowd and the effects are others). */
     const fetched = (): string[] => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((u) => u.includes('audio/music/'));
@@ -651,11 +343,6 @@ describe('AudioEngine (fake context)', () => {
     const fixture = { round: 1, homeId: 'player', awayId: 'r1' };
     const kickOff = (extra: object = {}): void => {
       bus.emit('match:started', { fixture, home: { clubId: getState().clubId }, away: { clubId: 'r1' }, live: {}, ...extra } as never);
-    };
-    /** Kick-off with its run-out music on (match intros). */
-    const runOut = (): void => {
-      kickOff();
-      bus.emit('match:intro', { half: 1, beat: 'run-out' });
     };
 
     beforeEach(async () => {
@@ -667,85 +354,27 @@ describe('AudioEngine (fake context)', () => {
       vi.unstubAllGlobals();
     });
 
-    it('stays quiet on the club screens and under play: no tune of its own, only the next kick-off’s got ready', async () => {
-      bus.emit('ui:openScreen', { id: 'office' } as never);
-      expect(fetched()).toEqual([]);
-      bus.emit('week:advanced', {} as never);
-      bus.emit('state:changed', getState());
-      bus.emit('state:changed', getState());
-      await settle();
-      expect(fetched().map((u) => u.replace(/.*\//, ''))).toEqual(['runout.m4a']);
-      expect(music()).toHaveLength(0);
-      expect(fake.played).toEqual([]);
-      expect(engine.musicCue).toBeNull();
-    });
-
-    it('asks once a week for a track that will not load, not on every change', async () => {
-      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
-      for (let i = 0; i < 5; i += 1) { bus.emit('state:changed', getState()); await settle(); }
-      expect(fetched()).toHaveLength(1);
-      bus.emit('week:advanced', {} as never);
-      await settle();
-      expect(fetched()).toHaveLength(2);
-    });
-
-    it('a kick-off plays nothing by itself, and gets the second-half and win cues ready', async () => {
+    it('a tip-off plays nothing by itself, and gets the win cue ready', async () => {
       kickOff();
       await settle();
       expect(engine.musicCue).toBeNull();
-      expect(fetched().filter((u) => /audio\/music\/(restart|win)\.m4a$/.test(u))).toHaveLength(2);
+      expect(fetched().filter((u) => /audio\/music\/win\.m4a$/.test(u))).toHaveLength(1);
       expect(music()).toHaveLength(0);
     });
 
-    it('lands the band on the run-out: part-way into the file for short cards, after a wait for long ones', async () => {
-      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 2600 });
-      expect(engine.musicCue).toBe('runout');
+    it('a win at full time plays the anthem in place of the crowd', async () => {
+      kickOff();
       await settle();
-      expect(fetched().some((u) => u.endsWith('audio/music/runout.m4a'))).toBe(true);
-      const [when, offset] = music()[0]!.start.mock.calls[0]!;
-      expect(when).toBeCloseTo(0, 5);
-      expect(offset).toBeCloseTo(MUSIC_CUES.runout.hit! - 2.6, 5);
-
-      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 15000, final: true });
-      expect(engine.musicCue).toBe('walkout');
-      await settle();
-      const [late, from] = music()[1]!.start.mock.calls[0]!;
-      expect(late).toBeCloseTo(15 - MUSIC_CUES.walkout.hit!, 5);
-      expect(from).toBe(0);
-    });
-
-    it('cards skipped: the music jumps to the band; run out on time, it plays on', async () => {
-      bus.emit('match:intro', { half: 1, beat: 'cards', leadMs: 11300 });
-      await settle();
-      bus.emit('match:intro', { half: 1, beat: 'run-out' });
-      await settle();
-      expect(music()).toHaveLength(2);
-      expect(music()[0]!.stop).toHaveBeenCalled();
-      expect(music()[1]!.start.mock.calls[0]![1]).toBeCloseTo(MUSIC_CUES.runout.hit!, 5);
-
-      bus.emit('match:intro', { half: 2, beat: 'cards', leadMs: 100 });
-      await settle();
-      bus.emit('match:intro', { half: 2, beat: 'run-out' });
-      await settle();
-      expect(engine.musicCue).toBe('restart');
-      expect(music()).toHaveLength(3);
-    });
-
-    it('a win at full time cuts the walk-out and plays the anthem in place of the crowd', async () => {
-      runOut();
-      await settle();
-      const walkout = music()[0]!;
       const sfx = vi.spyOn(engine, 'playSfx');
       bus.emit('match:finished', { fixture, result: { homeScore: 30, awayScore: 6 } } as never);
-      expect(walkout.stop).toHaveBeenCalled();
       await settle();
       expect(engine.musicCue).toBe('win');
-      expect(music()).toHaveLength(2);
-      expect(music()[1]!.start).toHaveBeenCalledWith(1.4);
+      expect(music()).toHaveLength(1);
+      expect(music()[0]!.start).toHaveBeenCalledWith(1.4);
       expect(sfx).not.toHaveBeenCalledWith('stingWin', expect.anything());
     });
 
-    it('a loss or a draw is left to the crowd', async () => {
+    it('a loss is left to the crowd', async () => {
       const sfx = vi.spyOn(engine, 'playSfx');
       bus.emit('match:finished', { fixture, result: { homeScore: 6, awayScore: 30 } } as never);
       await settle();
@@ -776,34 +405,13 @@ describe('AudioEngine (fake context)', () => {
       expect(engine.musicCue).toBe('premiership');
     });
 
-    it('plays nothing while muted, and ducks under commentary with the crowd', async () => {
+    it('plays nothing while muted', async () => {
       engine.setMuted(true);
-      runOut();
-      await settle();
+      expect(await engine.playMusic('win')).toBe(false);
       expect(music()).toHaveLength(0);
       engine.setMuted(false);
-      const gains = vi.spyOn(fake, 'createGain');
-      expect(await engine.playMusic('walkout')).toBe(true);
-      const musicBus = gains.mock.results[0]!.value;
-      engine.duckCrowdForCommentary(true);
-      expect(musicBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(MUSIC_DUCK, 0, 0.04);
+      expect(await engine.playMusic('win')).toBe(true);
     });
-
-    it('a parked match stops the music', async () => {
-      runOut();
-      await settle();
-      bus.emit('match:parked', {} as never);
-      expect(music()[0]!.stop).toHaveBeenCalled();
-      expect(engine.musicCue).toBeNull();
-    });
-  });
-
-  it('introCue: Scrum Call, with the anthem kept for the finals', () => {
-    expect(introCue({ half: 1 })).toBe('runout');
-    expect(introCue({ half: 1, final: true })).toBe('walkout');
-    expect(introCue({ half: 2 })).toBe('restart');
-    expect(MUSIC_CUES.premiership.rank).toBeGreaterThan(MUSIC_CUES.win.rank);
-    for (const cue of ['walkout', 'runout', 'restart'] as const) expect(MUSIC_CUES.win.rank).toBeGreaterThan(MUSIC_CUES[cue].rank);
   });
 
   it('dispose can let the last sound fade before it closes the context', async () => {

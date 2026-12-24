@@ -1,4 +1,4 @@
-import { runningCampContext, runningChallengeContext } from '../core/time';
+import { runningCampContext } from '../core/time';
 import { CompetitionRewardError } from './competitionRewards';
 import { freezeMatchEffects, reconcileMatchEffects } from './matchIncome';
 // Regional calendar and results for League careers and isolated competition prototypes.
@@ -6,19 +6,16 @@ import { stateInstallation, type Fixture, type GameState, type LadderRow } from 
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { careerNamespace, playerCareer } from '../core/storage/local';
 import { DEV_TEST_PREFIX } from '../core/storageKeys';
-import { NINES } from '../match/league/rules';
+import { clubMatchRules, type MatchRules } from '../match/club/rules';
 import { FORFEIT_SCORE, ON_FIELD, SQUAD_CAP, SQUAD_MIN } from '../config';
-import { BENCH } from '../match/league/bench';
+import { BENCH } from '../match/club/plans';
 import { activePack } from '../content';
 import { standingsOrder, completedCompetition, validateCompetitions, type CompetitionFixture, type CompetitionInstance, type CompetitionResult, type CompetitionStatus } from '../data/competition';
 import type { CompetitionCalendarSlot } from '../data/competitionCalendar';
 import { isOpenCupInstance, openCupProblem } from './openCup';
 import { validateInput } from '../core/saveValidation';
-import type { SponsorFacts } from './rogueliteSponsors';
-import { expireImpossibleSponsorDeal, settleSponsorFixture } from './sponsorDeals';
 import { countSponsorQuestFixture } from './sponsorQuests';
 import { bus } from '../core/events';
-import { nextSeasonFixture } from './leagueSeasonView';
 import { grantClubGear } from './gear';
 
 export const hasStructuralCalendar = (state: Pick<GameState, 'competitions'>): boolean => state.competitions?.calendar?.mode === 'structural';
@@ -47,13 +44,13 @@ export function competitionRulesProblem(definition: CompetitionInstance['definit
   if (definition.eligibility.kind !== 'open') return 'This competition eligibility policy is not enabled yet.';
   if (definition.lineup.onField !== ON_FIELD || definition.lineup.benchSize !== BENCH.size
     || definition.lineup.minSquad !== SQUAD_MIN || definition.lineup.maxSquad !== SQUAD_CAP) return 'This competition lineup policy is not enabled yet.';
-  if (Object.entries(definition.matchRules).some(([key, value]) => NINES[key as keyof typeof NINES] !== value)) return 'This competition rules snapshot needs a supported match engine.';
+  if (Object.entries(definition.matchRules).some(([key, value]) => clubMatchRules()[key as keyof MatchRules] !== value)) return 'This competition rules snapshot needs a supported match engine.';
   return null;
 }
 
 // Admission and whole-save validation depend on the current pack and rules.
 // Tuning can edit and restore rule values in place, so key on their values.
-export const leagueValidationRuntimeKey = (): string => JSON.stringify([activePack().id, ON_FIELD, BENCH.size, SQUAD_MIN, SQUAD_CAP, NINES]);
+export const leagueValidationRuntimeKey = (): string => JSON.stringify([activePack().id, ON_FIELD, BENCH.size, SQUAD_MIN, SQUAD_CAP, clubMatchRules()]);
 
 /** Loaded active snapshots must pass the same support gate as fresh activation. */
 export function structuralPolicyProblem(state: GameState): string | null {
@@ -81,10 +78,10 @@ function normalLeagueProblem(state: GameState, wholeSave: boolean): string | nul
   if (!progress || typeof progress !== 'object' || !playerCareer()) return 'This League career is unsupported.';
   const cached = admitted.get(progress);
   if (cached?.installation === stateInstallation() && cached.world === state.competitions!.world) return null;
-  const camp = runningCampContext(state), challenge = runningChallengeContext(state);
-  const problem = leagueCareerStateProblem(state, camp, challenge, wholeSave ? (runtime => {
+  const camp = runningCampContext(state);
+  const problem = leagueCareerStateProblem(state, camp, wholeSave ? (runtime => {
     // A fresh strict admission already ran validateInput for this exact evidence.
-    saveChecked.set(state, {camp, challenge, runtime, ok: true});
+    saveChecked.set(state, {camp, runtime, ok: true});
   }) : undefined);
   if (problem) return problem.message;
   admitted.set(progress, {installation: stateInstallation(), world: state.competitions!.world});
@@ -123,15 +120,15 @@ const leagueShape = (state: GameState): boolean => !!state.competitions?.leagueC
 
 // Several guards check the same state during a week. Reuse the whole-save pass
 // while the running interval's evidence and validation runtime still match.
-const saveChecked = new WeakMap<GameState, {camp: unknown; challenge: unknown; runtime: string; ok: boolean}>();
+const saveChecked = new WeakMap<GameState, {camp: unknown; runtime: string; ok: boolean}>();
 
 function savePasses(state: GameState): boolean {
-  const camp = runningCampContext(state), challenge = runningChallengeContext(state);
+  const camp = runningCampContext(state);
   const runtime = leagueValidationRuntimeKey();
   const seen = saveChecked.get(state);
-  if (seen && seen.camp === camp && seen.challenge === challenge && seen.runtime === runtime) return seen.ok;
-  const ok = !validateInput(state as unknown as Record<string, unknown>, state.version, camp, challenge);
-  saveChecked.set(state, {camp, challenge, runtime, ok});
+  if (seen && seen.camp === camp && seen.runtime === runtime) return seen.ok;
+  const ok = !validateInput(state as unknown as Record<string, unknown>, camp);
+  saveChecked.set(state, {camp, runtime, ok});
   return ok;
 }
 
@@ -180,13 +177,6 @@ export function calendarKnockout(state: GameState, fixture: Fixture): boolean {
   return kind === 'knockout' || kind === 'series';
 }
 
-/** Golden point if level at full time (N9.4): every league round and every knockout. A trial can still end level. */
-export function calendarGoldenPoint(state: GameState, fixture: Fixture): boolean {
-  const context = calendarFixtureContext(state, fixture);
-  const kind = context?.instance.definition.stages.find(s => s.id === fixture.stageId)?.kind;
-  return kind === 'league' || kind === 'knockout' || kind === 'series';
-}
-
 function resolvedResult(instance: CompetitionInstance, fixture: CompetitionFixture, score: { homeScore: number; awayScore: number }, forfeit: boolean): CompetitionResult {
   const kind = instance.definition.stages.find(s => s.id === fixture.stageId)!.kind;
   if (score.homeScore !== score.awayScore) return { ...score, winnerId: score.homeScore > score.awayScore ? fixture.homeId : fixture.awayId, decider: forfeit ? 'forfeit' : 'score' };
@@ -221,10 +211,10 @@ export function __blockCalendarResults(block: boolean): void {
 }
 
 /** The sole structural result commit. Duplicate/stale/cancelled deliveries are no-ops. */
-export function finaliseCalendarFixture(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit = false, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number, sponsorFacts?: SponsorFacts): GameState {
+export function finaliseCalendarFixture(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit = false, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}): GameState {
   if (blockCalendarResults) throw new Error('Invalid result transition: result commit failed');
   if (!hasStructuralCalendar(state) || structuralAdvanceProblem(state)) return state;
-  return commitFixtureResult(state, bridge, score, forfeit, fulfilment, youngStarters, sponsorFacts);
+  return commitFixtureResult(state, bridge, score, forfeit, fulfilment);
 }
 
 export interface RoundResult { bridge: Fixture; score: { homeScore: number; awayScore: number } }
@@ -249,7 +239,7 @@ export function finaliseCalendarRound(state: GameState, results: readonly RoundR
   return results.reduce((s, { bridge, score }) => finaliseCalendarFixture(s, bridge, score), state);
 }
 
-function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit: boolean, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}, youngStarters?: number, sponsorFacts?: SponsorFacts): GameState {
+function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeScore: number; awayScore: number }, forfeit: boolean, fulfilment?: {kind: 'open-cup-withdrawal'; offerId: string}): GameState {
   if (![score.homeScore, score.awayScore].every(n => Number.isSafeInteger(n) && n >= 0)) return state;
   const context = calendarFixtureContext(state, bridge);
   if (!context) {
@@ -275,19 +265,16 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
       fulfilled:{fixtureId:fixture.id,slot:state.week,result:{...result}}}}};
   }
   const runningCamp = runningCampContext(state);
-  const problem = validateCompetitions(competitions, { pack: state.pack ?? 'au', season: state.season, week: state.week, clubIds: state.league.clubs.map(c => c.id), runningChallenge:runningChallengeContext(state), ...(runningCamp ? {runningCamp} : {}) });
+  const problem = validateCompetitions(competitions, { pack: state.pack ?? 'au', season: state.season, week: state.week, clubIds: state.league.clubs.map(c => c.id), ...(runningCamp ? {runningCamp} : {}) });
   if (problem) throw new Error(`Invalid result transition: ${problem}`);
   const stage = instance.definition.stages.find(s => s.id === fixture.stageId)!;
   // A compatibility read model for the player's own league. Cup results never change it.
   const ladder = stage.kind === 'league' && instance.entrantIds.includes(state.clubId)
     ? competitionLadder(updated) : state.league.ladder;
-  const cardWeek = state.cardWeek;
-  const spentBoosters = cardWeek?.matchBoosters?.length && [fixture.homeId, fixture.awayId].includes(state.clubId);
   const committed = reconcileMatchEffects({ ...state, competitions, league: ladder === state.league.ladder ? state.league : { ...state.league, ladder },
-    ...(spentBoosters ? { cardWeek: { ...cardWeek, matchBoosters: [] } } : {}),
   });
-  // Card Week's deal or the club loop's league-wins quest (#1018): a career has one or the other.
-  const sponsored = countSponsorQuestFixture(settleSponsorFixture(committed, updated, played, youngStarters, sponsorFacts), updated, played);
+  // The club loop's league-wins quest (#1018).
+  const sponsored = countSponsorQuestFixture(committed, updated, played);
   // Earlier careers can still have a live Cup with no cash reward policies.
   if (forfeit || !isOpenCupInstance(instance)) return sponsored;
   const tie = result.winnerId === state.clubId ? grantClubGear(sponsored, 'nogginBucket') : sponsored;
@@ -341,21 +328,13 @@ function applyInstances(state: GameState, instances: CompetitionInstance[]): Gam
   const runningCamp = runningCampContext(state);
   const competitions = { ...state.competitions!, instances };
   const problem = validateCompetitions(competitions, {
-    pack: state.pack ?? 'au', season: state.season, week: state.week, clubIds: state.league.clubs.map(c => c.id), runningChallenge:runningChallengeContext(state), ...(runningCamp ? {runningCamp} : {}),
+    pack: state.pack ?? 'au', season: state.season, week: state.week, clubIds: state.league.clubs.map(c => c.id), ...(runningCamp ? {runningCamp} : {}),
   });
   if (problem) {
     recoveryLog(`left unchanged (${problem})`);
     return null;
   }
   const next = { ...state, competitions };
-  if (state.cardWeek?.matchBoosters?.length) {
-    // Recovery can remove the advertised fixture without committing a result.
-    const target = nextSeasonFixture(state);
-    const surviving = target && instances.find(i => i.id === target.competitionId)?.fixtures.find(f => f.id === target.id);
-    if (target && surviving?.status !== 'scheduled') {
-      return { ...next, cardWeek: { ...state.cardWeek, matchBoosters: [] } };
-    }
-  }
   return next;
 }
 
@@ -451,16 +430,16 @@ export function settleStructuralCalendar(state: GameState, week: number): GameSt
     }
   }
   if (week >= next.competitions!.calendar!.slots.length && !structuralSeasonResolved(next)) next = withdrawUnresolved(next);
-  return expireImpossibleSponsorDeal(reconcileMatchEffects(next, week));
+  return reconcileMatchEffects(next, week);
 }
 
-/** Missing actual rival players produce a walkover, never a generated substitute sheet. */
+/** A rival without enough fit players to fill the court gives a walkover, never a generated substitute sheet. */
 export function resolveCalendarForfeits(state: GameState): GameState {
   let next = state;
   for (const { instance, fixture } of currentCalendarFixtures(state)) {
     if (fixture.homeId === state.clubId || fixture.awayId === state.clubId) continue;
     const fit = (id: string): number => (state.league.clubs.find(c => c.id === id)?.squad ?? []).filter(p => p.injuredWeeks <= 0 && (p.suspendedWeeks ?? 0) <= 0).length;
-    const minimum = instance.definition.lineup.minSquad;
+    const minimum = instance.definition.lineup.onField;
     const homeFit = fit(fixture.homeId) >= minimum; const awayFit = fit(fixture.awayId) >= minimum;
     if (homeFit && awayFit) continue;
     // Structural-only double-unavailability uses the published frozen order.

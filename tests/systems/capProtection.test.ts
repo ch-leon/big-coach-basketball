@@ -3,7 +3,6 @@ import { getState } from '../../src/core/state';
 import { careerFixture } from '../helpers/playerCareer';
 import { capTotals, commitmentProtection, expireEndedDeals, freshCapAccount, freezeSignedTerms, protectAddedDeals, reconcileProtection, relegateCap, reconcileClubProtection } from '../../src/systems/cap';
 import { commitmentYears } from '../../src/systems/leagueSelection';
-import { migrateState } from '../../src/core/save';
 import { validateCurrent } from '../../src/core/saveValidation';
 
 describe('exact signed-term protection', () => {
@@ -44,23 +43,6 @@ describe('exact signed-term protection', () => {
     expect(next.squad[0]!.id).toBe(protectedPlayer.id);
     expect(next.capAccount).toMatchObject({purchasedLevel: account.purchasedLevel, earnedBasisPoints: account.earnedBasisPoints, receipts: account.receipts});
   });
-  it('migrates only each observed protected term for player and rival without altering finances', () => {
-    const s = careerFixture();
-    const rival = s.league.clubs.find(c => c.squad)!;
-    s.capAccount.protectedIds = [s.squad[0]!.id];
-    rival.capAccount!.protectedIds = [rival.squad![0]!.id];
-    const {competitionRewards: _, clubLoop: _clubLoop, miniMissions: _track, ...old} = s;
-    const raw = {...old, version: 30};
-    const before = structuredClone(raw);
-    const result = migrateState(raw);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.state.capAccount.protectedTerms).toEqual([{playerId: s.squad[0]!.id, salary: s.squad[0]!.deal!.salary, startSeason: s.squad[0]!.deal!.startSeason, endSeason: s.squad[0]!.deal!.endSeason}]);
-    expect(result.state.league.clubs.find(c => c.id === rival.id)!.capAccount!.protectedTerms).toHaveLength(1);
-    expect(result.state.money).toBe(s.money);
-    expect(result.state.squad).toEqual(s.squad);
-    expect(raw).toEqual(before);
-  });
   it('rejects forged or inconsistent current protection and keeps fresh accounts byte-compatible', () => {
     const {s, players, account} = fixture();
     expect(freshCapAccount('local')).not.toHaveProperty('protectedTerms');
@@ -76,21 +58,6 @@ describe('exact signed-term protection', () => {
     ]) expect(validateCurrent({...protectedState, capAccount: change}).ok).toBe(false);
     expect(account.protectedTerms?.length).toBe(1);
     expect(players[0]!.deal.salary).toBeGreaterThan(0);
-  });
-  it('preserves an observed leaked current renewal only through that exact agreement', () => {
-    const s = careerFixture();
-    const p = s.squad[0]!;
-    const renewal = {salary: 1234, startSeason: 2, endSeason: 3};
-    const {competitionRewards: _, clubLoop: _clubLoop, miniMissions: _track, ...old} = s;
-    const raw = {...old, version: 30, season: 2,
-      squad: s.squad.map(x => x.id === p.id ? {...x, deal: {salary: 1000, startSeason: 1, endSeason: 1, renewal}} : x),
-      capAccount: {...s.capAccount, protectedIds: [p.id]}};
-    const result = migrateState(raw);
-    expect(result.ok).toBe(true); if (!result.ok) return;
-    expect(result.state.capAccount.protectedTerms).toEqual([{playerId: p.id, ...renewal}]);
-    const next = expireEndedDeals(result.state.squad, [], result.state.capAccount, 2);
-    expect(commitmentProtection(next.squad, next.capAccount, 3).protectedAmount).toBe(1234);
-    expect(commitmentProtection(next.squad.map(x => x.id === p.id ? {...x, deal: {salary: 1234, startSeason: 4, endSeason: 4}} : x), next.capAccount, 4).protectedAmount).toBe(0);
   });
   it('keeps cap upgrades, earned additions, receipts and cash through involuntary protection', () => {
     const {s, players, account} = fixture();

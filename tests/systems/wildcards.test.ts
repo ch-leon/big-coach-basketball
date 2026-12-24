@@ -18,8 +18,7 @@ import { rivalSheet } from '../../src/systems/rivalRound';
 import { gateReceipts, homeGate } from '../../src/systems/economy';
 import { applyInjuries } from '../../src/systems/training';
 import { clampMorale } from '../../src/systems/morale';
-import { asOldSave } from '../../src/qa/soak';
-import { __setStorage, load, migrateState, save, setActiveSlot, type StorageLike } from '../../src/core/save';
+import { __setStorage, load, save, setActiveSlot, type StorageLike } from '../../src/core/save';
 
 beforeEach(() => {
   bus.clear();
@@ -169,7 +168,7 @@ describe('wildcard odds', () => {
     };
     const calm: Player = {
       ...s.squad[1]!, id: 'calm', name: 'Calm Hand', morale: 80, junior: false,
-      injuredWeeks: 0, suspendedWeeks: 0, traits: [], stats: { ...s.squad[1]!.stats, handling: 99, kicking: 99, footyIQ: 99 },
+      injuredWeeks: 0, suspendedWeeks: 0, traits: [], stats: { ...s.squad[1]!.stats, handling: 99, shooting: 99, hoopsIQ: 99 },
     };
     expect(incidentWeight(hot)).toBe(9);
     expect(incidentWeight(calm)).toBe(1);
@@ -344,12 +343,6 @@ describe('saves', () => {
 
   afterEach(() => {
     __setStorage(null);
-  });
-
-  it('a v20 save requires a new career without filling bans or flags', () => {
-    const raw = asOldSave(fresh(), 20); const before = JSON.stringify(raw);
-    expect(migrateState(raw)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(JSON.stringify(raw)).toBe(before);
   });
 
   it('keeps a pending trip and a banned player through a save round-trip', () => {
@@ -530,9 +523,9 @@ describe('wildcard polish', () => {
       expect(build(banned).bench?.some((p) => p.id === first) ?? false).toBe(false);
       const cleared = { ...banned, squad: banned.squad.map((p) => ({ ...p, suspendedWeeks: 0 })) };
       expect(build(cleared).roster!.some((p) => p.id === first)).toBe(true);
-      const sparse = { ...club, squad: club.squad!.map((p, i) => ({ ...p, suspendedWeeks: i < 8 ? 0 : 2 })) };
+      const sparse = { ...club, squad: club.squad!.map((p, i) => ({ ...p, suspendedWeeks: i < 4 ? 0 : 2 })) };
       const sheet = build(sparse);
-      expect(sheet.roster).toHaveLength(9);
+      expect(sheet.roster).toHaveLength(5);
       expect(sheet.roster!.some((p) => sparse.squad.some((q) => q.id === p.id && q.suspendedWeeks > 0))).toBe(false);
     }
   });

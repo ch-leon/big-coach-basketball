@@ -34,7 +34,7 @@ describe('the money guard', () => {
   it('finds no hand-rolled "$" formatting outside src/utils/money.ts', () => {
     const files = SOURCES.filter(([p]) => p !== OWNER);
     expect(files.length).toBeGreaterThan(100);
-    expect(files.map(([p]) => p)).toEqual(expect.arrayContaining(['src/ui/screens/individualChallengeCopy.ts', 'src/qa/personas/report.ts']));
+    expect(files.map(([p]) => p)).toEqual(expect.arrayContaining(['src/ui/screens/finance.ts', 'src/qa/personas/report.ts']));
     const hits = files.flatMap(([p, text]) => handRolled(text).map((h) => `${p}:${h.line}: ${h.text}`));
     expect(hits, "write money with fmtMoney / fmtMoneyShort from src/utils/money.ts (a variant belongs there as an option, not here)").toEqual([]);
   });

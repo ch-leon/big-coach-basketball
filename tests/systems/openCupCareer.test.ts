@@ -11,7 +11,7 @@ import { isOpenCupInstance, openCupByes, openCupSportingOutcomes } from '../../s
 import { structuralPolicyProblem } from '../../src/systems/competitionCalendar';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
-import { runMatch } from '../../src/match/league/match';
+import { runMatch } from '../../src/match/club/match';
 import type { TeamSheet } from '../../src/sim/events';
 import type { RegionalCareerProfile } from '../../src/data/divisions';
 import { bytes, clone, cup, firstTieSeed, fixtureHooks, installCupTestHooks, received, setup } from '../helpers/openCupCareer';
@@ -19,8 +19,8 @@ import { bytes, clone, cup, firstTieSeed, fixtureHooks, installCupTestHooks, rec
 installCupTestHooks();
 
 describe('regional cup entry and existing calendar hooks', () => {
-  it.each(['au', 'uk'] as const)('adds the %s cross-division cup at setup with snapshotted free dates', pack => {
-    const state = setup(pack); const entered = cup(state);
+  it('adds the cross-division cup at setup with snapshotted free dates', () => {
+    const state = setup(); const entered = cup(state);
     expect(entered.entrantIds).toHaveLength(24); expect(entered.entrantIds).toContain('player');
     expect(entered.definition.maxEntrants).toBe(32); expect(entered.definition.rewards).toEqual([]);
     expect(entered.definition.stages[0]!.slotIds).toEqual([7, 10, 13, 16, 19]);
@@ -29,7 +29,7 @@ describe('regional cup entry and existing calendar hooks', () => {
     expect(state.competitions!.world!.divisions.every(d => state.competitions!.instances.find(i => i.id === d.instanceId)!.entrantIds.some(id => entered.entrantIds.includes(id)))).toBe(true);
   });
   it('lets the player decline while the other 23 clubs retain their cup', () => {
-    setup('au', false); const entered = cup();
+    setup(false); const entered = cup();
     expect(entered.entrantIds).toHaveLength(23); expect(entered.entrantIds).not.toContain('player');
     fixtureHooks(); advanceWeeks(19);
     expect(cup().status).toBe('completed'); expect(cup().fixtures).toHaveLength(22);
@@ -109,7 +109,7 @@ describe('regional cup entry and existing calendar hooks', () => {
     expect(getState().week).toBe(8); expect(cup().fixtures.filter(f => f.round === 2)).toHaveLength(8);
   });
   it('holds and finalises a watched cup fixture once, then stages its next round without duplicating XP', () => {
-    setup('au', true, firstTieSeed()); fixtureHooks(); advanceWeeks(6); clearTickHooks();
+    setup(true, firstTieSeed()); fixtureHooks(); advanceWeeks(6); clearTickHooks();
     registerFixturesSystem(); registerPlayerMatchSystem(); let ticks = 0; registerTickHook('count', 2, () => { ticks++; });
     let started: { fixture: Fixture; home: TeamSheet; away: TeamSheet; live: LiveMatchData } | undefined;
     bus.on('match:started', value => { started = value; });

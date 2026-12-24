@@ -85,7 +85,7 @@ export interface MissionDef {
   short: string;
   /** Weeks away, counting the week he leaves (decision 9). */
   weeks: 1 | 2;
-  /** Who can go: one of the best nine (decision 2), or only the highest-rated fit player. */
+  /** Who can go: one of the best five (decision 2), or only the highest-rated fit player. */
   who: 'first-grade' | 'best';
   /** The bus fare. None costs cash. The Long Lunch's is its sponsor's, not here: `missionCost`. */
   cost: Readonly<Partial<Record<ClubCurrency, number>>>;
@@ -101,7 +101,7 @@ export const MISSIONS: Readonly<Record<MissionId, MissionDef>> = {
   longLunch: { id: 'longLunch', name: 'The Long Lunch', short: 'Long Lunch', weeks: 1, who: 'best', cost: {}, reward: { kind: 'sponsorProgress', steps: 2 }, building: 'sponsorBoard' },
   // Stage 2 (docs/specs/club-loop-stage-2.md, Show and Tell; Leon, 4 December 2026): a school visit, the week after an outreach day.
   showAndTell: { id: 'showAndTell', name: 'Show and Tell', short: 'Show & Tell', weeks: 1, who: 'first-grade', cost: { snags: 45 }, reward: { kind: 'supporters', amount: 90 }, building: 'canteen' },
-  // Specials 4/6 (docs/specs/specials.md, Gear lends a trait): one of the best nine goes for a week to Kev's specialist
+  // Specials 4/6 (docs/specs/specials.md, Gear lends a trait): one of the best five goes for a week to Kev's specialist
   // session and comes back with Kev's Last Pair, which lends Big Boot II. It never turns up once the club has the boots.
   kevSession: { id: 'kevSession', name: "Kev's Specialist Session", short: "Kev's session", weeks: 1, who: 'first-grade', cost: { snags: 60 }, reward: { kind: 'gear', gearId: 'kevsLastPair' }, building: null },
 };

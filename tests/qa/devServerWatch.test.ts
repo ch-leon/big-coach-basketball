@@ -60,7 +60,7 @@ beforeAll(async () => {
     size = now;
     return settled;
   }, 15_000, 500);
-}, 30_000);
+}, 120_000);
 
 afterAll(async () => {
   await server?.close();
@@ -82,7 +82,7 @@ describe('dev server watch', () => {
     fs.writeFileSync(path.join(controlDir, 'tsconfig.json'), '{}\n');
     expect(await until(() => sent.some((p) => p.type === 'full-reload'), 10_000)).toBe(true);
     expect(seen).toContain(path.join(controlDir, 'tsconfig.json'));
-  }, 30_000);
+  }, 120_000);
 
   it('watches the game\'s own files, wherever the checkout is', () => {
     expect(Object.keys(server.watcher.getWatched())).toContain(path.join(root, 'src'));

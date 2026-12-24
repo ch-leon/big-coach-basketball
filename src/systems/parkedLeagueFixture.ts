@@ -1,4 +1,3 @@
-import { dueIndividualChallenge } from './individualChallenges';
 import type { GameState } from '../core/state';
 import { leagueIntervalInProgress } from '../core/time';
 import { getCurrentFixture } from './fixtures';
@@ -16,8 +15,7 @@ export function parkedLeagueFixture(state: GameState, parked?: LiveMatchRecord |
 /** A due decision has not started its club interval, so a parked club match cannot own it. */
 export function inconsistentChallengeReplay(state: GameState, record: {season:number;week:number} | null): boolean {
   if (!record || record.season!==state.season || record.week!==state.week) return false;
-  const due = dueIndividualChallenge(state);
-  return due?.status==='booked' || due?.status==='coaching';
+  return false;
 }
 export const CHALLENGE_REPLAY_PROBLEM = 'This club match was saved before the required contest decision. The original career and match have been kept.';
 
@@ -25,6 +23,6 @@ export const CHALLENGE_REPLAY_PROBLEM = 'This club match was saved before the re
 export function awaitingCampReplay(state: GameState): boolean {
   if (leagueIntervalInProgress()) return false;
   const tracked = state.competitions?.assignments?.some(r=>r.season===state.season && r.clubId===state.clubId && r.status==='booked')
-    || state.competitions?.individualChallenges?.some(r=>r.season===state.season && r.clubId===state.clubId && ['booked','coaching','ready-for-interval'].includes(r.status));
+    || undefined;
   return !!tracked && parkedLeagueFixture(state);
 }

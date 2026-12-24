@@ -67,15 +67,13 @@ export function stand(paint: PixelBuffer, rise = 0): PixelBuffer {
 }
 
 const BUILDS = ['lean', 'athletic', 'stocky'] as const;
-/** Props and locks are big men, outside backs run lean; the rest keep the old hash (second-rowers never lean). */
-const BUILD_BY_POSITION: Partial<Record<Position, readonly Build[]>> = {
-  prop: ['stocky'], lock: ['stocky'], 'second-row': ['athletic', 'stocky'],
-  fullback: ['lean'], winger: ['lean'], centre: ['lean'],
+/** Centres are big men and point guards run lean. */
+const BUILD_BY_POSITION: Record<Position, readonly Build[]> = {
+  PG: ['lean'], SG: ['lean', 'athletic'], SF: ['athletic'], PF: ['athletic', 'stocky'], C: ['stocky'],
 };
-/** Height range in rows: tall back-rowers, short hookers and halves. */
+/** Height range in rows, short guards to tall centres. */
 const STATURE_BY_POSITION: Record<Position, readonly [number, number]> = {
-  prop: [0, 1], lock: [0, 2], 'second-row': [1, 2], hooker: [-2, -1], halfback: [-2, 0],
-  'five-eighth': [-1, 1], centre: [0, 1], winger: [-1, 1], fullback: [-1, 1],
+  PG: [-2, -1], SG: [-1, 0], SF: [0, 1], PF: [1, 2], C: [2, 2],
 };
 /** Head styles no legacy look reaches. */
 const NEW_HEADS = HEAD_OPTIONS.filter(h => !LOOKS.some(l => l.style === h));
@@ -109,10 +107,10 @@ function profileHead(id: string): HeadLook {
   const features = rng.pick(['soft', 'strong', 'fine'] as const);
   const facialHair = rng.pick(['beard', 'moustache', 'stubble', 'stubble', 'clean', 'clean', 'clean', 'clean'] as const);
   const accessory = rng.int(0, 11);
-  const headwear: HeadLook['headwear'] = accessory === 0 ? { kind: 'cap', color: rng.pick([0x4d657f, 0x953f52, 0x397968]) }
+  const headwear: HeadLook['headwear'] = accessory === 0 ? { kind: 'band', color: rng.pick([0x4d657f, 0x953f52, 0x397968]) }
     : accessory <= 2 ? { kind: 'tape', color: rng.pick([0xebdfc9, 0x333444]) }
     : accessory === 3 ? { kind: 'band', color: rng.pick([0xb35244, 0x438c89, 0xe7c76e]) } : undefined;
-  const head = headwear?.kind === 'cap' ? 'headgear' : PROFILE_HAIR_OVERRIDES[id.slice(PROFILE_APPEARANCE_V1.length)] ?? hairstyle;
+  const head = PROFILE_HAIR_OVERRIDES[id.slice(PROFILE_APPEARANCE_V1.length)] ?? hairstyle;
   return {
     skin, hair, head, jaw, features, beard: facialHair === 'beard',
     ...(head === 'braids' || head === 'ponytail' ? { hairTie: 0xcbb997 } : {}),
@@ -135,7 +133,7 @@ export function plainAppearance(id: string, position?: Position): Appearance & {
   const legacy = LOOKS[lookForPlayer(id)]!;
   const h = hashString(`${id}/body-v1`);
   const facialHair = hashString(`${id}/facial-hair-v1`) % 8;
-  const builds = (position && BUILD_BY_POSITION[position]) || BUILDS;
+  const builds = position ? BUILD_BY_POSITION[position] : BUILDS;
   const [low, high] = position ? STATURE_BY_POSITION[position] : [-1, 1];
   const head: HeadLook = id.startsWith(PROFILE_APPEARANCE_V1) ? profileHead(id) : {
     skin: legacy.skin, hair: legacy.hair, head: headFor(id, legacy.style), beard: legacy.beard,

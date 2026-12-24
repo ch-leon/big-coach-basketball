@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT_ROOT, BASE, IPHONE_UA, log } from '../common.mjs';
 
-const UNLOCK_KEY = 'nrl-sim-dev-settings-unlocked';
+const UNLOCK_KEY = 'hoops-sim-dev-settings-unlocked';
 const LOGO = '.nrl-title-brand .nrl-title-name';
 
 /**
@@ -104,7 +104,7 @@ async function devUnlockAt(browser, W, H) {
     step('kept over a reload');
 
     // 5. Hide developer settings takes it out, and a reload keeps that. Labs' own value is untouched.
-    const labsBefore = await page.evaluate(() => localStorage.getItem('nrl-sim-labs'));
+    const labsBefore = await page.evaluate(() => localStorage.getItem('hoops-sim-labs'));
     await page.locator('.nrl-settings-modal .nrl-labs-open').tap();
     await page.locator('.nrl-labs-panel').waitFor();
     await page.locator('.nrl-dev-hide').scrollIntoViewIfNeeded();
@@ -115,7 +115,7 @@ async function devUnlockAt(browser, W, H) {
     await page.locator('.nrl-labs-panel').waitFor({ state: 'detached' });
     if (await entryShown()) throw new Error('Developer settings still shows after Hide');
     if (await page.evaluate((k) => localStorage.getItem(k), UNLOCK_KEY) !== null) throw new Error('Hide left the unlock stored');
-    if (await page.evaluate(() => localStorage.getItem('nrl-sim-labs')) !== labsBefore) throw new Error('Hide changed the Labs value');
+    if (await page.evaluate(() => localStorage.getItem('hoops-sim-labs')) !== labsBefore) throw new Error('Hide changed the Labs value');
     await page.reload();
     await toSlots();
     if (await entryShown()) throw new Error('Developer settings came back after a reload');

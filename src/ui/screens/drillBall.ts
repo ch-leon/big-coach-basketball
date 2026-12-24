@@ -1,9 +1,11 @@
-import { ballPixels } from '../../art/prototype/player';
+import { BALL_SIZE, drawBall } from '../../art/basketball';
 import type { Facing, Mark, SceneActor } from './drillActor';
 import { clamp, dust, frame, lerp, smooth, station } from './drillBeats';
 import { paddock, rect, shadow, DRILL_SCENE_WIDTH as WIDTH } from './drillSet';
 
-const BALL_PIXELS = ballPixels();
+const BALL_PIXELS = drawBall();
+/** Its width on the scene, a little over a head's. */
+const BALL_W = 11;
 const balls = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
 const FULL_TURN = Math.PI * 2;
 
@@ -24,7 +26,7 @@ function ball(ctx: CanvasRenderingContext2D, { x, y }: Mark, angle: number, squa
   ctx.scale(1 - squash, 1 + squash / 2);
   ctx.rotate(angle);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(image, -6, -4, 12, 9);
+  ctx.drawImage(image, 0, 0, BALL_SIZE, BALL_SIZE, -BALL_W / 2, -BALL_W / 2, BALL_W, BALL_W);
   ctx.restore();
 }
 
@@ -238,66 +240,61 @@ function wheelieBin(ctx: CanvasRenderingContext2D, bin: WheelieBin, age: number)
   r('#4b504a88', 12, -41 - Math.round(flap / 2), 6, 1);
 }
 
-const DROP_AT = 334;
-const STRIKE_AT = 474;
+/** When each beat of the shot starts, ms: dip, rise, release. */
+const DIP_AT = 137;
+const RISE_AT = 334;
+const RELEASE_AT = 474;
 const SKIM: Mark = { x: 305, y: 64 };
-const KICK_ANGLE = 1.19;
 
-function kickFlight(origin: Mark, time: number, skim: boolean, index: number): { mark: Mark; spin: number; hitAge: number } {
-  const speed = .42;
+/** A shot's flight: high over the bins and away, or down onto the middle one's lid and off it. */
+function shotFlight(origin: Mark, time: number, skim: boolean, index: number): { mark: Mark; spin: number; hitAge: number } {
+  const speed = .36;
   const hitAge = time - (SKIM.x - origin.x) / speed;
+  // Backspin.
   if (skim && hitAge >= 0) {
-    return { mark: { x: SKIM.x + hitAge * .35, y: SKIM.y - hitAge * .31 + hitAge ** 2 * .00125 },
-      spin: KICK_ANGLE + (time - hitAge) * .019 - hitAge * .022, hitAge };
+    return { mark: { x: SKIM.x + hitAge * .3, y: SKIM.y - hitAge * .33 + hitAge ** 2 * .00125 }, spin: hitAge * .012 - (time - hitAge) * .009, hitAge };
   }
-  const end = skim ? SKIM : { x: WIDTH + 10, y: 64 + index * 4 };
-  const progress = clamp(time * speed / (end.x - origin.x));
-  return { mark: onArc(origin, end, progress, skim ? 52 : 66 - 8 * index),
-    spin: KICK_ANGLE + time * .019, hitAge: -1 };
+  const end = skim ? SKIM : { x: WIDTH + 10, y: 70 + index * 4 };
+  return { mark: onArc(origin, end, clamp(time * speed / (end.x - origin.x)), skim ? 46 : 58 - 6 * index), spin: -time * .009, hitAge: -1 };
 }
 
-export function puntItPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
+export function shootPastTheBins(ctx: CanvasRenderingContext2D, actors: readonly SceneActor[], elapsed: number): void {
   paddock(ctx);
   const solo = actors.length === 1;
   const chase = actors.length <= 2 ? elapsed - (solo ? 1280 : 2180) : -1;
   const chaseDuration = solo ? 1430 : 850;
-  const kicks = actors.map((paint, index) => {
+  const shots = actors.map((paint, index) => {
     const time = elapsed - 100 - index * 896;
-    const runUp = 13 * smooth((time - 72) / 250);
-    const recovery = 5 * smooth((time - STRIKE_AT - 78) / 245);
     const pursuit = smooth(chase / chaseDuration) * (solo ? 108 : 94 - 11 * index);
-    const x = solo ? 105 : 41 + index * 83;
-    const y = solo ? 114 : [110, 123, 112][index]!;
-    const mark = { x: x + runUp + recovery + pursuit, y };
-    const contact = { x: x + 28, y: y - 9 };
+    const mark = { x: (solo ? 105 : 41 + index * 83) + pursuit, y: solo ? 114 : [110, 123, 112][index]! };
+    // Where the ball leaves his fingers, at the top of the jump.
+    const contact = { x: mark.x - pursuit + 11, y: mark.y - 62 };
     const skim = solo || index === 1;
-    const launch = time - STRIKE_AT;
-    const flight = launch >= 0 ? kickFlight(contact, launch, skim, index) : undefined;
-    return { paint, mark, contact, time, launch, flight };
+    const launch = time - RELEASE_AT;
+    return { paint, mark, time, launch, flight: launch >= 0 ? shotFlight(contact, launch, skim, index) : undefined };
   });
 
-  const hitAge = kicks.find(kick => kick.flight && kick.flight.hitAge >= 0)?.flight?.hitAge ?? -1;
+  const hitAge = shots.find(shot => shot.flight && shot.flight.hitAge >= 0)?.flight?.hitAge ?? -1;
   BINS.forEach((bin, i) => wheelieBin(ctx, bin, i === 1 ? hitAge : -1));
   impact(ctx, { x: SKIM.x + 6, y: SKIM.y + 2 }, hitAge, 1);
 
-  // Paint the players in depth order, including the held or dropped ball in their own lane.
-  kicks.sort((a, b) => a.mark.y - b.mark.y).forEach(({ paint, mark, contact, time, launch, flight }) => {
+  // Paint the players in depth order, each with the ball he is still holding.
+  shots.sort((a, b) => a.mark.y - b.mark.y).forEach(({ paint, mark, time, launch, flight }) => {
     if (chase >= 0 && chase < chaseDuration) {
       const stride = Math.floor(chase / 77) % 6;
       paint(mark, 1, 'run', stride, stride === 2 || stride === 5 ? -1 : 0);
       return;
     }
-    const beat = time < 137 ? 0 : time < DROP_AT ? 1 : launch < 0 ? 2 : launch < 87 ? 3 : launch < 208 ? 4 : 5;
-    if (launch >= 0 && launch < 145) dust(ctx, mark.x + 5, mark.y + 1, launch, 3);
-    const anchor = launch > 465 ? paint(mark, 1, 'idle', 0) : paint(mark, 1, 'kick', beat);
-    if (!flight) {
-      const hold = anchor ?? { x: mark.x + 10, y: mark.y - 25 };
-      const fall = clamp((time - DROP_AT) / (STRIKE_AT - DROP_AT));
-      ball(ctx, { x: lerp(hold.x, contact.x, fall), y: lerp(hold.y, contact.y, fall ** 2) }, lerp(.28, KICK_ANGLE, fall));
-    }
+    // Up off the ground from the rise, back down a beat after the release.
+    const air = clamp((time - RISE_AT) / 340);
+    const lift = -9 * Math.sin(air * Math.PI);
+    const beat = time < DIP_AT ? 0 : time < RISE_AT ? 1 : launch < -50 ? 2 : launch < 0 ? 3 : launch < 260 ? 4 : 5;
+    if (air >= 1 && time < RISE_AT + 485) dust(ctx, mark.x, mark.y + 1, time - RISE_AT - 340, 3);
+    const hold = launch > 520 ? paint(mark, 1, 'idle', 0) : paint(mark, 1, 'shoot', beat, lift);
+    if (!flight && hold) ball(ctx, hold, 0);
   });
 
-  for (const { flight } of kicks) {
+  for (const { flight } of shots) {
     if (flight && flight.mark.x < WIDTH + 7) ball(ctx, flight.mark, flight.spin);
   }
 }

@@ -18,7 +18,7 @@ import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
-const THREE: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'];
+const THREE: SponsorId[] = ['dazzasUtes', 'wanderingDimSim', 'noLookPizza'];
 
 /** A League career with a level-1 Sponsor Board (three sign spaces) and these sponsors signed. */
 async function careerWith(signed: SponsorId[]): Promise<void> {
@@ -59,7 +59,7 @@ describe('sponsor perks in the League loop (#1021)', () => {
     loadState({ ...week, clubLoop: { ...week.clubLoop, sponsors: { ...week.clubLoop.sponsors, signed: [], renewed: {} } } });
     playSlot();
     const plain = getState();
-    const fed = named(paid).some(p => p.id === 'dummyHalfPizza') ? 3 : 0;
+    const fed = named(paid).some(p => p.id === 'noLookPizza') ? 3 : 0;
     expect(paid.clubLoop.electrolytes - plain.clubLoop.electrolytes).toBe(fed);
     expect(paid.clubLoop.snags - plain.clubLoop.snags).toBe(2);
     expect(paid.clubLoop.smarts).toBe(plain.clubLoop.smarts);
@@ -81,7 +81,7 @@ describe('sponsor perks in the League loop (#1021)', () => {
       playSlot();
       made += getState().clubLoop.electrolytes - before.clubLoop.electrolytes;
     }
-    const wins = named().filter(p => p.id === 'dummyHalfPizza').length;
+    const wins = named().filter(p => p.id === 'noLookPizza').length;
     const s = getState();
     const none = { ...s, clubLoop: { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed: [], renewed: {} } } };
     expect(wins).toBeGreaterThan(0);

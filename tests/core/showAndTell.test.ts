@@ -34,7 +34,7 @@ const saved = (): GameState => JSON.parse(bytes.get(slotKey(1))!) as GameState;
 const missions = () => getState().clubLoop.missions;
 const lastReceipt = () => missions().log[missions().log.length - 1]!;
 const tellOffers = (s: GameState = getState()) => s.clubLoop.missions.offers.filter(o => o.missionId === 'showAndTell');
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const CANTEEN: PlacedFacility = { id: 'tell-canteen', defId: 'canteen', level: 1, x: 0, y: 14 };
 
 /** `s` with or without a Canteen, and these Snags. */
@@ -76,7 +76,7 @@ function runOutreach(): void {
   if (!done.ok) throw Error(done.message);
 }
 
-/** One of the best nine who can go now. */
+/** One of the best five who can go now. */
 const goer = (s: GameState = getState()): Player => missionCandidates(s, 'showAndTell').find(c => c.block === null)!.player;
 
 /** Every News line and toast while `run` plays. */
@@ -89,7 +89,7 @@ function heard(run: () => void): string[] {
 }
 
 describe('the catalogue', () => {
-  it('Show and Tell is a mission a save may name: one of the best nine, one week, 45 Snags, a Canteen, 90 supporters', () => {
+  it('Show and Tell is a mission a save may name: one of the best five, one week, 45 Snags, a Canteen, 90 supporters', () => {
     expect(MISSION_IDS).toContain('showAndTell');
     expect(MISSIONS.showAndTell).toEqual({ id: 'showAndTell', name: 'Show and Tell', short: 'Show & Tell', weeks: 1, who: 'first-grade',
       cost: { snags: 45 }, reward: { kind: 'supporters', amount: 90 }, building: 'canteen' });
@@ -181,7 +181,7 @@ describe('how it turns up', () => {
 });
 
 describe('who can go and what it costs', () => {
-  it('one of the best nine, priced in Snags, previewing the 90 supporters, the week away and the match missed', async () => {
+  it('one of the best five, priced in Snags, previewing the 90 supporters, the week away and the match missed', async () => {
     await careerAt(8);
     arm({ snags: 60 });
     offer();
@@ -199,7 +199,7 @@ describe('who can go and what it costs', () => {
       cost: { electrolytes: 0, smarts: 0, snags: 45 }, balanceAfter: { snags: 15, smarts: s.clubLoop.smarts },
       reward: { kind: 'supporters', amount: 90, supportersBefore: before, supportersAfter: before + 90 } });
     const card = missionsView(s).offers.find(o => o.missionId === 'showAndTell')!;
-    expect(card).toMatchObject({ who: 'One of your best nine', away: '1 week', price: { currency: 'snags', amount: 45 }, why: null });
+    expect(card).toMatchObject({ who: 'One of your best five', away: '1 week', price: { currency: 'snags', amount: 45 }, why: null });
     expect(card.back).toMatch(/^\+90 supporters \(/);
   });
 
@@ -249,7 +249,7 @@ describe('small squads', () => {
     expect(fitAndHome(sent)).toBe(8);
   });
 
-  it('a squad of 8 fit: all 8 are the best nine and can go; sending one leaves 7', async () => {
+  it('a squad of 8 fit: all 8 are the best five and can go; sending one leaves 7', async () => {
     await careerAt(8);
     const s = offered(squadOf(armed(getState()), 8));
     const free = missionCandidates(s, 'showAndTell').filter(c => !c.block);

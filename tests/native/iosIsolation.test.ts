@@ -64,7 +64,7 @@ describe('iPhone code stays out of the website and Android', () => {
     expect(source).toContain("if (APP_PLATFORM === 'android') void installAndroidBack()");
     const users = SRC.filter((f) => specifiers(readFileSync(f, 'utf8')).some((s) => s.startsWith('@capacitor/')));
     const expected = [back, NATIVE_UPDATES, join('src', 'native', 'clubWidgetsPlugin.ts'),
-      join('src', 'native', 'liveMatchPlugin.ts'), ...(existsSync(CAPACITOR_FILES) ? [CAPACITOR_FILES] : [])];
+      ...(existsSync(CAPACITOR_FILES) ? [CAPACITOR_FILES] : [])];
     expect(users.sort()).toEqual(expected.sort());
   });
 

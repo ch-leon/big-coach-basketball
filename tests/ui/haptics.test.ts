@@ -47,25 +47,6 @@ describe('haptic(): what buzzes', () => {
     expect(nav.calls).toEqual([]);
   });
 
-  it('gives each BIFF impact its own feel, on the web and through the plugin', () => {
-    const kinds = ['block', 'hit', 'hurt', 'bigHit', 'bigHurt', 'knockdown'] as const;
-    const nav = vibratingNavigator();
-    for (const kind of kinds) expect(haptic(kind)).toBe(true);
-    expect(new Set(nav.calls.map((c) => JSON.stringify(c))).size).toBe(kinds.length);
-    const total = (kind: typeof kinds[number]): number => [VIBRATE_PATTERNS[kind]].flat().filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0);
-    for (const soft of ['block', 'hit', 'hurt'] as const) {
-      for (const strong of ['bigHit', 'bigHurt', 'knockdown'] as const) expect(total(strong)).toBeGreaterThan(total(soft));
-    }
-    const calls: unknown[] = [];
-    const record = async (options: unknown) => { calls.push(options); };
-    nativeApp({ impact: record, notification: record, vibrate: record });
-    for (const kind of kinds) expect(haptic(kind)).toBe(true);
-    expect(calls).toEqual([{ style: 'LIGHT' }, { style: 'MEDIUM' }, { type: 'WARNING' }, { style: 'HEAVY' }, { type: 'ERROR' }, { duration: 250 }]);
-    nativeApp({ impact: record, notification: record }); // a plugin without vibrate
-    expect(haptic('knockdown')).toBe(true);
-    expect(calls[calls.length - 1]).toEqual({ type: 'ERROR' });
-  });
-
   it('an app without the plugin, or a web page with Capacitor loaded, falls back to vibrate', () => {
     const nav = vibratingNavigator();
     nativeApp();

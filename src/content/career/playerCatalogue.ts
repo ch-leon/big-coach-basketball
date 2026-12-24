@@ -8,12 +8,13 @@ export const OPENING_CATALOGUE_VERSION = 1;
 export const CAPTAIN_ID = 'v1-captain-mick-barrow';
 
 export type OpeningCohort = 'local' | 'championship' | 'premier' | 'market' | 'captain' | 'standout'
-  | 'academy' | 'preset' | 'later' | 'emergency' | 'card-week';
+  | 'academy' | 'preset' | 'later' | 'emergency';
 export interface CanonicalPlayer {
   readonly id: string;
   readonly name: string;
   readonly age: number;
   readonly position: Position;
+  readonly heightCm: number;
   readonly cohort: OpeningCohort;
   readonly stats: Readonly<PlayerStats>;
   readonly ceilings: Readonly<PlayerStats>;
@@ -32,8 +33,8 @@ export const OPENING_CLUB_NAMES: Readonly<Partial<Record<string, string>>> = {
   'rival-au-sandpipers': 'Busselton Bin Chickens',
 };
 
-const statKeys: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'kicking', 'footyIQ'];
-const cohorts: readonly OpeningCohort[] = ['local', 'championship', 'premier', 'market', 'captain', 'standout', 'academy', 'preset', 'later', 'emergency', 'card-week'];
+const statKeys: readonly (keyof PlayerStats)[] = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'];
+const cohorts: readonly OpeningCohort[] = ['local', 'championship', 'premier', 'market', 'captain', 'standout', 'academy', 'preset', 'later', 'emergency'];
 const wholeBetween = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;
 
 export function validatePlayerCatalogue(players: readonly CanonicalPlayer[]): string[] {
@@ -51,8 +52,8 @@ export function validatePlayerCatalogue(players: readonly CanonicalPlayer[]): st
     if (!cohorts.includes(player.cohort) || !new RegExp(`^v[1-9][0-9]*-${player.cohort}-[a-z0-9-]+$`).test(player.id)) {
       problems.push(`${player.id}: invalid catalogue key`);
     }
-    if (!POSITIONS.includes(player.position) || !wholeBetween(player.age, 17, 36) || !wholeBetween(player.injuryRisk, 1, 100)) {
-      problems.push(`${player.id}: invalid age, position or injury risk`);
+    if (!POSITIONS.includes(player.position) || !wholeBetween(player.age, 17, 36) || !wholeBetween(player.injuryRisk, 1, 100) || !wholeBetween(player.heightCm, 160, 230)) {
+      problems.push(`${player.id}: invalid age, position, height or injury risk`);
     }
     for (const stat of statKeys) {
       const entry = player.stats[stat];

@@ -26,7 +26,7 @@ function fixedSeed(key: string): number {
 
 function keyFor({ player, cohort }: IntakeSample): string {
   const band = cohort.kind === 'academy' ? cohort.level : cohort.quality;
-  return `v1-${cohort.kind}-intake-${player.position}-${player.age}-${4 * overallRating(player)}-${band}`;
+  return `v1-${cohort.kind}-intake-${player.position.toLowerCase()}-${player.age}-${4 * overallRating(player)}-${band}`;
 }
 
 function statRange(cohort: IntakeCohort, overall: number): readonly [number, number] {
@@ -35,24 +35,19 @@ function statRange(cohort: IntakeCohort, overall: number): readonly [number, num
   return [Math.max(1, centre - AROUND_SPREAD), Math.min(STAT_MAX, centre + AROUND_SPREAD)];
 }
 
-/** Recreate a fixed split of the requested four-bar total. Halfbacks share a
- * roll for handling and kicking, as they do in the ordinary intake generator. */
+/** Recreate a fixed split of the requested four-bar total. */
 function splitStats(rng: Rng, position: Position, hidden: PlayerStats, total: number,
   [low, high]: readonly [number, number]): PlayerStats {
   const stats = { ...hidden };
   const shown = shownStats(position);
-  const paired = shown.includes('kicking');
   let bars = shown.length;
   for (const key of shown) {
-    if (key === 'kicking') continue;
-    const weight = paired && key === 'handling' ? 2 : 1;
-    bars -= weight;
-    const min = Math.max(low, Math.ceil((total - bars * high) / weight));
-    const max = Math.min(high, Math.floor((total - bars * low) / weight));
+    bars--;
+    const min = Math.max(low, total - bars * high);
+    const max = Math.min(high, total - bars * low);
     stats[key] = rng.int(min, max);
-    total -= stats[key] * weight;
+    total -= stats[key];
   }
-  if (paired) stats.kicking = stats.handling;
   return stats;
 }
 

@@ -4,7 +4,7 @@ import { OUTLINE, type Kit } from './kit';
 import { WIDTH, HEIGHT, PAINT_H, FOOT, CENTRE, ballPixels, drawPrototypePlayer, stand as standFrame, type Appearance, type Facing, type Movement } from '../prototype/player';
 import { drawHead } from '../prototype/head';
 import { add, body, contactPainter, type Body, type Point } from '../prototype/tackle';
-import { tiltedHead } from '../prototype/contact';
+import { tiltedHead } from '../prototype/tiltedHead';
 import { fitLegs, bentContactArm } from './limbs';
 
 export type MomentAction = 'kick' | 'grubberKick' | 'dropKick' | 'highReach' | 'airCatch' | 'groundPickup' | 'quickTap' | 'dive' | 'tryRise' | 'celebrate' | 'fistPump' | 'point' | 'advantage' | 'kneeSlide' | 'chestBump' | 'blowing' | 'goalRoutine' | 'teeKick';

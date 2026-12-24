@@ -5,13 +5,14 @@ import type { ContentPack } from '../content/pack';
 import { activePack } from '../content';
 import type { Player, Position, RivalClub } from '../core/state';
 import { difficultyMultipliers, type Difficulty } from '../config';
-import { generatePlayer, generatePlayerAround, POSITIONS } from './player';
+import { emptyTally, generatePlayer, generatePlayerAround, POSITIONS } from './player';
+import { BENCH } from '../match/club/plans';
+import { clubMatchRules } from '../match/club/rules';
 import { createCompetitionInstance, competitionFixtureId, type CompetitionDefinition, type CompetitionInstance } from './competition';
 import { generateRivalSquad, hashString, rivalSquadSeed, squadStrength, withGoldStar } from '../systems/rivals';
 import { admitOpeningSquad, AI_OPENING_CASH, freshCapAccount, publishedCap, tierCap, tierForRank, type CapAccount } from '../systems/cap';
 import { BIG_THREE_CAP, BIG_THREE_SQUAD_SIZE, bigThreeForProfile } from '../content/career/bigThree';
 import { LINEUP_SLOTS } from '../systems/lineup';
-import { ACADEMY_SQUAD, type StartingClubId } from './roguelite';
 import { makeRng } from '../utils/rng';
 import type { DivisionMetadata } from './competitionDivisions';
 import type { CompetitionCalendarSlot } from './competitionCalendar';
@@ -136,8 +137,8 @@ function divisionDefinition(profile: RegionalCareerProfile, division: DivisionPr
       { id: 'regular', name: 'League', kind: 'league', rounds: division.regularRounds, slotIds: [...division.regularSlots] },
       ...(division.finalsSize ? [{ id: 'finals', name: 'Finals', kind: 'knockout' as const, rounds: Math.log2(division.finalsSize), slotIds: [...division.finalsSlots] }] : []),
     ],
-    matchRules: { ...pack.rules },
-    lineup: { onField: pack.league.onField, benchSize: 4, minSquad: pack.league.squadMin, maxSquad: pack.league.squadCap },
+    matchRules: clubMatchRules(),
+    lineup: { onField: pack.league.onField, benchSize: BENCH.size, minSquad: pack.league.squadMin, maxSquad: pack.league.squadCap },
     eligibility: { kind: 'open' }, venues: { rounds: 'home-away', final: 'neutral' },
     standings: { win: 2, draw: 1, loss: 0, tieBreakers: ['points-difference', 'points-for', 'head-to-head-points', 'frozen-order'] },
     drawnKnockout: 'seeded-draw', rewards: [],
@@ -153,7 +154,7 @@ function startingSquad(profile: RegionalCareerProfile, seed: number, difficulty:
   const starting = profile.startingSquad;
   const firstGrade = starting.firstGrade + difficultyMultipliers(difficulty).startRating;
   const depth = firstGrade - starting.depthGap;
-  // The nine who start first (a star, then one first-grade man for each place in the nine),
+  // The five who start first (a star, then one first-grade man for each place in the five),
   // then depth: one of each position, then spares. A small squad is just the front of this list.
   const plan: { target?: number; position?: Position }[] = [
     ...Array.from({ length: starting.heroes }, () => ({})),
@@ -164,26 +165,13 @@ function startingSquad(profile: RegionalCareerProfile, seed: number, difficulty:
   plan.length = starting.size;
   const generated = rng.shuffle(plan).map(slot => ({
     ...(slot.target === undefined ? generatePlayer(rng, { quality: 'star' }) : generatePlayerAround(rng, slot.target, slot.position ? { position: slot.position } : {})),
-    career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 }, joinedSeason: 1,
+    career: emptyTally(), joinedSeason: 1,
   }));
   return generated;
 }
 
-export function generateOpeningSquad(profile: RegionalCareerProfile, seed: number, difficulty: Difficulty,
-  preset: StartingClubId = 'local'): Player[] {
-  const rng = makeRng(streamSeed(seed, profile.id, 'academy-squad'));
-  const adjustment = difficultyMultipliers(difficulty).startRating;
-  const academyPlayer = (position: Position, isReserve: boolean): Player => {
-    const junior = isReserve ? undefined : ACADEMY_SQUAD.juniors.find(prospect => prospect.position === position);
-    const source = isReserve ? ACADEMY_SQUAD.reserves : ACADEMY_SQUAD.starters;
-    const age = junior?.age ?? rng.int(source.ages[0], source.ages[1]);
-    const target = (junior?.target ?? source.target) + adjustment;
-    const player = generatePlayerAround(rng, target, { position, age });
-    return { ...player, career: { games: 0, tries: 0, tackles: 0, lineBreaks: 0 }, joinedSeason: 1 };
-  };
-  const raw = preset === 'local' ? startingSquad(profile, seed, difficulty)
-    : [...LINEUP_SLOTS.map(position => academyPlayer(position, false)),
-      ...ACADEMY_SQUAD.reserves.positions.map(position => academyPlayer(position, true))];
+export function generateOpeningSquad(profile: RegionalCareerProfile, seed: number, difficulty: Difficulty): Player[] {
+  const raw = startingSquad(profile, seed, difficulty);
   const rank = profile.divisions.find(d => d.id === profile.startingDivisionId)!.rank;
   const squad = admitOpeningSquad(raw.map(p => installPlayerHistory(p, 'player', { season: 1, week: 1 })), tierCap(tierForRank(rank)), 1);
   if (!squad) throw new Error('Opening squad does not fit the salary cap');
@@ -198,14 +186,14 @@ export function createDivisionWorld(
   profile: RegionalCareerProfile,
   pack: ContentPack,
   seed: number,
-  player: { name: string; colors: [string, string]; difficulty?: Difficulty; startingClub?: StartingClubId },
+  player: { name: string; colors: [string, string]; difficulty?: Difficulty; },
   opening?: { squad: Player[]; rivals: Readonly<Record<string, Player[]>>; clubNames: Readonly<Partial<Record<string, string>>> },
 ): DivisionWorld {
   const problems = validateRegionalCareerProfile(profile, pack);
   if (problems.length || activePack() !== pack || !integer(seed, 0, 0xffffffff) || !present(player.name)
     || player.colors.length !== 2 || !player.colors.every(c => hex.test(c))) throw new Error(`Invalid regional career: ${problems.join(', ') || 'active pack, seed or player'}`);
   const squad = opening?.squad.map(p => installPlayerHistory(p, 'player', { season: 1, week: 1 }))
-    ?? generateOpeningSquad(profile, seed, player.difficulty ?? 'normal', player.startingClub);
+    ?? generateOpeningSquad(profile, seed, player.difficulty ?? 'normal');
   const targets = new Map(profile.divisions.flatMap(d => d.entrants.map(e => [e.clubId, e.strength] as const)));
   const tierOf = new Map(profile.divisions.flatMap(d => d.entrants.map(e => [e.clubId, tierForRank(d.rank)] as const)));
   const clubs: RivalClub[] = [{ id: 'player', name: player.name, colors: [...player.colors], strength: squadStrength(squad) }];

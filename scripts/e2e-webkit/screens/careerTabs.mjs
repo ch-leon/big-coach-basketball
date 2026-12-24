@@ -6,7 +6,7 @@ import { BASE, confirmStartingLeague, setupStep, slotMenu } from '../common.mjs'
 const choice = '[data-nrl-league-selection]';
 const slotOne = '[data-nrl-continue-1]';
 const readSlot = (page) => page.evaluate(() => [
-  'nrl-sim-save-slot-1', 'nrl-live-match-1', 'nrl-sim-save-meta-1', 'nrl-sim-save-recovery-1',
+  'hoops-sim-save-slot-1', 'hoops-live-match-1', 'hoops-sim-save-meta-1', 'hoops-sim-save-recovery-1',
 ].map(key => localStorage.getItem(key)));
 
 async function newClub(owner, clubName) {
@@ -63,7 +63,7 @@ export async function checkPendingImport(page, report) {
   await newClub(other, 'Second Club');
   await other.close();
   await page.bringToFront();
-  const read = () => page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-2'));
+  const read = () => page.evaluate(() => localStorage.getItem('hoops-sim-save-slot-2'));
   const second = await read();
   assert.equal(JSON.parse(second).clubName, 'Second Club');
   await page.evaluate(() => window.grantImport());

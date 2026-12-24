@@ -3,7 +3,7 @@ import { bus } from '../core/events';
 import { getActiveSlot } from '../core/save';
 import { stateInstallation, type Fixture, type GameState } from '../core/state';
 import { browserStorage, careerNamespace, type StorageLike } from '../core/storage/local';
-import { clubReady, demoBlocked } from '../commercial/demo';
+import { demoBlocked } from '../commercial/demo';
 import { fixtureBridge } from '../systems/competitionCalendar';
 import { isFinalsRound, PLAYER_ID } from '../systems/fixtures';
 import { kickoffDelay, localDay, openMilestones } from './careerMilestones';
@@ -69,7 +69,7 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
     track('match_finished', { result, difficulty: s.settings.difficulty, fixture_type: fixtureType(s, f), finish_method: method });
   }
 
-  function first(name: 'first_signing' | 'first_starting_nine_change' | 'first_facility_built' | 'demo_completed'): void {
+  function first(name: 'first_signing' | 'first_starting_five_change' | 'first_facility_built' | 'demo_completed'): void {
     if (current() && marks.first(name)) track(name, {});
   }
   const off = [
@@ -118,25 +118,12 @@ export function initGameAnalytics(start: GameState, fresh: boolean, options: Car
     bus.on('match:finished', ({ fixture, skipped }) => {
       if (current() && live === fixture) playback = { key: state.season + ':' + fixtureId(fixture), skipped: !!skipped };
     }),
-    bus.on('match:coach-called', ({ fixture }) => {
-      if (current() && live === fixture && marks.first('call')) track('first_live_call', { fixture_type: fixtureType(state, fixture) });
-    }),
-    bus.on('match:call-paid', ({ call, fixture }) => {
-      if (current() && fixture && live === fixture && call !== 'kickoff-short' && call !== 'kickoff-long' && marks.first('payoff')) {
-        track('first_call_payoff', { fixture_type: fixtureType(state, fixture) });
-      }
-    }),
-    bus.on('match:halftime-plan', ({ fixture, action }) => {
-      if (current() && live === fixture && marks.fixtureOnce(state.season, fixtureId(fixture), action)) {
-        track(action === 'shown' ? 'halftime_plan_shown' : 'halftime_plan_changed', { fixture_type: fixtureType(state, fixture) });
-      }
-    }),
     bus.on('player:signed', () => first('first_signing')),
-    bus.on('lineup:starters-edited', () => first('first_starting_nine_change')),
+    bus.on('lineup:starters-edited', () => first('first_starting_five_change')),
     bus.on('facility:built', () => first('first_facility_built')),
-    bus.on('week:advanced', () => { if (!state.prologue && current() && demoBlocked(state)) first('demo_completed'); }),
-    bus.on('commercial:demoEnded', () => { if (!state.prologue) first('demo_completed'); }),
-    bus.on('commercial:clubReady', () => { if (clubReady(state) && demoBlocked(state)) first('demo_completed'); }),
+    bus.on('week:advanced', () => { if (current() && demoBlocked(state)) first('demo_completed'); }),
+    bus.on('commercial:demoEnded', () => { first('demo_completed'); }),
+    bus.on('commercial:clubReady', () => { }),
     bus.on('season:ended', ({ season }) => { if (current()) track('season_finished', {}, String(season)); }),
   ];
   return () => off.forEach(unsubscribe => unsubscribe());

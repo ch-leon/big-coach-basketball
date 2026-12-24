@@ -1,10 +1,9 @@
 // QA only. Run each seed in a fresh process, then print the mean of matching runs:
 // npx -y node@22 ./node_modules/.bin/vite-node scripts/econ-sim.ts -- --seed 7919 --drills none --out f.json
 // Replace the flags with --table f.json g.json h.json to average an arm.
-import './primeField';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { preparePack } from '../src/content';
 import { bus, type Events } from '../src/core/events';
+import { EMPTY_MATCH } from '../tests/helpers/result';
 import { __setStorage } from '../src/core/save';
 import { getState, setState } from '../src/core/state';
 import { advanceWeek, failedIntervalProblem, weekHeld } from '../src/core/time';
@@ -72,7 +71,7 @@ function playWeek() {
       const home = match.fixture.homeId === s.clubId;
       bus.emit('match:finished', { fixture: match.fixture, result: {
         homeScore: home ? 24 : 0, awayScore: home ? 0 : 24, events: [], injuries: [],
-        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, weather: 'clear', momentumTimeline: [],
+        ...EMPTY_MATCH,
       } });
     }
     // A rival can forfeit before kick-off. Count the win without inventing match income.
@@ -91,8 +90,7 @@ async function simulate(seed: number, drills: string) {
     removeItem: (k: string) => { bytes.delete(k); } };
   Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
   __setStorage(storage);
-  await preparePack('au');
-  const started = await startLeagueCareer({ clubName: 'Rovers', seed, pack: 'au', difficulty: 'normal' });
+  const started = await startLeagueCareer({ clubName: 'Rovers', seed, difficulty: 'normal' });
   if (!started.ok) throw Error(started.message);
   registerAllSystems();
   const config = personaById('min-maxer');

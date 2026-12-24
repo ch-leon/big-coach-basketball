@@ -11,8 +11,7 @@ import { leagueSlotState } from '../helpers/leagueSlot';
 
 const leagueCareer = await leagueSlotState('Imported FC');
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
-import { autoPick, autoPickKeepingPlan, commitLineup, placeAt, setCaptain, setKicker, setRotation, setTactics, swapSpots } from '../../src/systems/lineup';
-import { takePlay } from '../../src/systems/playbook';
+import { autoPick, autoPickKeepingPlan, commitLineup, placeAt, setCaptain, setRotation, setTactics, swapSpots } from '../../src/systems/lineup';
 import { recordMatchAward, registerSeasonReview, snapshotBeforeRollover, buildSeasonReview } from '../../src/systems/stats';
 import { registerFinanceSystem } from '../../src/systems/economy';
 import { commitUndo, currentOffer, offerBuild, signWithUndo, undoNow } from '../../src/systems/undo';
@@ -20,6 +19,7 @@ import { openAllUnlocks } from '../../src/systems/unlocks';
 import { upgradeFacility } from '../../src/world/placement';
 import type { MatchResult } from '../../src/sim/events';
 import { WEEKS_PER_SEASON } from '../../src/config';
+import { playerBox } from '../helpers/result';
 
 let store: Map<string, string>;
 let payloadWrites: string[];
@@ -34,7 +34,7 @@ beforeEach(() => {
   store = new Map(); payloadWrites = [];
   saves.__setStorage({
     getItem: (key) => store.get(key) ?? null,
-    setItem: (key, value) => { store.set(key, value); if (key.endsWith('nrl-sim-save-slot-1')) payloadWrites.push(key); },
+    setItem: (key, value) => { store.set(key, value); if (key.endsWith('hoops-sim-save-slot-1')) payloadWrites.push(key); },
     removeItem: (key) => { store.delete(key); },
   });
   createNewGame('Ownership FC', 526);
@@ -52,10 +52,9 @@ afterEach(() => {
 
 describe('lineup edits through their shared commit', () => {
   const edits = {
-    kicker: () => setKicker(getState().lineup, getState().squad[0]!.id),
     captain: () => setCaptain(getState().lineup, getState().squad[0]!.id),
-    tactics: () => setTactics(getState().lineup, { attack: 'expansive' }),
-    rotation: () => setRotation(getState().lineup, 'heavy'),
+    tactics: () => setTactics(getState().lineup, { offence: 'perimeter' }),
+    rotation: () => setRotation(getState().lineup, 'deep'),
     swap: () => swapSpots(getState().lineup, { kind: 'starter', slot: 0 }, { kind: 'starter', slot: 1 }),
     placement: () => placeAt(getState().lineup, { kind: 'starter', slot: 0 }, getState().squad[getState().squad.length - 1]!.id),
     auto: () => autoPickKeepingPlan(getState().squad, getState().lineup),
@@ -75,14 +74,14 @@ describe('lineup edits through their shared commit', () => {
     expect(changed).toHaveBeenCalledTimes(1); expect(saveSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('auto pick retains rotation, tactics, roles and taken plays exactly', () => {
+  it('auto pick retains rotation, tactics and the captain exactly', () => {
     const s = getState();
-    const lineup = { ...s.lineup, kicker: s.squad[0]!.id, captain: s.squad[1]!.id, plays: ['block-play'] as const };
-    const input = { ...lineup, plays: [...lineup.plays] };
+    const input = { ...s.lineup, captain: s.squad[1]!.id };
+    const before = structuredClone(input);
     expect(autoPickKeepingPlan(s.squad, input)).toEqual({
-      ...autoPick(s.squad, input.rotation, input.tactics), kicker: input.kicker, captain: input.captain, plays: input.plays,
+      ...autoPick(s.squad, input.rotation, input.tactics), captain: input.captain,
     });
-    expect(input).toEqual({ ...lineup, plays: [...lineup.plays] });
+    expect(input).toEqual(before);
   });
 
   it('a no-change tactic or swap does not publish, save or notify', () => {
@@ -91,27 +90,6 @@ describe('lineup edits through their shared commit', () => {
     commitLineup(swapSpots(l, { kind: 'starter', slot: 0 }, { kind: 'starter', slot: 0 }));
     expect(changed).not.toHaveBeenCalled(); expect(saveSpy).not.toHaveBeenCalled(); expect(notify).not.toHaveBeenCalled();
   });
-});
-
-it('play selection adds/removes once and refuses an unowned/full selection with one toast and no save', () => {
-  setState({ playbook: { owned: ['block-play', 'inside-ball', 'short-side-raid', 'kick-pass'] } });
-  changed.mockClear();
-  const before = getState();
-  takePlay('block-play');
-  expect(getState()).toEqual({ ...before, lineup: { ...before.lineup, plays: ['block-play'] } });
-  expect(changed).toHaveBeenCalledTimes(1); expect(saveSpy).toHaveBeenCalledTimes(1);
-  takePlay('block-play');
-  expect(getState().lineup.plays).toEqual([]); expect(saveSpy).toHaveBeenCalledTimes(2);
-  setState({ lineup: { ...getState().lineup, plays: ['block-play', 'inside-ball', 'short-side-raid'] } });
-  saveSpy.mockClear(); changed.mockClear();
-  takePlay('kick-pass');
-  expect(saveSpy).not.toHaveBeenCalled(); expect(changed).not.toHaveBeenCalled();
-  expect(notify).toHaveBeenCalledTimes(1); expect(notify).toHaveBeenCalledWith({ text: 'Three is the most. Leave one out first.', kind: 'info' });
-  setState({ playbook: { owned: [] } });
-  changed.mockClear(); notify.mockClear();
-  takePlay('kick-pass');
-  expect(changed).not.toHaveBeenCalled(); expect(saveSpy).not.toHaveBeenCalled(); expect(notify).toHaveBeenCalledTimes(1);
-  expect(movement).not.toHaveBeenCalled(); expect(currentOffer()).toBeNull();
 });
 
 it('an upgrade charges one finance movement, publishes once after payment, toasts once and leaves autosave/Undo ownership intact', () => {
@@ -155,14 +133,14 @@ it('the kit operation returns the same validated edit as a pure patch; invalid d
 });
 
 it('the match award is counted once without a notification/save, while rival/no-action results change nothing', () => {
-  const result: Pick<MatchResult, 'homeScore' | 'awayScore' | 'events'> = {
-    homeScore: 4, awayScore: 0, events: [{ kind: 'try', t: 1, teamId: 'player', player: 'Amy' }],
+  const result: Pick<MatchResult, 'players'> = {
+    players: [playerBox({ teamId: 'player', name: 'Amy', points: 20, best: true })],
   };
-  expect(recordMatchAward(result, 'player', 'rival')?.name).toBe('Amy');
+  expect(recordMatchAward(result)?.name).toBe('Amy');
   expect(getState().potmTally).toEqual({ season: 1, counts: { Amy: 1 } });
   expect(changed).toHaveBeenCalledTimes(1);
-  recordMatchAward({ ...result, events: [] }, 'player', 'rival');
-  recordMatchAward({ ...result, events: [{ ...result.events[0]!, teamId: 'rival' }] }, 'rival', 'player');
+  recordMatchAward({ players: [] });
+  recordMatchAward({ players: [playerBox({ teamId: 'rival', name: 'Zed', points: 20, best: true })] });
   expect(changed).toHaveBeenCalledTimes(1); expect(notify).not.toHaveBeenCalled(); expect(saveSpy).not.toHaveBeenCalled();
   expect(movement).not.toHaveBeenCalled(); expect(currentOffer()).toBeNull();
 });
@@ -182,8 +160,8 @@ it('season review hooks stamp the completed record once at the same order, using
 
 it('match settings and unlock opt-out preserve unrelated state, without duplicate effects or a hidden save', () => {
   const before = getState();
-  setMatchSettings({ coachCalls: false, liveRivals: true });
-  expect(getState()).toEqual({ ...before, settings: { ...before.settings, coachCalls: false, liveRivals: true } });
+  setMatchSettings({ liveRivals: true });
+  expect(getState()).toEqual({ ...before, settings: { ...before.settings, liveRivals: true } });
   openAllUnlocks();
   expect(getState().unlocks).toBeUndefined();
   expect(changed).toHaveBeenCalledTimes(2); expect(saveSpy).not.toHaveBeenCalled();
@@ -211,12 +189,10 @@ it('coach edits keep the signing Undo snapshot and reverse its fee once without 
   expect(saveSpy).toHaveBeenCalledTimes(1); // only the coach edit saves immediately
 });
 
-describe.each(['lineup', 'play', 'settings'] as const)('%s edits retain the existing persistence guards', (operation) => {
-  beforeEach(() => setState({ playbook: { owned: ['block-play'] } }));
+describe.each(['lineup', 'settings'] as const)('%s edits retain the existing persistence guards', (operation) => {
   const edit = (): void => {
     if (operation === 'lineup') commitLineup(setCaptain(getState().lineup, getState().squad[0]!.id));
-    else if (operation === 'play') takePlay('block-play');
-    else { setMatchSettings({ coachCalls: false, liveRivals: true }); saves.save(getState()); }
+    else { setMatchSettings({ liveRivals: true }); saves.save(getState()); }
   };
   it('refuses a held week until it settles', () => {
     saves.save(getState()); const original = store.get(saves.slotKey(1));

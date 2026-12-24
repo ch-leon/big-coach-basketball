@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState, type Player } from '../../src/core/state';
+import { getState, loadState, setState, type GameState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, registerTickHook, type WeekRelease } from '../../src/core/time';
@@ -13,8 +13,6 @@ import { agePlayerPopulation } from '../../src/systems/aging';
 import { expirePlayerDeals } from '../../src/systems/economy';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { releasePlayer } from '../../src/systems/freeagency';
-import { captureChallengeAction } from '../../src/systems/individualChallengeCommit';
-import { challengeEntryPreview, changeChallenge } from '../../src/systems/individualChallenges';
 import { placeAt } from '../../src/systems/lineup';
 import { captureCampAction } from '../../src/systems/playerAssignmentCommit';
 import { changeCampBooking, currentSkillsCamp, projectCampDeparture } from '../../src/systems/playerAssignments';
@@ -56,11 +54,9 @@ function stories(...kinds: MiniMissionKind[]) {
     options(s, base): MiniMissionTerms[] {
       const [a,b,c] = s.squad;
       switch (kind) {
-        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(a)], profile: 'forwards', slot: 7 }];
+        case 'unhappyTalk': return [{ ...base, kind, cost: 0, people: [person(b), person(s.squad.find(p => p.id === s.lineup.starters[0])!)], profile: 'guards', slot: 0 }];
         case 'preseasonCamp': return [b,c].map(p => ({ ...base, kind, cost: 7000, people: [person(a),person(p)], slots: [0,1] }));
-        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'finisher' }));
-        case 'councilClinics': return [{ ...base, kind, cost: 0, people: [], position: 'prop',
-          prospects: [{ id: 'j1', name: 'Jon' }, { id: 'j2', name: 'Tom' }] }];
+        case 'veteranMentor': return [b,c].map(p => ({ ...base, kind, cost: 3000, teacherLevel: 2, people: [person(a),person(p)], skill: 'jets' }));
         default: return [];
       }
     },
@@ -68,24 +64,25 @@ function stories(...kinds: MiniMissionKind[]) {
   });
 }
 
-// Seed 51 gives Rhys Bootle the real discovery flag and room for all three
+// Seed 51 gives Zeke Pembrook the real discovery flag and room for all three
 // gains. Keep the test subject second in the squad for the shared draw checks.
 async function discoveryCareer() {
   await leagueCareer(51);
   const squad = [...getState().squad];
-  const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
-  [squad[1], squad[rhys]] = [squad[rhys], squad[1]];
+  const zeke = squad.findIndex(p => p.catalogueId === 'v1-local-062');
+  [squad[1], squad[zeke]] = [squad[zeke], squad[1]];
   setState({ squad, lineup: placeAt(getState().lineup, {kind:'bench', index:0}, squad[1].id) });
 }
 
 async function ready(kind?: MiniMissionKind, week = 1) {
   if (kind === 'unhappyTalk') await discoveryCareer();
   else if (kind === 'specialistCoach') {
-    await leagueCareer(1);
+    // Dane Whitbread is a young centre, so his Stamina bar is one of the four shown.
+    await leagueCareer(195);
     const squad = [...getState().squad];
-    const rhys = squad.findIndex(p => p.catalogueId === 'v1-local-157');
-    [squad[1],squad[rhys]] = [squad[rhys],squad[1]];
-    setState({squad});
+    const dane = squad.findIndex(p => p.catalogueId === 'v1-local-166');
+    [squad[1],squad[dane]] = [squad[dane],squad[1]];
+    setState({squad,lineup:placeAt(getState().lineup,{kind:'starter',slot:4},squad[1].id)});
     stories();
   } else await leagueCareer();
   while (getState().week < week) playSlot();
@@ -188,17 +185,6 @@ describe('existing weekly draw', () => {
     expect(eventsTick(s).miniMissionDraw).toBeUndefined();
   });
 
-  it('allows only the usual eligible clinic in Card Week, without touching its cards or dice', async () => {
-    const s = await ready();
-    stories('councilClinics','preseasonCamp');
-    s.cardWeek = newCardWeek(77);
-    const tick = eventsTick(s);
-    expect(tick.drawn?.cardId).toBe('councilClinics');
-    expect(tick.state.cardWeek).toEqual(newCardWeek(77));
-    s.eventDeck.cooldowns.councilClinics = 5;
-    expect(eventsTick(s).miniMissionDraw).toBeUndefined();
-  });
-
   it('ties discovery to a person and career across seasons, regardless of the deck and match streams', async () => {
     const s = await ready();
     const roll = miniMissionDiscoveryRoll(s, s.squad[0].id);
@@ -214,7 +200,7 @@ describe('existing weekly draw', () => {
       starters:[starter.id], captain:starter.id, bench:[player.id] }));
     expect(miniMissionDiscoveryCandidate(s,player,starter,player.position,100)).toBe(false);
     starter.position = player.position;
-    starter.stats = { speed: 99, strength: 99, stamina: 99, kicking: 99, handling: 99, footyIQ: 99 };
+    starter.stats = { speed: 99, strength: 99, stamina: 99, shooting: 99, handling: 99, hoopsIQ: 99 };
     expect(miniMissionDiscoveryCandidate(s,player,starter,player.position,1)).toBe(true);
   });
 });
@@ -417,7 +403,7 @@ describe('one candidate snapshot', () => {
     const current = capture();
     const f = getCurrentFixture(s,s.clubId)!;
     expect(writeLiveMatch({ season: s.season, week: s.week, competitionId: f.competitionId!, fixtureId: f.id!,
-      slot: f.slot!, round: f.round, homeId: f.homeId, awayId: f.awayId, seed: 1, calls: [], tick: 4 })).toBe(true);
+      slot: f.slot!, round: f.round, homeId: f.homeId, awayId: f.awayId, seed: 1, plans: [], tick: 4 })).toBe(true);
     expect(confirmMiniMission(current)).toMatchObject({ ok: false, reason: 'held' });
     expect(captureMiniMissionPreview(current.eventId)).toMatchObject({ ok: false, reason: 'held' });
     expect(getState()).toBe(s);
@@ -508,7 +494,10 @@ describe('one candidate snapshot', () => {
   });
 
   it('still requires the player for an immediate Workhorse session on a bye', async () => {
-    const s = await offered('specialistCoach', 6);
+    const weak = await offered('specialistCoach', 6);
+    // The visit asks for a first-grader, so make him one.
+    setState({squad:weak.squad.map((p,i) => i === 1 ? {...p,stats:{...p.stats,strength:60,hoopsIQ:60},ceilings:{...p.ceilings,strength:70,hoopsIQ:70}} : p)});
+    const s = getState();
     const job = { missionId:'roundabout' as const, offeredAt:now(s), lapsesAfter:now(s)+1, why:'random' as const };
     setState({clubLoop:{...s.clubLoop,missions:{...s.clubLoop.missions,offers:[job],
       lastOffered:{roundabout:{season:s.season,elapsedIntervals:now(s)}}}}});
@@ -540,10 +529,10 @@ describe('one candidate snapshot', () => {
     expect(getState().eventDeck.pending).toEqual(s.eventDeck.pending);
   });
 
-  it.each(['camp','challenge'] as const)('prevents a %s booking from silently moving an accepted or proposed League selection', async kind => {
+  it('prevents a camp booking from silently moving an accepted or proposed League selection', async () => {
     // A protected curfew omission can arrive before these deadlines. The
     // fitness block now needs two played League fixtures to be offered.
-    const s = await offered('missedCurfew',kind === 'camp' ? 3 : 4);
+    const s = await offered('missedCurfew',3);
     const participantId = s.squad[1].id;
     const other = s.squad[0].id;
     const week = s.week + 1;
@@ -552,7 +541,6 @@ describe('one candidate snapshot', () => {
     expect(before.dates.some(d => d.week === week)).toBe(true);
     function book(state: GameState, id: string, cancel = false) {
       const action = cancel ? {kind:'cancel' as const} : {kind:'book' as const,participantId:id,focus:null};
-      if (kind === 'challenge') return changeChallenge(state,'showground',action);
       const camp = currentSkillsCamp(state)!;
       return changeCampBooking(state,camp.id,camp.revision,action);
     }
@@ -570,14 +558,11 @@ describe('one candidate snapshot', () => {
 
     expect(confirmMiniMission(before).ok).toBe(true);
     const active = getState();
-    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the jumper back.*Week [56]/)};
+    const refusal = {ok:false,reason:'ineligible',message:expect.stringMatching(/Earn the singlet back.*Week [56]/)};
     expect(book(active,participantId)).toMatchObject(refusal);
-    if (kind === 'camp') {
-      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Earn the jumper back/);
+    {
+      expect(projectCampDeparture(active,{participantId}).reason).toMatch(/Earn the singlet back/);
       expect(captureCampAction({kind:'book',participantId,focus:null})).toMatchObject(refusal);
-    } else {
-      expect(challengeEntryPreview(active,'showground',participantId)).toMatchObject(refusal);
-      expect(captureChallengeAction('showground',{kind:'book',participantId})).toMatchObject(refusal);
     }
     expect(book(active,other).ok).toBe(true);
     // A cancelled League game leaves no commitment on that date.
@@ -644,35 +629,14 @@ describe('one candidate snapshot', () => {
     expect(confirmMiniMission(preview).ok).toBe(true);
     const [student, teacher] = preview.terms.people;
     const starters = s.lineup.starters.map(id => id === teacher!.id ? null : id);
-    starters[7] = teacher!.id;
-    starters[8] = student!.id;
+    starters[4] = teacher!.id;
+    starters[3] = student!.id;
     setState({ lineup: { ...s.lineup, starters } });
     playSlot();
     expect(getState().miniMissions.active?.won).toBe(1);
     expect(releasePlayer(getState(), teacher!.id).ok).toBe(true);
     expect(saveIfChanged(getState(), true)).toBe(true);
     expect(reload().miniMissions.active?.terms.people[1]).toEqual(teacher);
-  });
-
-  it('keeps a credited volunteer after he leaves and clears the next booking when its owner goes', async () => {
-    const s = await ready();
-    setState({ cardWeek: { ...newCardWeek(77), starterLeft: 0 } });
-    stories('councilClinics');
-    playSlot();
-    expect(confirmMiniMission(capture()).ok).toBe(true);
-    const next = getState();
-    const run = next.miniMissions.active!;
-    if (run.terms.kind !== 'councilClinics') throw Error('Expected a clinic');
-    const [a,b] = s.squad.map(person);
-    setState({ miniMissions: { ...next.miniMissions, active: { ...run, terms: { ...run.terms, people: [a,b] } } },
-      cardWeek: { ...next.cardWeek!, weeklyFatigue: { [a.id]: 30 } } });
-    playSlot();
-    expect(getState().miniMissions.active?.won).toBe(1);
-    expect(releasePlayer(getState(), a.id).ok).toBe(true);
-    expect(saveIfChanged(getState(), true)).toBe(true);
-    expect(reload().miniMissions.active?.terms.people[0]).toEqual(a);
-    expect(releasePlayer(getState(), b.id).ok).toBe(true);
-    expect(getState().miniMissions.results[0].reason).toContain(b.name);
   });
 
   it('cancels a broken invitation, preserves the ordinary reply and closes only a run that still needs the player', async () => {

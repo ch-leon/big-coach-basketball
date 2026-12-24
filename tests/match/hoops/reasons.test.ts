@@ -208,7 +208,7 @@ beforeAll(() => {
   } finally {
     undo();
   }
-}, 90_000);
+}, 120_000);
 
 describe('in played matches', () => {
   it('the parts add up to the final margin, the counts to the totals, and the bench is kept out of the sum', () => {

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
-import { loadSlot, saveIfChanged, pendingLeagueSaveProblem, retryPendingLeagueSave, setActiveSlot } from '../../src/core/save';
-import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
+import { loadSlot, saveIfChanged, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
+import { slotKey } from '../../src/core/storageKeys';
 import { registerTickHook, type WeekRelease, advanceWeek } from '../../src/core/time';
-import { getState, loadState, newCardWeek, setState, type Player } from '../../src/core/state';
+import { getState, loadState, setState, type Player } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { miniMissionRunKey, type MiniMissionKind, type MiniMissionRun, type MiniMissionTerms } from '../../src/data/miniMissions';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
@@ -19,7 +19,7 @@ import { openEvents } from '../../src/ui/eventOpportunities';
 import { createHud, type Hud } from '../../src/ui/hud';
 import { initNewsInbox, NewsInbox, openInboxScreen } from '../../src/ui/inbox';
 import { miniMissionFixture } from '../../src/ui/miniMissionReceipt';
-import { MATCH_ACTIVE_CLASS } from '../../src/ui/screens/matchOverlay';
+import { MATCH_ACTIVE_CLASS } from '../../src/ui/updatePrompt';
 import { openHistoryScreen } from '../../src/ui/screens/history';
 import { initMatchReport } from '../../src/ui/screens/matchReport';
 import { openMissionsScreen } from '../../src/ui/screens/missions';
@@ -31,6 +31,7 @@ import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { finisherSquad } from '../helpers/miniMissionMentoring';
 import { cash, draw, ezra } from '../helpers/miniMissionDiscovery';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { EMPTY_MATCH } from '../helpers/result';
 import { StubNode, stubDocument } from './stubDom';
 
 installCupTestHooks();
@@ -103,7 +104,7 @@ function track(terms: MiniMissionTerms) {
 async function benchStory() {
   // Weeks 5 and 6 supply the two real bench sheets. Start the tracker before
   // consecutive League games in Weeks 8 and 9, followed by the Week 10 bye.
-  const s = await draw(151, 8);
+  const s = await draw(188, 8);
   const [terms] = discovery.options(s, header('unhappyTalk'));
   if (terms?.kind !== 'unhappyTalk') throw Error('Expected a qualified reserve');
   silenceGrounds();
@@ -174,10 +175,10 @@ describe('mini mission on the grounds', () => {
   it('shows the eligible roles for a wrong-position start, with a decision waiting and nothing on the grounds', async () => {
     const {player, slot} = await benchStory();
     const s = getState();
-    setState({lineup:placeAt(s.lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf('hooker')},player.id),
+    setState({lineup:placeAt(s.lineup,{kind:'starter',slot:LINEUP_SLOTS.indexOf('PG')},player.id),
       eventDeck:{...s.eventDeck,pending:[{id:'other',cardId:'fanDay',week:s.week,season:s.season,expiresAt:now()+1}]}});
     startHud();
-    expect(home()!.textContent).toContain('to prop or second row');
+    expect(home()!.textContent).toContain('to small forward or power forward');
     // #1378: no chips; a decision due on this advance turns PLAY WEEK red instead.
     expect(q('[data-decisions-chip]')).toBeNull();
     expect(q('[data-home-career-path]')).toBeNull();
@@ -263,31 +264,13 @@ describe('mini mission on the grounds', () => {
     expect(getState().clubLoop.missions).toEqual(s.clubLoop.missions);
   });
 
-  it('uses the same detail and history in Card Week without exposing away offers', async () => {
-    const s = await quietCareer();
-    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
-    track({ ...header('councilClinics'), kind:'councilClinics', people:[], position:'prop',
-      prospects: [{id:'y1',name:'Ben'},{id:'y2',name:'Mo'}] });
-    startHud();
-    expect(home()?.words()).toContain('volunteer');
-    tapHome();
-    await untilOpen();
-    expect(detail()!.words()).toContain('Who spotted him?');
-    expect(detail()!.words()).toContain('recovery');
-    tap('[data-mini-back]');
-    openEvents(); // SEASON ▸ Events (#1377): Card Week's mini missions, no away jobs
-    expect(q('[data-mini-home]')).toBeTruthy();
-    expect(q('[data-missions-away]')).toBeNull();
-    expect(q('[data-missions-offers]')).toBeNull();
-    expect(getState().week).toBe(s.week);
-  });
-
   it('keeps finished work in the log after review, even with summaries disabled', async () => {
     await benchStory();
     startHud();
     playSlot();
     expect(getState().miniMissions.active?.used).toBe(1);
     expect(home()?.words()).toContain('3 games left');
+    silenceGrounds();
     expect(q('[data-hud="next"]')?.textContent).toContain('Mission ends');
     playSlot();
     const result = reload().miniMissions.results[0];
@@ -346,17 +329,6 @@ describe('mini mission on the grounds', () => {
     expect(q('[data-mini-reveal]')).toBeNull();
     expect(log()).toEqual(first);
   });
-
-  it('leaves an empty career and Card Week menu alone', async () => {
-    await quietCareer();
-    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
-    startHud();
-    expect(home()).toBeNull();
-    expect(q('.nrl-hub-chips')).toBeNull();
-    expect(openMissionsScreen()).toBeNull();
-    openHistoryScreen();
-    expect(q('[data-mini-history]')).toBeNull();
-  });
 });
 
 async function invite() {
@@ -367,7 +339,7 @@ async function invite() {
     miniMissions:{ ...s.miniMissions, eligibleDrawsPassed:2 } });
   vi.spyOn(variants,'miniMissionVariant').mockImplementation(kind => kind !== 'veteranMentor' ? undefined : {
     options(state, base): MiniMissionTerms[] {
-      return state.squad.slice(1,3).map(p => ({ ...base, kind, cost:3000, skill:'finisher', teacherLevel:2, people:[person(state.squad[0]), person(p)] }));
+      return state.squad.slice(1,3).map(p => ({ ...base, kind, cost:3000, skill:'jets', teacherLevel:2, people:[person(state.squad[0]), person(p)] }));
     }, problem: () => null,
   });
   playSlot();
@@ -460,11 +432,11 @@ describe('selection forecast uses the same rules as settlement', () => {
     await untilOpen();
     tap('[data-mini-swap]');
     const row = `[data-player="${player.id}"]`;
-    expect(q(row)?.textContent).toContain('Fit by kickoff');
+    expect(q(row)?.textContent).toContain('Fit by tip-off');
     tap(row);
     expect(getState().lineup.starters[slot]).toBe(player.id);
     expect(q('[data-mini-comparison]')?.textContent).toContain('Projected 3/3');
-    expect(q('[data-mini-comparison]')?.textContent).toContain('Fit by kickoff');
+    expect(q('[data-mini-comparison]')?.textContent).toContain('Fit by tip-off');
     closeScreen();
     const saved = reload();
     expect(saved.lineup.starters[slot]).toBe(player.id);
@@ -487,12 +459,12 @@ describe('selection forecast uses the same rules as settlement', () => {
     tap('[data-mini-swap]');
     const row = `[data-player="${player.id}"]`;
     const roster = (injuredWeeks: number,suspendedWeeks=0) => s.squad.map(p =>
-      p.id === player.id ? {...p,injuredWeeks,suspendedWeeks} : p.id === other.id ? {...p,injuredWeeks:6} : p); // Main now treats anyone one recovery step from fit as Fit by kickoff, so the unrelated player stays out for longer than that.
+      p.id === player.id ? {...p,injuredWeeks,suspendedWeeks} : p.id === other.id ? {...p,injuredWeeks:6} : p); // Main now treats anyone one recovery step from fit as Fit by tip-off, so the unrelated player stays out for longer than that.
     setState({squad:roster(6)});
     expect(q(row)?.hasAttribute('data-injured')).toBe(true);
     tap(row);
     setState({squad:roster(1,1)});
-    expect(q(row)?.textContent).not.toContain('Fit by kickoff');
+    expect(q(row)?.textContent).not.toContain('Fit by tip-off');
     tap(row);
     setState({squad:roster(1),clubLoop:{...s.clubLoop,missions:{...s.clubLoop.missions,out:{
       missionId:'roundabout',playerId:player.id,playerName:player.name,season:s.season,leftAt:now(),weeksToGo:1,ask:null,smartsPaid:0,
@@ -515,8 +487,8 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(read(curfew,1).spot?.kind).toBe('bench');
     expect(read(curfew,2)).toMatchObject({stage:'start', action:'swap', spot:{kind:'starter'}, subject:a});
     expect(read({...header('homesick'),kind:'homesick',people:[a,b]},2)).toMatchObject({stage:'homeStart', spot:{kind:'starter'}});
-    const prop = read({...header('rivalUnsettled'),kind:'rivalUnsettled',people:[a,b],rivalId:'other',position:'lock',cost:15200,deal:player.deal!},1);
-    expect(prop.spot).toEqual({kind:'starter',slot:LINEUP_SLOTS.indexOf('prop')});
+    const prop = read({...header('rivalUnsettled'),kind:'rivalUnsettled',people:[a,b],rivalId:'other',position:'PF',cost:15200,deal:player.deal!},1);
+    expect(prop.spot).toEqual({kind:'starter',slot:LINEUP_SLOTS.indexOf('C')});
     expect(prop.people.filter(p => p.relevant).map(p => p.id)).toEqual([a.id]);
     const captain = read({...header('captainFuming'),kind:'captainFuming',people:[a]},0);
     expect(captain.checks).toEqual(['Film session pending','Starting captain pending']);
@@ -543,21 +515,6 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(JSON.stringify(s)).toBe(saved);
   });
 
-  it('distinguishes a booked clinic and a volunteer with no recovery to give up', async () => {
-    const s = await quietCareer();
-    const volunteer = s.squad[0];
-    setState({ cardWeek: { ...newCardWeek(16), starterLeft: 0 } });
-    track({ ...header('councilClinics'), kind:'councilClinics', people:[person(volunteer)], position:'hooker',
-      prospects:[{id:'y1',name:'A'},{id:'y2',name:'B'}] });
-    const {miniMissionView} = await import('../../src/systems/miniMissions/view');
-    const cw = getState();
-    const run = cw.miniMissions.active!;
-    expect(miniMissionView(cw, run)).toMatchObject({status:'Needs a change', projected:0});
-    const fit = {...cw, cardWeek:{...cw.cardWeek!, weeklyFatigue:{[volunteer.id]:6}}};
-    expect(miniMissionView(fit, run)).toMatchObject({status:'Ready', projected:1, earned:0});
-    expect(miniMissionView(fit, run).next).toContain('6');
-  });
-
   it('skips a known walkover in the forecast without spending a chance or losing the next date', async () => {
     const {player, starter, slot} = await benchStory();
     const {miniMissionView} = await import('../../src/systems/miniMissions/view');
@@ -576,12 +533,8 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(miniMissionView(walkover,last)).toMatchObject({status:'Paused', earned:2, projected:2, irreversible:false});
     const lineup = placeAt(s.lineup,{kind:'starter',slot},player.id);
     expect(miniMissionView({...walkover,lineup},last)).toMatchObject({status:'Paused', projected:2});
-    const lesson = {...header('veteranMentor'),kind:'veteranMentor',people:[person(starter),person(player)],skill:'finisher',teacherLevel:2,cost:3000} satisfies MiniMissionTerms;
+    const lesson = {...header('veteranMentor'),kind:'veteranMentor',people:[person(starter),person(player)],skill:'jets',teacherLevel:2,cost:3000} satisfies MiniMissionTerms;
     expect(miniMissionView(walkover,{...run,terms:lesson})).toMatchObject({blocked:null, projected:1});
-    const clinic = {...header('councilClinics'),kind:'councilClinics',people:[person(player)],position:'hooker',
-      prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}]} satisfies MiniMissionTerms;
-    const cardWeek = {...newCardWeek(16), starterLeft:0, weeklyFatigue:{[player.id]:10}};
-    expect(miniMissionView({...walkover,cardWeek},{...run,terms:clinic})).toMatchObject({status:'Ready', projected:1});
     startHud();
     expect(home()?.textContent).toMatch(/walkover/i);
     expect(q('[data-hud="next"]')?.hasAttribute('data-mini-risk')).toBe(false);
@@ -591,7 +544,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(miniMissionView(getState(),run).dates).toEqual(view.dates);
   });
 
-  it('requires one fit player at kickoff for our side and the competition minimum for the opponent', async () => {
+  it('requires one fit player at kickoff for our side and five for the opponent', async () => {
     const {player,slot} = await benchStory();
     const {miniMissionView} = await import('../../src/systems/miniMissions/view');
     const s = getState();
@@ -604,7 +557,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     const squad = hurt.map(p => p.id === player.id ? {...p,injuredWeeks:1} : p);
     const game = regularMiniMissionGames(s).find(f => f.slot === s.week)!;
     const rivalId = game.homeId === s.clubId ? game.awayId : game.homeId;
-    const min = s.competitions!.instances.find(i => i.id === game.competitionId)!.definition.lineup.minSquad;
+    const min = s.competitions!.instances.find(i => i.id === game.competitionId)!.definition.lineup.onField;
     const withFit = (n: number) => ({...s,squad,lineup,league:{...s.league,clubs:s.league.clubs.map(c => c.id === rivalId
       ? {...c,squad:c.squad!.map((p,i) => ({...p,injuredWeeks:i < n ? 0 : 1}))} : c)}});
     // Our recovery is before kickoff. The rivals' recovery is after it.
@@ -629,8 +582,7 @@ describe('the saved weekly receipt', () => {
       expect(miniMissionFixture(getState(),{...fixture, competitionId:'cup'})).toBeUndefined();
       const home = fixture.homeId === state.clubId;
       finish = () => bus.emit('match:finished',{fixture, skipped:true, result:{
-        homeScore:home ? 0 : 20, awayScore:home ? 20 : 0, events:[], injuries:[], weather:'clear', momentumTimeline:[],
-        stats:{ possession:[50,50], tackles:[0,0], errors:[0,0], tries:[0,0] },
+        homeScore:home ? 0 : 20, awayScore:home ? 20 : 0, events:[], injuries:[], ...EMPTY_MATCH,
       }});
     });
     advanceWeek();
@@ -659,18 +611,12 @@ describe('the saved weekly receipt', () => {
     stop();
   });
 
-  it.each(['training','recovery'])('links the saved %s fact from full time before dismissing the match', async unit => {
+  it('links the saved training fact from full time before dismissing the match', async () => {
     const s = await quietCareer();
-    const squad = unit === 'training' ? finisherSquad(s) : s.squad;
+    const squad = finisherSquad(s);
     const [teacher, pupil] = squad;
-    if (unit === 'training') {
-      setState({squad});
-      track({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'finisher',teacherLevel:2,cost:3000 });
-    } else {
-      setState({ cardWeek:{ ...newCardWeek(16), starterLeft:0, weeklyFatigue:{[pupil.id]:11} } });
-      track({ ...header('councilClinics'), kind:'councilClinics', people:[person(pupil)], position:'hooker',
-        prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}] });
-    }
+    setState({squad});
+    track({ ...header('veteranMentor'), kind:'veteranMentor', people:[person(teacher),person(pupil)], skill:'jets',teacherLevel:2,cost:3000 });
     const stop = initMatchReport();
     body().classList.add(MATCH_ACTIVE_CLASS);
     try {
@@ -680,66 +626,7 @@ describe('the saved weekly receipt', () => {
       const row = card!.querySelector('[data-mini-report-link]');
       expect(row?.textContent).toContain('1/2');
       expect(row?.textContent).toContain(pupil.name);
-      expect(row?.textContent).toContain(unit === 'training' ? 'XP' : 'recovery');
-    } finally {
-      body().classList.remove(MATCH_ACTIVE_CLASS);
-      stop();
-    }
-  });
-
-  it.each(['review','end','reload','slot','namespace'])('keeps Last match and its waiting pick owned by this career on %s', async action => {
-    const s = await quietCareer();
-    const volunteer = s.squad[0];
-    setState({ cardWeek:{...newCardWeek(16), starterLeft:0} });
-    track({ ...header('councilClinics'), kind:'councilClinics', people:[person(volunteer)], position:'hooker',
-      prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}] });
-    const stop = initMatchReport();
-    body().classList.add(MATCH_ACTIVE_CLASS);
-    try {
-      expect(playSlot()).toBe(true);
-      expect(q('[data-back-to-club]')?.textContent).toContain('Pick cards');
-      const offers = structuredClone(getState().cardWeek!.offers);
-      tap('[data-back-to-club]');
-      // In the stub DOM there is no match scene to unmount the full-time card.
-      q('.nrl-mo-ft')!.remove();
-      body().classList.remove(MATCH_ACTIVE_CLASS);
-      const openReport = () => q('[data-last-match-impact]')!.all()
-        .find(n => n.tagName === 'BUTTON' && n.textContent === 'Report')!.click();
-      openReport();
-      const fact = getState().miniMissions.active!.log[0];
-      expect(fact.proof).toBe('miss');
-      expect(q('[data-mini-report-link]')?.textContent).toContain(fact.reason.replace(/\.$/,''));
-      tap('[data-mini-report-link]');
-      await untilOpen();
-      expect(q('[data-mini-log]')!.words()).toContain(fact.reason);
-      if (action !== 'review') {
-        tap('[data-mini-end]');
-        tap('[data-confirm="yes"]');
-        expect(getState().miniMissions.results[0]).toMatchObject({phase:'ended',reviewed:true});
-        expect(q('[data-mini-status="Ended"]')).toBeTruthy();
-      }
-      expect(q('[data-mini-back]')?.textContent).toContain('Last match');
-      tap('[data-mini-back]');
-      if (action !== 'review' && action !== 'end') {
-        // Replacing the career before the queued return must dismiss that report.
-        if (action === 'slot') setActiveSlot(2);
-        else if (action === 'namespace') setCareerNamespace(DEV_TEST_PREFIX);
-        else reload();
-        await Promise.resolve();
-        expect(q('[data-last-match-impact]')).toBeNull();
-        return;
-      }
-      await vi.waitFor(() => expect(q('[data-last-match-impact]')).toBeTruthy());
-      expect(detail()).toBeNull();
-      openReport();
-      if (action === 'end') expect(q('[data-mini-report-link]')?.textContent).toContain('Ended');
-      tap('[data-mini-report-link]');
-      closeModal(); // Back before the import resolves must cancel the late open.
-      await vi.dynamicImportSettled();
-      expect(detail()).toBeNull();
-      expect(getState().cardWeek!.offers).toEqual(offers);
-      tap('[data-impact-pick]');
-      expect(q('[data-card-pick]')).toBeTruthy();
+      expect(row?.textContent).toContain('XP');
     } finally {
       body().classList.remove(MATCH_ACTIVE_CLASS);
       stop();
@@ -760,25 +647,6 @@ describe('the saved weekly receipt', () => {
       playSlot();
       await vi.waitFor(() => expect(onClubWeek).toHaveBeenCalledTimes(1));
       expect(onClubWeek.mock.calls[0][0]).toMatchObject({miniMission:{key:s.miniMissions.active!.terms.runKey, text:expect.stringContaining('2/3')}});
-    } finally { summary.destroy(); }
-  });
-
-  it('shows a single Card Week update and preserves the pick and advance flow', async () => {
-    const s = await quietCareer();
-    const volunteer = s.squad[0];
-    setState({ settings:{...s.settings,weekSummary:true}, cardWeek:{...newCardWeek(16), starterLeft:0, weeklyFatigue:{[volunteer.id]:32}} });
-    track({ ...header('councilClinics'), kind:'councilClinics', people:[person(volunteer)], position:'hooker',
-      prospects:[{id:'jun1',name:'A'},{id:'jun2',name:'B'}] });
-    const summary = initWeekSummary({onAdvance:vi.fn(), onPick:vi.fn(), runwayWeeks:() => null});
-    try {
-      playSlot();
-      await vi.waitFor(() => expect(q('[data-week-summary]')).toBeTruthy());
-      expect(body().querySelectorAll('[data-mini-week]')).toHaveLength(1);
-      expect(q('[data-mini-week]')!.words()).toContain('1/2');
-      expect(q('[data-summary-advance]')).toBeTruthy();
-      tap('[data-mini-week]');
-      await untilOpen();
-      expect(q('[data-mini-log]')!.words()).toContain(volunteer.name);
     } finally { summary.destroy(); }
   });
 

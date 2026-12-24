@@ -1,6 +1,6 @@
-# NRL Sim — Architecture & Conventions
+# Architecture & Conventions
 
-> Kairosoft-style pixel-art NRL rugby league management sim. Browser game.
+> Kairosoft-style pixel-art basketball club management sim. Browser game.
 > Stack: **Vite + TypeScript (strict) + Phaser 3**, **Vitest** for headless logic tests.
 > This document covers the shared interfaces and conventions. Where it summarises a
 > source file, the source file wins.
@@ -8,7 +8,7 @@
 ## 1. Core principles
 
 1. **Keep simulation and domain calculations headless.** They must not depend on
-   DOM/Phaser or concrete remote-service SDKs. `src/match/{core,league}/` and pure
+   DOM/Phaser or concrete remote-service SDKs. `src/match/{core,hoops,club}/` and pure
    calculations such as `src/systems/lineup.ts` take data and return data. Existing
    orchestration, browser I/O and view bridges are intentional seams or current
    exceptions, not proof of complete separation (see §1.2). Scenes render state
@@ -81,7 +81,7 @@ these boundaries; neither is a prerequisite or implemented by this contract.
 ### 1.2 Dependency seams and current exceptions
 
 - Domain calculations consume explicit data: `resolveLineup` in
-  `src/systems/lineup.ts`, `runMatch` in `src/match/league/match.ts`, and
+  `src/systems/lineup.ts`, `runMatch` in `src/match/club/match.ts`, and
   `resolveSaveConflict` in `src/core/storage/conflict.ts` do not need a scene or SDK.
   Keep concrete provider clients at integration boundaries; for example,
   `src/commercial/revenuecat.ts` maps an injected `RcPurchasesClient` into the
@@ -97,65 +97,24 @@ these boundaries; neither is a prerequisite or implemented by this contract.
 - `src/world/placement.ts` owns the placement controls, scene registry and player
   build command. It and `src/systems/undo.ts` use the site validation and demolition
   operations in `src/world/facilityOperations.ts`. Undo owns the open offer.
-- `src/match/view/livePlayback.ts` currently drives `LiveSim`, records events and
-  publishes completion as well as drawing (§6.1). These are real orchestration
-  responsibilities in a view module; drawing itself is never result authority.
+- `src/scenes/clubMatch.ts` drives the match, keeps its events and publishes completion
+  as well as drawing (§6.1). Drawing itself is never result authority.
 
 Retain the current folders and exported operations. Do not introduce a parallel
 application/service framework or wrappers that only rename an existing API.
 The state ownership inventory and intentional presentation/lifecycle exceptions
 from [#526](https://github.com/ch-leon/nrl-sim/issues/526) are recorded in §4.1.
-Deferred overlay decomposition
-[#527](https://github.com/ch-leon/nrl-sim/issues/527) and the later Preact decision
-[#528](https://github.com/ch-leon/nrl-sim/issues/528) must preserve these contracts;
-this document does not start their implementation.
 
 ### 1.3 The sport boundary
 
-Other sports will be forks of this repository
-([decision](project/records/decision-log/other-sports-are-forks-rugby-league-imports-are-pinned.md),
-[#1586](https://github.com/ch-leon/nrl-sim/issues/1586)). The sport is
-`src/match/`: the rugby league rules in `league/`, and the view, lab, balance and
-preview code built on them. The club shell is everything in `src/` outside
-`src/match/`. The shell may import `src/match/core/` freely.
+`src/match/hoops/` is the basketball match and knows nothing of the club. `src/match/club/`
+is the one place the two meet: it turns a club's lineup, plan and players into the match's
+sheets, and the match's result and box score back into what the club keeps. The club reads
+its types from `src/sim/events.ts`.
 
-Ten files in `src/match/` are shared: a second sport uses them unchanged
-([#1595](https://github.com/ch-leon/nrl-sim/issues/1595) to
-[#1598](https://github.com/ch-leon/nrl-sim/issues/1598),
-[#1609](https://github.com/ch-leon/nrl-sim/issues/1609)).
-
-- In `core/`: `engine.ts` (`Runner`, `replayTo` and `replayRange`, generic over the
-  snapshot type), `flag.ts`, `vec.ts`, `body.ts`, `ball.ts` and `knobs.ts` (the knob
-  registry).
-- `lab/runControl.ts`: `RunControl` drives a `Runner` for any snapshot type and
-  reads and writes the seed, tick and Flag code.
-- In `balance/`: `sweep.ts`, `stats.ts` and `run.ts` (plan expansion, statistics and
-  the run loop, which takes the sport's plan check, measure, report and knob list).
-
-`tests/qa/sportNeutral.test.ts` lists them and fails if one imports anything but
-another of them or a Node built-in. Importing nothing from the sport is not the same
-as holding nothing of it: Flag codes start `nrl1`, and `ball.ts` has kick and grubber
-flights beside the general ones. The rest of `core/` is rugby league: `snapshot.ts`
-(the snapshot's types, which the engine's type parameter defaults to) and `field.ts`
-(a field with in-goals).
-
-The shell's existing imports of `src/match/league/` are pinned, one line per file
-and module, in `tests/qa/sportBoundary.pinned.json`, and
-`tests/qa/sportBoundary.test.ts` fails on any new one. Do not add one: take what
-you need as data (a parameter, `GameState`, the content pack) or put the code under
-`src/match/`. If there is no other way, add the line to the pinned file and say why
-in the PR. When an import goes, delete its line; the list only shrinks. Tests,
-`scripts/` and `balance/` are exempt.
-
-The pinned file lists every direct import of `league/`, so it is where a fork for
-another sport starts. It is not the whole list. The test guards `league/` only: the
-shell's imports of `src/match/view/`, `lab/`, `balance/`, `preview.ts` and
-`fieldSettings.ts` are not pinned, and a re-export through them is not caught
-(`src/match/view/counterRead.ts` passes on the league's counter matrix). A fork
-replaces those folders too, apart from the shared files above. It also changes what
-no import shows: positions and stats typed in `src/core/state.ts`, the content pack
-(`src/content/`), the match art in `src/art/match/`, the save keys in
-`src/core/storageKeys.ts` and the app id in `capacitor.config.ts`.
+Nine files in `src/match/` would serve any sport: `core/{engine,flag,vec,body,knobs}.ts`,
+`lab/runControl.ts` and `balance/{sweep,stats,run}.ts`. `tests/qa/sportNeutral.test.ts` lists
+them and fails if one imports anything but another of them or a Node built-in.
 
 ## 2. Directory layout
 
@@ -177,42 +136,27 @@ src/
     events.ts              # the typed EventBus (§5)
     time.ts                # week/season tick pipeline (§5)
     advance.ts, advanceRules.ts  # the multi-week advance and its stop rules
-  data/                    # player, facility, club, league, names, events (cards), traits,
-                           #   cards (the card week's deck, #846)
+  data/                    # player, facility, club, league, names, events (cards), traits
   systems/                 # headless game systems: economy, training, fixtures, league,
                            #   matchday, lineup, rivals, rivalRound, matchJobs/matchWorker,
                            #   freeagency, contracts, aging, youth, morale, board, staff,
-                           #   events, cardWeek (#846), suspension, undo, liveMatchRecord, …
-  match/                   # the match sim (BAK-207), §6
-    core/                  # fixed-step engine (generic over the snapshot), bodies, ball, Flag codes,
-                           #   field and snapshots (rugby league),
+                           #   events, suspension, undo, liveMatchRecord, …
+  match/                   # the match, §6
+    core/                  # fixed-step engine (generic over the snapshot), bodies, vectors, Flag codes,
                            #   knobs.ts (the knob registry: path, check, apply, restore, list)
-    league/                # rugby league (Nines): rules, roles, tactics, traits, fatigue,
-                           #   sheets.ts, match.ts (runMatch), tuning.ts (the league's knob tables)
-      live.ts              # entry: LiveSim, the per-tick step over the modules below
-      live/                # LiveSim's layers, each extending the one before:
-        types.ts           #   player, phase and option types, shared text
-        knobs.ts           #   LIVE, the live sim's tuning knobs
-        base.ts            #   LiveBase: state, construction, kick-off set-up, helpers
-        calls.ts           #   coach calls, plan changes at the breaks, the AI coach
-        clock.ts           #   match clock, halves, golden point, interchanges
-        kicks.ts           #   kicks in flight, landings, contests, kick-off restarts
-        play.ts            #   the carrier's choices: run, pass, kick; the tackle
-        restarts.ts        #   play-the-ball, tries, touch and dead ball, set pieces
-        penalties.ts       #   penalties, sin bins, goal kicks and field goals
-        contact.ts         #   passing, the tackle contest, the wrestle, scoring
-        positioning.ts     #   attack options, defensive targets, movement, legs
-    view/                  # LivePlayback and the drawn layers (§6), commentary, replay
-    lab/                   # /#lab dev page: teams/seed, play/pause/step/scrub, Flag;
-                           #   runControl.ts is the sport-neutral part (Runner, seed, tick, Flag code)
-    balance/               # balance harness: plans, measures, reports (balance/README.md);
-                           #   sweep.ts, stats.ts and run.ts are sport-neutral (plan expansion, statistics, run loop)
-  sim/                     # MatchEvent / MatchResult types, weather
-  scenes/                  # BootScene, GroundsScene, MatchScene (+ art and life helpers)
+    hoops/                 # basketball: sim.ts (HoopsSim), state, phases/, contests, tactics, rotation,
+                           #   fatigue, knobs.ts (HOOPS, every number), totals.ts (the box score),
+                           #   view/ (the court and players), words/ (commentary), lab/ (/#hooplab), balance/
+    club/                  # the club's match: match.ts (runMatch, clubFactory, clubResult), sheets.ts,
+                           #   plans.ts (offence, defence, rotation), rules.ts
+    lab/runControl.ts      # Runner, seed, tick and Flag code for any lab
+    balance/               # plan expansion, statistics and the run loop
+  sim/                     # events.ts: TeamSheet, MatchEvent, PlayerBox and MatchResult
+  scenes/                  # BootScene, GroundsScene, clubMatch (+ art and life helpers)
   world/                   # iso math, camera, A* paths, placement, build feedback, readability
   art/                     # pixel generators: grounds/, match/, portraits, app icon
   ui/                      # DOM UI: dom, tokens, hud, nav, title, toasts, tutorial, guide/,
-                           #   decisions, weekSummary, cardWeek (the card week's pick, #846),
+                           #   decisions, weekSummary,
                            #   layoutPref (a screen's saved Cards / List / Pitch view and its switch; guarded by tests/layoutPrefGuard.test.ts),
                            #   screens/ (squad, lineup, recruit, contracts, finance, …)
   fx/                      # audio, particles, atmosphere, PWA
@@ -226,7 +170,6 @@ scripts/
   e2e-webkit.mjs           # WebKit layout/portrait checks; GROUPS maps sections to CI shards
   e2e-webkit/              # the sections, by shard: match/, text/, screens/, portrait/
                            #   (common.mjs: sizes, server, logging)
-  balance.ts               # the balance harness's rugby league entry (npm run balance)
 tests/                     # Vitest specs mirroring src/; tests/qa/ (corpus, soak);
                            #   tests/fixtures/saves/ (the save corpus, §4)
 docs/specs/                # per-ticket technical specs
@@ -245,16 +188,15 @@ export const GRID_W = 36;            // club grounds grid (tiles)
 export const GRID_H = 21;
 export const TILE_W = 64;            // iso tile screen width (2:1 diamond)
 export const TILE_H = 32;
-export const SEASON_ROUNDS = 24;     // home & away vs 15 rivals + repeats
+export const SEASON_ROUNDS = 24;     // Classic: home & away plus repeats. A League career plays 14
 export const FINALS_WEEKS = 3;       // weeks 25-27 if qualified
 export const WEEKS_PER_SEASON = SEASON_ROUNDS + FINALS_WEEKS;
-export const SQUAD_CAP = 30;
-export const SQUAD_MIN = 13;         // a full match-day side (9 + bench 4); not enforced on the player's club. Only nobody fit forfeits
-export const FORFEIT_SCORE = 24;     // forfeit scoreline is 0–24 to the opponent
+export const SQUAD_CAP = 12;
+export const SQUAD_MIN = 10;         // a full match-day side (5 + bench 5); not enforced on the player's club. Only nobody fit forfeits
+export const FORFEIT_SCORE = 20;     // forfeit scoreline is 0-20 to the opponent
 export const RETIRE_SOFT_AGE = 34;   // retirement chance ramps 20%/yr from here…
 export const RETIRE_HARD_AGE = 38;   // …to certain retirement at this age
-export const ON_FIELD = 9;           // Nines trial (BAK-206 / GitHub #1)
-export const SET_TACKLES = 5;        // tackles per set before last-tackle kick
+export const ON_FIELD = 5;
 export const STARTING_MONEY = 200_000;
 export const STAT_MAX = 100;
 ```
@@ -273,7 +215,6 @@ shapes and comments. `GameState`'s fields:
 | `squad`, `freeAgents` | `Player[]` (stats, traits, wage, contract, injuries, career tallies) |
 | `facilities` | placed facilities (`defId`, level 1–3, grid origin) |
 | `league` | rival clubs (each with its own `squad`), fixtures, ladder |
-| `weather?` | this round's weather |
 | `settings` | sound, tutorial, difficulty, coach calls, live rivals, speed, key moments, week summary, hints, text size, team letters |
 | `history` | one `SeasonRecord` per finished season (with its review) |
 | `boardPatience`, `objectives`, `sacked?` | the board (#47) |
@@ -395,15 +336,12 @@ the six initially reviewed screens were not assumed exhaustive.
 | `scenes/MatchScene.ts:1217` | persistent preference | Playback speed only; state write and existing autosave, no sim speed/RNG change |
 | `main.ts:157`, `:163`, `:169`; `ui/title.ts:256` (lifecycle entry) | lifecycle | Existing load/new-career/slot flow, intentionally unchanged and outside this cleanup |
 | `labs/devCareer.ts:249`, `:255` | lifecycle | Developer preset's tutorial/playback preference and system-produced lineup result, intentionally unchanged under #519 and parallel save/lifecycle ownership |
-| `ui/screens/matchOverlay.ts:109`, `:154`, `:159` | ephemeral UI | Reducer/score/tackle updates affect copied or overlay-local `LiveState`, not `GameState`; retained for #527 |
 | `ui/screens/lineup.ts:333`, `:451`; `ui/screens/kit.ts:82`, `:89`; `ui/screens/playbook.ts:162`; `ui/screens/player.ts:577` | ephemeral UI | Local selected slot, roles, kit/name drafts, folded sections and rename mode; retained in UI |
 
 The direct-assignment and mutating-array audit found no additional direct nested
 career writes in these presentation paths: render models, copied sort/filter
 arrays, match-view popup/particle objects and in-memory finance summaries are
-presentation data. Match playback's existing engine/recorder/result authority is
-the separate §6.1 seam (#524), and the overlay's LiveSim calls remain in #527's
-owned file; neither is moved here. Lifecycle import/export and names-file calls
+presentation data. Who owns the match's result is the separate §6.1 seam. Lifecycle import/export and names-file calls
 continue through existing save APIs (§4.3), with no edits to save/title/boot or
 developer-career code. No new storage adapter, schema or save version is needed.
 
@@ -522,11 +460,11 @@ and the build SHA. `systems/matchEngineIdentity.ts` owns the explicit revision:
 bump it whenever simulation code, RNG consumption/order, default tuning, rule
 interpretation, relevant sheet/input derivation, AI or result recording can change
 reconstruction. Visual-only changes do not bump it. The identity also fingerprints
-the selected content-pack id, actual `NINES` rules and configured field/set size;
+the selected content-pack id, how many play and every `HOOPS` number;
 display words, colours and art are excluded. Keep this rule when changing match code.
 
-Only matching engine identity, half length, season/week, fixture teams/round and
-seed allow persisted calls, plans, controls and tick to resume. Missing, malformed
+Only matching engine identity, season/week, fixture teams/round and
+seed allow persisted plans and tick to resume. Missing, malformed
 or mismatched identities restart only that fixture at kick-off using the existing
 week-start path. The match toast explains once that an update may discard nearly
 the whole watched fixture; the two-second checkpoint bound applies only to
@@ -549,67 +487,43 @@ In a browser a fast-forwarded match plays headless in the Worker
 (`systems/matchJobs.ts`); Node, tests and the soak play in place with the same result.
 
 **AU Classic finals** (weeks 25–27). After the ladder step of week 24/25/26 the fixtures system
-appends the next knockout round (QF 1v8/2v7/3v6/4v5, SF re-seeded, GF). A final level
-at full time goes to golden point (N9.4); still level, the higher seed goes through. A
-league round level at full time plays the same golden point; still level, it is a draw.
+appends the next knockout round (QF 1v8/2v7/3v6/4v5, SF re-seeded, GF). A match level at
+full time plays overtimes until somebody wins, so nothing is ever drawn.
 Finals stamp the fixture only; the ladder stays the regular-season finish.
 
 ## 6. Match simulation contract (src/match/, types in src/sim/events.ts)
 
-Every match the player's club plays is played on the live match sim (BAK-207,
-`docs/specs/BAK-207-live-match-sim.md`): eighteen bodies on a 20 Hz fixed-step
-clock, rugby league Nines rules, the tackle contest, tactics, traits, fatigue,
-weather and coach calls (rules and every knob: BAK-208 and
-`docs/specs/BAK-208-tuning.md`). The sim is `LiveSim` in `src/match/league/live.ts`,
-built in layers under `live/` (§2). Rival-vs-rival fixtures use the cheap score model
-in `systems/fixtures.ts` unless `settings.liveRivals` is on (off by default, N9.2);
-a fast-forwarded week keeps the cheap model either way.
+Every match the player's club plays is the basketball match
+([spec](specs/basketball-live-match.md), [every number](specs/basketball-tuning.md)): ten men on a
+fixed-step clock, four quarters and overtime. The sim is `HoopsSim`. `ClubSim`
+(`src/match/club/match.ts`) wraps it and makes the coach's plan changes on the ticks he made them.
+Rival-against-rival fixtures play the same match, unless `settings.liveRivals` is off or the week
+is fast-forwarded: then `systems/fixtures.ts` scores them with a cheap model.
 
 ```ts
-// src/match/league/sheets.ts — what a side takes onto the field
-export function teamSheetFromSquad(players: Player[], clubId: string, name: string,
-  colors: [string, string], selection?: Selection): TeamSheet; // the coach's lineup (#69), else best fit nine + a bench
-export function teamSheetFromRival(club: RivalClub): TeamSheet;
+// src/match/club/sheets.ts: what a side takes onto the court
+export function teamSheetFromSquad(...): TeamSheet;  // the coach's lineup, else the best fit five and a bench
+export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?): HoopsSides;
 
-// src/match/league/match.ts — a whole match, headless
-export function runMatch(home: TeamSheet, away: TeamSheet, opts: RunMatchOptions): MatchResult;
-// RunMatchOptions: seed, weather, injuryRate, length, calls (#73), controls (Labs),
-// aiCoach (N9.6), goldenPoint (N9.4), plans (N11), breakRuleSides (N13.5),
-// difficultyEdge (N12.2)
-
-// src/sim/events.ts — the result every system reads (season, ladder, stats, overlay)
-export interface MatchResult {
-  homeScore: number; awayScore: number;
-  events: MatchEvent[];                       // t = match minute off the sim clock
-  stats: { possession: [number, number]; tackles: [number, number];
-           errors: [number, number]; tries: [number, number] };
-  weather: WeatherKind;
-  momentumTimeline: { t: number; value: number }[]; // -100 (away) .. +100 (home)
-  injuries: MatchInjury[];                    // matchday applies them at full time
-  calls?: { made: [number, number]; paid: [number, number] };
-}
+// src/match/club/match.ts: a whole match, headless
+export function runMatch(home: TeamSheet, away: TeamSheet, opts: ClubMatchOptions): MatchResult;
+// ClubMatchOptions: seed, injuryRate, difficultyEdge (N12.2), plans (offence, defence, rotation by tick)
 ```
 
-- **Deterministic:** a match is `{ seed, sheets, calls[], plans[] }` plus the options on
-  `runMatch`. The same inputs give the same match, tick for tick. Any new dice roll
-  reshuffles every seed's match, so changes are judged on averages over many seeds
-  (the balance harness, `balance/README.md`).
-- **One sim, two drivers:** `runMatch` plays to full time headless (fast-forward, the
-  balance harness, tests). `LivePlayback` (`src/match/view/`) runs the same `LiveSim` as
-  the player watches, takes the coach's calls, and builds the result with the same
-  recorder, so the match on screen is exactly the match that counts.
-- **The view's layers** are told the frame and draw; none of them is the sim:
-  `liveView` (bodies, ball), `popupLayer`, `kickLayer`, `traitLayer`, `contestLayer`,
-  `zoneLayer`, `wrestleBar`, `sprintLayer`, `controlsLayer`, and `legsLayer` (the lab's).
-  `commentary` writes the match's commentary lines (spoken-commentary and match-report text; there is no on-screen strip). The instant replay (`replay.ts`) re-plays the seed
-  with `replayRange` in the Worker; nothing it draws is read back by the sim. The DOM
-  overlay (`ui/screens/matchOverlay.ts`) is the scoreboard, controls and full-time
-  actions; while it is up only toasts flagged `match: true` show (`src/ui/toasts.ts`).
-- **Cost:** a 2 × 9:00 match is 21,600 ticks, about 300 ms headless in Node. In a
-  browser none of it runs inside a tap: fast-forward, Skip and live rival rounds play
-  in a Worker, and the match art is painted ahead in another.
-- Callers' sheets are never mutated. The sim only reports injuries; matchday applies
-  them at full time.
+`MatchResult` holds the score, the points by quarter, the events, a box score for all twenty
+players, each side's totals and the injuries.
+
+- **Deterministic:** a match is `{ seed, sheets, plans[] }`. The same inputs give the same match, tick
+  for tick. Any new dice roll reshuffles every seed's match, so changes are judged on averages over
+  many seeds (the balance harness).
+- **One sim, two drivers:** `runMatch` plays to full time headless. `src/scenes/clubMatch.ts` runs the
+  same `ClubSim` as the player watches. Both read the end with `clubResult`, so the match on screen
+  is the match that counts.
+- **Injuries** are rolled off the match's seed after full time (`INJURY` in `club/match.ts`), by minutes
+  and risk. Matchday applies them.
+- **Short sides:** a rival with five to nine fit players plays with a shorter bench. A rival without five
+  gives a walkover; the player's club forfeits only with nobody fit.
+- In a browser fast-forward and Skip play in a Worker. Callers' sheets are never mutated.
 
 ### 6.1 Worker inputs and result authority
 
@@ -617,17 +531,14 @@ Workers receive explicit serialisable (structured-cloneable) inputs, not a live
 store, DOM nodes, Phaser objects, callbacks or service clients.
 `MatchJob` in `src/systems/matchJobs.ts` carries `home`, `away` and `opts` (including
 seed); `src/systems/matchWorker.ts` runs `runMatch` and returns `MatchResult[]` in
-request order without reading `GameState`. Replay requests likewise supply sheets,
-options, seed and tick range. The existing worker failure/timeout path runs the
+request order without reading `GameState`. The existing worker failure/timeout path runs the
 same jobs locally; remote availability never decides whether a fixture can finish.
 
 The official result comes from simulation and its recorder, never pixels, frame
-rate, animation completion, DOM scores or a replay. Headless `runMatch` and live
-`LivePlayback` use `LiveSim`/`MatchRecorder`; live playback currently drives that
-sim and emits `match:finished` from the recorded result (or the headless Skip
-result). `src/systems/matchday.ts` owns applying the player result and resuming the
-held week. Draw layers and instant replays cannot overwrite the fixture or apply
-season/finance effects a second time. Coach calls and plan changes are explicit
+rate, animation completion or DOM scores. The scene emits `match:finished` with the
+result. `src/systems/matchday.ts` owns applying the player result and resuming the
+held week. Draw layers cannot overwrite the fixture or apply season/finance
+effects a second time. Plan changes are explicit
 simulation inputs; cosmetic presentation choices must not consume its RNG.
 
 ## 7. Rendering conventions
@@ -660,18 +571,11 @@ simulation inputs; cosmetic presentation choices must not consume its RNG.
 - Kits (`src/art/match/kit.ts`, `kitClash.ts`): `GameState.kit` registers with
   `setKitDesign`, so everything that dresses a player wears it; the away side switches
   strip on a clash. Behind `FEATURES.cosmeticKits`.
-- Match textures (`src/art/match/`): generated per match and freed on shutdown. The
-  kit-dependent art (`fixtureArt.ts`) is painted ahead for the next fixture by the art
-  worker (`artWorker.ts`, scheduled from `scenes/matchArtAhead.ts`) and uploaded a
-  texture per idle slice.
-- Title picture (`src/scenes/titleScene.ts`, installed through `src/ui/titleArt.ts`): the art
-  worker paints the ground (`src/art/match/titleGround.ts`), the players are drawn in idle
-  slices, and both fade in once ready. The title never waits for it and works without it.
-- Match atmosphere (`src/fx/atmosphere.ts`, pure `src/art/match/atmosphere.ts`):
-  per-fixture lighting and the result's weather drive the light map, haze, glows and
-  rain/wind emitters. The weather follows a Reduce Motion change during the match.
-- Match readability (`src/world/readability.ts`): situational zoom, carrier ring, name
-  tag, ball trail. Presentation only.
+- Match picture (`src/match/hoops/view/`): the court, the crowd and the ten men, painted in the two
+  clubs' colours when the match opens and freed on shutdown.
+- Title picture (`src/scenes/titleScene.ts`, installed through `src/ui/titleArt.ts`): the court is
+  painted in one idle slice and the players one per slice after it, and both fade in once ready.
+  The title never waits for it and works without it.
 - Scene keys: `'Boot'`, `'Grounds'`, `'Match'`. Only one world scene active at a time;
   switch via `this.scene.start(...)`. UI overlay is DOM and persists across scenes.
 

@@ -7,7 +7,7 @@ import { getCurrentFixture } from '../../src/systems/fixtures';
 import { groundsMatchWeek } from '../../src/world/groundsMatchWeek';
 
 function homeCareer(): GameState {
-  return JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8')) as GameState;
+  return JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8')) as GameState;
 }
 
 function currentTie(state: GameState) {

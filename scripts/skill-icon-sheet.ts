@@ -13,7 +13,7 @@ import { encodePng } from './lib/png.mjs';
 
 const captions: Record<SkillIcon, string> = {
   speed: 'Speed', strength: 'Strength', stamina: 'Stamina', handling: 'Handling',
-  kicking: 'Kicking', footyIQ: 'Footy IQ', defence: 'Defence', captain: 'Captain',
+  shooting: 'Kicking', hoopsIQ: 'Hoops IQ', defence: 'Defence', captain: 'Captain',
   ball: 'Ball', cone: 'Cone', tacklePad: 'Tackle pad', cornerFlag: 'Corner flag',
 };
 const gear = process.argv.includes('--gear');

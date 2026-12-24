@@ -4,8 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, enableCardWeek, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, setupStep, confirmStartingLeague, slotMenu, log } from '../common.mjs';
 
-const SAVE = 'nrl-sim-save-slot-1';
-const SIDECAR = 'nrl-live-match-1';
+const SAVE = 'hoops-sim-save-slot-1';
+const SIDECAR = 'hoops-live-match-1';
 const DIALOG = '[data-challenge-dialog]';
 const state = page => page.evaluate(() => window.__nrlState());
 const record = (s, edition = 'showground') => s.competitions.individualChallenges?.find(r => r.season === s.season && r.editionId === edition);

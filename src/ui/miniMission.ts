@@ -1,4 +1,5 @@
 // Shared access points. Load portraits, offer review and actions only on demand.
+import { positionWord } from '../data/player';
 import { xpText } from '../systems/training';
 import { bus } from '../core/events';
 import { getActiveSlot, pendingLeagueSaveProblem } from '../core/save';
@@ -66,8 +67,7 @@ export function openMiniMission(runKey: string, from?: MiniMissionOrigin): void 
 }
 
 export function miniMissionCount(v: MiniMissionView, count = v.earned) {
-  if (v.choice?.kind === 'junior') return v.deadline;
-  if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at prop`;
+  if (v.run.terms.kind === 'rivalUnsettled') return !v.earned ? `${count}/1 beside` : `${count-1}/2 at centre`;
   return `${count}/${v.target}`;
 }
 
@@ -88,7 +88,7 @@ export function miniMissionForecast(v: MiniMissionView) {
   if (v.blocked) return `Paused · ${v.blocked}`;
   if (v.irreversible) return `Play now and the mission ends at ${miniMissionCount(v)}.`;
   if (v.spendsSpare) return `Stays at ${miniMissionCount(v)} · Uses the last spare ${v.unit === 'league' ? 'game' : 'week'}`;
-  if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by kickoff`;
+  if (v.subject?.fitByKickoff) return `Projected ${miniMissionCount(v,v.projected)} · Fit by tip-off`;
   return `Projected ${miniMissionCount(v,v.projected)} after ${v.unit === 'league' ? 'the game' : v.unit}`;
 }
 
@@ -96,7 +96,7 @@ function shortNext(v: MiniMissionView) {
   if (v.run.terms.kind === 'rivalUnsettled' && !v.outcome) {
     const recruit = v.people[0].name.split(' ')[0];
     const teacher = v.people[1].name.split(' ')[0];
-    const step = v.earned ? `Start ${recruit} at prop` : `${recruit} at second row with ${teacher} at prop`;
+    const step = v.earned ? `Start ${recruit} at centre` : `${recruit} at power forward with ${teacher} at centre`;
     return v.blocked ? `Paused · ${step}` : step;
   }
   if (v.choice || v.blocked) return v.next;
@@ -111,7 +111,7 @@ function shortNext(v: MiniMissionView) {
     if (v.projected > v.earned) return `${name} starting · Ready`;
     if (v.subject.position === 'bench') return `${name} on bench · ${v.irreversible ? 'Must start' : 'Start him'}`;
     if (v.subject.starting && v.positions.length) {
-      const roles = v.positions.map(p => p === 'second-row' ? 'second row' : p === 'winger' ? 'wing' : p);
+      const roles = v.positions.map(p => positionWord(p));
       return `${name} to ${roles.length === 3 ? `${roles[0]}, ${roles[1]} or ${roles[2]}` : roles.join(' or ')}`;
     }
     return `${name} needs a start · Open Swap`;

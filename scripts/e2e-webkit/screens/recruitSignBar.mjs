@@ -67,7 +67,7 @@ export async function runRecruitSignBar(browser) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, userAgent: IPHONE_UA });
     // The same opening pool as Recruit Cards: this one has someone the club can sign.
     await ctx.addInitScript(() => {
-      localStorage.setItem('nrlsim.iosInstallHintShown', '1'); // the notice is sent below, when the check wants it
+      localStorage.setItem('hoops-sim.iosInstallHintShown', '1'); // the notice is sent below, when the check wants it
       const now = Date.now;
       Date.now = () => 552321272;
       window.__restoreRecruitClock = () => { Date.now = now; };

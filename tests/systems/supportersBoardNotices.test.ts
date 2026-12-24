@@ -4,7 +4,7 @@
 // Office tile that only shows in a club loop career.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
-import { getState, newCardWeek, setState, type GameState } from '../../src/core/state';
+import { getState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { divisionForClub } from '../../src/data/competitionDivisions';
 import { leagueAskStepUp, leagueFinalsTop } from '../../src/systems/board';
@@ -66,14 +66,12 @@ describe('the weekly payout\'s milestone notice', () => {
 });
 
 describe('the Supporters tile in Office', () => {
-  it('shows in a League career and is hidden in a Card Week career, or before a game loads', async () => {
+  it('shows in a League career and is hidden before a game loads', async () => {
     const r = new ScreenRegistry();
     r.set('supporters', 'Supporters', () => {}, { more: true, shown: () => clubLoopOn(getState()) });
     const tile = r.get('supporters')!;
     await leagueCareer(42);
     expect(navTileShown(tile)).toBe(true);
-    setState({ cardWeek: newCardWeek(getState().season) });
-    expect(navTileShown(tile)).toBe(false);
     expect(navTileShown({ shown: () => { throw Error('no game'); } })).toBe(false);
     expect(navTileShown({})).toBe(true);
   });

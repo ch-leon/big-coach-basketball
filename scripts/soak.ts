@@ -5,16 +5,14 @@
 //   npm run soak -- --seasons 3 --seeds 5
 //   npm run soak -- --difficulties easy,normal,hard   idle + managed on each difficulty (#148)
 //   npm run soak -- --managed-only --difficulties easy,normal,hard   managed career guardrails
-//   npm run soak -- --pack uk               UK careers
 //   npm run soak -- --json out.json      also write every run's samples to a file
 //   npm run soak -- --jobs 4             split the runs over 4 processes (same results, in order)
 //   npm run soak -- --live-rivals        rival rounds on the live sim too (N9.2's setting; several times slower),
 //                                        each style's score against its strength (#249), and at a level
-//                                        rating the wins ÷ games and the break-rule switches (N14.2)
+//                                        rating the wins ÷ games (N14.2)
 //   npm run soak -- --tune pace.extraPerStat=0.045   a match knob overridden by name for the whole run, as the
 //                                        balance harness names it (repeatable; #322)
-//   npm run soak -- --personas all --card-week   normal League career with the Card Week extension
-//   npm run soak -- --personas all --career-mode league   matched normal League control, no cards
+//   npm run soak -- --personas all --career-mode league   a normal League career
 //   npm run soak -- --career-agency --jobs 4   fixed 44-seed, two-season AU Normal managed/idle gate
 //   npm run soak -- --personas all --career-mode league --missions --seasons 3   the League control with the
 //                                        coaches taking missions and sending the scouts (#1000)
@@ -32,7 +30,7 @@
 // default size is over an hour on one core: use --jobs, or a smaller size.
 //
 // Prints one row per run, then the per-season averages by mode (the player's
-// record, ladder finish, the rating gap between the player's best nine and the
+// record, ladder finish, the rating gap between the player's best five and the
 // rival mean, and the managed manager's signings — GitHub #138; finals
 // appearances and the win rate against the three nearest-rated rivals — N12.1),
 // then every problem found; exits 1 if there were any. The checks live in
@@ -41,27 +39,24 @@
 // --live-rivals (N12.1) turns on "Rival matches on the match engine" for the
 // fresh-game runs. The game plays those only in a week that is not
 // fast-forwarded, so the runs advance a week at a time like a player tapping
-// Advance Week, and in Node (no Worker) each round's seven matches play in place.
-import './primeField';
-import { preparePack } from '../src/content';
+// Advance Week, and in Node (no Worker) each round's matches play in place.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PERSONAS, personaById, STRATEGIES } from '../src/qa/personas';
 import { compareBaseline, makeBaseline, personaDiaryFiles, personaReport, summarisePersonas, type PersonaBaseline } from '../src/qa/personas/report';
-import { attackVsDefence, fieldedTable, levelWinRates, measuredMatch, shapeTable, offTheLevelMean, runSoak, styleTable, summariseSeasons, tallyNet, LEVEL_OFF_MEAN, STYLE_GAP_BAND, type FinanceLine, type SoakOptions, type SoakResult } from '../src/qa/soak';
+import { fieldedTable, levelWinRates, measuredMatch, offTheLevelMean, runSoak, styleTable, summariseSeasons, tallyNet, LEVEL_OFF_MEAN, STYLE_GAP_BAND, type FinanceLine, type SoakOptions, type SoakResult } from '../src/qa/soak';
 import { DIFFICULTIES, type Difficulty } from '../src/config';
 import { FACILITY_CATALOG, type FacilityDefId } from '../src/data/facility';
-import { applyTuning } from '../src/match/league/tuning';
+import { applyHoops } from '../src/match/hoops/knobs';
 import { shardCases } from '../src/qa/shard';
 import { careerAgencyCases, careerAgencyMarkdown, careerAgencyReport } from '../src/qa/careerAgency';
-import { BONUS_EVENT_COHORTS, type BonusEventCohort } from '../src/qa/personas/bonusEvents';
 import { leaguePersonaMarkdown, runLeaguePersona, type LeaguePersonaResult } from '../src/qa/personas/league';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const agency = args.includes('--career-agency');
-if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'card-week', 'bonus-events', 'observe-fatigue', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
+if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
   throw new Error('--career-agency uses the complete fixed two-season AU Normal cohort; tuning, sizing, mode, pack, difficulty and shard options cannot be combined with it');
 }
 const opt = (name: string, dflt: number): number => {
@@ -78,30 +73,23 @@ const personaIds = str('personas');
 if (args.includes('--personas') && !personaIds) throw new Error('--personas requires all or comma-separated ids');
 const personaConfigs = personaIds ? (personaIds === 'all' ? PERSONAS : personaIds === 'strategies' ? STRATEGIES : personaIds.split(',').map(personaById)) : undefined;
 const careerMode = str('career-mode');
-const cardWeek = args.includes('--card-week');
 if (args.includes('--career-mode') && careerMode !== 'league') throw new Error('--career-mode currently accepts league; omit it for Classic');
-const leaguePersonas = cardWeek || careerMode === 'league';
-if (leaguePersonas && !personaConfigs) throw new Error('--career-mode league and --card-week require --personas');
-const observeFatigue = args.includes('--observe-fatigue');
-// #1000: missions are a League career with Card Week off (the club loop).
+const leaguePersonas = careerMode === 'league';
+if (leaguePersonas && !personaConfigs) throw new Error('--career-mode league requires --personas');
+// #1000: missions are a League career (the club loop).
 const missions = args.includes('--missions');
-if (missions && (careerMode !== 'league' || cardWeek)) throw new Error('--missions requires --career-mode league without --card-week');
+if (missions && careerMode !== 'league') throw new Error('--missions requires --career-mode league');
 // #1769: move up when a league opens, instead of the matched runs' fixed league.
 const climb = args.includes('--climb');
 if (climb && !leaguePersonas) throw new Error('--climb requires a League persona run');
 const buildingsArg = str('buildings');
 // #1025: the buildings also set up a club for sponsors, so they need only the club loop.
-if (args.includes('--buildings') && (careerMode !== 'league' || cardWeek || !buildingsArg)) throw new Error('--buildings requires --career-mode league without --card-week and a list such as scoutOffice:1,videoRoom:3');
+if (args.includes('--buildings') && (careerMode !== 'league' || !buildingsArg)) throw new Error('--buildings requires --career-mode league and a list such as scoutOffice:1,videoRoom:3');
 const buildings = buildingsArg?.split(',').map((entry) => {
   const [defId, level] = entry.split(':');
   if (!defId || !(defId in FACILITY_CATALOG) || !['1', '2', '3'].includes(level ?? '')) throw new Error(`--buildings: bad entry ${entry}`);
   return { defId: defId as FacilityDefId, level: Number(level) as 1 | 2 | 3 };
 });
-if (observeFatigue && !leaguePersonas) throw new Error('--observe-fatigue requires a League persona run');
-const bonusEvents = str('bonus-events') as BonusEventCohort | undefined;
-if (args.includes('--bonus-events') && (!leaguePersonas || !bonusEvents || !BONUS_EVENT_COHORTS.includes(bonusEvents))) {
-  throw new Error('--bonus-events requires a League persona run and accepts cup or cup-showground');
-}
 if (leaguePersonas && ['baseline', 'write-baseline', 'diary'].some(name => args.includes(`--${name}`))) {
   throw new Error('League persona observations have no Classic baseline or Classic diary');
 }
@@ -109,8 +97,7 @@ for (const name of ['seasons', 'seeds', 'weeks', 'jobs']) {
   if (args.includes(`--${name}`) && (!Number.isInteger(opt(name, 0)) || opt(name, 0) < 1)) throw new Error(`--${name} must be a positive integer`);
 }
 const pack = str('pack') ?? 'au';
-if (pack !== 'au' && pack !== 'uk') throw new Error('--pack must be au or uk');
-await preparePack(pack);
+if (pack !== 'au') throw new Error('--pack must be au');
 const jsonOut = str('json');
 const shard = str('shard');
 if (args.includes('--shard') && !shard) throw new Error('--shard requires i/n');
@@ -126,7 +113,7 @@ const tuning = Object.fromEntries(tuneArgs.filter((_, i) => i % 2 === 1).map((kv
   const [key, value] = kv.split('=');
   return [key!, Number(value)];
 }));
-applyTuning(tuning);
+applyHoops(tuning);
 const modes = args.includes('--managed-only') ? ['managed'] as const : ['idle', 'managed'] as const;
 
 // Child of a --jobs run: play the runs in the given file, write the results, stop.
@@ -134,7 +121,6 @@ const childIn = str('child');
 if (childIn) {
   const out = str('out')!;
   const specs = JSON.parse(readFileSync(childIn, 'utf8')) as SoakOptions[];
-  for (const spec of specs) await preparePack(spec.pack ?? 'au');
   const done = [];
   for (const spec of specs) {
     const result = spec.careerMode === 'league' ? await runLeaguePersona(spec) : runSoak(spec);
@@ -153,7 +139,7 @@ if (agency) specs.push(...careerAgencyCases());
 else for (let seed = 1; seed <= seeds; seed++) {
   if (personaConfigs) {
     for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
-      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, cardWeek, ...(bonusEvents ? {bonusEvents} : {}), ...(observeFatigue ? {observeFatigue} : {}), ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
+      specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
     }
   } else if (difficulties) {
     for (const difficulty of difficulties) {
@@ -202,8 +188,7 @@ if (leaguePersonas) {
   for (const path of [machinePath, reportPath]) mkdirSync(dirname(path), {recursive:true});
   const report = leaguePersonaMarkdown(results);
   writeFileSync(machinePath, JSON.stringify({
-    schema: 1, careerMode: 'league', cardWeek, pack, seasons, seeds, ...(bonusEvents ? {bonusEvents} : {}),
-    ...(observeFatigue ? {observeFatigue} : {}),
+    schema: 1, careerMode: 'league', pack, seasons, seeds,
     ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {}),
     ...(shard ? {shard} : {}), ...(str('weeks') ? {weeks: opt('weeks', 1)} : {}),
     liveRivals, tuning, match: measuredMatch(), results,
@@ -237,11 +222,11 @@ if (personaConfigs) {
   }) };
   writeFileSync(machinePath.replace(/\.json$/, '.summary.json'), JSON.stringify(summaryPayload));
   writeFileSync(reportPath, report);
-  console.log(`Match: ${match.halves} x ${match.halfMinutes} min = ${match.totalMinutes} min, field ${match.fieldLength}m. ${match.how}`);
+  console.log(`Match: ${match.quarters} x ${match.quarterMinutes} min = ${match.totalMinutes} min.`);
   const baselineOut = str('write-baseline');
   if (baselineOut) {
     mkdirSync(dirname(baselineOut), { recursive: true });
-    writeFileSync(baselineOut, JSON.stringify(makeBaseline(results, `Persona harness baseline; ${seasons} seasons, ${seeds} seeds, ${pack}; field ${match.fieldLength}m; ${match.halves}x${match.halfMinutes} min; weeks=${str('weeks') ?? 'whole seasons'}.`), null, 2));
+    writeFileSync(baselineOut, JSON.stringify(makeBaseline(results, `Persona harness baseline; ${seasons} seasons, ${seeds} seeds, ${pack}; ${match.quarters}x${match.quarterMinutes} min; weeks=${str('weeks') ?? 'whole seasons'}.`), null, 2));
   }
   console.log(report);
   console.log(`\nWrote ${machinePath}, ${reportPath} and ${diaryDir}`);
@@ -259,17 +244,17 @@ const pct = (n: number): string => `${Math.round(n * 100)}%`;
 // One row per run; the record, finish, gap and signings columns are the last season's;
 // fin (finals appearances of seasons played) and near (wins ÷ games against the
 // three nearest-rated rivals, games in brackets) are the whole run's (N12.1), and so is
-// forf (rounds forfeited short of 13 fit, finding 20).
+// forf (rounds forfeited with nobody fit, finding 20).
 if (liveRivals) console.log('Rival rounds on the live sim (--live-rivals) in the fresh-game runs.');
 if (tuneArgs.length) console.log(`Match knobs overridden (--tune): ${Object.entries(tuning).map(([key, v]) => `${key} = ${v}`).join(', ')}.`);
-console.log(`${pad('seed', 7)} ${pad('mode', 9)} ${pad('from', 4)} ${pad('seasons', 7)} ${pad('money', 9)} ${pad('minMoney', 9)} ${pad('squad', 5)} ${pad('pool', 5)} ${pad('KB', 6)} ${pad('rivals', 7)} ${pad('rep', 4)} ${pad('record', 8)} ${pad('margin', 6)} ${pad('pos', 3)} ${pad('forf', 4)} ${pad('fin', 4)} ${pad('near', 9)} ${pad('nine', 5)} ${pad('rmean', 5)} ${pad('gap', 5)} ${pad('signed', 12)} ${pad('ms', 6)} problems`);
+console.log(`${pad('seed', 7)} ${pad('mode', 9)} ${pad('seasons', 7)} ${pad('money', 9)} ${pad('minMoney', 9)} ${pad('squad', 5)} ${pad('pool', 5)} ${pad('KB', 6)} ${pad('rivals', 7)} ${pad('rep', 4)} ${pad('record', 8)} ${pad('margin', 6)} ${pad('pos', 3)} ${pad('forf', 4)} ${pad('fin', 4)} ${pad('near', 9)} ${pad('five', 5)} ${pad('rmean', 5)} ${pad('gap', 5)} ${pad('signed', 12)} ${pad('ms', 6)} problems`);
 for (const r of results) {
   const last = r.seasons[r.seasons.length - 1];
   const minMoney = Math.min(...r.seasons.map((s) => s.minMoney));
   const nearGames = r.seasons.reduce((t, s) => t + s.nearRivalGames, 0);
   const nearWins = r.seasons.reduce((t, s) => t + Math.round(s.nearRivalWinRate * s.nearRivalGames), 0);
   console.log([
-    pad(r.seed, 7), pad(modeLabel(r), 9), pad(r.fromVersion ?? '-', 4), pad(r.seasons.length, 7),
+    pad(r.seed, 7), pad(modeLabel(r), 9), pad(r.seasons.length, 7),
     pad(last ? Math.round(last.money) : '-', 9), pad(Number.isFinite(minMoney) ? Math.round(minMoney) : '-', 9),
     pad(last?.squad ?? '-', 5), pad(last?.freeAgents ?? '-', 5), pad(last ? (last.saveBytes / 1024).toFixed(0) : '-', 6),
     pad(last ? `${last.rivalStrength[0]}-${last.rivalStrength[1]}` : '-', 7), pad(last?.reputation ?? '-', 4),
@@ -277,8 +262,8 @@ for (const r of results) {
     pad(last?.ladderPosition ?? '-', 3), pad(r.seasons.reduce((t, s) => t + s.forfeits, 0), 4),
     pad(last ? `${r.seasons.filter((s) => s.madeFinals).length}/${r.seasons.length}` : '-', 4),
     pad(nearGames ? `${pct(nearWins / nearGames)} (${nearGames})` : '-', 9),
-    pad(last ? last.bestNine.toFixed(1) : '-', 5), pad(last ? last.rivalMean.toFixed(1) : '-', 5),
-    pad(last ? signed(last.bestNine - last.rivalMean) : '-', 5),
+    pad(last ? last.bestFive.toFixed(1) : '-', 5), pad(last ? last.rivalMean.toFixed(1) : '-', 5),
+    pad(last ? signed(last.bestFive - last.rivalMean) : '-', 5),
     pad(last ? (last.signings ? `${last.signings}×${last.signedOverall.toFixed(0)} ${k(last.signingFees)}` : '-') : '-', 12),
     pad(r.ms, 6),
     `${r.problems.length}${last?.sacked ? ' (sacked)' : ''}`,
@@ -288,18 +273,18 @@ for (const r of results) {
 // Per-season averages over the seeds, by mode: the baseline for the parity work.
 const summary = summariseSeasons(results);
 if (summary.length) {
-  console.log(`\nPer season, averaged over ${seeds} seeds of the fresh-game runs (record, margin a game, ladder finish, share in the top eight / premiers / sacked, rounds forfeited, finals appearances per run so far, the win rate against the three nearest-rated rivals (games in brackets), the player's best nine v the rival mean, rival range, money, managed signings${liveRivals ? ', distinct attack/defence styles' : ''}). Start gap = best nine − rival mean at week 1.`);
-  console.log(`${pad('mode', 9)} ${pad('season', 6)} ${pad('runs', 4)} ${pad('record', 14)} ${pad('margin', 6)} ${pad('pos', 4)} ${pad('top8', 4)} ${pad('prem', 4)} ${pad('sack', 4)} ${pad('forf', 4)} ${pad('fin', 4)} ${pad('near', 10)} ${pad('nine', 5)} ${pad('rmean', 5)} ${pad('gap', 5)} ${pad('range', 7)} ${pad('money', 7)} ${pad('signings', 18)} ${pad('start', 5)}${liveRivals ? ` ${pad('styles', 7)}` : ''}`);
+  console.log(`\nPer season, averaged over ${seeds} seeds of the fresh-game runs (record, margin a game, ladder finish, share in the top eight / premiers / sacked, rounds forfeited, finals appearances per run so far, the win rate against the three nearest-rated rivals (games in brackets), the player's best five v the rival mean, rival range, money, managed signings${liveRivals ? ', distinct offence/defence styles' : ''}). Start gap = best five − rival mean at week 1.`);
+  console.log(`${pad('mode', 9)} ${pad('season', 6)} ${pad('runs', 4)} ${pad('record', 14)} ${pad('margin', 6)} ${pad('pos', 4)} ${pad('top8', 4)} ${pad('prem', 4)} ${pad('sack', 4)} ${pad('forf', 4)} ${pad('fin', 4)} ${pad('near', 10)} ${pad('five', 5)} ${pad('rmean', 5)} ${pad('gap', 5)} ${pad('range', 7)} ${pad('money', 7)} ${pad('signings', 18)} ${pad('start', 5)}${liveRivals ? ` ${pad('styles', 7)}` : ''}`);
   for (const s of summary) {
     console.log([
       pad(modeLabel(s), 9), pad(s.season, 6), pad(s.runs, 4),
       pad(`${s.wins.toFixed(1)}-${s.draws.toFixed(1)}-${s.losses.toFixed(1)}`, 14), pad(signed(s.marginPerGame), 6), pad(s.ladderPosition.toFixed(1), 4),
       pad(pct(s.finals), 4), pad(pct(s.premierships), 4), pad(pct(s.sacked), 4), pad(s.forfeits.toFixed(1), 4),
       pad(s.finalsAppearances.toFixed(1), 4), pad(s.nearRivalGames ? `${pct(s.nearRivalWinRate)} (${s.nearRivalGames})` : '-', 10),
-      pad(s.bestNine.toFixed(1), 5), pad(s.rivalMean.toFixed(1), 5), pad(signed(s.gap), 5), pad(`${s.rivalRange[0]}-${s.rivalRange[1]}`, 7),
+      pad(s.bestFive.toFixed(1), 5), pad(s.rivalMean.toFixed(1), 5), pad(signed(s.gap), 5), pad(`${s.rivalRange[0]}-${s.rivalRange[1]}`, 7),
       pad(k(s.money), 7), pad(s.signings ? `${s.signings.toFixed(1)} at ${s.signedOverall.toFixed(0)} ovr, ${k(s.signingFees)}` : '-', 18),
       pad(signed(s.startGap), 5),
-      ...(liveRivals ? [pad(`${s.attackStyles.toFixed(1)}/${s.defenceStyles.toFixed(1)}`, 7)] : []),
+      ...(liveRivals ? [pad(`${s.offenceStyles.toFixed(1)}/${s.defenceStyles.toFixed(1)}`, 7)] : []),
     ].join(' '));
   }
 }
@@ -326,18 +311,16 @@ if (summary.length) {
 // style's score (a win 1, a draw ½) against what its strength gaps alone predict.
 if (liveRivals) {
   const games = results.flatMap((r) => r.styleGames ?? []);
-  const switches = games.reduce((t, g) => t + g.switches, 0);
   console.log(`\nRival styles in ${games.length} rival-v-rival games on the live sim (#249, N14.2).`);
-  console.log(`Break-rule switches: ${switches} in ${games.length} games (${games.length ? (switches / games.length).toFixed(2) : '0'} a match).`);
-  const mix = (key: 'attack' | 'defence'): string => {
+  const mix = (key: 'offence' | 'defence'): string => {
     const rows = styleTable(games, key);
     const total = rows.reduce((t, r) => t + r.games, 0);
     return rows.map((r) => `${r.style} ${total ? Math.round((r.games / total) * 100) : 0}%`).join(', ');
   };
-  console.log(`Attack mix: ${mix('attack') || '-'}`);
+  console.log(`Offence mix: ${mix('offence') || '-'}`);
   console.log(`Defence mix: ${mix('defence') || '-'}`);
   console.log(`\nWins ÷ games at a level rating (clubs within ${STYLE_GAP_BAND} points as the week began). A draw is half a win. ! = more than ${LEVEL_OFF_MEAN * 100} points from even; logged for N13, not tuned here.`);
-  for (const key of ['attack', 'defence'] as const) {
+  for (const key of ['offence', 'defence'] as const) {
     console.log(`${pad(key, 11)} ${pad('games', 6)} ${pad('score', 6)} ${pad('off', 6)}`);
     const rows = levelWinRates(games, key);
     for (const row of rows) {
@@ -350,7 +333,7 @@ if (liveRivals) {
       : `Logged for N13 (${key}, level rating): none more than 4 points from even.`);
   }
   console.log(`\nAgainst strength, every game (#249): each side's score against the score its strength gap predicts (the mean of every side with the same gap, in 2-point bands). * = beyond two standard errors. A difference over 4 points is logged for N13 too.`);
-  for (const key of ['attack', 'defence'] as const) {
+  for (const key of ['offence', 'defence'] as const) {
     console.log(`${pad(key, 11)} ${pad('games', 6)} ${pad('score', 6)} ${pad('expect', 6)} ${pad('diff', 6)} ${pad('se', 5)}`);
     const rows = styleTable(games, key);
     const wide: string[] = [];
@@ -363,24 +346,12 @@ if (liveRivals) {
       ? `Logged for N13 (${key}, against strength): ${wide.join('; ')}.`
       : `Logged for N13 (${key}, against strength): none more than 4 points from the strength-adjusted mean.`);
   }
-  console.log(`\nThe nine each side fielded (#322): strength is the best nine of the whole squad, injured men too; the fielded nine is the one the coach picks from his fit men, and the style is read from it. Short = strength − fielded, a side's mean. Level = wins ÷ games when the two fielded nines were within ${STYLE_GAP_BAND} points.`);
-  for (const key of ['attack', 'defence'] as const) {
+  console.log(`\nThe five each side fielded (#322): strength is the best five of the whole squad, injured men too; the fielded five is the one the coach picks from his fit men, and the style is read from it. Short = strength − fielded, a side's mean. Level = wins ÷ games when the two fielded fives were within ${STYLE_GAP_BAND} points.`);
+  for (const key of ['offence', 'defence'] as const) {
     console.log(`${pad(key, 11)} ${pad('sides', 6)} ${pad('short', 6)} ${pad('level', 6)} ${pad('score', 6)}`);
     for (const row of fieldedTable(games, key)) {
       console.log([pad(row.style, 11), pad(row.sides, 6), pad(row.shortfall.toFixed(2), 6), pad(row.level, 6), pad(pct(row.levelScore), 6)].join(' '));
     }
-  }
-  console.log(`\nThe fielded nine's shape by attack (#322): bSpd = backs' Speed − the nine's, pStr = pack Strength − the nine's, then the nine's mean of each stat and its mean age.`);
-  console.log(`${pad('attack', 11)} ${pad('sides', 6)} ${['bSpd', 'pStr', 'spd', 'str', 'hnd', 'kick', 'iq', 'sta', 'age'].map((h) => pad(h, 6)).join(' ')}`);
-  for (const row of shapeTable(games, 'attack')) {
-    const sh = row.shape;
-    console.log([pad(row.style, 11), pad(row.sides, 6), ...[sh.backsSpeed, sh.packStrength, sh.speed, sh.strength, sh.handling, sh.kicking, sh.footyIQ, sh.stamina, sh.age].map((n) => pad(n.toFixed(1), 6))].join(' '));
-  }
-  console.log(`\nExpansive by the defence it faced (#322): against strength (score − expect, se) and at a level rating (clubs within ${STYLE_GAP_BAND} points).`);
-  console.log(`${pad('defence', 11)} ${pad('sides', 6)} ${pad('score', 6)} ${pad('expect', 6)} ${pad('diff', 6)} ${pad('se', 5)} ${pad('level', 6)} ${pad('score', 6)}`);
-  for (const row of attackVsDefence(games, 'expansive')) {
-    const d = row.score - row.expected;
-    console.log([pad(row.defence, 11), pad(row.sides, 6), pad(pct(row.score), 6), pad(pct(row.expected), 6), pad(`${signed(d * 100)}${Math.abs(d) > 2 * row.se ? '*' : ''}`, 6), pad((row.se * 100).toFixed(1), 5), pad(row.level, 6), pad(pct(row.levelScore), 6)].join(' '));
   }
 }
 
@@ -392,14 +363,13 @@ if (jsonOut) {
   console.log(`\nWrote ${jsonOut}`);
 }
 
-// Forfeits are the game working as written (a club short of 13 fit forfeits), not a problem;
+// Forfeits are the game working as written (a club with nobody fit forfeits), not a problem;
 // but a run that forfeits whole seasons says the manager can't keep a squad (finding 20).
-// Every run counts here, the old-save ones too; the per-season `forf` above is fresh games only.
 const forfeiting = results.filter((r) => r.seasons.some((s) => s.forfeits > 0));
 if (forfeiting.length) {
   const by = new Map<string, number>();
   for (const r of forfeiting) {
-    const label = r.fromVersion !== undefined ? 'old saves' : modeLabel(r);
+    const label = modeLabel(r);
     by.set(label, (by.get(label) ?? 0) + 1);
   }
   const whole = results.filter((r) => r.seasons.some((s) => s.forfeits > 0 && s.forfeits >= s.wins + s.draws + s.losses)).length;
@@ -408,6 +378,6 @@ if (forfeiting.length) {
 
 // The agency report already includes each run's problems with its seed and mode.
 const all = agencyReport ? agencyReport.problems : results.flatMap((r) =>
-  r.problems.map((p) => `seed ${r.seed} ${r.mode}${r.fromVersion !== undefined ? ` from v${r.fromVersion}` : ''}: ${p}`));
+  r.problems.map((p) => `seed ${r.seed} ${r.mode}: ${p}`));
 console.log(all.length ? `\n${all.length} problems:\n${all.join('\n')}` : '\nNo problems.');
 process.exit(all.length ? 1 : 0);

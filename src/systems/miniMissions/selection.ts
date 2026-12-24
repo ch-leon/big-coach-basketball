@@ -3,13 +3,12 @@
 import { elapsedInterval } from '../../core/season';
 import type { GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionRun, type MiniMissionUnit } from '../../data/miniMissions';
-import { BENCH } from '../../match/league/bench';
-import { kickerAndCaptain } from '../../match/league/sheets';
+import { BENCH } from '../../match/club/plans';
+import { sideCaptain } from '../../match/club/sheets';
 import { getCurrentFixture } from '../fixtures';
-import { effectiveRating, isSelectable, LINEUP_SLOTS, placeAt, resolveLineup, learningProp, statsAt, type Spot } from '../lineup';
+import { effectiveRating, isSelectable, LINEUP_SLOTS, placeAt, resolveLineup, learningCentre, statsAt, type Spot } from '../lineup';
 import { clubReservations, lineupAbsences, reservationCovers } from '../playerAvailability';
 import { lessonXp, recoveredSquad, trainedSquad } from '../training';
-import { weeklyRecovery } from '../weeklyFatigue';
 import { commitmentMatches, miniMissionFixtureFact, miniMissionTickFact } from './facts';
 import { requiredMiniMissionPeople } from './participants';
 import { miniMissionLastChance, stepMiniMission } from './progress';
@@ -40,16 +39,15 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
     ? returning.map(p => p.id) : [];
   const absences = lineupAbsences(s,away);
   const side = resolveLineup(s.lineup, squad, absences);
-  const nine = side.starters.flatMap((p, i) => p ? [{ ...p, position: LINEUP_SLOTS[i], stats: statsAt(p, LINEUP_SLOTS[i], learningProp(s)) }] : []);
-  const captain = kickerAndCaptain(nine, side).captain;
+  const five = side.starters.flatMap((p, i) => p ? [{ ...p, position: LINEUP_SLOTS[i], stats: statsAt(p, LINEUP_SLOTS[i], learningCentre(s)) }] : []);
+  const captain = sideCaptain(five, side.captain);
   const starters = side.starters.map(p => p?.id ?? null);
   const bench = side.bench.map(p => p.id);
   const unavailable = squad.filter(p => !isSelectable(p, away)).map(p => p.id);
-  const clinic = unit === 'recovery' ? weeklyRecovery({ ...s, miniMissions: { ...s.miniMissions, active: run } }) : undefined;
   const pupil = t.kind === 'veteranMentor' ? squad.find(p => p.id === t.people[1].id) : undefined;
   const film = t.kind === 'captainFuming' && commitmentMatches(bookings?.film, t.runKey, slot, t.people[0].id);
   const current = t.kind === 'tvFeature' ? t.people.filter(p => p.id === t.votes[used].reserveId)
-    : t.kind === 'councilClinics' || t.kind === 'stormDamage' ? t.people.slice(won, won + 1)
+    : t.kind === 'stormDamage' ? t.people.slice(won, won + 1)
     : requiredMiniMissionPeople(t, won, used);
   const missing = current.find(p => unavailable.includes(p.id));
   const blocked = () => {
@@ -67,7 +65,6 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   };
   const fact = !today ? undefined
     : unit === 'training' ? miniMissionTickFact(run, slot, unit, 'lesson', '')
-    : unit === 'recovery' ? miniMissionTickFact(run, slot, unit, clinic?.clinicPaused ? 'pause' : clinic?.clinicLoss ? 'clinic' : 'miss', '')
     : miniMissionFixtureFact(run, {
       ...bookings, season: s.season, clubId: s.clubId, home: !!today.home, unavailable,
       sheet: { slot, fixtureId: today.fixtureId!, competitionId: today.competitionId!, starters, bench, captain: captain ?? '' },
@@ -77,7 +74,7 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
   const miss = !paused && next.won === won;
   const final = miniMissionLastChance(run, dates.length);
   return {
-    dates, squad, absences, starters, bench, captain, film, fitByKickoff, clinicLoss: clinic?.clinicLoss ?? 0, lessonXp: pupil ? lessonXp(s, pupil) : 0,
+    dates, squad, absences, starters, bench, captain, film, fitByKickoff, lessonXp: pupil ? lessonXp(s, pupil) : 0,
     blocked: paused ? blocked() : null, absent: !!missing, projected: next.won, final, proof: fact?.proof,
     irreversible: miss && (next.phase === 'ended' || final),
     spendsSpare: miss && next.phase === 'active' && miniMissionLastChance(next, dates.length - 1),

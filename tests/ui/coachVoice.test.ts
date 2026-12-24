@@ -10,7 +10,7 @@ import type { StubNode } from './stubDom';
 afterEach(() => vi.unstubAllGlobals());
 
 it('his portrait has the size and detail of a player\'s (#1726)', () => {
-  const player = framedBust(appearanceFor('demo-978', 'prop'), kitFromColors(['#f4d03f', '#1a1a2e'], 'player'), 'closed');
+  const player = framedBust(appearanceFor('demo-978', 'C'), kitFromColors(['#f4d03f', '#1a1a2e'], 'player'), 'closed');
   const inks = (b: typeof player) => new Set(Array.from({ length: b.w * b.h }, (_, i) => b.get(i % b.w, Math.floor(i / b.w)).color)).size;
   for (const mood of COACH_MOODS) {
     const face = buildCoachFace(mood);

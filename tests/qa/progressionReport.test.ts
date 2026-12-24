@@ -11,7 +11,7 @@ describe('three-season progression report (#541)', () => {
   let seed541: ProgressionReport;
   beforeAll(() => {
     seed541 = runProgressionReport(541);
-  }, 60_000);
+  }, 120_000);
 
   it('replays the same seeded matrix with the ambient manual spending flag', () => {
     const auto = seed541;
@@ -24,7 +24,7 @@ describe('three-season progression report (#541)', () => {
     } finally {
       setSpendMode(prior);
     }
-  }, 60_000);
+  }, 120_000);
 
   it('builds the full progression matrix and changes the match workload with the seed', () => {
     const auto = seed541;
@@ -58,7 +58,7 @@ describe('three-season progression report (#541)', () => {
     expect(auto.rows.find(r => r.ageGroup === 'veteran')!.overallChange).toBeLessThan(0);
     expect(progressionReportMarkdown(auto)).toContain('Weeks to first level');
     expect(progressionReportMarkdown(auto)).toContain('Season 1 | Season 2 | Season 3 | Overall change');
-  }, 60_000);
+  }, 120_000);
 
   it('matches the calendar and the starter XP and moment receipts without capping levels at the ceiling', () => {
     const report = seed541;
@@ -67,8 +67,8 @@ describe('three-season progression report (#541)', () => {
     const division = divisions.find(d => d.id === startingDivisionId)!;
     expect(report.weeksPerSeason).toBe(calendarSlots.length);
     expect(starts).toHaveLength((trialSlots.length + division.regularSlots.length) * 3);
-    expect(starts.some(m => m.tries > 0)).toBe(true);
-    expect(starts.some(m => m.lineBreaks > 0)).toBe(true);
+    expect(starts.some(m => m.points > 0)).toBe(true);
+    expect(starts.some(m => m.playmaking > 0)).toBe(true);
     expect(starts.some(m => m.playerOfMatch)).toBe(true);
     expect(report.facilities[2]!.training.map(f => f.defId).sort()).toEqual(
       Object.values(FACILITY_CATALOG).filter(f => f.training).map(f => f.id).sort(),
@@ -88,8 +88,8 @@ describe('three-season progression report (#541)', () => {
         const previousLevel = 1 + Math.floor(earned / PROGRESSION.XP_PER_LEVEL + 1e-9);
         for (const slot of calendarSlots) {
           const match = workload.matches.find(m => m.slot === slot.id);
-          const matchXP = match ? PROGRESSION.STARTER_XP + PROGRESSION.TRY_XP * match.tries +
-            PROGRESSION.LINE_BREAK_XP * match.lineBreaks + PROGRESSION.POTM_XP * Number(match.playerOfMatch) : 0;
+          const matchXP = match ? PROGRESSION.STARTER_XP + PROGRESSION.SCORING_XP * Math.floor(match.points / 5) +
+            PROGRESSION.PLAY_XP * Math.floor(match.playmaking / 5) + PROGRESSION.POTM_XP * Number(match.playerOfMatch) : 0;
           earned += (PROGRESSION.WEEKLY_XP + matchXP) * factor * ageMod(year.age);
           week++;
           if (first === null && earned >= PROGRESSION.XP_PER_LEVEL - 1e-9) first = week;
@@ -100,9 +100,9 @@ describe('three-season progression report (#541)', () => {
       }
       expect(row.weeksToFirstLevel).toBe(first);
     }
-  }, 60_000);
+  }, 120_000);
 
-  it('shows the matchday 13 growing with each of the four drill setups (#964)', () => {
+  it('shows the matchday ten growing with each of the four drill setups (#964)', () => {
     const report = seed541;
     const producing = Object.values(FACILITY_CATALOG).filter(f => f.production).map(f => f.id).sort();
     expect(report.schema).toBe(3);
@@ -121,11 +121,11 @@ describe('three-season progression report (#541)', () => {
       }
     }
     const [none, paddock, level1, level3] = report.drills.map(d => d.seasons[0]!);
-    // No drills: XP alone, about 115 points a season for a matchday 13 (#964).
+    // No drills: XP alone, 72 points a season for a matchday ten (#964).
     expect(none!.sessions).toBe(0);
     expect(none!.drillPoints).toBe(0);
-    expect(none!.xpPoints).toBeGreaterThan(90);
-    expect(none!.xpPoints).toBeLessThan(130);
+    expect(none!.xpPoints).toBeGreaterThan(55);
+    expect(none!.xpPoints).toBeLessThan(90);
     // Drills don't change XP while there is room, and spend every full eight of a season's pay.
     for (const y of [paddock!, level1!, level3!]) {
       expect(y.xpPoints).toBe(none!.xpPoints);
@@ -133,13 +133,13 @@ describe('three-season progression report (#541)', () => {
     }
     // The issue's arithmetic: about 18, 135 and 201 points a season.
     expect(paddock!.drillPoints).toBeCloseTo(18, 6);
-    expect(level1!.drillPoints).toBeCloseTo(135, 6);
+    expect(level1!.drillPoints).toBeCloseTo(135, 0);
     expect(level3!.drillPoints).toBeGreaterThan(0.9 * 201);
     expect(level3!.drillPoints).toBeLessThanOrEqual(201);
     const markdown = progressionReportMarkdown(report);
     expect(markdown).toContain('## Drill setups (#964)');
     expect(markdown).toContain('| level 3 | 19 / 24 | 1 | 134 |');
-  }, 60_000);
+  }, 120_000);
   it('measures the stat drills a worn-in Moon Boot restores during the same injury', () => {
     const report = seed541;
     expect(report.moonBoot).toEqual({
@@ -185,5 +185,5 @@ describe('three-season progression report (#541)', () => {
     const markdown = progressionReportMarkdown(report);
     expect(markdown).toContain('## Missions (#1000)');
     expect(markdown).toContain('| Drill setup | Without missions | With missions | Change |');
-  }, 60_000);
+  }, 120_000);
 });

@@ -1,5 +1,10 @@
 # AI persona career playtesters (#534)
 
+> **Basketball, 24 December 2026.** Card Week is gone, so `--card-week` and the Card Week sections below no
+> longer apply. The coaches pick a match day of ten and "best nine" now means best five. The two gate careers
+> are `casual-weekly` and `min-maxer`. The numbers below are the rugby league game's; the basketball
+> baseline is `src/qa/personas/baseline.json`.
+
 Measure difficulty, progression, economy and save health through the existing soak
 harness. This is QA tooling, with no changes to game balance or save format.
 Exactly four starter configs ship: **min-maxer**, **casual-weekly**, **careless**,

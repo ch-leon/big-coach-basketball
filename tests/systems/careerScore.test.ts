@@ -14,15 +14,12 @@ it('counts only new highest titles and the club’s settled honours before the w
   state.competitionRewards = ['player', 'rival'].map(clubId => ({
     season: 2, definitionId: 'au:open-cup', status: 'settled', receipts: [{ kind: 'honour', clubId }],
   })) as GameState['competitionRewards'];
-  state.competitions.individualChallenges = ['showground', 'invitational', 'invitational'].map((editionId, i) => ({
-    season: i + 1, editionId, clubId: 'player', status: 'completed', award: { honour: i === 2 ? null : 'Won' },
-  })) as NonNullable<typeof state.competitions.individualChallenges>;
-  expect(careerScore(state)).toEqual({ titles: 3, cups: 1, breakTheLine: 1, invitational: 1, sweep: 0,
-    base: 8000, honours: 400, difficulty: 'normal', bonus: 100, score: 8500 });
+  expect(careerScore(state)).toEqual({ titles: 3, cups: 1, sweep: 0,
+    base: 8000, honours: 250, difficulty: 'normal', bonus: 100, score: 8350 });
   state.competitionRewards = Array.from({ length: 10 }, (_, i) => ({ ...state.competitionRewards[0], season: i + 1 }));
   state.settings.difficulty = 'hard';
-  expect(careerScore(state, 12, 0)).toMatchObject({ cups: 1, honours: 400, sweep: 50, bonus: 200, score: 3650 });
-  expect(careerScore(state, 12, 1)).toMatchObject({ sweep: 0, score: 3600 });
+  expect(careerScore(state, 12, 0)).toMatchObject({ cups: 1, honours: 250, sweep: 50, bonus: 200, score: 3500 });
+  expect(careerScore(state, 12, 1)).toMatchObject({ sweep: 0, score: 3450 });
 });
 
 it('always rewards a faster finish, even after a hundred seasons', () => {

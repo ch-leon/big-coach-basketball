@@ -1,13 +1,17 @@
-// tests/match/core/core.test.ts — vectors, bodies, ball flights, flag codes and
+// tests/match/core/core.test.ts — vectors, bodies, flag codes and
 // the fixed-step runner (BAK-207 #84).
 import { describe, it, expect } from 'vitest';
 import { add, clampLen, dist, len, lerp, norm, scale, sub } from '../../../src/match/core/vec';
 import { ACCEL, BODY_RADIUS, MAX_SPEED, MIN_SPEED, arrive, brake, integrate, makeBody, maxSpeedFor, separate, speedOf } from '../../../src/match/core/body';
-import { CARRY_LIFT, bounceFlight, flightAt, flightLift, landed, passFlight } from '../../../src/match/core/ball';
 import { decodeFlag, encodeFlag } from '../../../src/match/core/flag';
 import { RUN_SPEEDS, Runner, TICK_MS, TICK_S, replayRange, replayTo, type MatchSim } from '../../../src/match/core/engine';
-import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_X, clampToGround, fromFieldPt, inGoal, inPlay, outOfBounds, toFieldPt } from '../../../src/match/core/field';
-import { copySnapshot, type Snapshot } from '../../../src/match/core/snapshot';
+
+interface Snapshot {
+  tick: number;
+  ball: { x: number };
+  events: { tick: number; kind: string; text: string }[];
+}
+const copySnapshot = (s: Snapshot): Snapshot => ({ ...s, ball: { ...s.ball }, events: s.events.map((e) => ({ ...e })) });
 
 describe('vec', () => {
   it('does the arithmetic', () => {
@@ -21,30 +25,6 @@ describe('vec', () => {
     expect(len(norm({ x: 5, y: 5 }))).toBeCloseTo(1);
     expect(len(clampLen({ x: 30, y: 40 }, 5))).toBeCloseTo(5);
     expect(clampLen({ x: 1, y: 1 }, 5)).toEqual({ x: 1, y: 1 });
-  });
-});
-
-describe('field', () => {
-  it('maps metres to the engine’s 0..100 field coords and back', () => {
-    expect(toFieldPt({ x: FIELD_LENGTH / 4, y: FIELD_WIDTH / 2 })).toEqual({ fx: 25, fy: 50 });
-    expect(fromFieldPt({ fx: 25, fy: 50 })).toEqual({ x: FIELD_LENGTH / 4, y: FIELD_WIDTH / 2 });
-    expect(toFieldPt({ x: 0, y: FIELD_WIDTH })).toEqual({ fx: 0, fy: 100 });
-    // Every length maps try-line to try-line onto 0..100; 100m is the identity.
-    for (const length of [100, 80, 60] as const) {
-      expect(toFieldPt({ x: length / 4, y: FIELD_WIDTH / 2 }, length)).toEqual({ fx: 25, fy: 50 });
-      expect(fromFieldPt({ fx: 25, fy: 50 }, length)).toEqual({ x: length / 4, y: FIELD_WIDTH / 2 });
-    }
-  });
-  it('knows the in-goals, the field of play and out of bounds', () => {
-    expect(inPlay({ x: MID_X, y: 30 })).toBe(true);
-    expect(inPlay({ x: FIELD_LENGTH + 1, y: 30 })).toBe(false);
-    expect(inGoal({ x: FIELD_LENGTH + 3, y: 30 }, 1)).toBe(true);
-    expect(inGoal({ x: FIELD_LENGTH + 3, y: 30 }, -1)).toBe(false);
-    expect(inGoal({ x: -3, y: 30 }, -1)).toBe(true);
-    expect(inGoal({ x: FIELD_LENGTH + 3, y: -1 }, 1)).toBe(false);
-    expect(outOfBounds({ x: MID_X, y: -0.1 })).toBe(true);
-    expect(outOfBounds({ x: FIELD_LENGTH + IN_GOAL + 0.1, y: 30 })).toBe(true);
-    expect(clampToGround({ x: 200, y: -5 }, 1)).toEqual({ x: FIELD_LENGTH + IN_GOAL - 1, y: 1 });
   });
 });
 
@@ -141,63 +121,20 @@ describe('body steering', () => {
   });
 });
 
-describe('ball flights', () => {
-  it('a pass is timed by distance, starts at hand height and lands on the target', () => {
-    const f = passFlight({ x: 0, y: 0 }, { x: 16, y: 0 }, 100, 3);
-    expect(f.kind).toBe('flight');
-    if (f.kind !== 'flight') return;
-    expect(f.ticks).toBe(Math.round(1 / TICK_S)); // 16 m at 16 m/s = 1 s
-    expect(flightAt(f, 100)).toMatchObject({ pos: { x: 0, y: 0 }, lift: CARRY_LIFT, u: 0 });
-    expect(flightAt(f, 120).pos).toEqual({ x: 16, y: 0 });
-    expect(flightAt(f, 120).lift).toBe(0);
-    expect(landed(f, 119)).toBe(false);
-    expect(landed(f, 120)).toBe(true);
-    expect(flightAt(f, 110).lift).toBeGreaterThan(CARRY_LIFT / 2);
-  });
-  it('a loose ball bounces on in the direction it was travelling, low, then lies there', () => {
-    const b = bounceFlight({ x: 50, y: 30 }, { x: -3, y: 0 }, 200, 6, 16, 3);
-    expect(b.kind).toBe('flight');
-    if (b.kind !== 'flight') return;
-    expect(b.via).toBe('bounce');
-    expect(b.receiver).toBeNull();
-    expect(b.to).toEqual({ x: 44, y: 30 });
-    expect(landed(b, 216)).toBe(true);
-    let touches = 0;
-    let peak = 0;
-    let prev = 1;
-    for (let t = 200; t <= 216; t++) {
-      const { lift } = flightAt(b, t);
-      peak = Math.max(peak, lift);
-      if (prev >= 0.3 && lift < 0.3) touches++;
-      prev = lift;
-    }
-    expect(peak).toBeLessThan(1.5);
-    expect(touches).toBeGreaterThanOrEqual(2);
-    expect(flightAt(b, 216).lift).toBe(0);
-  });
-
-  it('lift is a parabola, or decaying hops for a bouncing ball', () => {
-    expect(flightLift(0, 10, 0.5)).toBeCloseTo(10);
-    expect(flightLift(0, 10, 1)).toBe(0);
-    expect(flightLift(0, 2, 1 / 3, 3)).toBeCloseTo(0, 5);
-    expect(flightLift(0, 2, 1 / 6, 3)).toBeGreaterThan(flightLift(0, 2, 5 / 6, 3));
-  });
-});
-
 describe('flag codes', () => {
   it('round-trips seed, tick, teams and a unicode note', () => {
     const code = encodeFlag({ seed: 42, tick: 1234, home: 'crushers', away: 'larrikins', note: 'ball went thru the winger — ✓' });
-    expect(code.startsWith('nrl1:42:1234:crushers~larrikins:')).toBe(true);
+    expect(code.startsWith('hoops1:42:1234:crushers~larrikins:')).toBe(true);
     expect(decodeFlag(code)).toEqual({ seed: 42, tick: 1234, home: 'crushers', away: 'larrikins', note: 'ball went thru the winger — ✓' });
     expect(decodeFlag(`  ${code}\n`)).not.toBeNull();
   });
   it('tolerates an empty note and rejects junk', () => {
     expect(decodeFlag(encodeFlag({ seed: 1, tick: 0, home: 'a', away: 'b', note: '' }))).toMatchObject({ note: '' });
-    expect(decodeFlag('nrl1:1:0:a~b')).toMatchObject({ seed: 1, tick: 0, home: 'a', away: 'b', note: '' });
+    expect(decodeFlag('hoops1:1:0:a~b')).toMatchObject({ seed: 1, tick: 0, home: 'a', away: 'b', note: '' });
     expect(decodeFlag('hello')).toBeNull();
-    expect(decodeFlag('nrl1:x:0:a~b:')).toBeNull();
-    expect(decodeFlag('nrl1:1:-3:a~b:')).toBeNull();
-    expect(decodeFlag('nrl1:1:0:ab:')).toBeNull();
+    expect(decodeFlag('hoops1:x:0:a~b:')).toBeNull();
+    expect(decodeFlag('hoops1:1:-3:a~b:')).toBeNull();
+    expect(decodeFlag('hoops1:1:0:ab:')).toBeNull();
     expect(decodeFlag('nrl2:1:0:a~b:')).toBeNull();
   });
   it('sanitises team ids that would break the format', () => {
@@ -207,7 +144,7 @@ describe('flag codes', () => {
 });
 
 /** A sim that counts ticks and records an event every 10th. */
-function counter(seed: number): MatchSim {
+function counter(seed: number): MatchSim<Snapshot> {
   let tick = 0;
   return {
     get tick() {
@@ -222,9 +159,7 @@ function counter(seed: number): MatchSim {
     snapshot(): Snapshot {
       return {
         tick,
-        players: [],
-        ball: { x: tick + seed, y: 0, lift: 0, holder: null },
-        label: `t${tick}`,
+        ball: { x: tick + seed },
         events: tick % 10 === 0 ? [{ tick, kind: 'ten', text: `ten ${tick}` }] : [],
       };
     },

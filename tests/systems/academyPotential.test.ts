@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNewGame, getState, setState, type PlacedFacility } from '../../src/core/state';
 import { advanceWeeks, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
-import { importSave } from '../../src/core/save';
 import { bus } from '../../src/core/events';
-import { preparePack, selectPack } from '../../src/content';
 import { shownStats } from '../../src/data/player';
 import { FACILITY_CATALOG } from '../../src/data/facility';
 import { WEEKS_PER_SEASON, STAT_MAX } from '../../src/config';
@@ -16,12 +14,12 @@ const facility = (defId: PlacedFacility['defId'], level: PlacedFacility['level']
   ({ id: defId, defId, level, x: 0, y: 0 });
 
 afterEach(() => {
-  selectPack('au'); clearSeasonHooks(); clearTickHooks(); bus.clear();
+  clearSeasonHooks(); clearTickHooks(); bus.clear();
 });
 
 describe('Academy arrival potential (#545)', () => {
-  it.each(['au', 'uk'])('raises average ceilings monotonically at Academy 0/1/2/3 in %s', async pack => {
-    await preparePack(pack); selectPack(pack);
+  it.each(['au'])('raises average ceilings monotonically at Academy 0/1/2/3 in %s', async () => {
+
     const means = levels.map(level => {
       const players = Array.from({ length: 200 }, (_, i) => generateProspects(makeRng(i + 1), level)).flat();
       let total = 0;
@@ -40,15 +38,15 @@ describe('Academy arrival potential (#545)', () => {
     for (let level = 1; level <= 3; level++) expect(means[level]).toBeGreaterThan(means[level - 1]!);
   });
 
-  it.each(['au', 'uk'])('is deterministic per seed, Academy level and %s pack without extra draws', async pack => {
-    await preparePack(pack); selectPack(pack);
+  it.each(['au'])('is deterministic per seed, Academy level and %s pack without extra draws', async () => {
+
     for (const level of levels) {
       const rng = makeRng(545);
       const players = generateProspects(rng, level);
       expect(generateProspects(makeRng(545), level)).toEqual(players);
       expect(generateProspects(makeRng(546), level)).not.toEqual(players);
-      // Captured on origin/main 12662ef, before the Academy ceiling bonus.
-      expect(rng.state()).toBe([3719497068, 3527673477, 3527673477, 3335849886][level]);
+      // Pinned when the prospects became basketball players.
+      expect(rng.state()).toBe([2391884531, 3399791083, 3399791083, 112730339][level]);
     }
   });
 
@@ -73,20 +71,6 @@ describe('Academy arrival potential (#545)', () => {
         expect(academyLevel(facilities)).toBe(level);
         expect(rollover(facilities)).toEqual(baseline);
       }
-    }
-  });
-
-  it('loads pre-change v24 juniors unchanged and preserves their ceilings after Academy upgrades', () => {
-    const state = createNewGame('Existing juniors', 545);
-    // Shape and ceilings of juniors generated before #545.
-    state.freeAgents = generateProspects(makeRng(545), 1).map(p => ({ ...p, ceilings: createCeilings(p) }));
-    const original = JSON.stringify(state.freeAgents);
-    for (const level of levels) {
-      const raw = JSON.stringify({ ...state, version: 24, facilities: level ? [facility('academy', level as 1 | 2 | 3)] : [] });
-      const result = importSave(raw);
-      expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-      expect(JSON.parse(raw).version).toBe(24);
-      expect(JSON.stringify(JSON.parse(raw).freeAgents)).toBe(original);
     }
   });
 });

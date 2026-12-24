@@ -14,8 +14,8 @@ export async function runRecruitTutorial(browser) {
       const phone = width > height;
       const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, deviceScaleFactor: 2, userAgent: IPHONE_UA });
       await ctx.addInitScript((enabled) => {
-        localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-        if (enabled) localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+        localStorage.setItem('hoops-sim.iosInstallHintShown', '1');
+        if (enabled) localStorage.setItem('hoops-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
       }, cardWeek);
       const page = await ctx.newPage();
       page.setDefaultTimeout(10000);

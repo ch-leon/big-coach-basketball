@@ -1,5 +1,4 @@
 import { playerChoices } from './playerChoices';
-import { weekHeld } from '../../core/time';
 import { getState, type GameState, type Player, type PlayerStats, type TrainingFocus } from '../../core/state';
 import { CAMP_RULES, openingCampFixture, supportedCampCalendar, type CampRecord } from '../../data/playerAssignments';
 import { PROGRESSION } from '../../config';
@@ -13,8 +12,6 @@ import { button, closeModal, el, openModal, segmented } from '../dom';
 import { skillIcon } from '../parts';
 
 type CampAction = Parameters<typeof captureCampAction>[0];
-import { previewWeeklyFatigue } from '../../systems/fatiguePreview';
-import { fatigueBookingNote } from '../weeklyFatigue';
 
 type Selection = Parameters<typeof confirmCampAction>[0];
 type CampProjection = ReturnType<typeof projectCampDeparture>;
@@ -256,13 +253,10 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
       const role = today.starters.some(p => p?.id === participant.id) ? 'starter'
         : today.bench.some(p => p.id === participant.id) ? 'bench' : 'reserve';
       const roleNote = role === 'bench' ? 'Currently on the bench.' : `Currently a ${role}.`;
-      const fatigue = review?.action.kind === 'cancel' ? undefined : fatigueBookingNote(
-        previewWeeklyFatigue(state, { week: rules.departureWeek, playerId: participant.id }, weekHeld()), participant.id);
       detail.append(el('div', { class: 'nrl-camp-panel', attrs: { 'data-camp-preview': '' } },
         el('h3', { text: participant.name }),
         ...(role === projected.role ? [] : [el('p', { text: roleNote })]),
         el('p', { text: coverText(projected) }),
-        ...(fatigue ? [fatigue] : []),
         ...(projected.reason ? [el('p', { class: 'nrl-camp-risk', text: projected.reason })] : []),
         ...(open && !manual && !review ? [focusPicker(targets)] : []),
         development(state, camp, participant, shownFocus, projected)));

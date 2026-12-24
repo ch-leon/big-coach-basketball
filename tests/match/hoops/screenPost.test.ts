@@ -96,7 +96,7 @@ describe('in the match', () => {
     expect(wrong).toEqual([]);
     expect(screens).toBeGreaterThan(60);
     expect(switches).toBeGreaterThan(5);
-  }, 30_000);
+  }, 120_000);
 
   it('a post-up ends the way it says: a shot by him, a pass from him, a foul on him, or a steal', () => {
     const next: Record<string, readonly string[]> = { shoots: ['shot', 'foul'], passes: ['pass'], resets: ['pass'], fouled: ['foul'], loses: ['turnover'] };

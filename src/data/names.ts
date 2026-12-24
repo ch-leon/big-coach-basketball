@@ -3,11 +3,11 @@
 // deterministic name picker. No Phaser.
 
 import type { Rng } from '../utils/rng';
-import { activePack, onPackChange } from '../content';
+import { activePack } from '../content';
 
-export let FIRST_NAMES: readonly string[] = activePack().names.first;
+export const FIRST_NAMES: readonly string[] = activePack().names.first;
 
-export let SURNAMES: readonly string[] = activePack().names.last;
+export const SURNAMES: readonly string[] = activePack().names.last;
 
 /** `${pick(FIRST_NAMES)} ${pick(SURNAMES)}` using the seeded RNG. */
 export function randomName(rng: Rng, names = activePack().names): string {
@@ -44,7 +44,3 @@ export function cleanName(raw: string, max = NAME_MAX): NameCheck {
   return { ok: true, name };
 }
 
-onPackChange(() => {
-  FIRST_NAMES = activePack().names.first;
-  SURNAMES = activePack().names.last;
-});

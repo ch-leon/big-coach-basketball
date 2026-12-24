@@ -2,7 +2,7 @@
 // pays, how much, and that a Card Week career keeps the buildings' XP bonus.
 import { describe, expect, it } from 'vitest';
 import { PROGRESSION } from '../../src/config';
-import { createNewGame, newCardWeek, openGear, openMissions, openOutreach, openSponsors, openSupporters, type GameState, type PlacedFacility } from '../../src/core/state';
+import { createNewGame, openGear, openMissions, openOutreach, openSponsors, openSupporters, type GameState, type PlacedFacility } from '../../src/core/state';
 
 /** Stage 3a's parts (#992), Stage 4's kit bag (#1006) and Stage 3b's sponsors (#1017), untouched by the payout. */
 const stage3a = { missions: openMissions(), recruitRefresh: { season: 1, used: 0 }, gear: openGear(1), sponsors: openSponsors(), camp: { season: 1, used: 0, startedAt: null },
@@ -24,9 +24,8 @@ function league(extra: Partial<GameState> = {}): GameState {
 }
 
 describe('who the club loop runs for', () => {
-  it('is on in a League career with Card Week off, and off in Card Week and Classic careers', () => {
+  it('is on in a League career, and off in Card Week and Classic careers', () => {
     expect(clubLoopOn(league())).toBe(true);
-    expect(clubLoopOn(league({ cardWeek: newCardWeek(5) }))).toBe(false);
     expect(clubLoopOn(createNewGame('Classic', 5))).toBe(false);
   });
 });
@@ -34,7 +33,7 @@ describe('who the club loop runs for', () => {
 describe('payClubLoopSlot', () => {
   it('pays one week of all three currencies for the next slot and marks it paid', () => {
     const s = league();
-    // Paddock L3 6 + Weights Room L1 4 Protein; Video Room L2 5 Electrolytes; Canteen L1 4 + 1,200 supporters 3 Snags (#986).
+    // Paddock L3 6 + Weights Room L1 4 Protein; Film Room L2 5 Electrolytes; Canteen L1 4 + 1,200 supporters 3 Snags (#986).
     expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 5 }).clubLoop)
       .toEqual({ electrolytes: 13, smarts: 6, snags: 7, lastPaidSlot: { season: 1, elapsedIntervals: 5 }, ...stage3a });
   });
@@ -62,9 +61,7 @@ describe('payClubLoopSlot', () => {
     expect(payClubLoopSlot(s, { season: 1, elapsedIntervals: 5 }).clubLoop.electrolytes).toBe(3 + 5);
   });
 
-  it('pays nothing and moves nothing in a Card Week or Classic career', () => {
-    const cardWeek = league({ cardWeek: newCardWeek(5) });
-    expect(payClubLoopSlot(cardWeek, { season: 1, elapsedIntervals: 5 })).toBe(cardWeek);
+  it('pays nothing and moves nothing in a Classic career', () => {
     const classic = { ...createNewGame('Classic', 5), facilities: buildings };
     expect(payClubLoopSlot(classic, { season: 1, elapsedIntervals: 5 })).toBe(classic);
   });
@@ -74,30 +71,30 @@ describe('the buildings’ XP bonus', () => {
   const player = createNewGame('XP', 5).squad.find(p => p.age >= 22 && p.age <= 27 && p.injuredWeeks === 0)!;
   const fresh = { ...player, xp: 0, level: 1, unspentPoints: 0, traits: [] };
   const sheet = { clubId: 'player', roster: [{ id: fresh.id }], bench: [] } as unknown as TeamSheet;
-  const result = { events: [], homeScore: 12, awayScore: 0 } as unknown as MatchResult;
+  const result = { events: [], players: [], homeScore: 12, awayScore: 0 } as unknown as MatchResult;
   const bonus = facilityXpMultiplier(buildings);
 
-  it('is gone from weekly and match XP in a League career with Card Week off', () => {
+  it('is gone from weekly and match XP in a League career', () => {
     const s = league();
     expect(xpBonusFacilities(s)).toEqual([]);
     expect(trainWeek(fresh, xpBonusFacilities(s), 'balanced', true).xp).toBe(PROGRESSION.WEEKLY_XP);
-    expect(applyMatchXp([fresh], sheet, result, 'player', 'rival', xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBe(PROGRESSION.STARTER_XP);
+    expect(applyMatchXp([fresh], sheet, result, xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBe(PROGRESSION.STARTER_XP);
   });
 
-  it('stays exactly as it was in a Card Week career, and in Classic', () => {
+  it('stays in a Classic career', () => {
     expect(bonus).toBeGreaterThan(1);
-    for (const s of [league({ cardWeek: newCardWeek(5) }), { ...createNewGame('Classic', 5), facilities: buildings }]) {
+    for (const s of [{ ...createNewGame('Classic', 5), facilities: buildings }]) {
       expect(xpBonusFacilities(s)).toBe(s.facilities);
       expect(trainWeek(fresh, xpBonusFacilities(s), 'balanced', true)).toEqual(trainWeek(fresh, buildings, 'balanced', true));
       expect(trainWeek(fresh, xpBonusFacilities(s), 'balanced', true).xp).toBeCloseTo(PROGRESSION.WEEKLY_XP * bonus);
-      expect(applyMatchXp([fresh], sheet, result, 'player', 'rival', xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBeCloseTo(PROGRESSION.STARTER_XP * bonus);
+      expect(applyMatchXp([fresh], sheet, result, xpBonusFacilities(s), 'balanced', true)[0]!.xp).toBeCloseTo(PROGRESSION.STARTER_XP * bonus);
     }
   });
 
-  it('the weekly hook gives a Card Week squad what it gave before, and a League squad no bonus', () => {
-    for (const [s, facilities] of [[league({ cardWeek: newCardWeek(5) }), buildings], [league(), []]] as const) {
+  it('the weekly hook gives a League squad no bonus', () => {
+    for (const [s, facilities] of [[league(), []]] as const) {
       loadState(s);
-      const expected = s.squad.map(p => trainWeek(p, [...facilities], s.training?.focus ?? 'balanced', !s.cardWeek));
+      const expected = s.squad.map(p => trainWeek(p, [...facilities], s.training?.focus ?? 'balanced', true));
       applyTraining(getState());
       expect(getState().squad).toEqual(expected);
     }

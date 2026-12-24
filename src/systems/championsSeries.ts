@@ -10,7 +10,7 @@ export function championsSeriesInvitation(state: GameState): ChampionsSeriesInvi
   const competitions = state.competitions;
   const progress = competitions?.leagueCareer;
   const premier = competitions?.world?.divisions.find(d => d.rank === 2);
-  if (!premier || state.cardWeek || progress?.phase !== 'next-season-choice' || progress.close?.season !== state.season) return undefined;
+  if (!premier || progress?.phase !== 'next-season-choice' || progress.close?.season !== state.season) return undefined;
   const title = progress.close.leagues.find(l => l.leagueId === premier.id && l.championId === state.clubId);
   if (!title) return undefined;
   const rivals = title.standings.filter(row => row.clubId !== state.clubId).map(row => {

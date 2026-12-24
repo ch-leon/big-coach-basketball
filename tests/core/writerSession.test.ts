@@ -16,9 +16,9 @@ class DeferredLocks {
 
 describe('slot writer sessions', () => {
   it('names a slot inside its exact career namespace', () => {
-    expect(slotWriterLockName(1, null)).toBe('nrl-sim:save-writer:normal:1');
-    expect(slotWriterLockName(1, 'nrl-sim-devtest:')).toBe('nrl-sim:save-writer:nrl-sim-devtest%3A:1');
-    expect(slotWriterLockName(1, null)).not.toBe(slotWriterLockName(1, 'nrl-sim-devtest:'));
+    expect(slotWriterLockName(1, null)).toBe('hoops-sim:save-writer:normal:1');
+    expect(slotWriterLockName(1, 'hoops-sim-devtest:')).toBe('hoops-sim:save-writer:hoops-sim-devtest%3A:1');
+    expect(slotWriterLockName(1, null)).not.toBe(slotWriterLockName(1, 'hoops-sim-devtest:'));
   });
 
   it('reuses an active session for its own operation and releases it on request', async () => {

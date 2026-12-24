@@ -1,4 +1,3 @@
-import { expireSeasonDecree } from './cardWeek';
 import { emptyFinance, openMiniMissions, type GameState } from '../core/state';
 import { careerActionClock } from '../core/season';
 import type { LeagueEntryReceipt } from '../data/leagueCareer';
@@ -27,7 +26,7 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
     { ...club, capAccount: leagueEntryAccount(club.capAccount!, ranks.get(club.id)!) });
   const instance = draw.instances.find(i => i.id === receipt.quote.definitionInstanceId)!;
   const before = snapshotBeforeRollover(source);
-  const rolled = expireSeasonDecree(source);
+  const rolled = source;
   let next: GameState = {
     ...rolled, season, week: 1, preseason: 0, capAccount: leagueEntryAccount(source.capAccount, ranks.get(source.clubId)!),
     miniMissions: { ...openMiniMissions(season), results: rolled.miniMissions.results,
@@ -36,8 +35,6 @@ export function annualLeagueEntry(source: GameState, fields: LeagueFields, recei
       ...(rolled.miniMissions.lessons ? { lessons:rolled.miniMissions.lessons } : {}),
       ...(rolled.miniMissions.discoveries ? { discoveries: rolled.miniMissions.discoveries } : {}) },
     league: { ...source.league, clubs, fixtures: [], ladder: competitionLadder(instance) },
-    ...(rolled.roguelite?.startingClub === 'local' ? { roguelite: { ...rolled.roguelite, academyStarts: [] } } : {}),
-    ...(rolled.cardWeek ? { cardWeek: { ...rolled.cardWeek, strikes: { season, count: 0, lossRun: 0, log: [] } } } : {}),
     finance: source.finance.some(f => f.season === season) ? source.finance : [...source.finance, emptyFinance(season)],
     matchIncome: source.matchIncome.filter(r => r.season >= source.season),
     competitions: {

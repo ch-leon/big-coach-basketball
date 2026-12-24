@@ -11,7 +11,6 @@ import { homeGate } from '../../src/systems/economy';
 import { finalsTarget, generateObjectives } from '../../src/systems/board';
 import { poolTarget, scoutBias } from '../../src/systems/freeagency';
 import { unlocksDue } from '../../src/systems/unlocks';
-import { attackCoachRefusal } from '../../src/systems/staff';
 
 const won = (round: number): Fixture => ({ round, homeId: 'player', awayId: 'rivalX', result: { homeScore: 20, awayScore: 10 } });
 const stand = (level: PlacedFacility['level']): PlacedFacility => ({ id: `f_grandstand_${level}`, defId: 'grandstand', level, x: 0, y: 0 });
@@ -36,7 +35,6 @@ function decided(reputation: number): unknown {
     objectives: generateObjectives(s).map(o => o.text),
     freeAgents: [scoutBias(s), poolTarget(s)],
     unlocks: unlocksDue(s),
-    razzle: attackCoachRefusal(s, 'razzle') === null,
   };
 }
 
@@ -62,7 +60,6 @@ describe('#983 the same saved career decides the same things', () => {
           "objectives": [
             "Finish in the top 12 (the grand final or the title counts)",
           ],
-          "razzle": false,
           "reputation": 1,
           "unlocks": [
             "videoRoom",
@@ -86,7 +83,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 9 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 30,
           "unlocks": [
             "videoRoom",
@@ -110,7 +106,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 8 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 39,
           "unlocks": [
             "videoRoom",
@@ -134,7 +129,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 8 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 40,
           "unlocks": [
             "videoRoom",
@@ -159,7 +153,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 8 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 43,
           "unlocks": [
             "videoRoom",
@@ -184,7 +177,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 7 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": false,
           "reputation": 49,
           "unlocks": [
             "videoRoom",
@@ -209,7 +201,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 7 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": true,
           "reputation": 50,
           "unlocks": [
             "videoRoom",
@@ -234,7 +225,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 4 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": true,
           "reputation": 77,
           "unlocks": [
             "videoRoom",
@@ -259,7 +249,6 @@ describe('#983 the same saved career decides the same things', () => {
             "Finish in the top 3 (the grand final or the title counts)",
             "Have 2 facilities built",
           ],
-          "razzle": true,
           "reputation": 100,
           "unlocks": [
             "videoRoom",

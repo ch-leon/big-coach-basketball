@@ -210,7 +210,7 @@ describe('LocalSaveStore', () => {
   });
 
   it('round-trips every corpus save byte for byte', () => {
-    const files = import.meta.glob('../fixtures/saves/*.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+    const files = import.meta.glob('../fixtures/saves/league-career/*.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
     expect(Object.keys(files).length).toBeGreaterThan(0);
     const store = new LocalSaveStore(makeFakeStorage(), SLOT_COUNT);
     for (const raw of Object.values(files)) {
@@ -402,7 +402,7 @@ describe('quota on the meta write', () => {
     const quota: StorageLike = {
       getItem: (k) => storage.getItem(k),
       setItem: (k, v) => {
-        if (k.startsWith('nrl-sim-save-meta-') || k === DEVICE_ID_KEY) throw new DOMException('quota', 'QuotaExceededError');
+        if (k.startsWith('hoops-sim-save-meta-') || k === DEVICE_ID_KEY) throw new DOMException('quota', 'QuotaExceededError');
         storage.setItem(k, v);
       },
       removeItem: (k) => storage.removeItem(k),

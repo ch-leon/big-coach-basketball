@@ -12,7 +12,7 @@ import * as time from '../../../src/core/time';
 import * as advance from '../../../src/core/advance';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState, type MissionReceipt } from '../../../src/core/state';
+import { getState, loadState, setState, type GameState, type MissionReceipt } from '../../../src/core/state';
 import { liveMatchKey, slotKey } from '../../../src/core/storageKeys';
 import { clearHeldWeek, clearTickHooks } from '../../../src/core/time';
 import { FACILITY_CATALOG } from '../../../src/data/facility';
@@ -37,6 +37,7 @@ import { openPlayerPage, playerPageModel } from '../../../src/ui/screens/player'
 import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
+import { parkedMatch } from '../../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
@@ -52,7 +53,7 @@ const count = (s: GameState = getState()): number => s.competitions!.calendar!.e
  */
 function install(opts: { offers?: MissionId[]; scout?: 0 | 1 | 2 | 3; smarts?: number; extra?: (s: GameState) => Partial<GameState> } = {}): void {
   const { offers = ['roundabout', 'bushBus'], scout = 1, smarts = 40 } = opts;
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(fixture('week-6.json'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const now = count(s);
@@ -72,9 +73,9 @@ function reload(): void {
   loadState(loaded.state);
 }
 
-/** The club's best fit player: always one of the best nine. */
+/** The club's best fit player: always one of the best five. */
 const ace = (s: GameState = getState()) => s.squad.find(p => firstGradeIds(s.squad).has(p.id))!;
-/** A fit squad player outside the best nine. */
+/** A fit squad player outside the best five. */
 const reserve = (s: GameState = getState()) => s.squad.find(p => !firstGradeIds(s.squad).has(p.id) && p.injuredWeeks === 0 && !(p.suspendedWeeks ?? 0))!;
 
 const open = (): StubNode => openMissionsScreen(() => openSquadScreen()) as unknown as StubNode;
@@ -132,18 +133,6 @@ describe('Season ▸ Events: the Missions (#1377)', () => {
     expect(screen()!.attrs['data-events-screen']).toBeUndefined();
     screen()!.querySelector('[data-back]')!.click();
     expect(screen()).toBeNull();
-  });
-
-  it('a Card Week career has no Missions anywhere: no screen, no offers on Events, no Events rows', () => {
-    install();
-    setState({ cardWeek: newCardWeek(5) });
-    expect(openMissionsScreen()).toBeNull();
-    expect(screen()).toBeNull();
-    const events = openEvents() as unknown as StubNode;
-    expect(events.attrs['data-events-screen']).toBe('');
-    expect(screen()).toBeNull();
-    expect(q('[data-mission-offer]')).toBeNull();
-    expect(missionEventRows(getState())).toEqual([]);
   });
 });
 
@@ -287,7 +276,7 @@ describe('mission refreshes during an advance', () => {
     const original = offerCard('roundabout');
     bus.emit('state:changed', state);
     expect(offerCard('roundabout')).toBe(original);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     bus.emit('league:fixtures-settled', { before: state, after: state });
     expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(true);
     bytes.delete(liveMatchKey(1));
@@ -301,7 +290,7 @@ describe('the screen lists', () => {
     install({ scout: 3 });
     open();
     const r = offerCard('roundabout');
-    expect(r.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
+    expect(r.querySelector('[data-term-who]')!.words()).toMatch(/One of your best five/);
     expect(r.querySelector('[data-term-away]')!.words()).toMatch(/1 week/);
     expect(r.querySelector('[data-term-price]')!.words()).toMatch(/Free/);
     expect(r.querySelector('[data-term-back]')!.words()).toMatch(/\$3,000/);
@@ -348,16 +337,14 @@ describe('the screen lists', () => {
 
   it('a week that is settling (a parked match) holds every offer, and says so', () => {
     install();
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     open();
     expect(offerCard('roundabout').querySelector('[data-mission-why]')!.textContent).toBe('Finish the current match and week before sending anyone away.');
     expect(select('roundabout').disabled).toBe(true);
   });
 
   it.each([
-    ['skills-camp', '../v33-assignments/v33-au-week-4.json'],
-    ['showground', '../v34-challenges/v34-au-week-5.json'],
-    ['invitational', '../v34-challenges/v34-au-week-13.json'],
+    ['skills-camp', 'week-4.json'],
   ])('%s opens its existing screen during its registration week', (id, path) => {
     expect(installImportedSave(fixture(path), 1).ok).toBe(true);
     reload();
@@ -370,7 +357,7 @@ describe('the screen lists', () => {
       expect(row.words()).toContain(e.detail);
       row.querySelector('.nrl-btn')!.click();
       // The same dialog the Events list opens.
-      expect(q(e.id === 'skills-camp' ? '[data-camp-status]' : '[data-challenge-dialog]') ?? q('[role="dialog"]')).not.toBeNull();
+      expect(q('[data-camp-status]') ?? q('[role="dialog"]')).not.toBeNull();
       closeModal();
     }
   });
@@ -485,37 +472,37 @@ describe('sending one', () => {
     expect(q(`[data-mission-away="${goer.id}"]`)).not.toBeNull();
   });
 
-  it('the Bush Bus: the ask has four groups, and the confirm says what comes back in stars, never who', () => {
+  it('the Bush Bus: the ask has three groups, and the confirm says what comes back in stars, never who', () => {
     install({ scout: 3, smarts: 20 });
     open();
     const goer = ace();
     send('bushBus');
     pick(goer.id);
     const ask = q('[data-mission-ask]')!;
-    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['outside-backs', 'halves', 'hooker', 'forwards']);
+    expect(ask.querySelectorAll('[data-mission-ask-group]').map(n => n.attrs['data-mission-ask-group'])).toEqual(['guards', 'forwards', 'centres']);
     // Cancel at the ask spends nothing.
     ask.querySelector('[data-mission-cancel]')!.click();
     expect(getState().clubLoop.smarts).toBe(20);
     send('bushBus');
     pick(goer.id);
-    q('[data-mission-ask]')!.querySelector('[data-mission-ask-group="halves"]')!.click();
-    const want = previewMission(getState(), 'bushBus', goer.id, 'halves');
+    q('[data-mission-ask]')!.querySelector('[data-mission-ask-group="guards"]')!.click();
+    const want = previewMission(getState(), 'bushBus', goer.id, 'guards');
     if (!want.ok || want.preview.reward.kind !== 'recruit') throw Error('expected the bus');
     const d = confirm()!;
     const reward = d.querySelector('[data-confirm-reward]')!;
-    expect(reward.words()).toContain('A half, about');
+    expect(reward.words()).toContain('A guard, about');
     expect(reward.querySelector('[data-stars]')!.attrs['data-stars']).toBe(String(starsForOverall(want.preview.reward.rating.target)));
     expect(reward.words()).toContain('give or take · 21 or under');
     // Not the rating range, and nobody by name.
     expect(reward.words()).not.toMatch(/\d+–\d+/);
     for (const p of getState().freeAgents) expect(d.words()).not.toContain(p.name);
-    expect(rewardText(want.preview)).toBe(`A half, about ${starsLabel(starsForOverall(want.preview.reward.rating.target)).toLowerCase()}, give or take · 21 or under`);
+    expect(rewardText(want.preview)).toBe(`A guard, about ${starsLabel(starsForOverall(want.preview.reward.rating.target)).toLowerCase()}, give or take · 21 or under`);
     expect(smartsIn(d.querySelector('[data-confirm-price]')!)).toBe('16');
     expect(smartsIn(d.querySelector('[data-confirm-left]')!)).toBe('4');
     expect(d.querySelectorAll('[data-confirm-match]')).toHaveLength(want.preview.matches.length);
     d.querySelector('[data-mission-confirm]')!.click();
     expect(getState().clubLoop.smarts).toBe(4);
-    expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', ask: 'halves', smartsPaid: 16, weeksToGo: 2 });
+    expect(getState().clubLoop.missions.out).toMatchObject({ missionId: 'bushBus', ask: 'guards', smartsPaid: 16, weeksToGo: 2 });
   });
 
   it('when the Electrolytes moved under the confirm, it shows the new preview and asks again, spending nothing', () => {
@@ -543,7 +530,7 @@ describe('sending one', () => {
     open();
     send('roundabout');
     pick(ace().id);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), parkedMatch());
     const before = getState();
     confirm()!.querySelector('[data-mission-confirm]')!.click();
     expect(confirm()).toBeNull();
@@ -699,21 +686,17 @@ describe('what the Scout Office and the Guide say about missions', () => {
     openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
     expect(body().querySelector('[data-facility-popup]')!.querySelectorAll('[data-facility-loop]')[0]!.words()).toMatch(/Lets the Bush Bus turn up/);
     closeModal();
-    setState({ cardWeek: newCardWeek(5) });
-    openFacilityPopup(getState().facilities.find(f => f.defId === 'scoutOffice')!);
-    expect(body().querySelector('[data-facility-popup]')!.words()).not.toMatch(/Bush Bus/);
   });
 
-  it('the Guide’s Squad page has a Missions section and the Grounds page’s Scout Office names the bus; Card Week reads as before', () => {
+  it('the Guide’s Squad page has a Missions section and the Grounds page’s Scout Office names the bus', () => {
     install();
     const page = (id: string, s: GameState) => guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, s);
     const missions = page('squad', getState()).sections.find(s => s.heading === 'Missions')!;
     expect(missions.bullets!.join(' ')).toMatch(/Season ▸ Events/);
-    expect(missions.bullets!.join(' ')).toMatch(/best nine/);
+    expect(missions.bullets!.join(' ')).toMatch(/best five/);
     expect(missions.bullets!.join(' ')).toMatch(/Open the New Roundabout: 1 week, free, back with \$3,000/);
     expect(missions.bullets!.join(' ')).toMatch(/Two Weeks on the Bush Bus: 2 weeks for 16 Electrolytes, needs a Scout Office/);
     expect(JSON.stringify(page('grounds', getState()).sections)).toMatch(/sends the scouts \(4 \/ 6 \/ 8 new faces by level\); lets the Bush Bus turn up/);
-    expect(JSON.stringify(page('squad', { ...getState(), cardWeek: newCardWeek(5) }).sections)).not.toMatch(/Missions/);
   });
 
   it('the reasons a player can’t go read as the spec has them', () => {
@@ -786,7 +769,7 @@ describe('The Long Lunch (#1002)', () => {
     install({ offers: [] });
     const more = missionsView(getState()).more.find(m => m.missionId === 'longLunch')!;
     expect(more).toMatchObject({ name: 'The Long Lunch', needs: 'Needs a Sponsor Board.', missing: true });
-    expect(more.how).toContain("From Week 5, Crackin' Backs Physio, Studs & Duds Sports, Bolts & All Hardware, Big Reg's Worm Farm can each ask once.");
+    expect(more.how).toContain("From Week 5, Crackin' Backs Physio, Dunks & Duds Sports, Bolts & All Hardware, Big Reg's Worm Farm can each ask once.");
     expect(more.how).toContain('at least half full with 2 or more steps to go and keep a sign space free');
     expect(more.terms).toContain('Your best player, 1 week away');
   });
@@ -795,7 +778,7 @@ describe('The Long Lunch (#1002)', () => {
     install();
     const missions = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, getState()).sections.find(s => s.heading === 'Missions')!;
     const text = missions.bullets!.join(' ');
-    expect(text).toMatch(/The Long Lunch: once a sponsor with a longer bar \(Crackin’ Backs Physio, Studs & Duds Sports, Bolts & All Hardware, Big Reg’s Worm Farm\) is half won over/);
+    expect(text).toMatch(/The Long Lunch: once a sponsor with a longer bar \(Crackin’ Backs Physio, Dunks & Duds Sports, Bolts & All Hardware, Big Reg’s Worm Farm\) is half won over/);
     expect(text).toMatch(/Your best fit player goes for 1 week, for the Snags of one sit-down with that sponsor, and its bar moves 2 steps/);
     expect(text).toMatch(/no sooner than 4 weeks after the last lunch offer/);
   });
@@ -842,18 +825,18 @@ describe('Show and Tell (#1001)', () => {
     expect(q(action)).toBeNull();
   });
 
-  it('the offer names the school, one of your best nine, 45 Snags and the supporters', () => {
+  it('the offer names the school, one of your best five, 45 Snags and the supporters', () => {
     installTell();
     open();
     const card = offerCard('showAndTell');
     expect(card.words()).toContain('Show and Tell');
     expect(q('[data-mission-offer-line]')!.words()).toContain('The local primary wants a first-grader for Show and Tell.');
-    expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best nine/);
+    expect(card.querySelector('[data-term-who]')!.words()).toMatch(/One of your best five/);
     expect(snagsIn(card.querySelector('[data-term-price]')!)).toBe('45');
     expect(snagsIn(card.querySelector('[data-term-bank]')!)).toBe('90');
     expect(card.querySelector('[data-term-back]')!.words()).toContain('+90 supporters (1,200 → 1,290)');
     send('showAndTell');
-    expect(q('[data-mission-pick]')!.words()).toContain('Only your best nine will do.');
+    expect(q('[data-mission-pick]')!.words()).toContain('Only your best five will do.');
   });
 
   it('shows a 26-Snag bank and 19-Snag shortfall on the school visit offer', () => {
@@ -942,7 +925,7 @@ describe('Show and Tell (#1001)', () => {
     install();
     const missions = guidePageForCareer(CLUB_PAGES.find(p => p.id === 'squad')!, getState()).sections.find(s => s.heading === 'Missions')!;
     const text = missions.bullets!.join(' ');
-    expect(text).toMatch(/Show and Tell: the week after an outreach day, the local primary asks for a first-grader/);
-    expect(text).toMatch(/goes for 1 week for 45 Snags and brings back 90 supporters, with any milestone they reach\. It needs a Canteen\./);
+    expect(text).toMatch(/Show and Tell: the week after an outreach day, the local primary asks for a player/);
+    expect(text).toMatch(/One of your best five goes for 1 week for 45 Snags and brings back 90 supporters, with any milestone they reach\. It needs a Canteen\./);
   });
 });

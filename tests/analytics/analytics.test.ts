@@ -11,7 +11,7 @@ import { initGameAnalytics, newResults, playerOutcome } from '../../src/analytic
 import { bus } from '../../src/core/events';
 import type { Fixture, GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
-import { FINALS_PREFIX } from '../../src/core/storageKeys';
+import { DEV_TEST_PREFIX } from '../../src/core/storageKeys';
 import type { CaptureResult } from 'posthog-js/dist/module.slim';
 
 // #450: anonymous analytics. The SDK itself never loads here: every test hands
@@ -70,8 +70,7 @@ describe('the agreed events and nothing else (events.ts)', () => {
   it('lists the complete anonymous event contract', () => {
     expect(EVENT_NAMES.sort()).toEqual([
       'career_started', 'email_signup_completed', 'match_finished', 'popup_clicked', 'popup_dismissed',
-      'first_kickoff', 'second_fixture_started', 'first_live_call', 'first_call_payoff', 'halftime_plan_shown',
-      'halftime_plan_changed', 'first_signing', 'first_starting_nine_change', 'first_facility_built',
+      'first_kickoff', 'second_fixture_started', 'first_signing', 'first_starting_five_change', 'first_facility_built',
       'career_returned_later_day', 'demo_completed', 'unlock_offer_viewed', 'purchase_tapped', 'purchase_result',
       'popup_shown', 'push_opt_in_changed', 'season_finished', 'tab_viewed',
     ].sort());
@@ -214,12 +213,12 @@ describe('track and startAnalytics (index.ts): lazy, deduped, fail-open', () => 
     expect(sent.map((e) => e.name)).toEqual(['career_started', 'tab_viewed', 'season_finished']);
   });
 
-  it('sends no events from a namespaced career such as the finals trial, and still does from a normal one', async () => {
+  it('sends no events from a namespaced career such as the playtest career, and still does from a normal one', async () => {
     const reported: unknown[] = [];
     client = { ...client, captureHandledFailure: failure => void reported.push(failure) };
     const opts = { env: PROD, page: PAGE, load: loader(), defer: (run: () => void) => run() };
     await startErrorReporting(opts);
-    setCareerNamespace(FINALS_PREFIX);
+    setCareerNamespace(DEV_TEST_PREFIX);
     try {
       await startAnalytics(opts);
       track('tab_viewed', { tab: 'squad' });

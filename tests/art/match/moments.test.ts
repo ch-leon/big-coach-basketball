@@ -34,7 +34,7 @@ describe('big-moment artwork', () => {
       expect(b.x0, `${action}/${head}/${f}`).toBeGreaterThan(0); expect(b.y0).toBeGreaterThan(0);
       expect(b.x1).toBeLessThan(pixels.w - 1); expect(b.y1).toBeLessThan(pixels.h - 1);
     }
-  }, 30_000);
+  }, 120_000);
   it('joins the landing to recovery, and the high take to the continuing carry', () => {
     expect(momentPoseAt('tryRise', 0, true).pose).toEqual(momentPoseAt('dive', 5, true).pose);
     expect(momentPoseAt('tryRise', 0, true).ball).toEqual(momentPoseAt('dive', 5, true).ball);

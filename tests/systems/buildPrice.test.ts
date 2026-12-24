@@ -24,11 +24,10 @@ const sponsorBoard = (level: 1 | 2 | 3 = 1): PlacedFacility => ({ id: 'board', d
 const body = (): StubNode => document.body as unknown as StubNode;
 
 /** A League career with the club loop on, the given sponsors signed and a Sponsor Board placed. */
-function career(signed: SponsorId[], opts: { board?: boolean; cardWeek?: boolean; money?: number } = {}): GameState {
+function career(signed: SponsorId[], opts: { board?: boolean; money?: number } = {}): GameState {
   const s = createNewGame('Bolts FC', 1022);
   s.competitions = competitions(1, false);
   s.competitions.leagueCareer = { ...progress(), phase: 'active' };
-  delete s.cardWeek;
   s.unlocks = undefined;
   s.facilities = opts.board === false ? [] : [sponsorBoard()];
   s.clubLoop = { ...s.clubLoop, sponsors: { ...s.clubLoop.sponsors, signed, renewed: Object.fromEntries(signed.map(id => [id, s.season])) } };
@@ -91,16 +90,8 @@ describe('the read model', () => {
     expect(buildDiscountPercent(career(['dazzasUtes']))).toBe(0);
     expect(buildDiscountPercent(career(['boltsAndAll'], { board: false }))).toBe(0);
     // A level-1 board holds three signs: Bolts & All fourth in the order has none.
-    expect(buildDiscountPercent(career(['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza', 'boltsAndAll']))).toBe(0);
+    expect(buildDiscountPercent(career(['dazzasUtes', 'wanderingDimSim', 'noLookPizza', 'boltsAndAll']))).toBe(0);
     expect(buildDiscountPercent(career(['dazzasUtes', 'wanderingDimSim', 'boltsAndAll']))).toBe(10);
-  });
-
-  it('a Card Week career and a non-League career pay full price', () => {
-    const cardWeek = { ...career(['boltsAndAll']), cardWeek: {} as NonNullable<GameState['cardWeek']> };
-    expect(buildPrice(cardWeek, gym, 1)).toBe(40_000);
-    const open = career(['boltsAndAll']);
-    open.competitions = competitions(1, false);
-    expect(buildPrice(open, gym, 1)).toBe(40_000);
   });
 
   it('a bare state with no career still prices', () => {
@@ -201,10 +192,6 @@ describe('what the discount leaves alone', () => {
     const refund = demolishFacility('gym')!;
     expect(refund).toBe(demolishRefund(gym, 1, 36_000));
     expect(getState().money).toBe(before + refund);
-  });
-
-  it('Card Week blueprints keep the catalogue price', () => {
-    expect(FACILITY_CATALOG.teamGym.cost).toBe(40_000); // blueprints read def.cost (systems/cardWeek.ts)
   });
 });
 

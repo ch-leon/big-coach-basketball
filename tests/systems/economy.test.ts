@@ -23,9 +23,9 @@ function mkPlayer(over: Partial<Player> = {}): Player {
     id: over.id ?? `p_${Math.random()}`,
     name: over.name ?? 'Test Player',
     age: 25,
-    position: 'lock',
-    ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, kicking: 100, footyIQ: 100 },
-    stats: { speed: 60, strength: 60, stamina: 60, handling: 60, kicking: 60, footyIQ: 60 },
+    position: 'PF', heightCm: 205,
+    ceilings: { speed: 100, strength: 100, stamina: 100, handling: 100, shooting: 100, hoopsIQ: 100 },
+    stats: { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 },
     morale: 60,
     injuryRisk: 10,
     injuredWeeks: 0,
@@ -292,7 +292,7 @@ describe('tickContracts', () => {
   it('does not reprice or release a player when the week count hits zero', () => {
     const p = mkPlayer({
       id: 'renew', wage: 4000, morale: 50, contractWeeks: 1,
-      stats: { speed: 60, strength: 60, stamina: 60, handling: 60, kicking: 60, footyIQ: 60 },
+      stats: { speed: 60, strength: 60, stamina: 60, handling: 60, shooting: 60, hoopsIQ: 60 },
     });
     setup({ money: 100, reputation: 30, season: 1, squad: [p] });
     const cash = getState().money;

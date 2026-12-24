@@ -6,7 +6,7 @@
 // age. A row opens the player's page, where the deals live (#336). DOM UI kit only; no Phaser.
 
 import { RAIL_QUERY, button, closeModal, el, hintScroll, openModal, openScreen, screenHead, segmented } from '../dom';
-import { getState, type GameState, type Player, type PlayerStats, type Position } from '../../core/state';
+import { getState, type Player, type PlayerStats, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { CAMP_WEEK } from '../../data/economySinks';
 import { campMatchesLeft, captureCampPreview, confirmCamp } from '../../systems/campWeek';
@@ -34,11 +34,9 @@ import { activeMiniMission, markMiniMission, miniMissionComparison } from '../mi
 
 // ── Squad's segments ────────────────────────────────────────────────────────
 
-import { weeklyFatigueOf } from '../../systems/weeklyFatigue';
 import { wornGear } from '../../systems/gear';
 import { gearIcon } from '../clubLoop';
 import { ensureDrillStyles } from './drills';
-import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 
 export type SquadTab = 'squad' | 'recruit';
 /** SuperCOOKED 30: Players and Recruit, the screen's main switch (orange), SQUAD's segments (#1377). */
@@ -142,8 +140,7 @@ function campButton(): HTMLButtonElement {
 
 /** Canonical position order for the "by position" sort. */
 const POSITION_ORDER: readonly Position[] = [
-  'fullback', 'winger', 'centre', 'five-eighth', 'halfback',
-  'hooker', 'prop', 'second-row', 'lock',
+  'PG', 'SG', 'SF', 'PF', 'C',
 ];
 
 type SortKey = 'position' | 'rating' | 'fitness' | 'age';
@@ -181,13 +178,12 @@ function availabilityNote(p: Player): string | null {
 
 /** The list's groups, top to bottom (SuperCOOKED 31), each with its own four stats. */
 const LIST_GROUPS: readonly { group: PositionGroup; label: string }[] = [
-  { group: 'halves', label: 'Halves' },
-  { group: 'hooker', label: 'Hooker' },
+  { group: 'guards', label: 'Guards' },
   { group: 'forwards', label: 'Forwards' },
-  { group: 'outside-backs', label: 'Outside backs' },
+  { group: 'centres', label: 'Centres' },
 ];
 /** A stat's column head (SuperCOOKED 31). */
-const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', kicking: 'Kck', footyIQ: 'IQ' };
+const STAT_HEAD: Readonly<Record<keyof PlayerStats, string>> = { speed: 'Spd', strength: 'Str', stamina: 'Sta', handling: 'Hnd', shooting: 'Sht', hoopsIQ: 'IQ' };
 
 /** Open the requested view or the coach's device preference. */
 export function openSquadScreen(view: SquadView = squadViewPref.read()): void {
@@ -195,7 +191,7 @@ export function openSquadScreen(view: SquadView = squadViewPref.read()): void {
 }
 
 function squadPlayerCard(
-  state: GameState, p: Player, portrait: string, inSide: string,
+  p: Player, portrait: string, inSide: string,
   trip: ReturnType<typeof nextReservation>, absence: string | null,
   contract: string | undefined, gear: ReturnType<typeof wornGear>, pointBadge: HTMLElement | null,
   onSelect: () => void,
@@ -209,7 +205,7 @@ function squadPlayerCard(
   const wearing = gear && `wearing ${gear.item.name}`;
   const card = cardFace({
     family: 'Squad', type: 'Player', title: p.name,
-    player: { overall: overallRating(p), position: posShort(p.position), age: p.age, portraitSrc: portrait },
+    player: { overall: overallRating(p), position: posShort(p.position), age: p.age, heightCm: p.heightCm, portraitSrc: portrait },
     ...(chip ? { chip: { text: chip, tone: 'new' } } : {}),
     facts: [[fitness, side], ...(tripNote ? [[tripNote]] : []), ...(contract && contract !== chip ? [[contract]] : [])],
     description: [positionLabel(p.position), fitness, side, availability, contract,
@@ -228,7 +224,6 @@ function squadPlayerCard(
   if (trip && tripKind(trip) === 'mission') body.setAttribute('data-trip-mission', '');
   if (gear || traits.length) body.append(el('span', { class: 'nrl-cardpart-facts nrl-squad-card-badges' },
     ...(gear ? [el('span', { class: 'nrl-squad-wearing' }, gearIcon(gear.item.id), gear.item.name)] : []), ...traits));
-  if (state.cardWeek) appendFatigueBar(card, p, weeklyFatigueOf(state, p.id), '', body);
   return card;
 }
 
@@ -326,7 +321,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
         const pointBadge = banked ? squadPointBadge(banked) : null;
         const inspect = () => openPlayerPage(p,{kind:'squad'},{restoreSquad});
         if (cards) {
-          const card = squadPlayerCard(s, p, portrait, inSide, trip, absence, contract, gear, pointBadge, inspect);
+          const card = squadPlayerCard(p, portrait, inSide, trip, absence, contract, gear, pointBadge, inspect);
           markMiniMission(card, p.id, mission);
           grid.append(card);
           continue;
@@ -364,7 +359,6 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
           row.setAttribute(trip ? tripAttr(trip) : 'data-camp-absence', p.id);
           row.title = absence;
         }
-        if (s.cardWeek) appendFatigueBar(row, p, weeklyFatigueOf(s, p.id));
         markMiniMission(row, p.id, mission);
         list.append(row);
       }
@@ -379,7 +373,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
   const turned = !cards && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (list.clientWidth !== fitted) render(); }) : null;
 
   const head = screenHead('', { lead: [squadTabs('squad')], sub, controls: [squadViewSeg(view), sort.button] });
-  const content = [head, ...(getState().cardWeek ? [el('p', { class: 'nrl-weekly-fatigue-heading', text: FATIGUE_LEGEND })] : []), list];
+  const content = [head, list];
   const screen = el('div', { class: `nrl-screen nrl-sq nrl-squad${cards ? ' nrl-squad-cards' : ''}` },
     ...(cards ? [el('div', { class: 'nrl-squad-card-browser' }, ...content)] : content));
   // openScreen closes any other open screen (running its teardown) first.
@@ -395,10 +389,9 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
 
 /** Each position group's four shown stats, in shownStats order (data/player.ts). */
 const SHOWN_BY_GROUP: Readonly<Record<PositionGroup, readonly (keyof PlayerStats)[]>> = {
-  halves: shownStats('halfback'),
-  hooker: shownStats('hooker'),
-  forwards: shownStats('prop'),
-  'outside-backs': shownStats('fullback'),
+  guards: shownStats('PG'),
+  forwards: shownStats('SF'),
+  centres: shownStats('C'),
 };
 
 const SQUAD_STYLE_ID = 'nrl-squad-styles';

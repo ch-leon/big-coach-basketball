@@ -65,7 +65,7 @@ describe('pure League season close', () => {
       access:[{leagueId:AU_CAREER_PROFILE.startingDivisionId}],accepted:{season:1,startInterval:0,leagueId:AU_CAREER_PROFILE.startingDivisionId,
         ...entrySnapshots(c, 1, AU_CAREER_PROFILE.startingDivisionId), receiptId:leagueEntryReceiptId(c.world!.profile.id,1,'player',AU_CAREER_PROFILE.startingDivisionId),allocationPolicy:'adjacent-vacancy-v1',movements:[]}};
     s.competitions = createOpenCupOffer(s).competitions!;
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).toBeNull();
+    expect(validateInput(s as unknown as Record<string,unknown>)).toBeNull();
     const closed=closeLeagueSeason(s);const h=closed.history[0]!;
     expect(h.premiership).toBe(false);expect(h.league!.lastPlayerFinal).toMatchObject({round:1,stageName:'Finals',result:{winnerId:expect.not.stringMatching(/^player$/)}});
     expect(h.league!.final).toBeDefined();expect(h.league!.lastPlayerFinal!.fixtureId).not.toBe(h.league!.final!.fixtureId);
@@ -123,7 +123,7 @@ describe('pure League season close', () => {
   });
   it.each(['history final','history standings','history clock','close clock','review unknown','review board','missing board','review books','review reputation'] as const)('rejects forged %s facts', fault => {
     const s=closeLeagueSeason(closingState()); const row=s.history[0]!;
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).toBeNull();
+    expect(validateInput(s as unknown as Record<string,unknown>)).toBeNull();
     if(fault==='history final') row.league!.lastPlayerFinal!.result.winnerId='missing';
     if(fault==='history standings') row.wins!++;
     if(fault==='history clock') row.league!.endingInterval++;
@@ -133,7 +133,7 @@ describe('pure League season close', () => {
     if(fault==='missing board') delete row.review!.board;
     if(fault==='review books') row.review!.money={in:1,out:0};
     if(fault==='review reputation') row.review!.reputation!.to=101;
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).not.toBeNull();
+    expect(validateInput(s as unknown as Record<string,unknown>)).not.toBeNull();
   });
   it('resolves a cancelled canonical saved promise at zero without a result, cash movement or replay', () => {
     let s = closingState(); const instance = s.competitions!.instances[0]!; const final = instance.fixtures[2]!;
@@ -237,7 +237,7 @@ describe('pure League season close', () => {
         forged.history[0]!.review!.money!.in = 0;
       }
       expect(validateLeagueHistory(forged)).toContain('league career title prize');
-      expect(validateInput(forged as unknown as Record<string, unknown>, forged.version)).toContain('league career title prize');
+      expect(validateInput(forged as unknown as Record<string, unknown>)).toContain('league career title prize');
     }
   });
 
@@ -257,7 +257,7 @@ describe('pure League season close', () => {
   it('refuses to return a close that fails validation', () => {
     const s = closingState();
     const original = JSON.stringify(s);
-    expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+    expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
     vi.spyOn(leagueSelection, 'leagueAccessFromClose').mockReturnValue([]);
     expect(closeLeagueSeason(s) === s).toBe(true);
     expect(JSON.stringify(s)).toBe(original);
@@ -278,7 +278,7 @@ describe('League interval gate', () => {
     setCareerNamespace(phase==='normal namespace'?null:DEV_TEST_PREFIX);let s=closingState();
     if(phase==='initial-choice') {s.week=1;s.competitions=competitions(1,false);s.competitions.leagueCareer=progress();s.league.ladder=competitionLadder(s.competitions.instances[0]!);}
     if(phase==='next-season-choice') s=closeLeagueSeason(s);
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).toBeNull();setState(s);const before=getState();const tick=vi.fn();registerTickHook('no-tick',0,tick);
+    expect(validateInput(s as unknown as Record<string,unknown>)).toBeNull();setState(s);const before=getState();const tick=vi.fn();registerTickHook('no-tick',0,tick);
     advanceWeek();advanceWeeks(3);const run=await advanceUntil({kind:'weeks',weeks:3});
     expect(run.weeksPlayed).toBe(0);expect(run.stop.kind).toBe(phase==='normal namespace'?'stopped':'choice-required');expect(getState()).toBe(before);expect(tick).not.toHaveBeenCalled();
   });
@@ -443,7 +443,7 @@ describe('League interval gate', () => {
       schedule.instances.push(trial);
       s.competitions = schedule;
       s.league.ladder = competitionLadder(schedule.instances[0]!);
-      expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+      expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
       setState(s);
       expect(saveIfChanged(getState())).toBe(true);
       const key = DEV_TEST_PREFIX + slotKey(1);

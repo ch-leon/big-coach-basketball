@@ -15,6 +15,7 @@ import { __setCommercial } from '../../src/commercial/flags';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import type { Fixture, GameState } from '../../src/core/state';
+import { EMPTY_MATCH } from '../helpers/result';
 
 const env = { MODE: 'production', VITE_POSTHOG_KEY: 'phc_fake0000000000000000' };
 const page = { hash: '', search: '', labs: false, automated: false };
@@ -51,20 +52,15 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
   const f = fixture(1);
   start(f);
   start(f);
-  bus.emit('match:coach-called', { fixture: f });
-  bus.emit('match:call-paid', { fixture: f, call: 'kickoff-short' });
-  bus.emit('match:call-paid', { fixture: f, call: 'set-play' });
-  bus.emit('match:halftime-plan', { fixture: f, action: 'shown' });
-  bus.emit('match:halftime-plan', { fixture: f, action: 'changed' });
   bus.emit('player:signed', state.squad[0]!);
   bus.emit('facility:built', undefined);
   bus.emit('commercial:demoEnded', { season: 1, week: 4 });
-  expect(names()).not.toContain('first_starting_nine_change');
+  expect(names()).not.toContain('first_starting_five_change');
   const old = getState().lineup;
   const starters = [...old.starters];
   [starters[0], starters[1]] = [state.squad[1]!.id, state.squad[0]!.id];
   expect(commitLineup({ ...old, starters }, 'repair')).toBe(true);
-  expect(names()).not.toContain('first_starting_nine_change');
+  expect(names()).not.toContain('first_starting_five_change');
   expect(commitLineup({ ...old, starters: [starters[1]!, starters[0]!, ...starters.slice(2)] })).toBe(true);
   off();
   const resumed = getState();
@@ -80,18 +76,13 @@ it('keeps real firsts through reloads, the same fixture resuming, and a later da
     await boot(); off = initGameAnalytics(resumed, false, options);
     const reloaded = { ...f };
     start(reloaded);
-    bus.emit('match:coach-called', { fixture: reloaded });
-    bus.emit('match:call-paid', { fixture: reloaded, call: 'set-play' });
-    bus.emit('match:halftime-plan', { fixture: reloaded, action: 'shown' });
-    bus.emit('match:halftime-plan', { fixture: reloaded, action: 'changed' });
     bus.emit('player:signed', state.squad[0]!);
     bus.emit('facility:built', undefined);
     bus.emit('commercial:demoEnded', { season: 1, week: 4 });
     start(fixture(2)); off();
   }
-  expect(names()).toEqual(['career_started', 'first_kickoff', 'first_live_call', 'first_call_payoff',
-    'halftime_plan_shown', 'halftime_plan_changed', 'first_signing', 'first_facility_built', 'demo_completed',
-    'first_starting_nine_change', 'career_returned_later_day', 'second_fixture_started']);
+  expect(names()).toEqual(['career_started', 'first_kickoff', 'first_signing', 'first_facility_built', 'demo_completed',
+    'first_starting_five_change', 'career_returned_later_day', 'second_fixture_started']);
   expect(captured[1]!.props.time_to_kickoff).toBe('5_to_15m');
   expect(captured.every(e => !('seed' in e.props || 'slot' in e.props || 'fixtureId' in e.props || 'openedAt' in e.props))).toBe(true);
 });
@@ -156,8 +147,8 @@ it.each([false, true])('counts one settled preseason trial through Play Week (sk
   advanceWeek();
   expect(match).toBeDefined();
   expect(names()).toEqual(['career_started', 'first_kickoff']);
-  const result = { homeScore: 16, awayScore: 8, events: [], injuries: [], weather: 'clear' as const,
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] }, momentumTimeline: [] } as Events['match:finished']['result'];
+  const result = { homeScore: 16, awayScore: 8, events: [], injuries: [],
+    ...EMPTY_MATCH } as Events['match:finished']['result'];
   const finished = { fixture: match!.fixture, result, skipped };
   bus.emit('match:finished', finished);
   bus.emit('match:finished', finished);

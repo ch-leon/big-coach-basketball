@@ -18,7 +18,7 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
   await ctx.addInitScript(closeWeekSummary);
-  await ctx.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+  await ctx.addInitScript(() => localStorage.setItem('hoops-sim.iosInstallHintShown', '1'));
   const page = await ctx.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', (e) => report.errors.push(`pageerror: ${e.message}`));

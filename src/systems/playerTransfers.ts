@@ -12,9 +12,9 @@ import { campDisposalProblem } from './playerAssignments';
 import { SQUAD_CAP, SQUAD_MIN } from '../config';
 import { overallRating } from '../data/player';
 import { saleOfferQuote } from '../data/financeRules';
-import { commitment, publishedCap, reconcileProtection, salaryDemand, type CapAccount, contractActionView } from './cap';
+import { commitment, publishedCap, reconcileProtection, releaseTerms, salaryDemand, type CapAccount, contractActionView } from './cap';
 import { bookPlayerMovement, closeClubSpell, openClubSpell, ownerOf } from './playerCareer';
-import { withDerivedStrength } from './rivals';
+import { makeRoom, withDerivedStrength } from './rivals';
 import type { SignResult } from './freeagency';
 import { fmtMoney } from '../utils/money';
 
@@ -29,7 +29,7 @@ const refuse = (reason: string, message: string): Refusal => ({ ok: false, reaso
 const validMoney = (n: number): boolean => Number.isSafeInteger(n) && n >= 0;
 function fingerprint(p: Player): string {
   return JSON.stringify({ id: p.id, name: p.name, position: p.position, age: p.age,
-    stats: p.stats, ceilings: p.ceilings, learnedProp:p.learnedProp, deal: p.deal, contractWeeks: p.contractWeeks,
+    stats: p.stats, ceilings: p.ceilings, learnedCentre:p.learnedCentre, deal: p.deal, contractWeeks: p.contractWeeks,
     history: p.clubHistory, emergency: p.emergencyDealEndSeason });
 }
 function club(state: GameState, id: string): { squad: Player[]; cash: number; capAccount: CapAccount } | undefined {
@@ -37,11 +37,25 @@ function club(state: GameState, id: string): { squad: Player[]; cash: number; ca
   const c = state.league.clubs.find(x => x.id === id);
   return c?.squad && c.cash !== undefined && c.capAccount ? { squad: c.squad, cash: c.cash, capAccount: c.capAccount } : undefined;
 }
+/**
+ * The buying squad with a place for `p`, or null when it has none. A full rival lets its weakest
+ * man go and pays him out, as it does for a free agent: every rival opens the season at the cap,
+ * so without this nobody could buy. Your own club has to make its own room.
+ */
+function roomFor(state: GameState, buyerId: string, p: Player): { squad: Player[]; released: Player | null; payout: number } | null {
+  const buyer = club(state, buyerId)!;
+  if (buyerId === state.clubId) return buyer.squad.length < SQUAD_CAP ? { squad: buyer.squad, released: null, payout: 0 } : null;
+  const room = makeRoom(buyer.squad, p);
+  if (!room) return null;
+  const { season, week, duration } = careerActionClock(state);
+  return { ...room, payout: room.released ? releaseTerms(room.released, season, week, duration).payout : 0 };
+}
 export function transferCommitments(state: GameState, buyerId: string, p: Player) {
   const buyer = club(state, buyerId)!; const cap = publishedCap(buyer.capAccount);
   const end = p.deal?.renewal?.endSeason ?? p.deal?.endSeason ?? state.season;
+  const squad = roomFor(state, buyerId, p)?.squad ?? buyer.squad;
   const rows: { season: number; used: number; cap: number }[] = [];
-  for (let season = careerActionClock(state).season; season <= end; season++) rows.push({ season, used: commitment([...buyer.squad, p], season), cap });
+  for (let season = careerActionClock(state).season; season <= end; season++) rows.push({ season, used: commitment([...squad, p], season), cap });
   return rows;
 }
 /** Seller refusals apply to every candidate and must remain visible in quotes. */
@@ -71,10 +85,11 @@ function check(state: GameState, sellerId: string, buyerId: string, playerId: st
   if (sellerRefusal) return sellerRefusal;
   const buyer = club(state, buyerId);
   if (!buyer || sellerId === buyerId) return refuse('not-found', 'The named buying club is no longer available.');
-  if (buyer.squad.length >= SQUAD_CAP) return refuse('squad-full', 'The buying squad is full.');
-  if (!validMoney(buyer.cash)) return refuse('invalid-funds', 'The buying club requires valid available funds.');
-  if (buyer.cash < fee) return refuse('insufficient-funds', 'The buying club cannot afford that fee.');
   const p = club(state, sellerId)!.squad.find(x => x.id === playerId)!;
+  const room = roomFor(state, buyerId, p);
+  if (!room) return refuse('squad-full', 'The buying squad is full.');
+  if (!validMoney(buyer.cash)) return refuse('invalid-funds', 'The buying club requires valid available funds.');
+  if (buyer.cash < fee + room.payout) return refuse('insufficient-funds', 'The buying club cannot afford that fee.');
   if (transferCommitments(state, buyerId, p).some(row => row.used > row.cap)) return refuse('over-cap', 'The existing deal and queued renewal do not fit the buyer’s salary cap.');
   return null;
 }
@@ -126,22 +141,27 @@ export function transferBetweenClubs(state: GameState, sellerId: string, buyerId
   let moved = openClubSpell(closeClubSpell(contractActionView(state, p), clock, 'transfer'), buyerId, clock, 'transfer', fee);
   if (buyerId === state.clubId) moved = { ...moved, joinedSeason: clock.season };
   const leaving = seller.squad.filter(x => x.id !== playerId);
-  const arriving = [...club(state, buyerId)!.squad, moved];
+  const room = roomFor(state, buyerId, p)!;
+  const arriving = [...room.squad, moved];
+  let released: Player[] = [];
+  if (room.released) {
+    const { deal: _ended, ...free } = closeClubSpell(room.released, clock, 'release');
+    released = [{ ...free, injuredWeeks: 0, contractWeeks: 0 }];
+  }
   const clubs = state.league.clubs.map(c => {
     if (c.id === state.clubId || c.id !== sellerId && c.id !== buyerId) return c;
     const squad = c.id === sellerId ? leaving : arriving;
-    return withDerivedStrength({ ...c, squad, cash: c.cash! + (c.id === sellerId ? fee : -fee),
+    return withDerivedStrength({ ...c, squad, cash: c.cash! + (c.id === sellerId ? fee : -fee - room.payout),
       capAccount: reconcileProtection(squad, c.capAccount!, clock.season) });
   });
   const ownSeller = sellerId === state.clubId; const ownBuyer = buyerId === state.clubId;
   const squad = ownSeller ? leaving : ownBuyer ? arriving : state.squad;
-  let next: GameState = { ...state, squad, league: { ...state.league, clubs },
+  let next: GameState = { ...state, squad, freeAgents: [...state.freeAgents, ...released], league: { ...state.league, clubs },
     capAccount: reconcileProtection(squad, state.capAccount, clock.season),
     ...(ownSeller ? { lineup: { ...state.lineup,
       starters: state.lineup.starters.map(id => id === playerId ? null : id),
       bench: state.lineup.bench.filter(id => id !== playerId),
-      captain: state.lineup.captain === playerId ? null : state.lineup.captain,
-      kicker: state.lineup.kicker === playerId ? null : state.lineup.kicker } } : {}) };
+      captain: state.lineup.captain === playerId ? null : state.lineup.captain } } : {}) };
   if (ownSeller || ownBuyer) next = bookPlayerMovement(next, ownSeller ? fee : -fee, 'transfers', clock);
   const returned = returnDepartingGear(reconcileMiniMissionRoster(next), ownSeller ? [p] : []);
   return { ok: true, ...returned, offer };

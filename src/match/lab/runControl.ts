@@ -24,7 +24,7 @@ export function hashQuery(hash: string): URLSearchParams {
   return new URLSearchParams(hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '');
 }
 
-/** `flag=nrl1:...` wins; otherwise `seed`, `home`, `away` and `tick`, each falling back to its default. */
+/** `flag=hoops1:...` wins; otherwise `seed`, `home`, `away` and `tick`, each falling back to its default. */
 export function parseRunPoint(sp: URLSearchParams, defaults: { home: string; away: string }): RunPoint {
   const flag = sp.get('flag') ? decodeFlag(sp.get('flag')!) : null;
   if (flag) return { seed: flag.seed, tick: flag.tick, home: flag.home, away: flag.away, note: flag.note };
@@ -68,10 +68,9 @@ export function knobsText(knobs: Readonly<Record<string, number>>): string {
  * Drives one Runner for a lab, DOM-free. The sport's lab extends it and builds the
  * factory from its own options; seeking to a loaded tick is left to that subclass,
  * so its own state is ready before the first replay. Generic over the sim's snapshot,
- * like the Runner; left out, it is the engine's default (`Runner['cur']`), so the
- * rugby league lab names no type here and this file imports none (#1609).
+ * like the Runner.
  */
-export class RunControl<S extends EngineSnapshot = Runner['cur']> {
+export class RunControl<S extends EngineSnapshot> {
   readonly runner: Runner<S>;
   private readonly teams: { home: string; away: string };
 

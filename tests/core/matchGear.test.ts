@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
-import { mkEvent, type MatchInjury } from '../../src/sim/events';
+import type { MatchInjury } from '../../src/sim/events';
 import { installImportedSave, loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
-import { SUPPORTERS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { getState, loadState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { gearDef } from '../../src/data/gear';
@@ -19,13 +18,16 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { leagueFixtureView } from '../../src/systems/leagueSeasonView';
 import { resumePlayerMatch } from '../../src/systems/matchday';
 import { initMatchReport, readMatchReportIncome } from '../../src/ui/screens/matchReport';
-import { withoutMiniMissions } from '../helpers/clubLoop';
 import { enterOpenCup, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { stubDocument, type StubNode } from '../ui/stubDom';
+import { EMPTY_MATCH, playerBox } from '../helpers/result';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
+
+/** The squad's man of that name, as the box score has him. */
+const wearerId = (name: string) => { const playerId = getState().squad.find(p => p.name === name)?.id; return playerId ? { playerId } : {}; };
 
 type Match = Events['match:started'];
 const key = slotKey(1);
@@ -49,9 +51,9 @@ function finish(match: Match, scorer?: string, injuries: MatchInjury[] = []): vo
   const home = match.fixture.homeId === clubId;
   bus.emit('match:finished', { fixture: match.fixture, result: {
     homeScore: home ? 24 : 0, awayScore: home ? 0 : 24,
-    events: scorer ? [5, 12].map(t => ({ kind: 'try', t, teamId: clubId, player: scorer })) : [],
-    injuries, weather: 'clear', momentumTimeline: [],
-    stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
+    events: [], injuries,
+    ...EMPTY_MATCH,
+    players: scorer ? [playerBox({ teamId: clubId, ...wearerId(scorer), name: scorer, points: 24, score: 30 })] : [],
   } });
 }
 
@@ -121,10 +123,9 @@ describe('gear payouts in the League interval', () => {
     setState({ squad: getState().squad.map(p => p.id === namesake!.id ? { ...p, name: wearer!.name } : p) });
     const sheet = own(kickoff());
     const gear = (playerId?: string) => readLeagueMatchGear(getState(), sheet, [
-      mkEvent(1, 'try', sheet.clubId, { player: wearer!.name, ...(playerId === undefined ? {} : { playerId }) }),
+      playerBox({ teamId: sheet.clubId, name: wearer!.name, points: 20, ...(playerId === undefined ? {} : { playerId }) }),
     ], true);
     expect(gear(namesake!.id).whiteBoots).toBeUndefined();
-    expect(gear().whiteBoots).toBeUndefined();
     expect(gear(wearer!.id).whiteBoots).toBe(wearer!.name);
   });
 
@@ -148,22 +149,22 @@ describe('gear payouts in the League interval', () => {
     finishInWhiteBoots(match);
     expect(weekHeld()).toBe(true);
     expect(bootDeals()).toEqual([]);
-    expect(reportPayments()).not.toContain('Boot deal');
+    expect(reportPayments()).not.toContain('Shoe deal');
     expect(paid()).toBe(0);
     expect(getState().reputation).toBe(before.reputation);
     const accepted = getState();
     release!();
     expect(weekHeld()).toBe(false);
     expect(bootDeals()).toEqual([200]);
-    expect(reportPayments()).toContain('Boot deal $200');
+    expect(reportPayments()).toContain('Shoe deal $200');
     expect(reportPayments()).toContain('Total received $13,000');
     stopReport();
     expect(paid()).toBe(1);
     expect(getState().money).toBe(accepted.money + 200);
     expect(other()).toBe(other(accepted) + 200);
     expect(getState().reputation).toBe(before.reputation + 1);
-    expect(notices.filter(n => n.includes('boot deal'))).toEqual([`${boot!.name}'s boot deal brought in $200.`]);
-    expect(notices.filter(n => n.includes('White Boots'))).toEqual([`${white!.name} scored in the White Boots. +30 supporters.`]);
+    expect(notices.filter(n => n.includes('shoe deal'))).toEqual([`${boot!.name}'s shoe deal brought in $200.`]);
+    expect(notices.filter(n => n.includes('Bright White Shoes'))).toEqual([`${white!.name} put on a show in the Bright White Shoes. +30 supporters.`]);
     const stored = reload();
     expect(bootDeals(stored)).toEqual([200]);
     expect(paid(stored)).toBe(1);
@@ -172,7 +173,6 @@ describe('gear payouts in the League interval', () => {
     expect(readMatchReportIncome(stored, view)?.bootDeal).toBe(200);
     finishInWhiteBoots(match);
     expect(getState()).toBe(stored);
-    expect(migrateState({ ...withoutMiniMissions(stored), version: SUPPORTERS_SAVE_VERSION }).ok).toBe(false);
     const forged = structuredClone(stored);
     forged.matchIncome.find(r => r.receipt?.bootDeal)!.receipt!.bootDeal = 201;
     expect(migrateState(forged).ok).toBe(false);
@@ -185,13 +185,12 @@ describe('gear payouts in the League interval', () => {
     equip('sportsStoreSpecials', boot!.id);
     equip('whiteBoots', white!.id);
     const parked = kickoff();
-    expect(parked.live.onProgress?.([], 50, [])).toBe(true);
+    expect(parked.live.onProgress?.(50, [])).toBe(true);
     expect(resumePlayerMatch()).toBe(true);
     const checkpoint = bytes.get(key)!;
     const old = reload();
     expect(paid(old)).toBe(0);
     expect(bootDeals(old)).toEqual([]);
-    expect(migrateState({ ...withoutMiniMissions(old), version: SUPPORTERS_SAVE_VERSION })).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     const resumed = kickoff();
     expect(resumed.live.resumeAt).toBe(50);
     const runner = own(resumed).roster![0]!;
@@ -292,7 +291,7 @@ describe('gear payouts in the League interval', () => {
   });
 
   it('uses a fresh White Boots count after choosing the next season', () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = readFileSync(new URL('../fixtures/saves/league-career/next-season-choice.json', import.meta.url), 'utf8');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = reload();

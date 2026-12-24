@@ -8,9 +8,9 @@ import {
 
 function mkPlayer(id: string, over: Partial<Player> = {}): Player {
   const p = getState().squad[0]!;
-  return { ...p, id, name: `Player ${id}`, age: 25, position: 'lock', traits: [], injuredWeeks: 0, suspendedWeeks: 0,
-    stats: { speed: 50, strength: 50, stamina: 50, handling: 20, kicking: 20, footyIQ: 50 },
-    ceilings: { speed: 60, strength: 60, stamina: 60, footyIQ: 60 }, xp: 30, level: 4, unspentPoints: 2, ...over };
+  return { ...p, id, name: `Player ${id}`, age: 25, position: 'PF', traits: [], injuredWeeks: 0, suspendedWeeks: 0,
+    stats: { speed: 50, strength: 50, stamina: 50, handling: 20, shooting: 20, hoopsIQ: 50 },
+    ceilings: { speed: 60, strength: 60, stamina: 60, hoopsIQ: 60 }, xp: 30, level: 4, unspentPoints: 2, ...over };
 }
 
 function club(squad: Player[], over: Partial<DrillClub> = {}): DrillClub {
@@ -39,12 +39,12 @@ beforeEach(() => { createNewGame('Drills', 964); });
 describe('drill catalogue (#964)', () => {
   it('matches the Stage 1 table: building, price and effect', () => {
     expect(DRILLS.map(d => [FACILITY_CATALOG[d.building].name, d.name, d.cost, d.effect])).toEqual([
-      ['Training Paddock', 'Chase the Ute', { electrolytes: 8 }, { kind: 'stat', stat: 'speed', gain: 0.5 }],
-      ['Training Paddock', 'Hot Potato', { electrolytes: 4, smarts: 4 }, { kind: 'stat', stat: 'handling', gain: 0.5 }],
+      ['Outdoor Court', 'Chase the Ute', { electrolytes: 8 }, { kind: 'stat', stat: 'speed', gain: 0.5 }],
+      ['Outdoor Court', 'Hot Potato', { electrolytes: 4, smarts: 4 }, { kind: 'stat', stat: 'handling', gain: 0.5 }],
       ['Weights Room', 'Milk Crate Max-Out', { electrolytes: 8 }, { kind: 'stat', stat: 'strength', gain: 0.5 }],
       ['Team Gym', 'The Stairwell of Regret', { electrolytes: 8 }, { kind: 'stat', stat: 'stamina', gain: 0.5 }],
-      ['Video Room', 'Pause It There, Gaz', { smarts: 8 }, { kind: 'stat', stat: 'footyIQ', gain: 0.5 }],
-      ["Coach's Office", 'Punt It Past the Bins', { smarts: 8 }, { kind: 'stat', stat: 'kicking', gain: 0.5 }],
+      ['Film Room', 'Pause It There, Gaz', { smarts: 8 }, { kind: 'stat', stat: 'hoopsIQ', gain: 0.5 }],
+      ["Coach's Office", 'Shoot It Past the Bins', { smarts: 8 }, { kind: 'stat', stat: 'shooting', gain: 0.5 }],
       ['Physio Centre', 'Ice baths', { electrolytes: 8 }, { kind: 'recovery', weeks: 1 }],
     ]);
     expect(drillsFor('academy')).toEqual([]);
@@ -74,10 +74,10 @@ describe('who can train', () => {
     expect(drillCandidates(c, 'chaseTheUte').map(r => [r.player.id, r.block])).toEqual([
       ['fit', null], ['injured', 'injured'], ['away', 'away'], ['capped', 'at-ceiling'], ['forward', null],
     ]);
-    // A lock (forward) shows strength, stamina, speed and Footy IQ, never kicking or handling.
-    expect(drillBlock(c, drillDef('puntItPastTheBins')!, forward)).toBe('not-shown');
+    // A lock (forward) shows strength, stamina, speed and Hoops IQ, never handling.
     expect(drillBlock(c, drillDef('hotPotato')!, forward)).toBe('not-shown');
-    expect(drillBlock(c, drillDef('hotPotato')!, mkPlayer('half', { position: 'halfback', ceilings: { handling: 30, kicking: 30, footyIQ: 60, speed: 60 } }))).toBeNull();
+    expect(drillBlock(c, drillDef('hotPotato')!, forward)).toBe('not-shown');
+    expect(drillBlock(c, drillDef('hotPotato')!, mkPlayer('half', { position: 'SG', ceilings: { handling: 30, shooting: 30, hoopsIQ: 60, speed: 60 } }))).toBeNull();
     const refused = previewDrill(c, 'chaseTheUte', ['fit', 'injured', 'capped']);
     expect(refused).toMatchObject({ ok: false, reason: 'ineligible', blocked: [{ playerId: 'injured', block: 'injured' }, { playerId: 'capped', block: 'at-ceiling' }] });
     expect(refused.ok || refused.message).toBe('Player injured: Injured. Player capped: At his Speed ceiling.');
@@ -102,7 +102,7 @@ describe('who can train', () => {
 
 describe('the gain', () => {
   it('scales by age and by room under eight, from the issue examples', () => {
-    const full = { speed: 50, strength: 50, stamina: 50, handling: 20, kicking: 20, footyIQ: 50 };
+    const full = { speed: 50, strength: 50, stamina: 50, handling: 20, shooting: 20, hoopsIQ: 50 };
     expect(drillGain(mkPlayer('a', { age: 20 }), 'speed', 0.5)).toBe(0.75);
     expect(drillGain(mkPlayer('a', { age: 29 }), 'speed', 0.5)).toBe(0.3);
     expect(drillGain(mkPlayer('a', { age: 25, stats: { ...full, speed: 56 } }), 'speed', 0.5)).toBe(0.25);
@@ -112,7 +112,7 @@ describe('the gain', () => {
   });
 
   it('gives at least 0.01 where there is room, never passes the ceiling, and nothing at it', () => {
-    const near = (speed: number, age = 31) => mkPlayer('a', { age, stats: { speed, strength: 50, stamina: 50, handling: 20, kicking: 20, footyIQ: 50 } });
+    const near = (speed: number, age = 31) => mkPlayer('a', { age, stats: { speed, strength: 50, stamina: 50, handling: 20, shooting: 20, hoopsIQ: 50 } });
     expect(drillGain(near(59.9), 'speed', 0.5)).toBe(0.01);
     expect(drillGain(near(59.996, 20), 'speed', 0.5)).toBeCloseTo(0.004, 10);
     expect(drillGain(near(60), 'speed', 0.5)).toBe(0);
@@ -140,7 +140,7 @@ describe('the gain', () => {
   });
 
   it('repeat sessions shrink the gain as room runs out and stop at the ceiling', () => {
-    let state = career(club([mkPlayer('a', { stats: { speed: 57, strength: 50, stamina: 50, handling: 20, kicking: 20, footyIQ: 50 } })],
+    let state = career(club([mkPlayer('a', { stats: { speed: 57, strength: 50, stamina: 50, handling: 20, shooting: 20, hoopsIQ: 50 } })],
       { balance: { electrolytes: 1000, smarts: 0, snags: 0 } }));
     const gains: number[] = [];
     for (;;) {
@@ -161,15 +161,15 @@ describe('the gain', () => {
     const squad = [mkPlayer('a'), mkPlayer('b')];
     const c = club(squad);
     const before = JSON.stringify(c.squad);
-    expect(samePreview(preview(c, 'stairwellOfRegret', ['a', 'b']), preview(club(squad), 'stairwellOfRegret', ['a', 'b']))).toBe(true);
+    expect(samePreview(preview(c, 'milkCrateMaxOut', ['a', 'b']), preview(club(squad), 'milkCrateMaxOut', ['a', 'b']))).toBe(true);
     expect(JSON.stringify(c.squad)).toBe(before);
-    expect(samePreview(preview(c, 'stairwellOfRegret', ['a']), preview(c, 'stairwellOfRegret', ['a', 'b']))).toBe(false);
+    expect(samePreview(preview(c, 'milkCrateMaxOut', ['a']), preview(c, 'milkCrateMaxOut', ['a', 'b']))).toBe(false);
   });
 });
 
 describe('currency', () => {
   it('Hot Potato takes both currencies, and too little of either refuses', () => {
-    const half = mkPlayer('h', { position: 'halfback', ceilings: { handling: 30, kicking: 30, footyIQ: 60, speed: 60 } });
+    const half = mkPlayer('h', { position: 'SG', ceilings: { handling: 30, shooting: 30, hoopsIQ: 60, speed: 60 } });
     expect(preview(club([half], { balance: { electrolytes: 4, smarts: 4, snags: 0 } }), 'hotPotato', ['h']).balanceAfter)
       .toEqual({ electrolytes: 0, smarts: 0, snags: 0 });
     for (const balance of [{ electrolytes: 8, smarts: 3, snags: 0 }, { electrolytes: 3, smarts: 8, snags: 0 }]) {
@@ -183,7 +183,7 @@ describe('currency', () => {
 describe('Ice baths', () => {
   it('takes injured players with the club and takes a week off each, down to zero, whatever their age or ceilings', () => {
     const long = mkPlayer('long', { injuredWeeks: 4, age: 34 });
-    const short = mkPlayer('short', { injuredWeeks: 1, stats: { speed: 60, strength: 60, stamina: 60, handling: 20, kicking: 20, footyIQ: 60 } });
+    const short = mkPlayer('short', { injuredWeeks: 1, stats: { speed: 60, strength: 60, stamina: 60, handling: 20, shooting: 20, hoopsIQ: 60 } });
     const fit = mkPlayer('fit');
     const away = mkPlayer('away', { injuredWeeks: 2 });
     const c = club([long, short, fit, away], { away: new Set(['away']) });

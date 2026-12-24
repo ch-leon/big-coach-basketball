@@ -4,8 +4,8 @@ import { gridToScreen, screenToGrid, depth, inBounds } from '../world/iso';
 import { CameraController, fitZoom } from '../world/camera';
 import { WalkGrid, autoPaths, findPath, nearestWalkable, type PathNode } from '../world/path';
 import { CLUB_PITCH, FACILITY_PLOTS, PLOT_SIZE, TRAINING_KIT, onGroundsWalkway, plotAt, type GroundCell } from '../data/grounds';
-import { CLUB_POST_ANCHOR, CLUB_STAND_ANCHOR, CLUB_STAND_DEPTH, clubPitchArt, clubPostArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
-import { ballBagArt, eskyArt, hurdlesArt, tackleBagsArt } from '../art/grounds/trainingKit';
+import { CLUB_HOOP_ANCHOR, CLUB_HOOPS, CLUB_STAND_ANCHOR, CLUB_STAND_DEPTH, clubPitchArt, clubHoopArt, clubStandArt, type StandCrowd } from '../art/grounds/clubPitch';
+import { ballBagArt, eskyArt, hurdlesArt } from '../art/grounds/trainingKit';
 import { openingFocus, openingZoom } from '../world/groundsView';
 import { screenDensity } from '../world/viewport';
 import { HUD_INSET_VAR, NAV_INSET_VAR, RAIL_INSET_VAR, publishInsets } from '../ui/dom';
@@ -37,7 +37,7 @@ import {
   gateArch,
   SURROUND_DEPTH,
 } from '../art/grounds/decor';
-import { CLUB, ROUGH } from '../art/grounds/palette';
+import { ROUGH } from '../art/grounds/palette';
 import { leagueTitleRewards } from '../systems/leagueTitleRewards';
 import { GroundsLife } from './groundsLife';
 
@@ -572,15 +572,14 @@ export class GroundsScene extends Phaser.Scene {
     if (!this.textures.exists('club-pitch')) uploadInitialGroundsTexture(this, 'club-pitch', clubPitchArt);
     this.add.image(pitch.x - CLUB_PITCH.h * TILE_W / 2, pitch.y, 'club-pitch').setOrigin(0).setDepth(-1);
 
-    if (!this.textures.exists('club-pitch-posts')) paintGroundsTexture(this, 'club-pitch-posts', clubPostArt());
-    const postY = CLUB_PITCH.y + CLUB_PITCH.h / 2 - 1;
-    for (const x of [CLUB_PITCH.x + 2, CLUB_PITCH.x + CLUB_PITCH.w - 2]) {
-      const p = this.cellToWorld(x, postY);
-      this.add.image(p.x - CLUB_POST_ANCHOR.x, p.y - CLUB_POST_ANCHOR.y, 'club-pitch-posts')
-        .setOrigin(0).setDepth(depth(x, postY + 2, 1));
+    for (const { x, y, facing } of CLUB_HOOPS) {
+      const key = `club-hoop-${facing}`;
+      if (!this.textures.exists(key)) paintGroundsTexture(this, key, clubHoopArt(facing));
+      const p = this.cellToWorld(x, y);
+      this.add.image(p.x - CLUB_HOOP_ANCHOR.x, p.y - CLUB_HOOP_ANCHOR.y, key).setOrigin(0).setDepth(depth(Math.floor(x), y, 1));
     }
     const kitArt = {
-      bags: () => tackleBagsArt(CLUB.navy, CLUB.gold, CLUB.navyDark), balls: ballBagArt, esky: eskyArt, hurdles: hurdlesArt,
+      balls: ballBagArt, esky: eskyArt, hurdles: hurdlesArt,
     };
     for (const { kind, x, y } of TRAINING_KIT) {
       const key = `club-kit-${kind}`;

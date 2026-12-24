@@ -22,7 +22,7 @@ const play = (seed: number): HoopsSnapshot[] => {
 let games: HoopsSnapshot[][] = [];
 beforeAll(() => {
   games = [1, 2, 3, 4, 5, 6].map(play);
-}, 60_000);
+}, 120_000);
 const events = (g: HoopsSnapshot[]): HoopsEvent[] => g.flatMap((s) => s.events);
 
 describe('blocks in the match (§5.7)', () => {

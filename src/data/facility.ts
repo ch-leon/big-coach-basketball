@@ -42,7 +42,7 @@ export interface FacilityDef {
 export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
   trainingPaddock: {
     id: 'trainingPaddock',
-    name: 'Training Paddock',
+    name: 'Outdoor Court',
     cost: 8000,
     upkeep: 80,
     footprint: { w: 2, h: 2 },
@@ -60,7 +60,7 @@ export const FACILITY_CATALOG: Record<FacilityDefId, FacilityDef> = {
   },
   videoRoom: {
     id: 'videoRoom',
-    name: 'Video Room',
+    name: 'Film Room',
     cost: 18000,
     upkeep: 180,
     footprint: { w: 2, h: 2 },
@@ -209,4 +209,10 @@ export function weeklyProducers<F extends { defId: FacilityDefId; level: 1 | 2 |
     if (!production || (!snags && production.currency === 'snags')) return [];
     return [{ facility, currency: production.currency, amount: production.weekly[facility.level - 1] }];
   });
+}
+
+/** The building's name with its article: "an Outdoor Court", "a Canteen". */
+export function aFacility(id: FacilityDefId): string {
+  const { name } = FACILITY_CATALOG[id];
+  return `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 }

@@ -160,7 +160,7 @@ function wanderingDimSim(lot: Lot): void {
   });
 }
 
-function dummyHalfPizza(lot: Lot): void {
+function noLookPizza(lot: Lot): void {
   lawn(lot);
   slab(lot, 4, 4, 60, 60);
   const b: Block = { u0: 9, v0: 8, u1: 53, v1: 42, h: 23 };
@@ -294,7 +294,7 @@ function crackinBacks(lot: Lot): void {
   lot.layer(l => planter(l, 55, 46, 0x2f7f86));
 }
 
-function studsAndDuds(lot: Lot): void {
+function dunksAndDuds(lot: Lot): void {
   lawn(lot);
   slab(lot, 4, 4, 60, 60);
   const b: Block = { u0: 8, v0: 8, u1: 54, v1: 46, h: 22 };
@@ -447,7 +447,7 @@ function bigRegs(lot: Lot): void {
 }
 
 const LOTS: Record<SponsorId, (lot: Lot) => void> = {
-  dazzasUtes, wanderingDimSim, dummyHalfPizza, shedsFm, crackinBacks, studsAndDuds, boltsAndAll, bigRegs,
+  dazzasUtes, wanderingDimSim, noLookPizza, shedsFm, crackinBacks, dunksAndDuds, boltsAndAll, bigRegs,
 };
 
 export function sponsorArt(id: SponsorId): PixelBuffer {

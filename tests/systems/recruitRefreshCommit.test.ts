@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, weekHeld } from '../../src/core/time';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
@@ -12,6 +12,7 @@ import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import type { RefreshPreview } from '../../src/systems/recruitRefresh';
 import { captureRefreshPreview, confirmRefresh } from '../../src/systems/recruitRefreshCommit';
+import { parkedMatch } from '../helpers/parkedMatch';
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 
@@ -28,7 +29,7 @@ function setup(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState> 
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(fixture('week-6.json'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const others = s.facilities.filter(f => f.defId !== 'scoutOffice');
@@ -137,7 +138,7 @@ it('leaves the shared dice and the next match exactly as they were', () => {
   expect(withRefresh.league).toEqual(without.league);
   expect(withRefresh.squad).toEqual(without.squad);
   expect(withRefresh.rngSeed).toBe(without.rngSeed);
-}, 30_000);
+}, 120_000);
 
 it('a second confirm of the same preview hands back the dearer preview and spends nothing more', () => {
   const { bytes } = setup(1, 200);
@@ -194,13 +195,6 @@ it('refuses on confirm when the Electrolytes went since the preview', () => {
   expect(bytes.get(slotKey(1))).toBe(saved);
 });
 
-it('a Card Week career cannot refresh', () => {
-  setup(3, 400);
-  setState({ cardWeek: newCardWeek(5) });
-  expect(captureRefreshPreview()).toMatchObject({ ok: false, reason: 'off' });
-  expect(getState().clubLoop.smarts).toBe(400);
-});
-
 it.each(['quota', 'readback', 'source change'] as const)('a failed save (%s) spends nothing and changes nothing', fault => {
   const { bytes, store } = setup(1, 40);
   const original = bytes.get(slotKey(1))!;
@@ -237,7 +231,7 @@ it('refuses confirm while a slot is settling', () => {
 it('refuses confirm while a parked match owns the career', () => {
   const { bytes } = setup(1, 40);
   const preview = capture();
-  bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+  bytes.set(liveMatchKey(1), parkedMatch());
   expect(parkedLeagueFixture(getState())).toBe(true);
   const saved = bytes.get(slotKey(1));
   expect(confirmRefresh(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('scouts') });

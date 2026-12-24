@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, type GameState, type PlacedFacility } from '../../src/core/state';
+import { getState, loadState, type GameState, type PlacedFacility } from '../../src/core/state';
 import { clearHeldWeek, clearTickHooks } from '../../src/core/time';
 import { DRILLS, drillDef } from '../../src/data/drills';
 import { OUTREACH_DAYS, SUPPORTERS_TOP } from '../../src/data/outreach';
@@ -20,7 +20,7 @@ import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outre
 import { sponsorDrillPrices, sponsorOutreachSupporters, sponsorPerkOn, sponsorSigned, sponsorWeekly } from '../../src/systems/sponsors';
 import { supporterCount } from '../../src/systems/supporters';
 
-const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8');
 const building = (defId: PlacedFacility['defId'], level: 1 | 2 | 3 = 1, i = 0): PlacedFacility => ({ id: `perk-${defId}`, defId, level, x: i * 4, y: 14 });
 const board = (level: 1 | 2 | 3): PlacedFacility => building('sponsorBoard', level, 3);
 /** Reputation for a head count: 300 + 30 a point. */
@@ -60,10 +60,8 @@ function reload(): void {
 
 const withBoard = (s: GameState, level: 0 | 1 | 2 | 3): GameState =>
   ({ ...s, facilities: [...s.facilities.filter(f => f.defId !== 'sponsorBoard'), ...(level ? [board(level)] : [])] });
-const cardWeekOn = (s: GameState): GameState => ({ ...s, cardWeek: newCardWeek(s.rngSeed) });
 const fitThree = (): string[] => drillCandidates(drillClub(getState()), 'chaseTheUte').filter(c => c.block === null).slice(0, 3).map(c => c.player.id);
 const ute = drillDef('chaseTheUte')!;
-const iceBaths = drillDef('iceBaths')!;
 
 afterEach(() => {
   clearHeldWeek();
@@ -253,28 +251,15 @@ describe('careers the perks leave alone', () => {
     expect(preview.ok && 'usualCost' in preview.preview).toBe(false);
   });
 
-  it('a Card Week career has no perk, whatever its save says is signed', () => {
-    setup({ signed: [...SPONSOR_IDS], boardLevel: 3 });
-    const loop = getState();
-    expect(drillCost(ute, drillClub(loop)).electrolytes).toBe(6);
-    const cards = cardWeekOn(loop);
-    expect(sponsorDrillPrices(cards)).toEqual({});
-    expect(drillCost(ute, drillClub(cards)).electrolytes).toBe(8);
-    expect(drillCost(iceBaths, drillClub(cards)).electrolytes).toBe(8);
-    expect(sponsorWeekly(cards)).toEqual({ electrolytes: 0, smarts: 0, snags: 0 });
-    expect(weeklyClubIncome(cards).total).toEqual(weeklyClubIncome({ facilities: cards.facilities, reputation: cards.reputation }).total);
-    expect(sponsorOutreachSupporters(cards)).toBe(0);
-  });
-
-  it('Studs & Duds Sports\' perk does nothing yet: gear asks sponsorSigned', () => {
-    setup({ signed: ['studsAndDuds'], boardLevel: 3 });
+  it('Dunks & Duds Sports\' perk does nothing yet: gear asks sponsorSigned', () => {
+    setup({ signed: ['dunksAndDuds'], boardLevel: 3 });
     const s = getState();
-    expect(sponsorSigned(s, 'studsAndDuds')).toBe(true);
+    expect(sponsorSigned(s, 'dunksAndDuds')).toBe(true);
     expect(sponsorDrillPrices(s)).toEqual({});
     expect(sponsorWeekly(s)).toEqual({ electrolytes: 0, smarts: 0, snags: 0 });
     expect(sponsorOutreachSupporters(s)).toBe(0);
     // Still the question gear asks with the board gone.
-    expect(sponsorSigned(withBoard(s, 0), 'studsAndDuds')).toBe(true);
+    expect(sponsorSigned(withBoard(s, 0), 'dunksAndDuds')).toBe(true);
   });
 
   it('signing every sponsor moves no dice, squad stat, morale or XP: the perks are prices and currency', () => {

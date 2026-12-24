@@ -10,7 +10,7 @@ import {
 } from './e2e-webkit/common.mjs';
 
 const out = join(OUT_ROOT, 'league-art');
-const slot = 'nrl-sim-save-slot-1';
+const slot = 'hoops-sim-save-slot-1';
 const phone = { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' };
 
 async function open(browser, size, saved) {

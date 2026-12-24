@@ -7,8 +7,6 @@ export interface ChibiLook extends Appearance {
   cheekTape?: boolean;
   legTape?: boolean;
   reference?: boolean;
-  /** Natural position for the two specialist strides, set only by the fixture cast. */
-  runningRole?: 'hooker' | 'halfback';
 }
 
 export interface Subject {
@@ -30,17 +28,3 @@ export function chibiLook(player: Subject, cast?: ReturnType<typeof castLooks>):
   return number === undefined ? look : { ...look, number };
 }
 
-export const CARRIERS = [
-  { id: 'demo-792', position: 'halfback' },
-  { id: 'demo-978', position: 'prop' },
-  { id: 'demo-132', position: 'winger' },
-  { id: 'demo-38', position: 'hooker' },
-] as const;
-export type Carrier = (typeof CARRIERS)[number];
-
-/** The taped half is an individual example. Changing his haircut does not untape him. */
-export function referenceLook(id: Carrier['id'], position: Carrier['position']): ChibiLook {
-  const look = appearanceFor(id, position);
-  const tape = id === 'demo-792' ? { noseTape: true, cheekTape: true, legTape: true } : {};
-  return { ...look, reference: true, ...tape };
-}

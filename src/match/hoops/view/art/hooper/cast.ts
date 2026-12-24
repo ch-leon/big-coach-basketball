@@ -76,12 +76,28 @@ export function hooperTeam(squad: readonly Identity[]): Hooper[] {
   });
 }
 
+/**
+ * A club player as he is on a court: his own face and hair from the club's screens, with a
+ * basketball player's frame for his position. `own` is his look there.
+ */
+export function clubLook(own: ChibiLook, p: Identity): ChibiLook {
+  const { stature, boots } = hooperLook(p);
+  return { ...own, stature, boots, number: p.num };
+}
+
+/** Whoever has a look of his own (a club match's players, who are known at the club); null for one made up here. */
+export type LookFor = (man: ManView) => ChibiLook | null;
+
 /** Every man in the match, by id, each with the one look he keeps on the floor or off it. A side's bench picks its cuts after its starters. */
-export function hooperMen(men: readonly ManView[]): Hooper[] {
+export function hooperMen(men: readonly ManView[], lookFor?: LookFor): Hooper[] {
   const out: Hooper[] = [];
   for (const side of ['home', 'away'] as const) {
     const squad = men.filter((m) => m.side === side);
-    hooperTeam(squad).forEach((h, k) => (out[squad[k]!.id] = h));
+    hooperTeam(squad).forEach((h, k) => {
+      const man = squad[k]!;
+      const own = lookFor?.(man);
+      out[man.id] = own ? { ...h, look: clubLook(own, man) } : h;
+    });
   }
   return out;
 }

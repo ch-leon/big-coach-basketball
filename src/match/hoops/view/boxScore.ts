@@ -4,7 +4,7 @@ import { el } from '../../../ui/dom';
 import type { Side } from '../court';
 import type { PlayerLine } from '../totals';
 import type { CardTab, FullTime } from './cardTab';
-import { SIDE_CSS } from './scoreboard';
+import { SIDE_CSS, SIDE_INK } from './scoreboard';
 
 type Sums = Omit<PlayerLine, 'id' | 'side'>;
 
@@ -104,8 +104,8 @@ export const boxScoreTab: CardTab = {
 .hx-box th:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .hx-box thead th { position: sticky; top: 0; background: #1a2340; color: #c9d1ea; }
 .hx-box thead th:first-child { color: #fff; font-weight: 700; padding-left: 6px; }
-.hx-home thead th:first-child { background: ${SIDE_CSS.home}; }
-.hx-away thead th:first-child { background: ${SIDE_CSS.away}; }
+.hx-home thead th:first-child { background: ${SIDE_CSS.home}; color: ${SIDE_INK.home}; }
+.hx-away thead th:first-child { background: ${SIDE_CSS.away}; color: ${SIDE_INK.away}; }
 .hx-box tbody th, .hx-box tbody td { border-top: 1px solid #26304f; }
 .hx-box tr:not([data-bench]) + tr[data-bench] > * { border-top-color: #8a96b8; }
 .hx-box td:nth-child(3), .hx-box tfoot th, .hx-box tfoot td { font-weight: 700; }

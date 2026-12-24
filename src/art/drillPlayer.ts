@@ -1,13 +1,13 @@
 import type { Player } from '../core/state';
 import { OUTLINE, type Kit } from './match/kit';
 import { bentContactArm, fitLegs } from './match/limbs';
-import { drawMomentPlayer, momentPoseAt } from './match/moments';
+import { drawMomentPlayer } from './match/moments';
 import { PixelBuffer } from './pixel';
 import { drawHead } from './prototype/head';
 import { appearanceFor, CENTRE, drawPrototypePlayer, PAINT_FOOT, PAINT_H, stand, WIDTH, type Appearance, type Facing } from './prototype/player';
 import { add, blend, blendBody, body, contactPainter, type Body, type Point } from './prototype/tackle';
 
-export type DrillPlayerPose = 'idle' | 'run' | 'launch' | 'stair' | 'winded' | 'pass' | 'catch' | 'lift' | 'liftSetup' | 'watch' | 'point' | 'bath' | 'kick';
+export type DrillPlayerPose = 'idle' | 'run' | 'launch' | 'stair' | 'winded' | 'pass' | 'catch' | 'lift' | 'liftSetup' | 'watch' | 'point' | 'bath' | 'shoot';
 export interface DrillPlayerFrame { pixels: PixelBuffer; anchor?: Point }
 
 export function drillPlayerAppearance(id: string, player?: Pick<Player, 'appearanceKey' | 'position'>): Appearance {
@@ -53,6 +53,17 @@ function lift(frame: number): DrillPose {
     near, far, prop, gaze: Math.round(progress * 2), effort: frame > 8 ? 'spent' : 'exhale', blink: frame === 9 };
 }
 
+/** The set, the dip, the rise past his face, the release at the top and the follow-through. */
+function shoot(frame: number): DrillPose {
+  const f = Math.max(0, Math.min(5, frame));
+  const dip = [1, 3, 1, 0, 0, 0][f]!;
+  const prop: Point = ([[25, 24], [25, 25], [25, 12], [26, 1]] as Point[])[Math.min(f, 3)]!;
+  // The shooting hand is under the ball and the other beside it; after it has gone the wrist stays folded over.
+  const near: Point = f < 4 ? add(prop, -1, 3) : f === 4 ? [28, 3] : [27, 6];
+  const far: Point = f < 4 ? add(prop, -3, 1) : f === 4 ? [23, 5] : [22, 9];
+  return { body: standing(dip, f === 3 ? 1 : 0), near, far, ...(f < 4 ? { prop } : {}), gaze: f > 1 ? 2 : 1 };
+}
+
 function stair(frame: number): DrillPose {
   const f = frame % 6;
   // One boot pushes off while the other lands on the next tread.
@@ -91,12 +102,7 @@ export function drillPose(pose: DrillPlayerPose, frame: number): DrillPose | und
     case 'lift': return lift(frame);
     case 'liftSetup': return { body: blendBody(readyLift, lowLift, progress),
       near: blend([24, 26], add(lowGrip, 0, 1), progress), far: blend([15, 27], add(lowGrip, -5, 0), progress), prop: lowGrip };
-    case 'kick': {
-      if (frame >= 2) return undefined;
-      const { pose: body } = momentPoseAt('kick', frame, true);
-      const prop: Point = frame ? [27, 24] : [24, 23];
-      return { body, near: add(prop, 2, 1), far: add(prop, -3, 1), prop };
-    }
+    case 'shoot': return shoot(frame);
     case 'watch': return watch(progress);
     case 'bath': return bath(progress);
     case 'stair': return stair(frame);
@@ -115,11 +121,6 @@ export function drawDrillPlayer(look: Appearance, kit: Kit, pose: DrillPlayerPos
       undefined, 0, pose === 'launch' ? 'drive' : undefined) };
   }
   if (pose === 'winded') return { pixels: drawMomentPlayer(look, kit, 'blowing', frame, 'side', false) };
-  if (pose === 'kick' && frame >= 2) {
-    const held = drillPose('kick', 1)!.prop!;
-    return { pixels: drawMomentPlayer(look, kit, 'kick', frame, 'side', false),
-      anchor: frame === 2 ? [held[0] - CENTRE, held[1] - PAINT_FOOT - look.stature] : [10, -6] };
-  }
 
   const sample = drillPose(pose, frame)!;
   const b = new PixelBuffer(WIDTH, PAINT_H);

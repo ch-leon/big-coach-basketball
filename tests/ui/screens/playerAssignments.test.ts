@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bus } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, setActiveSlot } from '../../../src/core/save';
-import { getState, loadState, newCardWeek } from '../../../src/core/state';
+import { getState, loadState } from '../../../src/core/state';
 import { completeCamp, departForCamp } from '../../../src/systems/playerAssignments';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { openFixturesScreen } from '../../../src/ui/screens/fixtures';
@@ -10,7 +10,7 @@ import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { playerPageModel, squadNumbers } from '../../../src/ui/screens/player';
 import { StubNode, stubDocument } from '../stubDom';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../../fixtures/saves/league-career/week-4.json', import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
 
 function install(input = fixture, slot = 1): void {
@@ -80,7 +80,7 @@ it('reviews the named cover, fixture and development before committing a camp bo
   const original = structuredClone(getState());
   const d = openCamp();
   const id = choosePlayer(d);
-  expect(d.words()).toMatch(/Week 5.*Bendigo Bellbirds/);
+  expect(d.words()).toMatch(/Week 5.*Bendigo Blow-Ins/);
   expect(d.words()).toMatch(/Starter.*covers/i);
   expect(d.querySelector('[data-fatigue-event-preview]')).toBeNull();
   expect(d.words()).toMatch(/70 base XP.*expected/i);
@@ -89,18 +89,6 @@ it('reviews the named cover, fixture and development before committing a camp bo
   expect(getState()).toEqual(original);
   d.querySelector('[data-camp-confirm]')!.click();
   expect(getState().competitions?.assignments?.[0]).toMatchObject({ status: 'booked', booking: { participantId: id } });
-});
-
-it('shows the fresh camp entrant at zero for the returning League match through booking review', () => {
-  const state = getState();
-  loadState({ ...state, cardWeek: newCardWeek(855) });
-  const d = openCamp();
-  const id = choosePlayer(d);
-  const text = d.querySelector(`[data-fatigue-event-preview="${id}"]`)!.words();
-  expect(text).toMatch(/Fatigue 0 → 20 at the event\. Kicks off Round 2 v .+ on 0, at 100% energy\./);
-  d.querySelector('[data-camp-review]')!.click();
-  expect(d.querySelector(`[data-fatigue-event-preview="${id}"]`)!.words()).toBe(text);
-  expect(d.querySelector('[data-camp-confirm]')?.getAttribute('aria-describedby')).toBe('nrl-booking-fatigue');
 });
 
 it('disarms an exact preview after a career switch and waits for another review', () => {
@@ -126,7 +114,7 @@ it('hides camp focus in manual mode and explains the automatic fallback', () => 
 
 
 it('does not show an offer when loading a legacy Week 5 save without a booking', () => {
-  install(readFileSync(new URL('../../fixtures/saves/v33-assignments/v33-au-week-5.json', import.meta.url), 'utf8'));
+  install(readFileSync(new URL('../../fixtures/saves/league-career/week-5.json', import.meta.url), 'utf8'));
   const league = openFixturesScreen() as unknown as StubNode;
   expect(league.querySelector('[data-camp-card]')).toBeNull();
   expect(getState().competitions?.assignments ?? []).toEqual([]);
@@ -210,7 +198,7 @@ it('previews the player’s current values and ceilings for the four shown stats
   const limits = dialog.querySelector('[data-camp-limits]');
   expect(limits).not.toBeNull();
   expect(limits!.querySelectorAll('[data-camp-limit]').map(row => row.getAttribute('data-camp-limit')))
-    .toEqual(['strength', 'stamina', 'speed', 'footyIQ']);
+    .toEqual(['strength', 'stamina', 'speed', 'hoopsIQ']);
   expect(limits!.querySelector('[data-camp-limit="strength"]')?.words()).toMatch(/Strength.*67\.25.*80\.5/);
   expect(limits!.querySelector('[data-camp-limit="stamina"]')?.words()).toMatch(/Stamina.*74.*74.*At ceiling/i);
   const picker = dialog.querySelector('[data-camp-focus]')!;

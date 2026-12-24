@@ -40,7 +40,7 @@ describe('rival progression across seasons (#542)', () => {
     const clubs = withRivalSquads(RIVAL_CLUBS, 542);
     const rng = makeRng(542);
     const result = rolloverRivals(clubs, rng);
-    expect({ seed: rng.state(), retired: result.retired, juniors: result.juniors }).toEqual({ seed: 752142306, retired: 20, juniors: 0 });
+    expect({ seed: rng.state(), retired: result.retired, juniors: result.juniors }).toEqual({ seed: 688201109, retired: 17, juniors: 1 });
     const before = new Map(clubs.flatMap(c => c.squad!).map(p => [p.id, p]));
     for (const p of result.clubs.flatMap(c => c.squad!)) {
       const previous = before.get(p.id);

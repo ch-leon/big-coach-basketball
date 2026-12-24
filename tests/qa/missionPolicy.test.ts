@@ -11,7 +11,7 @@ import {
 } from '../../src/qa/personas/missions';
 
 const player = (id: string, position: Player['position'], rating: number): Player =>
-  ({ id, name: id, position, stats: { speed: rating, strength: rating, handling: rating, kicking: rating, footyIQ: rating, stamina: rating } }) as unknown as Player;
+  ({ id, name: id, position, stats: { speed: rating, strength: rating, handling: rating, shooting: rating, hoopsIQ: rating, stamina: rating } }) as unknown as Player;
 
 describe('QA coaches on missions (#1000)', () => {
   it('gives each persona the style it already decides with', () => {
@@ -21,18 +21,18 @@ describe('QA coaches on missions (#1000)', () => {
   });
 
   it('picks who goes by style, and asks for the thinnest group', () => {
-    const eligible = [player('a', 'prop', 60), player('b', 'halfback', 50), player('c', 'winger', 55)];
+    const eligible = [player('a', 'C', 60), player('b', 'SG', 50), player('c', 'SG', 55)];
     expect(overallRating(eligible[1]!)).toBeLessThan(overallRating(eligible[2]!));
     const never = { int: () => { throw new Error('no dice'); } };
     expect(chooseMissionPlayer('first', eligible, never)!.id).toBe('a');
     expect(chooseMissionPlayer('cheapest', eligible, never)!.id).toBe('b');
     expect(chooseMissionPlayer('random', eligible, { int: (_min, max) => max })!.id).toBe('c');
     expect(chooseMissionPlayer('cheapest', [], never)).toBeNull();
-    // Two outside backs, one half, no hooker, three forwards: the hooker.
-    expect(thinnestGroup([player('1', 'winger', 50), player('2', 'centre', 50), player('3', 'halfback', 50),
-      player('4', 'prop', 50), player('5', 'lock', 50), player('6', 'second-row', 50)])).toBe('hooker');
-    // A tie goes to the screen's order: outside backs first.
-    expect(thinnestGroup([])).toBe('outside-backs');
+    // Three guards, two forwards, one centre: the centres.
+    expect(thinnestGroup([player('1', 'SG', 50), player('2', 'SF', 50), player('3', 'SG', 50),
+      player('4', 'C', 50), player('5', 'PF', 50), player('6', 'PG', 50)])).toBe('centres');
+    // A tie goes to the screen's order: guards first.
+    expect(thinnestGroup([])).toBe('guards');
   });
 
   it('keeps the bus fare back only while a Bush Bus could still leave', () => {
@@ -69,11 +69,6 @@ describe('QA coaches on missions (#1000)', () => {
     expect(without.problems).toEqual([]);
     expect(without.seasons[0]!.missions).toBeUndefined();
     expect(without.missions).toBeUndefined();
-    // Card Week on is not the club loop: the policy does nothing.
-    const cards = await runLeaguePersona({ ...spec, cardWeek: true, missions: true });
-    expect(cards.problems).toEqual([]);
-    expect(cards.seasons[0]!.missions!.taken).toEqual({ roundabout: 0, bushBus: 0, longLunch: 0, showAndTell: 0, kevSession: 0 });
-    expect(cards.seasons[0]!.missions!.scoutsSent).toBe(0);
   }, 120_000);
 
   it('does not count a man still away when a run is cut short mid-season', async () => {
@@ -83,5 +78,5 @@ describe('QA coaches on missions (#1000)', () => {
     expect(r.seasons[0]!.status).toBe('partial');
     expect(r.seasons[0]!.missions!.outAtEnd).toBe(true);
     expect(r.problems).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 });

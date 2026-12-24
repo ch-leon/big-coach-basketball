@@ -315,12 +315,4 @@ describe('the lazy screens resolve and render (#400)', () => {
     closeLoading('help');
     expect(activeScreen()).toBeNull();
   });
-
-  it('the Match Lab: its boot chunk resolves to bootLab', async () => {
-    // Phaser needs a browser; the chunk's own modules only define classes on it at load.
-    vi.doMock('phaser', () => ({ default: { Scene: class {}, Game: class {} } }));
-    const lab = await import('../../src/match/lab/boot');
-    expect(typeof lab.bootLab).toBe('function');
-    vi.doUnmock('phaser');
-  });
 });

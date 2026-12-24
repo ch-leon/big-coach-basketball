@@ -8,7 +8,7 @@ import { regularMiniMissionGames } from '../../src/systems/miniMissions/facts';
 import { leagueCareer, playSlot } from './clubLoopCareer';
 import { reload } from './miniMissionMentoring';
 
-export const kid = (s = getState()) => s.squad.find(p => p.name === 'Lachie Cobbleton')!;
+export const kid = (s = getState()) => s.squad.find(p => p.name === 'Rhys Radbourne' || p.name === 'Angus Sefoleva')!;
 export const active = () => getState().miniMissions.active!;
 export const pick = (spot: Spot) => commitLineup(placeAt(getState().lineup,spot,kid().id));
 export const nextRegular = () => {

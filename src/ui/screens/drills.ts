@@ -4,13 +4,13 @@
 // bottom bar shows the session price and the balance left. RUN DRILL checks
 // the picks against the live career, saves the session and shows the gains. A locked
 // drill names its building, an unaffordable one what it is short, and a player
-// who can't be picked says why. Only in League careers with Card Week off.
+// who can't be picked says why. Only in League careers.
 
 import { bus } from '../../core/events';
 import { getState, type GameState, type Player } from '../../core/state';
 import { DRILL_MAX_PLAYERS, DRILLS, drillDef, type DrillDef, type DrillId } from '../../data/drills';
 import { DRILL_PRICE_MULTIPLIER } from '../../data/economySinks';
-import { CURRENCY_LABEL, FACILITY_CATALOG } from '../../data/facility';
+import { aFacility, CURRENCY_LABEL, FACILITY_CATALOG } from '../../data/facility';
 import { clubLoopOn } from '../../systems/clubLoop';
 import { captureDrillPreview, confirmDrill, drillHeldProblem } from '../../systems/drillCommit';
 import {
@@ -51,7 +51,7 @@ export function drillEffectText(drill: DrillDef): string {
 /** Why a drill can't run now, or null: its building is missing, or the bank is short. */
 export function drillLockText(state: Parameters<typeof drillClub>[0], drill: DrillDef): string | null {
   const club = drillClub(state);
-  if (!drillUnlocked(club.facilities, drill)) return `Needs a ${FACILITY_CATALOG[drill.building].name}`;
+  if (!drillUnlocked(club.facilities, drill)) return `Needs ${aFacility(drill.building)}`;
   if (canAfford(club, drill)) return null;
   const cost = drillCost(drill, club);
   return `Need ${SHOWN_CURRENCIES.filter(c => club.balance[c] < cost[c]).map(c => `${cost[c] - club.balance[c]} more ${CURRENCY_LABEL[c]}`).join(' and ')}`;

@@ -12,7 +12,7 @@ import { archiveRetirees } from '../../src/systems/playerCareer';
 
 function fixture() {
   const s = structuredClone(careerFixture()); const p = s.squad[0]!;
-  p.stats = { speed: 85, strength: 85, stamina: 85, handling: 85, kicking: 85, footyIQ: 85 };
+  p.stats = { speed: 85, strength: 85, stamina: 85, handling: 85, shooting: 85, hoopsIQ: 85 };
   p.deal = { salary: 1000, startSeason: 1, endSeason: 2, renewal: { salary: 2000, startSeason: 3, endSeason: 3 } };
   s.league.clubs.forEach(c => { if (c.squad) c.cash = 0; });
   const buyer = s.league.clubs.find(c => c.squad)!; buyer.cash = 1_000_000;

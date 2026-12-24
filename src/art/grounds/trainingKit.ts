@@ -14,28 +14,6 @@ function item(rows: readonly string[], colours: Record<string, number>): PixelBu
   return b;
 }
 
-/** Three padded tackle bags in the club colours, one on its side. */
-export function tackleBagsArt(colour: number, trim: number, shade: number): PixelBuffer {
-  const c = { c: colour, d: shade, t: trim, l: 0xfff1d6, b: 0x4b3b3a };
-  return item([
-    '..tttt...............',
-    '.lcccdd..tttt........',
-    '.lcccdd.lcccdd.......',
-    '.lcccdd.lcccdd.......',
-    '.ttttt..lcccdd.......',
-    '.lcccdd.ttttt........',
-    '.lcccdd.lcccdd.......',
-    '.lcccdd.lcccdd.......',
-    '.ttttt..lcccdd.......',
-    '.lcccdd.ttttt.tttttt.',
-    '.lcccdd.lcccddlccctcd',
-    '.lcccdd.lcccddccctccd',
-    '.dccddd.lcccddcctcccd',
-    '..bbbb..dccddddtddddd',
-    '.........bbbb........',
-  ], c);
-}
-
 /** A net of match balls. */
 export function ballBagArt(): PixelBuffer {
   return item([
@@ -49,7 +27,7 @@ export function ballBagArt(): PixelBuffer {
     'nwwoowwwnwwwwn',
     'nnwwwwnwoowwnn',
     '.nnnnnnnnnnnn.',
-  ], { n: 0x5c6675, w: 0xf1e6cd, o: 0xc8623a });
+  ], { n: 0x5c6675, w: 0xd9792f, o: 0x7a3a16 });
 }
 
 /** The esky and a rack of water bottles, where the physio stands. */

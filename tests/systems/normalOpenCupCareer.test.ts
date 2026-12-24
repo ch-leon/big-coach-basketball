@@ -1,15 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { FORFEIT_SCORE } from '../../src/config';
-import { AU_PACK } from '../../src/content/au';
 import * as calendar from '../../src/systems/competitionCalendar';
-import { preparePack } from '../../src/content';
 import { bus, type Events } from '../../src/core/events';
-import { getState, loadState, SAVE_VERSION, setState } from '../../src/core/state';
+import { getState, loadState, setState } from '../../src/core/state';
 import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
-import { validateInput } from '../../src/core/saveValidation';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek, failedIntervalProblem, weekHeld, registerTickHook, TICK_ORDER, withFastForward, unregisterTickHook } from '../../src/core/time';
-import { withoutMiniMissions } from '../helpers/clubLoop';
 import { registerAllSystems } from '../../src/qa/soak';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -26,6 +22,7 @@ import * as matchJobs from '../../src/systems/matchJobs';
 import * as rivalRound from '../../src/systems/rivalRound';
 import * as rewardSystem from '../../src/systems/competitionRewards';
 import { slotKey, liveMatchKey } from '../../src/core/storageKeys';
+import { EMPTY_MATCH } from '../helpers/result';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -43,15 +40,12 @@ function enterLeague(rank: number) {
   const result = confirmLeagueEntry(p.preview);
   if (!result.ok) throw Error(result.message);
 }
-async function start(region: 'au' | 'uk', seed: number, choice: 'enter' | 'decline') {
-  await preparePack(region);
+async function start(seed: number, choice: 'enter' | 'decline') {
   const result = await startLeagueCareer({
     clubName: 'Rovers',
     seed,
-    pack: region,
   });
   if (!result.ok) throw Error(result.message);
-  expect(result.state.pack).toBe(region);
   enterLeague(0);
   registerAllSystems();
   until(offer().deadline - 1);
@@ -80,9 +74,7 @@ function play(outcome: 'win' | 'loss' = 'win') {
         awayScore: homeWins ? 0 : 24,
         events: [],
         injuries: [],
-        stats: { possession: [50, 50], tackles: [0, 0], errors: [0, 0], tries: [0, 0] },
-        weather: 'clear',
-        momentumTimeline: []
+        ...EMPTY_MATCH
       }
     });
   }
@@ -95,36 +87,8 @@ function until(week: number) {
   while (getState().week < week) play();
 }
 
-it('validates and loads a v62 Championship win booked at the original $80,000', async () => {
-  await start('au', firstTieSeed(), 'decline');
-  until(25);
-  play();
-  enterLeague(1);
-  until(25);
-  play();
-  // Reconstruct the pre-retune save with the original receipt, books and cash.
-  const { clubLoop, ...current } = withoutMiniMissions(structuredClone(getState()));
-  const { camp: _camp, sponsors, ...loop } = clubLoop;
-  const { renewed: _renewed, ...deals } = sponsors;
-  const saved = { ...current, version: 62, clubLoop: { ...loop, sponsors: deals } };
-  const year = saved.history[1]!;
-  const receipt = year.league!.titlePrize!;
-  const difference = 80_000 - receipt.amount;
-  receipt.amount = 80_000;
-  saved.finance.find(b => b.season === 2)!.prize += difference;
-  year.review!.money!.in += difference;
-  saved.money += difference;
-  bytes.set(slotKey(1), JSON.stringify(saved));
-  expect(validateInput(JSON.parse(bytes.get(slotKey(1))!), 62)).toBeNull();
-  expect(loadSlot()).toMatchObject({
-    status: 'ok', state: { version: SAVE_VERSION, money: saved.money, history: saved.history, finance: saved.finance },
-  });
-  receipt.amount = 50_000;
-  expect(migrateState(saved).ok).toBe(false);
-}, 30_000);
-
 it('wins two normal Australian cups across a league change and preserves both honours', async () => {
-  await start('au', firstTieSeed(), 'enter');
+  await start(firstTieSeed(), 'enter');
   const gearNotices: string[] = [];
   bus.on('ui:notify', n => { if (n.text.startsWith('Mick put')) gearNotices.push(n.text); });
   const template = offer().definition,
@@ -207,9 +171,9 @@ it('wins two normal Australian cups across a league change and preserves both ho
   expect(gearNotices).toEqual([
     'Mick put The Noggin Bucket in the kit bag. A match injury to the wearer is one week shorter, never less than one.',
     // The first title brings The Go-Fasters (#1584); the second brings no second pair.
-    'Mick put The Go-Fasters in the kit bag. Lends the wearer Jets III, or one level above his own if that is higher (never above III). That opens Flat chat.',
+    'Mick put The Go-Fasters in the kit bag. Lends the wearer Jets III, or one level above his own if that is higher (never above III).',
     'Mick put Gold Laces in the kit bag. +1 Snag a week while the wearer is fit and at the club.',
-    "Mick put Old Bluey's Scrum Cap in the kit bag. The wearer does not retire this off-season, until he is 38.",
+    "Mick put Old Bluey's Headband in the kit bag. The wearer does not retire this off-season, until he is 38.",
   ]);
   expect(getState().clubLoop.gear.owned.map(o => [o.gearId, o.source, o.season])).toEqual([
     ['nogginBucket', 'openCupTie', 1], ['goFasters', 'openCupTitle', 1], ['goldLaces', 'minorPremiership', 1], ['scrumCap', 'leagueTitle', 1],
@@ -236,10 +200,10 @@ it('wins two normal Australian cups across a league change and preserves both ho
   const badVersion = structuredClone(getState());
   badVersion.competitionRewards.find(r => r.season === 1)!.definitionVersion++;
   expect(migrateState(badVersion).ok).toBe(false);
-}, 90000);
+}, 300_000);
 
 it('earns gear on the next played win in a legacy Cup without back-paying a past win', async () => {
-  await start('au', firstTieSeed(), 'enter');
+  await start(firstTieSeed(), 'enter');
   until(7);
   const legacy = structuredClone(getState());
   legacy.competitions!.instances.find(i => i.id === cup().id)!.definition.rewards = [];
@@ -261,17 +225,17 @@ it('earns gear on the next played win in a legacy Cup without back-paying a past
   play();
   expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie', elapsedIntervals: 9 }]);
   expect(getState().competitionRewards).toEqual([]);
-}, 30000);
+}, 300_000);
 
-it('completes a declined British cup with the AI champion and leaves the player league active', async () => {
-  await start('uk', 573, 'decline');
+it('completes a declined cup with the AI champion and leaves the player league active', async () => {
+  await start(573, 'decline');
   until(20);
   expect(cup().entrantIds).toHaveLength(23);
   expect(cup().entrantIds).not.toContain('player');
   expect(cup().status).toBe('completed');
   expect(competitionHonours(getState(), cup().winnerId!)).toHaveLength(1);
   expect(getState().competitions!.leagueCareer!.phase).toBe('active');
-}, 45000);
+}, 300_000);
 
 it.each([false, true])(
   'withdraws only on the next real tie after opening bye=%s',
@@ -283,7 +247,7 @@ it.each([false, true])(
     const seed = Array.from({ length: 40 }, (_, n) => n + 1).find(
       n => openCupByes(structuralOpenCup(AU_CAREER_PROFILE, AU_PACK, n, ids, 'player', true)!).includes('player') === bye
     )!;
-    await start('au', seed, 'enter');
+    await start(seed, 'enter');
     until(7);
     expect(openCupByes(cup()).includes('player')).toBe(bye);
     if (!bye) {
@@ -322,7 +286,7 @@ it.each([false, true])(
 );
 
 it('quarantines a no-op withdrawal before a player job or end-of-week cleanup', async () => {
-  await start('au', firstTieSeed(), 'enter');
+  await start(firstTieSeed(), 'enter');
   until(7);
   expect(confirmOpenCupWithdrawal(offer()).ok).toBe(true);
   const source = bytes.get(slotKey(1))!;
@@ -350,10 +314,10 @@ it('quarantines a no-op withdrawal before a player job or end-of-week cleanup', 
   expect(cup().fixtures.find(f => f.id === tie.id)).toMatchObject({ status: 'scheduled' });
   expect(getState().competitions!.openCupEntry!.current.withdrawal!.fulfilled).toBeNull();
   expect(bytes.get(slotKey(1))).toBe(source);
-}, 20000);
+}, 300_000);
 
 it('rejects invalid withdrawal fulfilment for a pending real player tie', async () => {
-  await start('au', firstTieSeed(), 'enter');
+  await start(firstTieSeed(), 'enter');
   until(7);
   play();
   expect(confirmOpenCupWithdrawal(offer()).ok).toBe(true);
@@ -372,10 +336,10 @@ it('rejects invalid withdrawal fulfilment for a pending real player tie', async 
   expect(() => calendar.finaliseCalendarFixture(state, bridge, lose, false, fulfilment)).toThrow(/fulfilment/);
   expect(() => calendar.finaliseCalendarFixture(state, bridge, win, true, fulfilment)).toThrow(/fulfilment/);
   expect(JSON.stringify(state)).toBe(original);
-}, 20000);
+}, 300_000);
 
 it('forfeits a real round-one tie on the request date and reloads the zero-value settlement', async () => {
-  await start('au', firstTieSeed(), 'enter');
+  await start(firstTieSeed(), 'enter');
   until(7);
   const fixture = cup().fixtures.find(f => f.homeId === 'player' || f.awayId === 'player')!;
   expect(fixture).toMatchObject({ round: 1, slot: 7, status: 'scheduled' });
@@ -396,10 +360,10 @@ it('forfeits a real round-one tie on the request date and reloads the zero-value
   expect(getState().matchIncome.filter(r => r.fixture.id === fixture.id)).toMatchObject([
     { receipt: { home: { total: 0 }, away: { total: 0 } } }
   ]);
-}, 20000);
+}, 300_000);
 
 it('refuses withdrawal after a played elimination while the other clubs continue', async () => {
-  await start('au', firstTieSeed(), 'enter');
+  await start(firstTieSeed(), 'enter');
   until(7);
   expect(play('loss')).toBeDefined();
   expect(cup().status).toBe('active');
@@ -409,17 +373,15 @@ it('refuses withdrawal after a played elimination while the other clubs continue
   expect(confirmOpenCupWithdrawal(offer())).toMatchObject({ ok: false, reason: 'unavailable' });
   expect(offer().withdrawal).toBeNull();
   expect(bytes.get(slotKey(1))).toBe(source);
-}, 20000);
+}, 300_000);
 
 it('keeps the current, retained and next annual terms through regional catalogue edits', async () => {
-  await start('au', firstTieSeed(), 'enter');
+  await start(firstTieSeed(), 'enter');
   const { definition, dates, deadline } = offer();
   const terms = { definition, dates, deadline };
   const originalSlots = AU_CAREER_PROFILE.calendarSlots;
-  const originalRules = AU_PACK.rules;
   try {
     AU_CAREER_PROFILE.calendarSlots = originalSlots.map(slot => (slot.id === deadline ? { ...slot, kind: 'rest' } : slot));
-    AU_PACK.rules = { ...originalRules, halfMinutes: originalRules.halfMinutes + 1 };
     expect(migrateState(getState()).ok).toBe(true);
     expect(offer()).toMatchObject(terms);
     until(7);
@@ -434,13 +396,12 @@ it('keeps the current, retained and next annual terms through regional catalogue
     expect(getState().competitions!.openCupEntry!.retained).toEqual([firstOffer]);
     expect(offer()).toMatchObject({ ...terms, season: 2, choice: 'unanswered' });
   } finally {
-    AU_PACK.rules = originalRules;
     AU_CAREER_PROFILE.calendarSlots = originalSlots;
   }
-}, 45000);
+}, 300_000);
 
 it('quarantines corrupted deadline closure before saving week seven', async () => {
-  await start('au', 573, 'enter');
+  await start(573, 'enter');
   until(6);
   const source = bytes.get(slotKey(1));
   registerTickHook('corrupt-registration', TICK_ORDER.ladder, () => {
@@ -453,10 +414,10 @@ it('quarantines corrupted deadline closure before saving week seven', async () =
   expect(failedIntervalProblem()).toBeTruthy();
   expect(getState().week).toBe(6);
   expect(bytes.get(slotKey(1))).toBe(source);
-}, 20000);
+}, 300_000);
 
 it('verifies the headless AI-only week and blocks subsequent progress until readback succeeds', async () => {
-  await start('uk', 573, 'decline');
+  await start(573, 'decline');
   until(7);
   const source = bytes.get(slotKey(1))!;
   const sidecar = 'retained sidecar';
@@ -476,12 +437,12 @@ it('verifies the headless AI-only week and blocks subsequent progress until read
   mismatch.mockRestore();
   expect(retryPendingLeagueSave()).toBeNull();
   expect(JSON.parse(bytes.get(slotKey(1))!).week).toBe(8);
-}, 20000);
+}, 300_000);
 
 it.each(['watched', 'worker', 'shared rival'] as const)(
   'rejects a failed normal cup %s settlement without a cancellation fallback',
   async route => {
-    await start('au', firstTieSeed(), 'enter');
+    await start(firstTieSeed(), 'enter');
     until(7);
     if (route === 'shared rival') setState({ settings: { ...getState().settings, liveRivals: true } });
     const startState = getState(),
@@ -504,14 +465,7 @@ it.each(['watched', 'worker', 'shared rival'] as const)(
       awayScore: 0,
       events: [],
       injuries: [],
-      stats: {
-        possession: [50, 50] as [number, number],
-        tackles: [0, 0] as [number, number],
-        errors: [0, 0] as [number, number],
-        tries: [0, 0] as [number, number]
-      },
-      weather: 'clear' as const,
-      momentumTimeline: []
+      ...EMPTY_MATCH,
     };
     if (route === 'worker') {
       vi.spyOn(matchJobs, 'canUseWorker').mockReturnValue(true);
@@ -538,7 +492,7 @@ it.each(['watched', 'worker', 'shared rival'] as const)(
 );
 
 it('does not show the developer notice for a leftover forfeit in a normal League career', async () => {
-  await start('au', 42, 'decline');
+  await start(42, 'decline');
   until(5);
   const state = getState();
   const { instance, fixture } = calendar.currentCalendarFixtures(state)

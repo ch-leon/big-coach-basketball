@@ -39,8 +39,7 @@ export function isFacilityOpen(state: Pick<GameState, 'unlocks'>, id: FacilityDe
 }
 
 /** Without a state (or in Classic) the Classic wording; a League career's names its league rounds. */
-export function unlockReason(id: FacilityDefId, state?: Partial<LeagueReadState> & Pick<GameState, 'cardWeek'>): string {
-  if (state?.cardWeek) return 'Needs its blueprint card';
+export function unlockReason(id: FacilityDefId, state?: Partial<LeagueReadState>): string {
   const row = UNLOCK_LADDER.find((r) => r.facilities.includes(id))!;
   if (row.trigger !== 'lastRoundOrReputation' || !state?.league || !state.competitions?.leagueCareer) return ladderReason(state, row.reason);
   const rounds = leagueUnlockProgress({ ...state, league: state.league })?.regularRounds;
@@ -53,7 +52,7 @@ export function unlockReason(id: FacilityDefId, state?: Partial<LeagueReadState>
  * played, so `week` (the hook's look-ahead) does not move its ladder.
  */
 export function unlocksDue(state: GameState): FacilityDefId[] {
-  if (!state.unlocks || state.cardWeek) return [];
+  if (!state.unlocks) return [];
   const league = leagueUnlockProgress(state);
   let home: boolean, win: boolean;
   if (league) ({ home, win } = league);
@@ -105,6 +104,6 @@ export function registerUnlockSystem(): void {
 
 /** The existing Settings opt-out from staged unlocks. No immediate save or notification. */
 export function openAllUnlocks(): void {
-  const { cardWeek, unlocks } = getState();
-  setState({ unlocks: cardWeek && unlocks ? { facilities: unlocks.facilities } : undefined });
+  getState();
+  setState({ unlocks: undefined });
 }

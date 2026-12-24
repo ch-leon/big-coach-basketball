@@ -1,3 +1,4 @@
+import { EMPTY_MATCH } from '../helpers/result';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -60,7 +61,7 @@ function startLeagueMatch() {
 }
 
 function matchResult(): MatchResult {
-  return {homeScore:12, awayScore:0, events:[], injuries:[], stats:{possession:[50,50],tackles:[0,0],errors:[0,0],tries:[0,0]},weather:'clear',momentumTimeline:[]};
+  return {homeScore:12, awayScore:0, events:[], injuries:[], ...EMPTY_MATCH};
 }
 
 describe('async result ownership across fresh careers', () => {
@@ -70,7 +71,7 @@ describe('async result ownership across fresh careers', () => {
     registerPlayerMatchSystem();advanceWeek();expect(started).toBeDefined();expect(weekHeld()).toBe(true);expect(playerMatchPending()).toBe(true);
     const sidecar=bytes.get(DEV_TEST_PREFIX+liveMatchKey(1));expect(sidecar).toBeDefined();
     setState({boardLoan:{owed:1}});const invalid=getState();expect(failedIntervalProblem()).toBeNull();
-    const result:MatchResult={homeScore:12,awayScore:0,events:[],injuries:[],stats:{possession:[50,50],tackles:[0,0],errors:[0,0],tries:[0,0]},weather:'clear',momentumTimeline:[]};
+    const result:MatchResult={homeScore:12,awayScore:0,events:[],injuries:[],...EMPTY_MATCH};
     bus.emit('match:finished',{fixture:started!.fixture,result});
     expect(weekHeld()).toBe(false);expect(playerMatchPending()).toBe(false);expect(failedIntervalProblem()).not.toBeNull();expect(blocked).toHaveBeenCalledTimes(1);
     expect(getState()).toBe(invalid);expect(bytes.get(DEV_TEST_PREFIX+slotKey(1))).toBe(original);expect(bytes.get(DEV_TEST_PREFIX+liveMatchKey(1))).toBe(sidecar);
@@ -209,14 +210,14 @@ describe('async result ownership across fresh careers', () => {
 
   it('saves a settled week synchronously under its existing session despite unrelated and obsolete locks', async () => {
     const { held, request } = installLocks();
-    held.add('nrl-sim-save-lock');
+    held.add('hoops-sim-save-lock');
     held.add(slotWriterLockName(1, null));
     expect(await acquireSlotWriterSession(1, DEV_TEST_PREFIX)).toBe('acquired');
     const {bytes, original} = startLeagueMatch();
     // Obsolete origin-wide leases cannot block this slot's settlement.
     const lease = JSON.stringify({token: 'other-tab', expires: Date.now() + 60_000});
-    bytes.set('nrl-sim-save-lock', lease);
-    bytes.set(DEV_TEST_PREFIX + 'nrl-sim-save-lock', lease);
+    bytes.set('hoops-sim-save-lock', lease);
+    bytes.set(DEV_TEST_PREFIX + 'hoops-sim-save-lock', lease);
     request.mockClear();
     const matches: Events['match:started'][] = [];
     bus.on('match:started', value => { matches.push(value); });
@@ -232,8 +233,8 @@ describe('async result ownership across fresh careers', () => {
     expect(pendingLeagueSaveProblem()).toBeNull();
     expect(saveIfChanged(getState())).toBe(true);
     expect(request).not.toHaveBeenCalled();
-    expect(bytes.get('nrl-sim-save-lock')).toBe(lease);
-    expect(bytes.get(DEV_TEST_PREFIX + 'nrl-sim-save-lock')).toBe(lease);
+    expect(bytes.get('hoops-sim-save-lock')).toBe(lease);
+    expect(bytes.get(DEV_TEST_PREFIX + 'hoops-sim-save-lock')).toBe(lease);
   });
 
   it('holds a settled watched week for storage retry without overwriting its checkpoint or starting another match', async () => {
@@ -265,8 +266,8 @@ describe('async result ownership across fresh careers', () => {
       expect(bytes.get(saveKey)).toBe(original);
       expect(bytes.get(matchKey)).toBe(sidecar);
       const file = JSON.parse(exportSave(getState()));
-      expect(file.nrlLiveMatch).toEqual(JSON.parse(sidecar!));
-      delete file.nrlLiveMatch;
+      expect(file.hoopsLiveMatch).toEqual(JSON.parse(sidecar!));
+      delete file.hoopsLiveMatch;
       expect(JSON.stringify(file)).toBe(original);
       expect(matches).toHaveLength(1);
       expect(advanced).toHaveBeenCalledOnce();
@@ -309,8 +310,8 @@ describe('async result ownership across fresh careers', () => {
     registerFixturesSystem();
     advanceWeek();
     const live = matches[0]!.live;
-    const calls = [{tick:1, side:'home' as const, call:'hit-up' as const}];
-    expect(live.onProgress?.(calls, 47, [])).toBe(true);
+    const plans = [{tick:1, side:'home' as const, tactics:{offence:'inside' as const, defence:'zone' as const}}];
+    expect(live.onProgress?.(47, plans)).toBe(true);
     const sidecar = bytes.get(matchKey)!;
     if (status === 'pending') {
       vi.spyOn(localStorage, 'setItem').mockImplementation((k,v) => {
@@ -326,8 +327,8 @@ describe('async result ownership across fresh careers', () => {
     else expect(failedIntervalProblem()).toBeTruthy();
     const file = exportSave(getState());
     const envelope = JSON.parse(file);
-    expect(envelope.nrlLiveMatch).toEqual(JSON.parse(sidecar));
-    delete envelope.nrlLiveMatch;
+    expect(envelope.hoopsLiveMatch).toEqual(JSON.parse(sidecar));
+    delete envelope.hoopsLiveMatch;
     expect(JSON.stringify(envelope)).toBe(source);
     expect(bytes.get(saveKey)).toBe(source);
     expect(bytes.get(matchKey)).toBe(sidecar);
@@ -400,7 +401,7 @@ describe('async result ownership across fresh careers', () => {
       expect(readLiveMatch()).toEqual(JSON.parse(sidecar));
       advanceWeek();
       expect(matches[1]!.fixture).toEqual(matches[0]!.fixture);
-      expect(matches[1]!.live).toMatchObject({calls, resumeAt:47, seed: live.seed});
+      expect(matches[1]!.live).toMatchObject({plans, resumeAt:47, seed: live.seed});
       expect(bytes.get(saveKey)).toBe(source);
       expect(bytes.get(matchKey)).toBe(sidecar);
     } finally { setActiveSlot(1); }
@@ -587,7 +588,7 @@ describe('async result ownership across fresh careers', () => {
     if (owner !== 'rivals') {
       if (owner === 'short reply') {
         play.mockResolvedValueOnce([]);
-        vi.spyOn(await import('../../src/match/league/match'), 'runMatch').mockImplementationOnce(() => { throw new Error('missing score'); });
+        vi.spyOn(await import('../../src/match/club/match'), 'runMatch').mockImplementationOnce(() => { throw new Error('missing score'); });
       }
       registerPlayerMatchSystem();
       withFastForward(advanceWeek, { holds: true });
@@ -616,7 +617,7 @@ describe('async result ownership across fresh careers', () => {
     };
     start();expect(weekHeld()).toBe(true);start();expect(weekHeld()).toBe(true);expect(pending).toHaveLength(2);
     const current=getState();const result: MatchResult={...forfeitResult({homeId:'player',awayId:'other'}),events:[],injuries:[],
-      stats:{possession:[50,50],tackles:[0,0],errors:[0,0],tries:[0,0]},weather:'clear',momentumTimeline:[]};
+      ...EMPTY_MATCH};
     pending[0]!.resolve(Array.from({length:pending[0]!.count},()=>result));
     await Promise.resolve();await Promise.resolve();await Promise.resolve();
     expect(getState()).toBe(current);expect(weekHeld()).toBe(true);

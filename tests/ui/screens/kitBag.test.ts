@@ -13,7 +13,7 @@ import { grantGear } from '../../../src/systems/gear';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('../../fixtures/saves/league-career/week-6.json', import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
 
 /** A saved week-6 League career with one Paddock and the bank given. */

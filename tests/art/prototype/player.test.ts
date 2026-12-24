@@ -3,9 +3,7 @@ import { appearanceFor, castLooks, drawPrototypePlayer, FOOT, HEAD_OPTIONS, type
 import type { Position } from '../../../src/core/state';
 import { LOOKS, lookForPlayer, opaqueBounds } from '../../../src/art/match/players';
 import { buildKit } from '../../../src/art/match/kit';
-import { momentAt } from '../../../src/labs/art/sequence';
 import { drawHead } from '../../../src/art/prototype/head';
-import { RECOGNITION_CAST, recognitionAt } from '../../../src/labs/art/recognition';
 
 const kit = buildKit(0xe6b632, 0x21394a, 'v');
 const base = appearanceFor('p-art-4');
@@ -25,7 +23,7 @@ describe('prototype appearance compatibility', () => {
   });
   it('is a pure function of the player: the same man in every match, screen and reload', () => {
     const ids = Array.from({ length: 300 }, (_, i) => `p-${i * 37}`);
-    const positions: Position[] = ['prop', 'winger', 'hooker', 'lock'];
+    const positions: Position[] = ['C', 'SG', 'PG', 'PF'];
     const snapshot = JSON.stringify(ids.map((id, i) => appearanceFor(id, positions[i % 4])));
     // Two matches' casts (one with the sides swapped) and direct calls agree.
     const squad = ids.map((id, i) => ({ id, name: `Name ${i}`, position: positions[i % 4]! }));
@@ -39,23 +37,25 @@ describe('prototype appearance compatibility', () => {
     expect(appearanceFor(ids[0]!).number).toBeUndefined();
     expect(JSON.stringify(ids.map((id, i) => appearanceFor(id, positions[i % 4])))).toBe(snapshot);
     // A generated rival is keyed by name, as the live sim keys him.
-    expect(castLooks([{ roster: [{ name: 'Rival Prop', position: 'prop' }] }])('Rival Prop')).toEqual({ ...appearanceFor('Rival Prop', 'prop'), number: 1 });
+    expect(castLooks([{ roster: [{ name: 'Rival Prop', position: 'C' }] }])('Rival Prop')).toEqual({ ...appearanceFor('Rival Prop', 'C'), number: 1 });
   });
-  it('builds by position: props and locks stocky, outside backs lean, forwards taller than halves', () => {
+  it('builds by position: centres stocky, point guards lean, taller towards the hoop', () => {
     const ids = Array.from({ length: 200 }, (_, i) => `squad-${i}`);
     const looks = (position: Position) => ids.map(id => appearanceFor(id, position));
-    for (const position of ['prop', 'lock'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['stocky']));
-    for (const position of ['fullback', 'winger', 'centre'] as const) expect(new Set(looks(position).map(l => l.build))).toEqual(new Set(['lean']));
-    expect(looks('second-row').some(l => l.build === 'lean')).toBe(false);
-    expect(new Set(looks('halfback').map(l => l.build)).size).toBe(3);
+    const builds = (position: Position) => new Set(looks(position).map(l => l.build));
+    expect(builds('C')).toEqual(new Set(['stocky']));
+    expect(builds('PG')).toEqual(new Set(['lean']));
+    expect(builds('SG')).toEqual(new Set(['lean', 'athletic']));
+    expect(looks('PF').some(l => l.build === 'lean')).toBe(false);
     const mean = (position: Position) => looks(position).reduce((n, l) => n + l.stature, 0) / ids.length;
-    expect(mean('second-row')).toBeGreaterThan(mean('winger'));
-    expect(mean('winger')).toBeGreaterThan(mean('hooker'));
+    const order = (['PG', 'SG', 'SF', 'PF', 'C'] as const).map(mean);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(new Set(order).size).toBe(5);
     for (const id of ids) {
       const s = appearanceFor(id).stature;
       expect(s).toBeGreaterThanOrEqual(-1); expect(s).toBeLessThanOrEqual(1);
     }
-    expect(new Set([...looks('second-row'), ...looks('hooker')].map(l => l.stature))).toEqual(new Set([-2, -1, 1, 2]));
+    expect(new Set([...looks('PF'), ...looks('PG')].map(l => l.stature))).toEqual(new Set([-2, -1, 1, 2]));
   });
   it('reaches all eleven head styles across a league, about equally', () => {
     const counts = new Map<string, number>();
@@ -129,55 +129,5 @@ describe('prototype appearance compatibility', () => {
   it('renders separate front/back views and a protected carry', () => {
     expect(drawPrototypePlayer(base, kit, 'idle', 0, 'front').data).not.toEqual(drawPrototypePlayer(base, kit, 'idle', 0, 'back').data);
     expect(drawPrototypePlayer(base, kit, 'carry', 0, 'front', true).data).not.toEqual(drawPrototypePlayer(base, kit, 'run', 0).data);
-  });
-});
-
-describe('shared art rehearsal', () => {
-  it('keeps moving through the catch and into the carry without a pause or position jump', () => {
-    const receiver = (t: number) => momentAt(t).actors.find(p => p.id === 'p-art-4')!;
-    for (let t = 2.9; t < 4; t += .02) {
-      const dx = receiver(t + .02).x - receiver(t).x;
-      expect(dx).toBeGreaterThan(0); expect(dx).toBeLessThan(.003);
-    }
-    expect(receiver(3.15).action).toBe('catch');
-    expect(receiver(3.36).action).toBe('carry');
-  });
-  it('keeps exactly one ball throughout the passage, including release and catch', () => {
-    for (let tick = 0; tick <= 1000; tick++) {
-      const state = momentAt(tick / 100);
-      expect(state.actors.filter(p => p.possession).length + (state.ball ? 1 : 0)).toBe(1);
-    }
-  });
-  it('is reproducible when scrubbing and reflects lane input', () => {
-    const state = momentAt(5.7);
-    momentAt(9);
-    expect(momentAt(5.7)).toEqual(state);
-    expect(state.actors.find(p => p.id === 'p-art-4')!.action).toBe('brace');
-    expect(momentAt(5.7, .05).actors.find(p => p.id === 'p-art-4')!.y).toBeCloseTo(.79);
-  });
-});
-
-describe('nine-player recognition rehearsal', () => {
-  it('keeps nine identities in one kit without possession markers', () => {
-    const ids = RECOGNITION_CAST.map(p => p.id).sort();
-    expect(new Set(ids).size).toBe(9);
-    expect(new Set(RECOGNITION_CAST.map(p => p.look.head)).size).toBe(9);
-    for (let arrangement = 0; arrangement < 9; arrangement++) for (let t = 0; t <= 10; t += .1) {
-      const state = recognitionAt(t, arrangement);
-      expect(state.actors.map(p => p.id).sort()).toEqual(ids);
-      expect(state.ball).toBeNull();
-      for (const actor of state.actors) {
-        expect(actor.side).toBe('home'); expect(actor.possession).toBe(false);
-        expect(actor.x).toBeGreaterThan(.05); expect(actor.x).toBeLessThan(.96);
-        expect(actor.y).toBeGreaterThan(.28); expect(actor.y).toBeLessThan(.85);
-      }
-    }
-  });
-  it('loops continuously and changes positions without changing player identities', () => {
-    const first = recognitionAt(0).actors;
-    const last = recognitionAt(10).actors;
-    first.forEach((p, i) => { expect(last[i]!.x).toBeCloseTo(p.x); expect(last[i]!.y).toBeCloseTo(p.y); });
-    const rearranged = recognitionAt(0, 1).actors;
-    first.forEach((p, i) => { expect(rearranged[i]!.id).toBe(p.id); expect([rearranged[i]!.x, rearranged[i]!.y]).not.toEqual([p.x, p.y]); });
   });
 });

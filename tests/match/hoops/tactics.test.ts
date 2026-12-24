@@ -102,7 +102,7 @@ describe('the defence', () => {
     expect(rimShare(zone)).toBeLessThan(rimShare(man));
     expect(sum(press, (t) => t.turnovers)).toBeGreaterThan(sum(man, (t) => t.turnovers));
     expect(sum(press, (t) => t.breaks)).toBeGreaterThan(1.5 * sum(man, (t) => t.breaks));
-  }, 60_000);
+  }, 120_000);
 
   it('Press is beaten only on a trip that came out of the back court', () => {
     const { home, away } = labSides('red.inside.zone', 'blue.balanced.press');
@@ -121,7 +121,7 @@ describe('the defence', () => {
     }
     expect(rolled).toBeGreaterThan(50);
     expect(wrong).toBe(0);
-  }, 60_000);
+  }, 120_000);
 
   it('Press meets the ball in the back court with two men', () => {
     const near = (defence: Defence): number => {

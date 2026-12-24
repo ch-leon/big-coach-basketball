@@ -142,7 +142,7 @@ describe('Sell and Release disarm (#612)', () => {
   it('a funded sale opens its actual quote, cancels safely, then leaves a sold row after confirmation', () => {
     initLeague(getState());
     const s = getState(); const p = s.squad[0]!;
-    p.stats = { speed: 90, strength: 90, stamina: 90, handling: 90, kicking: 90, footyIQ: 90 };
+    p.stats = { speed: 90, strength: 90, stamina: 90, handling: 90, shooting: 90, hoopsIQ: 90 };
     p.deal = { salary: 1000, startSeason: 1, endSeason: 1 };
     for (const c of s.league.clubs) if (c.squad) {
       c.cash = 1000000; c.squad = c.squad.map(x => ({ ...x, deal: { salary: 1000, startSeason: 1, endSeason: 3 } }));

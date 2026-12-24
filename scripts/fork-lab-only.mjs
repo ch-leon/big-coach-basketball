@@ -3,11 +3,9 @@
 //
 //   node scripts/fork-lab-only.mjs dist/index.html
 //
-// That site shares its web address, and so its browser storage, with nrl-sim's. The inherited
-// game would read and write the careers saved there, so any address but the lab's becomes the
-// lab's before the game's own code runs, and again if the hash is changed while that loads.
-// The query goes too: `?labs=1` would switch on nrl-sim's Developer settings. Comes out when
-// the fork has its own save keys (Stage 2).
+// That site is public, and the club game is not ready to be. Any address but the lab's becomes
+// the lab's before the game's own code runs, and again if the hash is changed while that loads.
+// The query goes too: `?labs=1` would switch on Developer settings.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 

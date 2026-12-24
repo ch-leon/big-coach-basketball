@@ -38,7 +38,7 @@ export function firstClubBackdrop(game: Phaser.Game, pending?: () => boolean): (
     restore = undefined;
   };
   const waiting = (): boolean => !!pending?.() && game.scene.isActive('Grounds')
-    && !game.scene.isActive('Match') && !game.scene.isActive('IndividualChallenge')
+    && !game.scene.isActive('Match')
     && !game.input.pointers.some(pointer => pointer.isDown);
   const attached = (): void => {
     if ((!holds && !waiting()) || restore || !game.loop.running || game.isPaused || !hasGroundsFrame(game)) return;

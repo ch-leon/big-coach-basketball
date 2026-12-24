@@ -1,8 +1,8 @@
 import type { ClubLoopState, GameState } from '../core/state';
 
-/** The club loop runs in League careers with Card Week off. Card Week careers keep the old XP bonus instead. */
-export function clubLoopOn(state: Pick<GameState, 'competitions' | 'cardWeek'>): boolean {
-  return !!state.competitions?.leagueCareer && !state.cardWeek;
+/** The club loop runs in League careers. */
+export function clubLoopOn(state: Pick<GameState, 'competitions'>): boolean {
+  return !!state.competitions?.leagueCareer && true;
 }
 
 export type PaidSlot = ClubLoopState['lastPaidSlot'];

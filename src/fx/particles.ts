@@ -1,9 +1,6 @@
 // src/fx/particles.ts — pooled particle effects for key moments (BAK-201, WU-14).
 //
-// Two attach functions a scene calls in its create():
-//   attachMatchFx(scene)   — try burst + gold shower, big-hit ring,
-//                            ambient crowd specks along the sidelines.
-//   attachGroundsFx(scene) — coin sparkle on positive money, dust puff on
+// attachGroundsFx(scene), called by a scene in its create() — coin sparkle on positive money, dust puff on
 //                            facility placement, premiership confetti.
 //
 // Design (ARCHITECTURE §7 + spec BAK-201):
@@ -22,28 +19,9 @@ import Phaser from 'phaser';
 import { screenDensity } from '../world/viewport';
 import { GRID_H, TILE_W } from '../config';
 import { bus } from '../core/events';
-import type { MatchEvent } from '../sim/events';
-import {
-  MATCH_CAPS,
-  GROUNDS_CAPS,
-  fieldToWorld,
-  facilityToWorld,
-  matchEffectFor,
-  playSparkCount,
-} from './particleMath';
-import { fieldWorldBounds, fieldOffsetX, colorToInt } from '../scenes/matchField';
+import { GROUNDS_CAPS, facilityToWorld } from './particleMath';
 
-export {
-  MAX_LIVE_PARTICLES,
-  MATCH_CAPS,
-  GROUNDS_CAPS,
-  totalCaps,
-  fieldToWorld,
-  facilityToWorld,
-  matchEffectFor,
-  playSparkCount,
-  type MatchFxEffect,
-} from './particleMath';
+export { MAX_LIVE_PARTICLES, GROUNDS_CAPS, totalCaps, facilityToWorld } from './particleMath';
 
 const KEY_PARTICLE = 'particle-square'; // ARCHITECTURE §7
 
@@ -85,162 +63,6 @@ function ensureParticleTexture(scene: Phaser.Scene): boolean {
 function clearExisting(scene: Phaser.Scene): void {
   const prior = scene.data?.get(DATA_KEY) as FxHandle | undefined;
   if (prior) prior.destroy();
-}
-
-// ── Match FX ─────────────────────────────────────────────────────────────────
-
-/**
- * Attach match particle effects. Subscribes to 'match:event' (try / big-hit)
- * and drives ambient crowd emitters for the life of the match.
- */
-export function attachMatchFx(scene: Phaser.Scene, largePlayers: () => boolean = () => false): FxHandle {
-  clearExisting(scene);
-  if (!ensureParticleTexture(scene)) return NOOP_HANDLE;
-
-  const offsetX = fieldOffsetX();
-  const bounds = fieldWorldBounds(offsetX);
-
-  // Home/away kit colours (fixture) tint the two crowd emitters. Fall back to
-  // neutral tints if the scene didn't expose team sheets on scene.data.
-  const home = scene.data?.get('home') as { colors?: [string, string] } | undefined;
-  const away = scene.data?.get('away') as { colors?: [string, string] } | undefined;
-  const homeTint = home?.colors ? colorToInt(home.colors[0]) : 0xffd23b;
-  const awayTint = away?.colors ? colorToInt(away.colors[0]) : 0x3b8bff;
-
-  const topY = bounds.y;
-  const botY = bounds.y + bounds.height;
-  const midDepth = 10_000; // above field sprites (depth == screenY, well below this)
-  const groundBurstDepth = -79_999; // under the scorer; shared ground marks use the same turf plane
-  const burstCount = (): number => largePlayers() ? Math.min(8, MATCH_CAPS.tryBurst) : MATCH_CAPS.tryBurst;
-  const placeTryBurst = (): void => {
-    // The mode is read at emission time: no queued burst can outlive a view change.
-    tryBurst.setDepth(largePlayers() ? groundBurstDepth : midDepth);
-  };
-
-  // Gold burst at the try position — idle emitter reused via explode().
-  const tryBurst = scene.add.particles(0, 0, KEY_PARTICLE, {
-    lifespan: 700,
-    speed: { min: 60, max: 180 },
-    scale: { start: 1.6, end: 0 },
-    tint: [0xffe680, 0xffd23b, 0xffb020],
-    gravityY: 220,
-    emitting: false,
-    maxAliveParticles: MATCH_CAPS.tryBurst,
-  });
-  tryBurst.setDepth(midDepth);
-
-  // Slow gold shower falling from above the try line (~1.2s bursts).
-  const goldShower = scene.add.particles(0, 0, KEY_PARTICLE, {
-    lifespan: 1200,
-    speedY: { min: 40, max: 90 },
-    speedX: { min: -20, max: 20 },
-    scale: { start: 1.2, end: 0.4 },
-    tint: [0xffe680, 0xffd23b],
-    alpha: { start: 1, end: 0.2 },
-    emitting: false,
-    maxAliveParticles: MATCH_CAPS.goldShower,
-  });
-  goldShower.setDepth(midDepth);
-
-  // White radial impact ring for big hits.
-  const bigHitRing = scene.add.particles(0, 0, KEY_PARTICLE, {
-    lifespan: 400,
-    speed: { min: 120, max: 200 },
-    scale: { start: 1.4, end: 0 },
-    tint: 0xffffff,
-    emitting: false,
-    maxAliveParticles: MATCH_CAPS.bigHitRing,
-  });
-  bigHitRing.setDepth(midDepth);
-
-  // Ambient crowd: drifting specks along each sideline, low rate, started now.
-  const crowdHome = scene.add.particles(0, 0, KEY_PARTICLE, {
-    x: { min: bounds.x, max: bounds.x + bounds.width },
-    y: topY,
-    lifespan: 2200,
-    frequency: 260,
-    quantity: 1,
-    speedY: { min: -18, max: -6 },
-    speedX: { min: -10, max: 10 },
-    scale: { start: 1, end: 0 },
-    alpha: { start: 0.7, end: 0 },
-    tint: homeTint,
-    maxAliveParticles: MATCH_CAPS.crowdHome,
-  });
-  crowdHome.setDepth(midDepth);
-
-  const crowdAway = scene.add.particles(0, 0, KEY_PARTICLE, {
-    x: { min: bounds.x, max: bounds.x + bounds.width },
-    y: botY,
-    lifespan: 2200,
-    frequency: 260,
-    quantity: 1,
-    speedY: { min: -18, max: -6 },
-    speedX: { min: -10, max: 10 },
-    scale: { start: 1, end: 0 },
-    alpha: { start: 0.7, end: 0 },
-    tint: awayTint,
-    maxAliveParticles: MATCH_CAPS.crowdAway,
-  });
-  crowdAway.setDepth(midDepth);
-
-  const emitters = [tryBurst, goldShower, bigHitRing, crowdHome, crowdAway];
-
-  const motionReduced = (): boolean => {
-    try {
-      return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-      return false;
-    }
-  };
-  const sparkAt = (how: 'call' | 'bust' | 'break' | 'try' | 'miss', x: number, y: number): void => {
-    const n = playSparkCount(how);
-    if (n === 0 || motionReduced()) return;
-    const w = project(x, y);
-    // The try burst's pool: a new emitter would push the scene over its particle ceiling.
-    placeTryBurst();
-    tryBurst.explode(largePlayers() ? Math.min(n, burstCount()) : n, w.x, w.y);
-  };
-
-  // Prefer the scene's true iso projection (MatchScene.fieldToWorld) so bursts
-  // land exactly where the ball/dots are; the AABB-linear helper is the
-  // fallback (and remains the pure, unit-tested path).
-  const project =
-    'fieldToWorld' in scene && typeof (scene as { fieldToWorld?: unknown }).fieldToWorld === 'function'
-      ? (fx: number, fy: number) =>
-          (scene as unknown as { fieldToWorld(fx: number, fy: number): { x: number; y: number } })
-            .fieldToWorld(fx, fy)
-      : (fx: number, fy: number) => fieldToWorld(fx, fy, bounds);
-
-  const onEvent = (ev: MatchEvent): void => {
-    const effect = matchEffectFor(ev.kind);
-    if (!effect) return;
-    const w = project(ev.x ?? 50, ev.y ?? 50);
-    if (effect === 'try') {
-      placeTryBurst();
-      tryBurst.explode(burstCount(), w.x, w.y);
-      // Shower rains from above the try line down toward the event position.
-      goldShower.emitParticleAt(w.x, bounds.y, MATCH_CAPS.goldShower);
-    } else {
-      // big-hit: a radial ring. The shake is the impact tier's (match/view/impact.ts, #631): the same size on screen at any zoom, and off under reduced motion.
-      // The large-player contact already draws rays behind both shoulders.
-      if (!largePlayers() && !motionReduced()) bigHitRing.explode(MATCH_CAPS.bigHitRing, w.x, w.y);
-    }
-  };
-
-  const stopCrowd = (): void => {
-    crowdHome.stop();
-    crowdAway.stop();
-  };
-
-  const offs: Array<() => void> = [
-    bus.on('match:event', onEvent),
-    bus.on('match:play-called', ({ x, y }) => sparkAt('call', x, y)),
-    bus.on('match:play-hit', ({ how, x, y }) => sparkAt(how, x, y)),
-    bus.on('match:finished', stopCrowd),
-  ];
-
-  return makeHandle(scene, offs, emitters);
 }
 
 // ── Grounds FX ───────────────────────────────────────────────────────────────

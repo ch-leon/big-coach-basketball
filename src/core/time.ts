@@ -9,8 +9,6 @@
 // await, no setTimeout — so pipeline order is exact and no hook can observe a
 // later hook's mutation.
 
-import { challengeAdvanceProblem } from '../systems/individualChallengeCommit';
-import { dueIndividualChallenge, expireUnavailableDerbyOffer, settleIndividualChallenge } from '../systems/individualChallenges';
 import type { RunningCamp } from '../data/playerAssignments';
 import { completeCamp, currentSkillsCamp, departForCamp } from '../systems/playerAssignments';
 import { getState, setState, resetForNewSeason, stateInstallation, type Fixture, type GameState, type LadderRow } from './state';
@@ -203,7 +201,6 @@ interface LeagueInterval extends IntervalCheckpoint {
   installation: number;
   published: boolean;
   runningCamp?: RunningCamp;
-  runningChallenge?: import('../data/individualChallenges').IndividualChallengeRecord;
   miniMissionMatch?: MiniMissionMatch;
   lessonUses?: MissionUse[];
   miniMissionTick?: MiniMissionFact;
@@ -317,11 +314,8 @@ export function runningCampContext(state: GameState): RunningCamp | undefined {
   return interval.runningCamp;
 }
 
-export function runningChallengeContext(state: GameState) {
-  const interval = leagueInterval;
-  return interval?.runningChallenge && ownsInterval(interval) && !interval.published && interval.slot===getActiveSlot()
-    && interval.namespace===careerNamespace() && interval.source.season===state.season && interval.source.week===state.week
-    && interval.source.clubId===state.clubId && interval.source.pack===state.pack ? interval.runningChallenge : undefined;
+export function runningChallengeContext() {
+  return undefined;
 }
 
 function verifiedCupInterval(interval: LeagueInterval): boolean {
@@ -340,7 +334,7 @@ export function activePaidCupCheckpoint(): IntervalCheckpoint | undefined {
 
 function failLeagueInterval(interval: LeagueInterval, reason: string, error?: unknown): void {
   if (!ownsInterval(interval) || interval.published) return;
-  if (error) console.error('nrl-sim: career interval failed', error);
+  if (error) console.error('hoops-sim: career interval failed', error);
   held = null;
   leagueInterval = undefined;
   blockInterval(reason, interval);
@@ -371,8 +365,6 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
   if (weekHeld() || (leagueInterval && ownsInterval(leagueInterval))) return;
   // Also refuse inactive or malformed League markers before any interval work.
   if (structuralAdvanceProblem(getState())) return;
-  const decision = challengeAdvanceProblem(getState());
-  if (decision) { const {week,season} = getState(); bus.emit('week:blocked',{week,season,reason:decision}); return; }
   if (demoStops()) return; // the demo's last week is played (#362; never with the commercial flag off)
   const { week, season, competitions } = getState();
   const installation = stateInstallation();
@@ -385,7 +377,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
   if (interval && verifiedCupInterval(interval)) {
     let saved = false;
     try { saved = saveIfChanged(checkpoint.source, true); }
-    catch (error) { console.error('nrl-sim: could not confirm the interval checkpoint', error); }
+    catch (error) { console.error('hoops-sim: could not confirm the interval checkpoint', error); }
     if (!ownsInterval(interval)) return;
     if (!saved || getState() !== checkpoint.source || getActiveSlot() !== checkpoint.slot || careerNamespace() !== checkpoint.namespace) {
       leagueInterval = undefined;
@@ -432,7 +424,7 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
         if (!ownsToken()) return;
         if (interval) return failLeagueInterval(interval, INVALID_SETTLED_INTERVAL, error);
         // Classic also needs to stop before a missing match can be saved as a played week.
-        console.error('nrl-sim: match failed', error);
+        console.error('hoops-sim: match failed', error);
         held = null;
         blockInterval('A match could not finish. Reload your saved week to recover.', checkpoint);
       },
@@ -511,8 +503,6 @@ export function advanceWeek(scheduleTask?: TickTaskScheduler): void {
 
   runIntervalWork(interval, () => {
     if (interval?.kind === 'league' && verifiedCupInterval(interval)) {
-      const contest = dueIndividualChallenge(checkpoint.source);
-      if (contest?.status==='ready-for-interval') interval.runningChallenge = structuredClone(contest);
       const departed = departForCamp(checkpoint.source);
       if (departed !== checkpoint.source) {
         interval.runningCamp = {record:structuredClone(currentSkillsCamp(departed)!)};
@@ -608,7 +598,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
   const returns = due ? settleMissions(advanced) : {state: advanced, returned: null};
   const offers = due ? settleMissionOffers(returns.state, {final, longInjury: longInjuryIn(interval.source, settled)})
     : {state: returns.state, posted: [], lapsed: []};
-  const next = expireUnavailableDerbyOffer(interval.source, settleIndividualChallenge(interval.runningCamp ? completeCamp(offers.state) : offers.state));
+  const next = interval.runningCamp ? completeCamp(offers.state) : offers.state;
   if (final && (next === settled || advanced === paid)) {
     failLeagueInterval(interval, 'The settled final interval could not be closed. Reload the saved interval to recover.');
     return;
@@ -654,7 +644,7 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
         });
         else saveIfChanged(getState());
       } catch (error) {
-        console.error('nrl-sim: could not persist the settled League interval', error);
+        console.error('hoops-sim: could not persist the settled League interval', error);
       }
     }
     try {
@@ -681,10 +671,10 @@ function finishLeagueInterval(interval: LeagueInterval, settled: GameState, paus
           booked: true, stamp: { season: settled.season, week } });
       }
       if (gear?.bootDeal && boot.amount && current()) {
-        bus.emit('money:changed', { reason: 'Boot deal', delta: boot.amount, balance: getState().money,
+        bus.emit('money:changed', { reason: 'Shoe deal', delta: boot.amount, balance: getState().money,
           booked: true, stamp: { season: settled.season, week } });
         if (current()) bus.emitSettled('ui:notify', {
-          text: `${gear.bootDeal}'s boot deal brought in ${fmtMoney(boot.amount)}.`, kind: 'success',
+          text: `${gear.bootDeal}'s shoe deal brought in ${fmtMoney(boot.amount)}.`, kind: 'success',
         }, current);
       }
       if (white.notice && current()) bus.emitSettled('ui:notify', { text: white.notice, kind: 'success' }, current);
@@ -741,7 +731,7 @@ function finishWeek(week: number, interval: LeagueInterval | undefined, pauseFin
       if (!ownsInterval(interval)) return;
       interval.published = true;
       try { saveSettledLeagueMatch(post, interval, interval.afterSaved ?? (() => {})); }
-      catch (error) { console.error('nrl-sim: could not persist the settled Open Cup interval', error); }
+      catch (error) { console.error('hoops-sim: could not persist the settled Open Cup interval', error); }
       bus.emitSettled('week:advanced', { week: post.week, season: post.season }, () => ownsInterval(interval));
       if (ownsInterval(interval)) leagueInterval = undefined;
     } else {
@@ -821,7 +811,7 @@ export function advanceWeeks(n: number): void {
   if (n <= 0 || retryPendingAdvanceSave() || structuralAdvanceProblem(getState())) return;
   withFastForward(() => {
     for (let i = 0; i < n; i++) {
-      if (retryPendingAdvanceSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || challengeAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
+      if (retryPendingAdvanceSave() || failedIntervalProblem() || structuralAdvanceProblem(getState()) || getState().sacked || weekHeld()) return;
       if (demoStops()) return; // once, not once per week left (#362)
       const before = getState();
       advanceWeek();

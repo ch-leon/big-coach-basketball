@@ -126,7 +126,6 @@ describe('League selection dialog', () => {
     const detail = part(dialog, 'detail');
     expect(choice(dialog, local.leagueId).getAttribute('aria-pressed')).toBe('true');
     expect(choice(dialog, local.leagueId).words()).toContain('Current');
-    expect(detail.words()).toMatch(/Nines.*9 a side/);
     expect(detail.words()).toContain('Weeks 3–4');
     expect(detail.words()).toContain('Week 5');
     expect(detail.words()).toContain('Weeks 1–2');
@@ -303,7 +302,7 @@ describe('League selection dialog', () => {
     local = { ...local, phase: 'next-season-choice', targetSeason: 2 };
     const career = state.competitions!;
     state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } },
-      squad: state.squad.slice(0, 13).map((p, i) => ({ ...p, xp: 123, deal: {
+      squad: state.squad.slice(0, 11).map((p, i) => ({ ...p, xp: 123, deal: {
         salary: 1_000, startSeason: 1, endSeason: i === 0 ? 2 : 1,
         ...(i === 1 ? { renewal: { salary: 1_000, startSeason: 2, endSeason: 2 } } : {}),
       } })) };
@@ -313,7 +312,7 @@ describe('League selection dialog', () => {
     part(open(), 'confirm').click();
 
     const warning = body.querySelector('[data-contract-expiry]')!;
-    expect(warning.getAttribute('aria-label')).toBe('11 of 13 players will leave');
+    expect(warning.getAttribute('aria-label')).toBe('9 of 11 players will leave');
     expect(warning.words()).toContain(expiring!.name);
     expect(warning.words()).not.toContain(signed!.name);
     expect(warning.words()).not.toContain(queued!.name);
@@ -332,7 +331,7 @@ describe('League selection dialog', () => {
     loadState({ ...getState() });
     part(open(), 'confirm').click();
     const updated = body.querySelector('[data-contract-expiry]')!;
-    expect(updated.getAttribute('aria-label')).toBe('10 of 13 players will leave');
+    expect(updated.getAttribute('aria-label')).toBe('8 of 11 players will leave');
     expect(updated.words()).not.toContain(expiring!.name);
     const continueAnyway = updated.querySelector('[data-contract-expiry-continue]')!;
     continueAnyway.click();
@@ -348,9 +347,9 @@ describe('League selection dialog', () => {
       championship = { ...championship, eligible: true, phase: 'next-season-choice', targetSeason: 2 };
       const career = state.competitions!;
       state = { ...state, competitions: { ...career, leagueCareer: { ...career.leagueCareer!, phase: 'next-season-choice' } },
-        squad: state.squad.slice(0, 13).map((p, i) => ({ ...p, deal: { salary: 1_000, startSeason: 1, endSeason: i < 10 ? 2 : 1 } })) };
+        squad: state.squad.slice(0, 11).map((p, i) => ({ ...p, deal: { salary: 1_000, startSeason: 1, endSeason: i < 8 ? 2 : 1 } })) };
       loadState(state);
-      expiring = state.squad[10]!;
+      expiring = state.squad[8]!;
     });
     const body = (): StubNode => document.body as unknown as StubNode;
     const reviewFromWarning = (): void => {
@@ -358,7 +357,7 @@ describe('League selection dialog', () => {
       choice(dialog, championship.leagueId).click();
       part(dialog, 'confirm').click();
       const warning = body().querySelector('[data-contract-expiry]')!;
-      expect(warning.getAttribute('aria-label')).toBe('3 of 13 players will leave');
+      expect(warning.getAttribute('aria-label')).toBe('3 of 11 players will leave');
       warning.querySelector('[data-contract-expiry-review]')!.click();
       expect(body().querySelector('[data-nrl-league-selection]')).toBeNull();
       body().querySelector(`[data-contract-renew="${expiring.id}"]`)!.click();

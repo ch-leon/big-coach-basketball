@@ -4,7 +4,7 @@ import { createNewGame, getState, loadState, setState } from '../../src/core/sta
 import { addFacility } from '../../src/data/club';
 import { FACILITY_CATALOG, upgradeCost } from '../../src/data/facility';
 import { FACILITY_PLOTS, STADIUM_SITE } from '../../src/data/grounds';
-import { STAFF_APPOINTMENT_PRICES, hireStaff, hireAttackCoach, releaseStaff } from '../../src/systems/staff';
+import { STAFF_APPOINTMENT_PRICES, hireStaff, releaseStaff } from '../../src/systems/staff';
 import { demolishFacility, moveFacility, moveFee, upgradeFacility } from '../../src/world/placement';
 import { commitUndo, demolishWithUndo, offerBuild, undoNow } from '../../src/systems/undo';
 
@@ -29,14 +29,6 @@ describe('upfront staff appointments', () => {
       expect(releaseStaff(role)).toBe(true);
       expect(getState().money).toBe(0);
       expect(hireStaff(role)).toBeNull();
-    });
-  }
-  for (const speciality of ['direct', 'width', 'kicking', 'razzle'] as const) {
-    it(`${speciality} costs its published appointment fee with no difficulty scaling`, () => {
-      setState({ reputation: 50, money: STAFF_APPOINTMENT_PRICES[speciality] });
-      expect(hireAttackCoach(speciality)).not.toBeNull();
-      expect(getState().money).toBe(0);
-      expect(hireAttackCoach(speciality)).toBeNull();
     });
   }
 });

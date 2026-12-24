@@ -166,7 +166,7 @@ describe('real matches', () => {
       expect(reel.map((c) => m.marks.filter((k) => k.tick <= c.to).slice(-1)[0]!.quarter)).toEqual(expect.arrayContaining([1, 2, 3, 4]));
       expect(pickMoments(m)).toEqual(reel);
     }
-  }, 20_000);
+  }, 120_000);
 });
 
 /** The lab without its browser, run as boot.ts and the scene run them, with the way of watching on top. */

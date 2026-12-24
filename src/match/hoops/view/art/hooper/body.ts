@@ -12,7 +12,7 @@ import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
 import { callingHand, distant, fist, forearm } from '../../../../../labs/art/chibi/limbs';
 import { reduce } from '../../../../../labs/art/chibi/scale';
 import type { Side } from '../../../court';
-import { KIT_BASE } from '../look';
+import { KIT_BASE, type SideColours } from '../look';
 import { BALL_R, bareArm, basketball, hoopsLeg, printNumber, seat, singlet } from './kit';
 import { holding, type HooperPicture } from './picture';
 import { CENTRE, FLOOR, HEIGHT, hooperPose, WIDTH, type Arm, type Pose } from './poses';
@@ -30,8 +30,7 @@ export interface Strip {
   piping: number;
 }
 /** Each side's kit as the chibi palette wants it: the singlet, its trim, matching shorts, white socks. */
-export function stripFor(side: Side): Strip {
-  const k = KIT_BASE[side];
+export function stripFor(side: Side, k: SideColours = KIT_BASE[side]): Strip {
   const base = buildKit(k.jersey, k.trim, 'plain');
   const shorts = buildKit(k.shorts, k.trim, 'plain');
   return { side, kit: { ...base, shorts: k.shorts, shortsShade: shorts.jerseyShade, sock: 0xf4f1f8, sockHoop: k.trim }, piping: k.trim };

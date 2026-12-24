@@ -7,7 +7,7 @@ import { OUTLINE, buildKit, colorDistance, type Kit } from './kit';
 import { kitContrast } from './kitClash';
 import { CENTRE, FOOT, HEIGHT, PAINT_H, WIDTH, drawPrototypePlayer, plainAppearance, stand, type Appearance, type ArmPose, type Facing } from '../prototype/player';
 import { body, contactPainter } from '../prototype/tackle';
-import { tiltedHead } from '../prototype/contact';
+import { tiltedHead } from '../prototype/tiltedHead';
 import { bentContactArm } from './limbs';
 
 // ── Referee ─────────────────────────────────────────────────────────────────

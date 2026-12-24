@@ -88,7 +88,7 @@ export async function runLabReplay(browser) {
     for (const op of ['getItem', 'setItem', 'removeItem', 'clear']) {
       const original = Storage.prototype[op];
       Storage.prototype[op] = function (...args) {
-        if (op === 'clear' || /nrl-sim-save-|nrl-live-match-/.test(args[0])) window.saveAccess.push([op, args[0]]);
+        if (op === 'clear' || /hoops-sim-save-|hoops-live-match-/.test(args[0])) window.saveAccess.push([op, args[0]]);
         return original.apply(this, args);
       };
     }
