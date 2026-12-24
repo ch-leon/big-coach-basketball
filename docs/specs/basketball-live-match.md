@@ -129,7 +129,7 @@ about as much as 3 stat points.
 
 **How much a rating shows (as built).** Played at face value, a 20-point gap was a certainty: a 70
 side beat a 50 in 94% of the games not level. So a player's stats are drawn toward 60 as a match
-starts, by `stat.effect` (0.3: an 80 plays as a 66). The order of players and every contest's rule
+starts, by `stat.effect` (0.33: an 80 plays as a 66.6). The order of players and every contest's rule
 stay as they are; the size of a gap is one number.
 
 ### 3.3 Positions and groups
@@ -400,43 +400,41 @@ and in a lab address: `home=red.inside.zone`.
 
 **What makes the counters (24 December 2026, [#91](https://github.com/ch-leon/big-coach-basketball/issues/91)).**
 
-- **Zone** keeps sides off the rim (32% of their shots against 35% for Man) and smothers what they get
+- **Zone** keeps sides off the rim (34% of their shots against 37% for Man) and smothers what they get
   there. It gives up the early shot, before it has set, and loses the odd cutter. Motion finds the gaps in it.
 - **Press** wears its own men out: running on defence costs them twice the legs. It gives up the early shot and jumps
   the cutter. It is run past less often than it was (12% of trips, not 27%), so fast breaks make 15 to
-  17.5% of the points against it, inside the [§12](#12-balance-targets) band. They were 19 to 21%.
+  18% of the points against it, inside the [§12](#12-balance-targets) band. They were 19 to 21%.
 
-Share of games won by the side with the attack, 60 v 60, 4,000 matches a cell with the luck of the shots
-taken out ([how](basketball-tuning.md#shot-luck-out)), ±0.6. The away side defends with the column's
-plan, and the other end of the floor is Balanced against Man:
+Share of games won by the side with the attack, 60 v 60, 2,500 matches a cell with the luck of the shots
+taken out ([how](basketball-tuning.md#shot-luck-out)), ±0.8. The away side defends with the column's
+plan, and the other end of the floor is Balanced against Man. Measured again with the changes of
+[#92](https://github.com/ch-leon/big-coach-basketball/issues/92), which let a good shooter have the ball more
+(played just before its last step, which left starters' usual minutes alone):
 
 | | Man | Zone | Press | Average |
 |---|---|---|---|---|
-| Inside | 48.7% | 44.3% | 48.6% | 47.2% |
-| Balanced | 49.2% | 52.2% | 47.4% | 49.6% |
-| Perimeter | 50.8% | 55.1% | 49.4% | 51.8% |
-| Run and gun | 48.9% | 53.8% | 53.3% | 52.0% |
-| Motion | 52.9% | 57.7% | 47.2% | 52.6% |
-| Average | 50.1% | 52.6% | 49.2% | |
+| Inside | 50.3% | 44.8% | 49.6% | 48.2% |
+| Balanced | 50.0% | 51.2% | 46.7% | 49.3% |
+| Perimeter | 49.5% | 55.1% | 47.2% | 50.6% |
+| Run and gun | 50.0% | 55.1% | 54.0% | 53.0% |
+| Motion | 52.2% | 57.1% | 46.5% | 51.9% |
+| Average | 50.4% | 52.7% | 48.8% | |
 
-| Counter | Wanted | Swing against the same plan v Man, ±0.9 |
+| Counter | Wanted | Swing against the same plan v Man, ±1.1 |
 |---|---|---|
-| Inside v Zone | − | -4.4 |
-| Perimeter v Zone | + | +4.3 |
-| Run and gun v Zone | + | +4.9 |
-| Run and gun v Press | + | +4.4 |
-| Motion v Zone | + | +4.8 |
+| Inside v Zone | − | -5.5 |
+| Perimeter v Zone | + | +5.6 |
+| Run and gun v Zone | + | +5.1 |
+| Run and gun v Press | + | +4.0 |
+| Motion v Zone | + | +4.9 |
 | Motion v Press | − | -5.7 |
-| Motion v Man, against Balanced v Man | + | +3.7 |
-
-Run and gun and Motion, against Man and Zone, are 6,000 matches a cell. The other three Zone cells were
-played with `cover.zone.flat` at 31, not 33, which only touches how often a break catches the Zone up the floor.
+| Motion v Man, against Balanced v Man | + | +2.2 |
 
 **The acceptance test is met but for one counter.** Six of the seven are worth 4 to 6 points and no plan
-averages above 53%. Motion against Man wins 52.9%. That is 3.7 more than Balanced measured there, but
-Balanced against Man is the same side twice, so its true share is 50% and the counter is really worth
-about 3. It cannot reach 4 under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer
-against a Press average 53.3%. The most the cap allows is 3.7. The cap wins.
+averages above 53%; Run and gun is at the cap. Motion against Man is worth about 2 to 3. It cannot reach 4
+under the cap: 54% there, at least 4 more against a Zone and at most 6 fewer against a Press average
+53.3%. The cap wins.
 
 **Fit, measured.** A lab squad built for a plan (`red.forgun`) trades 20 points of what the plan does not need
 for 20 of what it does, so it is no better a squad. Two rules carry the fit that the contests did not
@@ -454,7 +452,7 @@ just before the last small change to the Zone, 1 point of make % on `inside` and
 | Press | Strength and Shooting for Speed and Stamina | +4.4 | +1.2 |
 
 So the right plan is worth about 2 to 3.5 points more to a squad built for it than to an ordinary one. Each row
-alone is only one to two standard errors from nothing (±1.8); that all six agree is the evidence.
+alone is only one to two standard errors from nothing (±1.8); that all six agree is the evidence. (Measured for #91, before #92.)
 
 ### 6.3 Rotation
 
@@ -470,7 +468,7 @@ The coach can change the plan and the five at each quarter break, at half-time a
 timeout.
 
 **As built (M3).** A preset is how long a starter plays before a planned rest and the least he
-rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. A side makes at
+rests: 4:00 and 0:30 for Tight, 2:10 and 0:55 for Standard, 1:20 and 1:10 for Deep. A fitter man stays on longer: at 80 Stamina, by over a third ([#92](https://github.com/ch-leon/big-coach-basketball/issues/92)). A side makes at
 most two planned changes on one whistle. A blowout is 13 or more with a minute left, and both benches
 finish it; in any closer last minute the starters come back. One foul short of out, a player plays it
 safe: he fouls a shot, a drive or on a reach 40% less often. The man coming off runs to the scorer's table, the new man takes his

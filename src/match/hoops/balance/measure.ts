@@ -8,7 +8,7 @@ import { delta, MIN_SEEDS_TO_FLAG, stat, type Stat } from '../../balance/stats';
 import { applyHoops, checkHoops, HOOPS } from '../knobs';
 import { runMatch, type HoopsResult } from '../runMatch';
 import { labSides, POSITIONS, type Position } from '../sheets';
-import { shooting, THREES, type TeamTotals } from '../totals';
+import { shooting, THREES, type PlayerLine, type TeamTotals } from '../totals';
 
 /** Who plays whom: two lab team ids (`red`, `blue72`), or `pairs` of generated even sides, a new pair each seed. */
 export interface HoopsScenario {
@@ -19,6 +19,8 @@ export interface HoopsScenario {
   pairs?: { home: number; away: number };
   /** Each side's rotation and starting legs, on top of either (`deep`, `legs30`, `tight.legs40`: a lab team id's options). */
   with?: { home?: string; away?: string };
+  /** Follow the home starter in this position: his own box score is added to the report. */
+  man?: Position;
 }
 export interface HoopsPlan extends SweepPlan<HoopsScenario> {
   seedStart?: number;
@@ -144,6 +146,19 @@ export const FAIR = [
   { key: 'edgeFair', label: 'Home margin, shot luck out, points', of: (r: HoopsResult) => r.score.home - r.score.away },
 ] as const;
 
+/** One starter's box score, a match (the scenario's `man`). */
+type HisLine = PlayerLine & { played: number };
+const MAN: readonly { key: string; label: string; of(l: HisLine): { n: number; per: number } }[] = [
+  { key: 'man-minutes', label: 'His minutes', of: (l) => ({ n: l.played / 60, per: 1 }) },
+  { key: 'man-points', label: 'His points', of: (l) => ({ n: l.points, per: 1 }) },
+  { key: 'man-fg', label: 'His field goals made, %', of: (l) => ({ n: 100 * l.shotsMade, per: l.shotsTaken }) },
+  { key: 'man-shots', label: 'His shots', of: (l) => ({ n: l.shotsTaken, per: 1 }) },
+  { key: 'man-rebounds', label: 'His rebounds', of: (l) => ({ n: l.rebounds, per: 1 }) },
+  { key: 'man-assists', label: 'His assists', of: (l) => ({ n: l.assists, per: 1 }) },
+  { key: 'man-steals', label: 'His steals and blocks', of: (l) => ({ n: l.steals + l.blocks, per: 1 }) },
+  { key: 'man-lost', label: 'His turnovers', of: (l) => ({ n: l.turnovers, per: 1 }) },
+];
+
 export interface HoopsCell {
   variant: string;
   scenario: string;
@@ -152,9 +167,11 @@ export interface HoopsCell {
   stats: Record<string, Stat>;
 }
 
-export function measureMatches(results: readonly HoopsResult[]): Record<string, Stat> {
+export function measureMatches(results: readonly HoopsResult[], man?: Position): Record<string, Stat> {
   const luck = results.map(shotLuck);
-  return Object.fromEntries([...MEASURES.map((m) => [m.key, ratio(results.map((r) => m.of(r)))]), ...FAIR.map((m) => [m.key, lessLuck(results.map(m.of), luck)])]);
+  const at = man ? POSITIONS.indexOf(man) : 0;
+  const his = man ? results.map((r) => ({ ...r.players[at]!, played: r.men[at]!.played })) : [];
+  return Object.fromEntries([...MEASURES.map((m) => [m.key, ratio(results.map((r) => m.of(r)))]), ...FAIR.map((m) => [m.key, lessLuck(results.map(m.of), luck)]), ...(man ? MAN.map((m) => [m.key, ratio(his.map((l) => m.of(l)))]) : [])]);
 }
 
 export function measureHoopsCell(cell: Cell<HoopsScenario>, plan: HoopsPlan): HoopsCell {
@@ -166,7 +183,7 @@ export function measureHoopsCell(cell: Cell<HoopsScenario>, plan: HoopsPlan): Ho
       const s = sidesFor(cell.scenario, first + i);
       return runMatch(s.home, s.away, { seed: first + i });
     });
-    return { variant: cell.variant.name, scenario: cell.scenario.name, ms: Date.now() - t0, seeds: plan.seeds, stats: measureMatches(results) };
+    return { variant: cell.variant.name, scenario: cell.scenario.name, ms: Date.now() - t0, seeds: plan.seeds, stats: measureMatches(results, cell.scenario.man) };
   } finally {
     undo();
   }
@@ -182,7 +199,7 @@ export function hoopsReport(input: { plan: HoopsPlan; meta: Record<string, strin
     const base = rows.find((r) => r.variant === 'baseline');
     if (!rows.length) continue;
     out.push(`## ${sc.name}`, '', `| Measure | Band | ${rows.map((r) => r.variant).join(' | ')} |`, `|---|---|${rows.map(() => '---').join('|')}|`);
-    for (const m of [...MEASURES, ...FAIR.map((f) => ({ ...f, band: null }))]) {
+    for (const m of [...MEASURES, ...[...FAIR, ...(sc.man ? MAN : [])].map((f) => ({ ...f, band: null }))]) {
       const cells = rows.map((r) => {
         const s = r.stats[m.key]!;
         const ok = inBand(s.mean, m.band);
