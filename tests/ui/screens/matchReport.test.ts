@@ -88,6 +88,26 @@ describe('match report (N9.5)', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('calls a beaten side the favourite only when its whole five can be rated', () => {
+    const upset = /better side on paper|not meant to win|form guide|bigger names/;
+    const told = (men: number) => [1, 2, 3, 4, 5, 6].map((seed) => {
+      const fancied = { ...sheet('player', 'Reapers'), attack: 90, defense: 90 };
+      const m = runMatch({ ...fancied, roster: fancied.roster!.slice(0, men) }, sheet('rival-gulls', 'Gulls'), { seed });
+      return { lost: m.homeScore < m.awayScore, upset: upset.test(m.page!.story[0]!) };
+    });
+    const full = told(5), short = told(1);
+    expect(full.some((m) => m.lost)).toBe(true);
+    expect(full.map((m) => m.upset)).toEqual(full.map((m) => m.lost));
+    expect(short.some((m) => m.lost)).toBe(true);
+    expect(short.some((m) => m.upset)).toBe(false);
+  });
+
+  it('still finishes the match when a saved club name is blank, without a back page', () => {
+    const m = runMatch(sheet('player', ' '), sheet('rival-gulls', 'Gulls'), { seed: 11 });
+    expect(m.page).toBeUndefined();
+    expect([m.homeScore, m.awayScore]).toEqual([result.homeScore, result.awayScore]);
+  });
+
   it('does without the back page on a result that has none', () => {
     const { page: _page, ...old } = result;
     expect(buildMatchReport(old, fixture, names, null).page).toBeUndefined();

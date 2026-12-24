@@ -302,7 +302,8 @@ not match knobs. The lines are in `reportLines.ts`, and a line may only claim wh
 blanks hold. Headlines and openers are dealt in turn by the seed, so the next match never
 has this one's. An upset needs the two sides' ratings, which the lab has. A career match is
 told the same way at the top of the club's match report (`page` on the match result), by the
-club's nicknames.
+club's nicknames. Its seeds are not in order, so there a headline can come round again, and a
+side with a volunteer in its five is never called the favourite.
 
 The split is `splitMargin` in `insight/reasons.ts`. A shot is worth the match's average:
 what both sides scored from the floor over the shots they took.

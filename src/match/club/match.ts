@@ -123,12 +123,17 @@ function rollInjuries(sides: HoopsSides, ids: Record<'home' | 'away', string>, s
   return out;
 }
 
-/** The Monday back page on the match, numbered by its seed. An upset goes by the starters on paper, before any difficulty edge. */
+/**
+ * The Monday back page on the match, numbered by its seed. An upset goes by the starters on paper,
+ * before any difficulty edge. A side with a volunteer in its five has no fair rating (the club's
+ * leaves him out), so nobody is called the favourite.
+ */
 function paper(sides: HoopsSides, seed: number, events: readonly HoopsEvent[], end: HoopsSnapshot, lines: readonly PlayerLine[], best: PlayerLine): NonNullable<MatchResult['page']> {
+  const rated = sides.men.every((m) => !m.starter || m.entry);
   const told = backPage({
     events, lines, best, score: end.score, periods: end.periods, quarters: end.clock.quarters,
     men: end.men.map((m) => ({ ...m, name: m.name || `Number ${m.num}` })),
-    teams: paperNames(end.teams), ratings: { home: sides.home.rating, away: sides.away.rating },
+    teams: paperNames(end.teams), ratings: rated ? { home: sides.home.rating, away: sides.away.rating } : undefined,
   }, seed);
   return { headline: told.headline.text, story: told.story.map((s) => s.text) };
 }
@@ -159,6 +164,7 @@ export function clubResult(home: TeamSheet, away: TeamSheet, sides: HoopsSides, 
     events: clubEvents(home, away, sides, events),
     players, stats: { home: team('home'), away: team('away') },
     injuries: rollInjuries(sides, ids, end.men.map((m) => (length > 0 ? m.played / length : 0)), opts.seed, opts.injuryRate ?? 1),
-    page: paper(sides, opts.seed, events, end, lines, best),
+    // A hand-edited save can hold a blank club name, which the paper can't print.
+    ...(home.name.trim() && away.name.trim() ? { page: paper(sides, opts.seed, events, end, lines, best) } : {}),
   };
 }
