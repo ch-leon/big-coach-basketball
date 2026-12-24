@@ -208,7 +208,7 @@ describe('lobs and blocks in whole matches', () => {
   });
 
   it('a man who shoots again soon after a lob is not drawn catching another', () => {
-    const sim = new HoopsSim(sides.home, sides.away, 46);
+    const sim = new HoopsSim(sides.home, sides.away, 79);
     let prev = structuredClone(sim.snapshot());
     const stage = new Stage(prev);
     const history: HoopsEvent[] = [];
