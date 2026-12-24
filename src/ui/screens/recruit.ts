@@ -848,7 +848,7 @@ export function openRecruitScreen(): void {
         };
         const card = cardFace({
           family: 'Squad', type: 'Player', title: agent.name,
-          player: { overall: ovr, position: posShort(agent.position), age: agent.age, portraitSrc: portrait },
+          player: { overall: ovr, position: posShort(agent.position), age: agent.age, heightCm: agent.heightCm, portraitSrc: portrait },
           facts: [[`Wage ${fmtMoneyShort(salary, { places: 1 })}/season`]],
           promise: 'Fee', price,
           ...(refusal ? { availability: { kind: 'refused', reason: refusal.long } } : {}),
@@ -879,7 +879,7 @@ export function openRecruitScreen(): void {
       // The fit line is the second line (§7), then his age and the chips (which fold into "+n"
       // for the room the line has, fitChips); how far out of reach he is goes under it.
       const line = el('span', { class: 'nrl-row-who nrl-recruit-line' }, fitLine(),
-        el('span', { text: `· Age ${agent.age}`, attrs: { 'data-age': '' } }), ...chips);
+        el('span', { text: `· Age ${agent.age}`, attrs: { 'data-age': '' } }), el('span', { text: `· ${agent.heightCm} cm` }), ...chips);
       const who = el('span', { class: 'nrl-recruit-who' },
         el('span', { class: finder ? 'nrl-recruit-name nrl-recruit-name-found' : 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
       if (refusal && refusal.long !== refusal.short) {

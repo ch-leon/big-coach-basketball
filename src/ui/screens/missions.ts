@@ -14,7 +14,7 @@ import { leagueIntervalStart } from '../../core/time';
 import { bus } from '../../core/events';
 import { getState, stateInstallation, type GameState, type MissionOut, type MissionReceipt, type Player } from '../../core/state';
 import { MISSION_FIRST_WEEK, MISSION_IDS, MISSION_OFFER_RULES, missionCost, MISSIONS, type MissionDef, type MissionId } from '../../data/missions';
-import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
+import { aFacility, CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency } from '../../data/facility';
 import { LUNCH_SPONSOR_IDS, SPONSORS } from '../../data/sponsors';
 import { gearDef, type GearId } from '../../data/gear';
 import { playerStars, starsForOverall, type PositionGroup } from '../../data/player';
@@ -366,7 +366,7 @@ export function openMissionsScreen(back?: () => void, from?: { label: string; of
     const building = MISSIONS[o.missionId].building;
     const needs = building && (s.facilities.some(f => f.defId === building)
       ? `In place: ${FACILITY_CATALOG[building].name}`
-      : `Needs a ${FACILITY_CATALOG[building].name}`);
+      : `Needs ${aFacility(building)}`);
     const deadline = o.lastChance ? 'This week · last chance' : o.takeBy;
     const inBank = o.price?.currency === 'snags';
     const card = cardFace({

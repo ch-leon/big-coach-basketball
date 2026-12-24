@@ -1,7 +1,8 @@
 // The club loop's kit bag (Stage 4, docs/specs/club-loop-stage-4.md).
+import { HOOPS } from '../match/hoops/knobs';
 import type { Events } from '../core/events';
 import type { CalendarSlot, GameState, Player, WornGear } from '../core/state';
-import { gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, WHITE_BOOTS_POINTS, type GearDef, type GearId, type GearLend, type GearSource } from '../data/gear';
+import { BIG_SCORE, gearDef, GOLD_LACES_SNAGS, NANS_SCARF_SNAGS, WHITE_BOOTS_PAYS_A_SEASON, WHITE_BOOTS_POINTS, type GearDef, type GearId, type GearLend, type GearSource } from '../data/gear';
 import { REP_MAX } from '../data/reputation';
 import type { TraitInstance, TraitLevel } from '../data/traits';
 import type { PlayerBox, TeamSheet } from '../sim/events';
@@ -120,6 +121,12 @@ export function readLeagueMatchGear(state: GameState, sheet: TeamSheet, players:
   const wearer = whiteBootsId ? [...starters, ...(sheet.bench ?? [])].find(p => p.id === whiteBootsId) : undefined;
   const whiteBoots = wearer?.id && (foldBox(players, sheet).get(wearer.id)?.points ?? 0) >= WHITE_BOOTS_POINTS ? wearer.name : undefined;
   return { ...(bootDeal ? { bootDeal } : {}), ...(whiteBoots ? { whiteBoots } : {}) };
+}
+
+/** What a played League match puts in the kit bag: a foul-out and a big score each bring their item. */
+export function grantMatchGear(state: GameState, own: readonly PlayerBox[]): GameState {
+  const next = own.some(p => p.fouls >= HOOPS.foul.out) ? grantClubGear(state, 'quietMouthguard') : state;
+  return own.some(p => p.points >= BIG_SCORE) ? grantClubGear(next, 'whiteBoots') : next;
 }
 
 /** One payout for a scoring match, up to two per season. The old count expires when the season changes. */

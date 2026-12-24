@@ -4,7 +4,7 @@
 // previewDrill, so a confirmed session applies exactly what was previewed.
 // drillCommit.ts saves a session through the active slot.
 import type { GameState, Player, PlayerStats } from '../core/state';
-import { CLUB_CURRENCIES, CURRENCY_LABEL, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
+import { aFacility, CLUB_CURRENCIES, CURRENCY_LABEL, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { DRILL_FULL_ROOM, DRILL_MAX_PLAYERS, DRILL_MIN_GAIN, drillDef, type DrillDef, type DrillId } from '../data/drills';
 import { DRILL_PRICE_MULTIPLIER } from '../data/economySinks';
 import type { FinanceTier } from '../data/financeRules';
@@ -171,7 +171,7 @@ const refuse = (reason: DrillRefusalReason, message: string, blocked?: DrillRefu
 export function previewDrill(club: DrillClub, drillId: DrillId, playerIds: readonly string[]): { ok: true; preview: DrillPreview } | DrillRefusal {
   const drill = drillDef(drillId);
   if (!drill) return refuse('unknown', 'There is no such drill.');
-  if (!drillUnlocked(club.facilities, drill)) return refuse('locked', `Build a ${FACILITY_CATALOG[drill.building].name} to unlock ${drill.name}.`);
+  if (!drillUnlocked(club.facilities, drill)) return refuse('locked', `Build ${aFacility(drill.building)} to unlock ${drill.name}.`);
   if (playerIds.length < 1 || playerIds.length > DRILL_MAX_PLAYERS || new Set(playerIds).size !== playerIds.length)
     return refuse('selection', `Pick one to ${DRILL_MAX_PLAYERS} different players.`);
   const chosen = playerIds.map(id => club.squad.find(p => p.id === id));

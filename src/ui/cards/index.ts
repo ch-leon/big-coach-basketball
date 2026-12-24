@@ -92,7 +92,8 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
   const rating = player ? starsForOverall(player.overall) : undefined;
   const playerDescription = player && rating !== undefined
     ? [player.cardName && view.title, starsLabel(rating), `Overall rating ${overall}`,
-        player.age === undefined ? undefined : `Age ${player.age}`].filter(Boolean).join(', ')
+        player.age === undefined ? undefined : `Age ${player.age}`,
+        player.heightCm === undefined ? undefined : `${player.heightCm} cm`].filter(Boolean).join(', ')
     : undefined;
   const description = unknown ? undefined : [reason, state === 'kept' && 'Kept', playerDescription, view.description]
     .filter(Boolean).join('. ');
@@ -160,7 +161,8 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
   if (!mini) {
     if (player && rating !== undefined) body.append(el('span', { class: 'nrl-cardpart-facts' },
       starsEl(rating, { size: 10 }), el('span', { text: `Overall ${overall}` }),
-      ...(player.age === undefined ? [] : [el('span', { text: `Age ${player.age}` })])));
+      ...(player.age === undefined ? [] : [el('span', { text: `Age ${player.age}` })]),
+      ...(player.heightCm === undefined ? [] : [el('span', { text: `${player.heightCm} cm` })])));
     for (const row of view.facts ?? []) body.append(el('span', { class: 'nrl-cardpart-facts' }, ...row.map(fact)));
     if (view.effect) body.append(el('span', { class: 'nrl-cardpart-effect', text: view.effect }));
     if (view.hint) body.append(el('span', { class: 'nrl-cardpart-hint', text: view.hint }));

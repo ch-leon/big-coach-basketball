@@ -28,7 +28,7 @@ import { applyMatchStats, emptyTally, foldBox, recordMatchAward } from './stats'
 import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
 import { rivalSheet } from './rivalRound';
-import { grantClubGear, readLeagueMatchGear, wornGear } from './gear';
+import { grantClubGear, grantMatchGear, readLeagueMatchGear, wornGear } from './gear';
 import { longInjuryIn } from './missionOffers';
 import { awayPlayerIds } from './playerAssignments';
 import { curfewOmitted, lineupAbsences } from './playerAvailability';
@@ -226,13 +226,16 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     recordLeagueMiniMissionMatch(applied, missionMatch);
   }
   if (ownSheet.mission) recordLeagueLessonUses(applied, firstLessonUses(applied, fixture, ownSheet, ownSheet === home ? away : home, sim.events));
+  let clubLoop = before.clubLoop;
   if (context?.instance.definition.format.kind === 'league') {
     const gear = readLeagueMatchGear(before, ownSheet, sim.players, fixture.homeId === before.clubId && !context.fixture.neutral);
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
+    clubLoop = grantMatchGear(before, sim.players.filter(p => p.teamId === PLAYER_ID)).clubLoop;
   }
   const squad = applyMatchStats(before.squad, sim.players, ownSheet, before.season);
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   commitMatchState(applied, {
+    clubLoop,
     squad: seriesDecider ? squad : applyMatchXp(squad,
       ownSheet, sim, xpBonusFacilities(before), before.training.focus, spendsPointsMyself(before), hasStaff(before, 'assistantCoach')),
   });

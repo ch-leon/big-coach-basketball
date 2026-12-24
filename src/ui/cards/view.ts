@@ -45,6 +45,7 @@ export interface CardView {
     cardName?: string;
     position?: string;
     age?: number;
+    heightCm?: number;
     portraitSrc?: string;
   };
 }

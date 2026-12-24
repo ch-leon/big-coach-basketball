@@ -300,7 +300,7 @@ ${MOTION_CSS}
 .nrl-title-panel-club[data-kit-pair] { grid-template-columns: clamp(8rem, 26vw, 15rem) minmax(0, 1fr); }
 .nrl-title-kit-pair { display: grid; width: 100%; max-width: clamp(152px, 68vh, 308px); grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 10px; overflow: hidden; }
 .nrl-title-kit-view { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.nrl-title-kit .nrl-title-kit-pair img { display: block; width: 100%; height: clamp(76px, 34vh, 154px); object-fit: cover; background: linear-gradient(#407950 86%, #326541 86%); }
+.nrl-title-kit .nrl-title-kit-pair img { display: block; width: 100%; height: clamp(76px, 34vh, 154px); object-fit: cover; background: repeating-linear-gradient(90deg, #c08a4e 0 22px, #b78146 22px 44px); }
 .nrl-title-kit-side { font-size: 0.625rem; color: ${C.text2}; }
 .nrl-title-kit-note { font-size: 0.6875rem; color: ${C.muted}; }
 /* The names and colours scroll on short phones. A drag past the list's end stays in the list (#609):

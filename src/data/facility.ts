@@ -210,3 +210,9 @@ export function weeklyProducers<F extends { defId: FacilityDefId; level: 1 | 2 |
     return [{ facility, currency: production.currency, amount: production.weekly[facility.level - 1] }];
   });
 }
+
+/** The building's name with its article: "an Outdoor Court", "a Canteen". */
+export function aFacility(id: FacilityDefId): string {
+  const { name } = FACILITY_CATALOG[id];
+  return `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+}

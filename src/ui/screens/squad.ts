@@ -205,7 +205,7 @@ function squadPlayerCard(
   const wearing = gear && `wearing ${gear.item.name}`;
   const card = cardFace({
     family: 'Squad', type: 'Player', title: p.name,
-    player: { overall: overallRating(p), position: posShort(p.position), age: p.age, portraitSrc: portrait },
+    player: { overall: overallRating(p), position: posShort(p.position), age: p.age, heightCm: p.heightCm, portraitSrc: portrait },
     ...(chip ? { chip: { text: chip, tone: 'new' } } : {}),
     facts: [[fitness, side], ...(tripNote ? [[tripNote]] : []), ...(contract && contract !== chip ? [[contract]] : [])],
     description: [positionLabel(p.position), fitness, side, availability, contract,

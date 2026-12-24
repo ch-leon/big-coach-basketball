@@ -95,6 +95,7 @@ export interface PlayerPageModel {
   name: string;
   position: string;
   age: number;
+  heightCm: number;
   overall: number;
   /** "Your squad", "Free agent" or the rival's name. */
   where: string;
@@ -314,6 +315,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     name: p.name,
     position: positionLabel(p.position),
     age: p.age,
+    heightCm: p.heightCm,
     overall: overallRating(p),
     where: ctx.kind === 'squad' ? (awayPlayerIds(state).has(p.id) ? 'Your squad' : `Your squad · ${lineupSlotText(state, p.id)}`) : ctx.kind === 'freeAgent' ? (p.junior ? 'Academy prospect' : 'Free agent') : ctx.club.name,
     assignment,
@@ -753,7 +755,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       class: 'nrl-player-portrait',
       attrs: { src: portraitDataUrl(p, kit), alt: '', width: String(PORTRAIT_W), height: String(PORTRAIT_H) },
     });
-    const meta = [m.position, `age ${m.age}`, ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
+    const meta = [m.position, `${m.heightCm} cm`, `age ${m.age}`, ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
     const rename = renaming === null
       ? null
       : nameField({

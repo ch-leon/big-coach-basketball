@@ -72,7 +72,7 @@ export const BRAND: Brand = {
   logo: { kind: 'text' }, // the wordmark is text: BIG in white, COACH in the accent (ui/parts.ts wordmark)
   exportSlug: 'big-coach',
   supportUrl: undefined,
-  disclaimer: 'Not affiliated with or endorsed by the NRL, its clubs or players.',
+  disclaimer: 'Not affiliated with or endorsed by any real league, club or player.',
 };
 
 /**

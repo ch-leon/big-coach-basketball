@@ -10,7 +10,7 @@ import type { GameState, MissionOffer, MissionOut, MissionReceipt, Player } from
 import { emptyFinance } from '../core/state';
 import { fmtMoney } from '../utils/money';
 import type { CompetitionInstance } from '../data/competition';
-import { CLUB_CURRENCIES, FACILITY_CATALOG, type ClubCurrency, type FacilityDefId } from '../data/facility';
+import { aFacility, CLUB_CURRENCIES, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import {
   BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_FIRST_GRADE, MISSION_FIRST_WEEK, MISSION_LAST_AWAY_WEEK, missionCost, MISSIONS,
   type LunchSponsorId, type MissionDef, type MissionId,
@@ -276,7 +276,7 @@ export function missionBlockText(block: MissionOptionBlock | MissionPlayerBlock)
     case 'out': return `${MISSIONS[block.missionId].name} is still out. One at a time, coach.`;
     case 'too-early': return 'Jobs start coming in from Round 1.';
     case 'too-late': return 'He wouldn\'t be back before the finals.';
-    case 'locked': return `Needs a ${FACILITY_CATALOG[block.building].name}.`;
+    case 'locked': return `Needs ${aFacility(block.building)}.`;
     case 'signed': return `${SPONSORS[block.sponsor].name} signed without the lunch. Nothing left to talk about.`;
     case 'no-space': return `The board is full, so lunch with ${SPONSORS[block.sponsor].name} would move nothing. Make a sign space first.`;
     case 'full': return 'The whole town already comes. The kids will have to settle for the telly.';
