@@ -197,6 +197,43 @@ describe('every frame', () => {
   });
 });
 
+describe('a shirt number', () => {
+  const CREAM = 0xfff9df;
+  /** The chest from the straps to the waistband on a man in this singlet: its pixels in the shirt's own colour, and in cream. */
+  const chest = (jersey: number, view: HooperPicture['view'], number: number | ''): { own: number; cream: number } => {
+    const { strip } = home[2]!;
+    const h = { ...home[2]!, number: (number || ' ') as number, strip: { ...strip, kit: { ...strip.kit, jersey, jerseyShade: jersey, jerseyLight: jersey, trim: 0x222222 } } };
+    const b = paintHooper(h, picture('idle', 0, { view, ball: false }));
+    const out = { own: 0, cream: 0 };
+    for (let y = ORIGIN_Y - 48; y < ORIGIN_Y - 28; y++)
+      for (let x = 0; x < FRAME_W; x++) {
+        if (!alphaAt(b, x, y)) continue;
+        if (rgb(b, x, y) === jersey) out.own++;
+        if (rgb(b, x, y) === CREAM) out.cream++;
+      }
+    return out;
+  };
+  /** How much of the shirt's colour is left on the chest with this number on it. */
+  const share = (jersey: number, view: HooperPicture['view'], number: number): number => chest(jersey, view, number).own / chest(jersey, view, '').own;
+
+  it('leaves a light singlet its own colour, two digits and all, from every side', () => {
+    for (const jersey of [0xffd447, 0xf3efe6, 0xff8a1f]) for (const view of VIEWS) {
+      const at = `${jersey.toString(16)} ${view}`;
+      expect(share(jersey, view, 48), at).toBeGreaterThan(0.6);
+      expect(share(jersey, view, 48), `${at}: the number is there`).toBeLessThan(0.95);
+      expect(chest(jersey, view, 48).cream, at).toBe(0);
+    }
+  });
+
+  it('stays cream on a dark backing on a dark singlet', () => {
+    for (const jersey of [0x1c2f5c, 0xc62828]) for (const view of VIEWS) {
+      const at = `${jersey.toString(16)} ${view}`;
+      expect(chest(jersey, view, 48).cream, at).toBeGreaterThan(20);
+      expect(share(jersey, view, 48), at).toBeLessThan(0.6);
+    }
+  });
+});
+
 describe('the ball', () => {
   it('is in his hands, where the anchor says, in every frame he has it', () => {
     let held = 0;
