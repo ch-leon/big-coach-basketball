@@ -11,6 +11,7 @@ import type { DriveOutcome, PostOutcome, ScreenChoice, ShotStyle } from './conte
 import { speedNow } from './fatigue';
 import { HOOPS } from './knobs';
 import { type HoopsPlayerSheet, type HoopsStats, type HoopsTeamSheet, type Rotation } from './sheets';
+import type { PlayId, Role } from './plays/book';
 import type { Plan } from './tactics';
 import type { HoopsBall, HoopsEvent, HoopsEventKind, Job, SubReason } from './snapshot';
 
@@ -99,6 +100,27 @@ export interface CutState {
   there: number | null;
 }
 
+/** A set play being run (§7). It is called as the ball comes up, and starts when the half-court set does. */
+export interface PlayRun {
+  id: PlayId;
+  /** The trip it is for. */
+  possession: number;
+  /** The players in it, by what they do. */
+  cast: Record<Role, number>;
+  /** Which way round it is run: 1 as it is drawn, -1 turned over. */
+  turn: 1 | -1;
+  started: boolean;
+  /** Which of its steps is on, and since when. */
+  step: number;
+  since: number;
+  /** The last step his man had a go at the ball on (§5.7): one a step. */
+  tried: number;
+  /** Has the man it is for lost his defender, on a screen or behind a seal? */
+  free: boolean;
+  /** Has it made its chance: his man left behind, the lane open, the pass on? */
+  on: boolean;
+}
+
 /**
  * A trip to the line: shot `n` of `of`. He lines up, settles, gathers and lets go; after one
  * that is not the last a team-mate at the lane sends the ball back to him.
@@ -161,6 +183,10 @@ export interface HoopsState {
   plan: Record<Side, Plan>;
   /** How much each side's bench plays. */
   rotation: Record<Side, Rotation>;
+  /** The set play called for this trip, the one each side's coach has asked for next, and how often each has been run. */
+  play: PlayRun | null;
+  asked: Record<Side, PlayId | null>;
+  shownPlays: Record<Side, Partial<Record<PlayId, number>>>;
   /** The next time the press reaches at the ball in the back court, and whether this trip has got past it. */
   pressAt: number;
   pressed: boolean;

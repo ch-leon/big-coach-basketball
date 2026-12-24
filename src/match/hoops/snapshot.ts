@@ -4,6 +4,7 @@
 import type { Vec } from '../core/vec';
 import type { Contest, PassOutcome } from './contests';
 import type { Side, Zone } from './court';
+import type { PlayId } from './plays/book';
 import type { Position } from './sheets';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
@@ -39,6 +40,7 @@ export type HoopsEventKind =
   | 'drive'
   | 'screen'
   | 'post'
+  | 'play'
   | 'fast-break'
   | 'shot'
   | 'make'
@@ -64,6 +66,23 @@ export type SubReason = 'hurt' | 'fouled-out' | 'foul-trouble' | 'legs' | 'rotat
 /** How the ball was lost (spec §4). A `bad-pass` and a `stripped` may also be a steal, which is its own event. */
 export type TurnoverKind = 'stripped' | 'bad-pass' | 'handling' | 'shot-clock' | 'charge';
 
+/**
+ * A set play (spec §7): it starts; it makes its chance (`on`); or it breaks down, because the defence
+ * stayed with it (`covered`), the clock beat it (`late`) or the ball was lost in it (`lost`).
+ */
+export type PlayBeat = 'start' | 'on' | 'covered' | 'late' | 'lost';
+
+/** The set play being run, for the picture: its name, the step it is on, and where its men are going. */
+export interface PlayView {
+  id: PlayId;
+  name: string;
+  side: Side;
+  step: string;
+  on: boolean;
+  /** Who is headed where, for the marks on the floor: the places still to come on his route, in order. */
+  runs: { player: number; path: Vec[] }[];
+}
+
 export interface HoopsEvent {
   tick: number;
   kind: HoopsEventKind;
@@ -76,10 +95,12 @@ export interface HoopsEvent {
   off?: number;
   /** The pass's receiver; the man a foul was on; the shooter who was blocked. */
   to?: number;
-  /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. quarter-end: `half-time` at half-time. */
+  /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. play: its PlayBeat. quarter-end: `half-time` at half-time. */
   detail?: string;
   /** The quarter it happened in, from 1, on the tip-off, the quarters, an injury and the end. */
   quarter?: number;
+  /** play: which. */
+  play?: PlayId;
   zone?: Zone;
   /** A shot, and the make or miss it became: where the shooter stood, metres (`court.ts`; not on a free throw). */
   at?: Vec;
@@ -192,6 +213,8 @@ export interface HoopsSnapshot {
   dir: 1 | -1;
   /** Which possession this is, from 1, both sides together (0 before the tip). */
   possession: number;
+  /** The set play being run, or null. */
+  play: PlayView | null;
   phase: PhaseKind;
   finished: boolean;
   /** Defensive fouls by each side this half, and whether its next one gives the other side free throws. */

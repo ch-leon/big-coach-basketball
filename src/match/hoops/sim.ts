@@ -25,6 +25,8 @@ import { stepLoose } from './phases/loose';
 import { stepFreeThrows } from './phases/freeThrows';
 import { inPenalty } from './phases/foul';
 import { violation } from './phases/turnover';
+import { judgePlay } from './plays/run';
+import { playView } from './plays/show';
 
 export class HoopsSim implements MatchSim<HoopsSnapshot> {
   readonly state: HoopsState;
@@ -47,6 +49,9 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       swap: null,
       plan: { home: { offence: home.offence, defence: home.defence }, away: { offence: away.offence, defence: away.defence } },
       rotation: { home: home.rotation, away: away.rotation },
+      play: null,
+      asked: { home: null, away: null },
+      shownPlays: { home: {}, away: {} },
       pressAt: 0,
       pressed: false,
       cameUp: false,
@@ -88,6 +93,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     if (buzzer === 'quarter' && st.ball.kind !== 'shot') endQuarter(st);
     else if (buzzer === 'shot') this.shotClockOut();
     else if (!stopsForHurt(st)) this.stepPhase(this.ballAt());
+    judgePlay(st);
     stepSubs(st);
     moveBodies(st);
     stepFatigue(st);
@@ -186,6 +192,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       offence: st.offence,
       dir: attackDir(st.offence),
       possession: st.possession,
+      play: playView(st),
       phase: st.phase.kind === 'free-throws' ? (st.phase.stage === 'gather' || st.phase.stage === 'flight' ? 'shot' : 'free-throw') : st.phase.kind,
       finished: st.finished,
       teamFouls: { ...st.teamFouls },
