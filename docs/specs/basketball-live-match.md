@@ -581,9 +581,11 @@ The rival coach uses the same calls with the same limits.
 - **A timeout** is asked for and comes as soon as play allows: for the side with the ball while it is in hand and nothing is
   on, for either side on a dead ball. Both clocks stop for 7 seconds of watching. The ten on the floor get 3 legs back,
   the other side's run is over, and a new plan and five take effect. The ball goes in from the side; in the last 24
-  seconds it comes up the floor. Two a half, and one more in each overtime.
+  seconds it comes up the floor. Two a half, and one more in each overtime. The five play in the
+  places they were picked for, so men already out there can change places. They stay for the rest of the quarter: tired legs, a man hurt, foul trouble and a blowout still come first.
 - **A live call** is for the trip going on if there is still something to change in it, else for the next one. *Go inside*, *Let it fly*, *Clear out*
   and *Hold* last one trip, *Push the pace* and *Double him* three, *Press now* two, and *Foul* one of theirs. The next waits until it is done.
+  A call ends early when the man it is about goes off. *Hold* and *Foul* cannot be made at a quarter break, and do not carry into the next quarter.
 - *Double him* sends the nearest other defender at the man while he holds the ball, so somebody is open.
 - *Clear out* gets the ball to the man, stands the others wide and leaves the help at home. While *Go inside*, *Let it fly* or *Clear out* is on, his side starts no set play; one he has asked for waits for the next trip.
 - *Foul* goes for whoever has the ball, or for their worst shooter from the line once a foul sends him there.
@@ -594,7 +596,7 @@ What a call is worth to an even side that makes it at every chance, far more tha
 (`balance/calls.json`, 1,200 matches each, ± 1.1): *Push the pace* 53.8% of matches won, *Let it fly* 52.6, *Double him* 51.5,
 *Go inside* 51.1, *Press now* 50.9, *Foul* 50.7, *Clear out* 49.5, *Hold* 48.8. So none wins matches by itself; the right moment is what counts.
 
-With both coaches calling, 4,000 even matches keep every band of [§12](#12-balance-targets): 47.4% end within 5 points, 6.0% go to overtime. The rival's
+With both coaches calling, 4,000 even matches keep every band of [§12](#12-balance-targets): 47.3% end within 5 points, 6.0% go to overtime. The rival's
 coach fouls only in the last 20 seconds; from a minute out it stretched the scores, and 42.5% ended close.
 
 **As built, for the coach** (`view/callSheet.ts`):

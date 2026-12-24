@@ -6,6 +6,7 @@ import { HOOPS } from '../../../src/match/hoops/knobs';
 import { askForPlay } from '../../../src/match/hoops/plays/run';
 import { runMatch, type HoopsResult } from '../../../src/match/hoops/runMatch';
 import { labSides } from '../../../src/match/hoops/sheets';
+import { wanted } from '../../../src/match/hoops/rotation';
 import { HoopsSim } from '../../../src/match/hoops/sim';
 import { ticks } from '../../../src/match/hoops/state';
 import { callMenu, fiveChoices, swapIn } from '../../../src/match/hoops/view/callSheet';
@@ -20,6 +21,30 @@ const until = (sim: HoopsSim, when: (s: HoopsSim) => boolean): void => {
   expect(sim.finished).toBe(false);
 };
 const inHand = (sim: HoopsSim, side: 'home' | 'away'): boolean => sim.state.offence === side && sim.state.phase.kind === 'bring-up' && sim.state.ball.kind === 'held';
+
+describe('a call that has nothing left to change', () => {
+  it('Hold and Foul are for the quarter going on: not at a break, and not carried into the next', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = new HoopsSim(withCalls(), BLUE, seed);
+      const st = sim.state;
+      until(sim, (s) => s.state.phase.kind === 'interval');
+      expect(cannot(st, 'home', 'hold')).not.toBeNull();
+      st.calls.home!.active = { call: 'hold', man: null, from: st.possession + 1, trips: 1 };
+      until(sim, (s) => s.state.clock.quarter === 3);
+      expect(st.calls.home!.active).toBeNull();
+    }
+  }, 60_000);
+
+  it('Double him and Clear out are over when their man goes off', () => {
+    const sim = new HoopsSim(withCalls(), BLUE, 4);
+    const st = sim.state;
+    until(sim, (s) => s.state.clock.quarter === 2 && inHand(s, 'home'));
+    expect(makeCall(st, { side: 'home', call: 'double', man: 12 })).toBe(true);
+    st.men[12]!.fouls = HOOPS.foul.out;
+    until(sim, () => st.players.every((p) => p.man.id !== 12));
+    expect(st.calls.home!.active).toBeNull();
+  }, 60_000);
+});
 
 describe('a live call and a set play', () => {
   it('Clear out, Go inside and Let it fly come before a play; one the coach asked for waits for the next trip', () => {
@@ -70,6 +95,45 @@ describe('a timeout', () => {
     expect(st.offence).toBe('home');
     expect(st.calls.home!.timeouts).toBe(1);
   });
+
+  /** The five on the floor by position after a timeout with these picks. */
+  const after = (side: 'home' | 'away', five: number[], set: (sim: HoopsSim) => void = () => {}): { sim: HoopsSim; five: number[] } => {
+    const sim = new HoopsSim(withCalls(), { ...BLUE, calls: COACH }, 4);
+    until(sim, (s) => s.state.clock.quarter === 2 && inHand(s, side));
+    set(sim);
+    expect(makeCall(sim.state, { side, call: 'timeout', five })).toBe(true);
+    until(sim, (s) => s.state.phase.kind === 'timeout');
+    until(sim, (s) => s.state.phase.kind !== 'timeout');
+    return { sim, five: sim.state.players.filter((p) => p.side === side).map((p) => p.man.id) };
+  };
+
+  it('the five on the floor are the five picked, each in the place he was picked for', () => {
+    for (const five of [[5, 0, 2, 3, 4], [1, 0, 2, 3, 4], [4, 3, 2, 1, 0], [1, 6, 0, 9, 3], [5, 6, 7, 8, 9]]) {
+      expect(after('home', five).five).toEqual(five);
+      expect(after('away', five.map((m) => m + 10)).five).toEqual(five.map((m) => m + 10));
+    }
+  }, 60_000);
+
+  it('a pick who cannot play, or is picked twice, leaves the place to the man in it', () => {
+    const hurt = after('home', [5, 1, 2, 2, 14], (sim) => { sim.state.men[5]!.hurt = true; }).five;
+    expect(hurt).toEqual([0, 1, 2, 3, 4]);
+    // The man in the place is the one who is hurt: the best man left comes on.
+    const both = after('home', [0, 1, 2, 3, 4], (sim) => { sim.state.men[0]!.hurt = true; }).five;
+    expect(both.slice(1)).toEqual([1, 2, 3, 4]);
+    expect(both[0]).toBeGreaterThan(4);
+  }, 60_000);
+
+  it('his five stay for the rest of the quarter, close finish or not, unless they are tired, hurt or in foul trouble', () => {
+    const { sim } = after('home', [5, 6, 2, 3, 4], (s) => { s.state.clock.game = ticks(50); });
+    const st = sim.state;
+    const now = { quarter: 2, left: ticks(20) };
+    for (const m of st.men) Object.assign(m, { legs: 95, since: ticks(200) });
+    expect(wanted(st, 'home', now)).toEqual([]);
+    st.men[6]!.legs = HOOPS.rotation.off - 1;
+    expect(wanted(st, 'home', now).map((c) => [c.p.man.id, c.reason])).toEqual([[6, 'legs']]);
+    st.men[6]!.legs = 95;
+    expect(wanted(st, 'home', { quarter: 3, left: ticks(120) }).length).toBeGreaterThan(0);
+  }, 60_000);
 
   it('comes up the floor in the last seconds, waits for the ball, and there are two a half', () => {
     const sim = new HoopsSim(withCalls(), BLUE, 4);

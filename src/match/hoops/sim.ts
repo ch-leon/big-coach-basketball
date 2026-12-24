@@ -59,6 +59,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       calls: { home: makeCalls(home.calls), away: makeCalls(away.calls) },
       run: { side: null, points: 0 },
       points: men.map(() => 0),
+      picked: { home: null, away: null },
       pressAt: 0,
       pressed: false,
       cameUp: false,

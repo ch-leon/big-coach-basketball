@@ -108,7 +108,8 @@ export function cannotCall(m: CallLook, side: Side, call: LiveCall | 'timeout', 
   if (c.live <= 0) return 'No calls left this half';
   if (c.used[call] >= c.allow.each) return 'You have used that this half';
   if (c.active) return `${CALL_NAMES[c.active.call]} is on`;
-  const later = (s: number): boolean => m.clock.game > s + 1e-9;
+  // At a break the clock has run out, and there is no trip to make it for.
+  const later = (s: number): boolean => m.clock.game > s + 1e-9 || m.clock.game <= 0;
   if (call === 'hold' && (m.offence !== side || later(HOOPS.call.hold.from))) return 'For your ball, late in a quarter';
   if (call === 'foul' && (!lastPeriod(m.clock) || later(HOOPS.call.foul.from) || m.score[side] >= m.score[otherSide(side)])) return 'For when you are behind, late in the match';
   if (man === 'any') return null;
@@ -178,13 +179,18 @@ export function tripOver(st: HoopsState): void {
   }
 }
 
-/** A new half, or an overtime: the calls start again, and an overtime has a timeout of its own. What was on ends with the quarter. */
+/** `man` has gone off: a call about him is over. */
+export function callsWithout(st: HoopsState, man: number): void {
+  for (const c of [st.calls.home, st.calls.away]) if (c?.active?.man === man) c.active = null;
+}
+
+/** A new half, or an overtime: the calls start again, and an overtime has a timeout of its own. What was on ends with the quarter, and so does a last shot or a foul still to come. */
 export function callsAtBreak(st: HoopsState, quarter: number): void {
   const { quarters } = st.clock;
   if (quarter === quarters / 2 + 1) st.points.fill(0);
   for (const c of [st.calls.home, st.calls.away]) {
     if (!c) continue;
-    if (c.active && st.possession >= c.active.from) c.active = null;
+    if (c.active && (st.possession >= c.active.from || c.active.call === 'hold' || c.active.call === 'foul')) c.active = null;
     if (quarter > quarters) c.timeouts += Math.round(HOOPS.call.timeout.overtime);
     else if (quarters % 2 === 0 && quarter === quarters / 2 + 1) Object.assign(c, { timeouts: c.allow.timeouts, live: c.allow.live, used: unused() });
   }

@@ -226,7 +226,7 @@ export class CallSheet {
       this.make({ call: 'timeout', ...(Object.keys(change).length ? { plan: change } : {}), ...(five.some((m, i) => m !== now[i]) ? { five } : {}) });
     }, { class: 'cs-btn cs-wide cs-go' });
     go.setAttribute('data-timeout-go', '');
-    this.fill('Timeout', 'It comes when your side has the ball, or at the next whistle', [
+    this.fill('Timeout', 'It comes when your side has the ball, or at the next whistle. A five you change stays on for the quarter', [
       row('Offence', OFFENCES, OFFENCE_NAMES, () => plan.offence, (offence) => (plan = { ...plan, offence })),
       row('Defence', DEFENCES, DEFENCE_NAMES, () => plan.defence, (defence) => (plan = { ...plan, defence })),
       ...picks.map((p, slot) => el('label', { class: 'cs-man' }, el('span', { text: POSITIONS[slot]! }), p)),

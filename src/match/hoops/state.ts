@@ -196,6 +196,8 @@ export interface HoopsState {
   /** Points in a row, and each man's this half, by id: kept only while a side has calls. */
   run: { side: Side | null; points: number };
   points: number[];
+  /** The quarter in which each side's coach last picked his five in a timeout. */
+  picked: Record<Side, number | null>;
   /** The next time the press reaches at the ball in the back court, and whether this trip has got past it. */
   pressAt: number;
   pressed: boolean;

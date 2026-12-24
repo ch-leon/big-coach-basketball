@@ -43,6 +43,7 @@ function start(st: HoopsState, side: Side, plan?: PlanChange, five?: readonly nu
   st.fast = false;
   st.drove = false;
   const b = ballPlace(st.ball, st.tick, (id) => st.players[id]!.body);
+  if (five) sendOn(st, side, five);
   // With the match nearly gone it comes up the floor.
   const up = lastPeriod(st.clock) && st.clock.game <= ticks(t.advanceFrom);
   const at = up ? fromBaseline(attackDir(st.offence), t.advanceTo, 0) : { ...b.at };
@@ -62,7 +63,6 @@ function start(st: HoopsState, side: Side, plan?: PlanChange, five?: readonly nu
       st.minutes[side] = null;
     }
   }
-  if (five) sendOn(st, side, five);
   callSubs(st, null, undefined, five ? side : null);
 }
 
