@@ -59,11 +59,11 @@ rugby league game; nothing runs them.
   nightly QA workflows, in the repository's settings, not by editing their files. Do
   not switch them on: the inherited unit shards were too slow for their 15-minute cap,
   `deploy-dev.yml` and `deploy-prod.yml` name the rugby league game's sites, and
-  `pages.yml` would publish the whole game over the lab's.
+  `pages.yml` would publish over this repository's own site.
 - The repository is public, so nothing private goes in code, issues or pull requests.
 - Every merge to `main` deploys https://ch-leon.github.io/big-coach-basketball/, by
-  `.github/workflows/fork-pages.yml`. It opens the match lab only, on purpose
-  (`docs/basketball-deployment.md`).
+  `.github/workflows/fork-pages.yml`, then opens it to check that the club game and the match
+  lab came up (`docs/basketball-deployment.md`).
 - The whole test suite runs on GitHub too: `.github/workflows/fork-full-suite.yml`, on
   every pull request and every push to `main`. Its verdict is the job `full suite`, green
   only when every test file passed and ran exactly once. Both `fork check` and `full
