@@ -2,7 +2,6 @@
 // different, none of them real, and any two of
 // them playable in the lab without moving a result.
 import { describe, expect, it } from 'vitest';
-import { AU_PACK } from '../../../src/content/au';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import { labSides, parseTeamId, ROTATIONS } from '../../../src/match/hoops/sheets';
 import { CLUBS, clubById, clubName, clubSides, LAB_TEAMS, withTeam } from '../../../src/match/hoops/words/clubs';
@@ -50,16 +49,12 @@ describe('the clubs', () => {
     }
   });
 
-  it('is nobody real, and not the rugby league game’s', () => {
+  it('is nobody real', () => {
     const real = new Set(REAL.map(plain));
     for (const c of CLUBS) {
       expect(real.has(plain(c.nickname)), c.nickname).toBe(false);
       // Nor the singular, nor one hiding as the last word.
       expect(real.has(plain(c.nickname.split(' ').pop()!)), c.nickname).toBe(false);
-      for (const rival of AU_PACK.clubs) {
-        expect(rival.name.startsWith(c.town), rival.name).toBe(false);
-        expect(plain(rival.name).endsWith(plain(c.nickname)), rival.name).toBe(false);
-      }
     }
   });
 });

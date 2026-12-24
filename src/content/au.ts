@@ -40,14 +40,14 @@ export const AU_PACK: ContentPack = {
   id: 'au',
   league: AU_LEAGUE,
 
-  // The 15 fictional rival clubs (BAK-184, WU-7). Invented Aussie
-  // flavour ONLY: no real club names or trademarks, and no nickname another
-  // code's club is known by (#398: the Brumbies and the Mariners became the
-  // Bushrangers and the Marlins; their ids stay, as saves and seeds key on them;
-  // tests/content/names.test.ts blocks the NRL nicknames). Each club carries two hex
+  // The 15 fictional rival clubs (BAK-184, WU-7), under the basketball clubs' names
+  // and home colours (#90; match/hoops/words/clubs.ts). Invented Aussie flavour ONLY:
+  // no real club names or trademarks. The ids are older than the names and stay, as
+  // saves and seeds key on them; data/rivalClubs.ts says which club each one is, and
+  // tests/data/rivalClubs.test.ts keeps the two lists the same. Each club carries two hex
   // kit colours (cosmetic) and a `strength` baseline (42–70, spread around
   // LEAGUE.MEAN) that seeds each rival's squad at a new game (systems/rivals.ts),
-  // rival team sheets (src/match/league/sheets.ts teamSheetFromRival) and the
+  // rival team sheets (src/match/club/sheets.ts teamSheetFromRival) and the
   // cheap round sim. `strength` is spread across the 42–70 band, two points apart
   // and centred on LEAGUE.MEAN (a mix of cellar-dwellers, mid-table sides and
   // title contenders) so the ladder has a believable shape before the player's
@@ -56,21 +56,21 @@ export const AU_PACK: ContentPack = {
   // player's `'player'` id. New games only — a save's rivals keep the strength
   // their squads give them.
   clubs: [
-    { id: 'rival-reapers', name: 'Redcliffe Reapers', colors: ['#8e1c1c', '#f2c14e'], strength: 70 },
-    { id: 'rival-wolves', name: 'Woolloomooloo Wolves', colors: ['#37474f', '#b0bec5'], strength: 68 },
-    { id: 'rival-thunder', name: 'Toowoomba Thunder', colors: ['#1a237e', '#ffd54f'], strength: 63 },
-    { id: 'rival-cyclones', name: 'Cairns Cyclones', colors: ['#00695c', '#e0f2f1'], strength: 61 },
-    { id: 'rival-brumbies', name: 'Ballarat Bushrangers', colors: ['#4e342e', '#d7a86e'], strength: 56 },
-    { id: 'rival-mariners', name: 'Mackay Marlins', colors: ['#01579b', '#4fc3f7'], strength: 52 },
-    { id: 'rival-diggers', name: 'Dubbo Diggers', colors: ['#5d4037', '#a1887f'], strength: 48 },
-    { id: 'rival-scorpions', name: 'Shellharbour Scorpions', colors: ['#212121', '#ff7043'], strength: 46 },
-    { id: 'rival-crocs', name: 'Katherine Crocs', colors: ['#33691e', '#aed581'], strength: 59 },
-    { id: 'rival-swagmen', name: 'Wagga Swagmen', colors: ['#4a148c', '#ce93d8'], strength: 54 },
-    { id: 'rival-gulls', name: 'Geelong Gulls', colors: ['#0d47a1', '#ffffff'], strength: 50 },
-    { id: 'rival-brollys', name: 'Broken Hill Brollys', colors: ['#bf360c', '#ffcc80'], strength: 44 },
-    { id: 'rival-stingrays', name: 'Southport Stingrays', colors: ['#006064', '#80deea'], strength: 65 },
-    { id: 'rival-drovers', name: 'Darwin Drovers', colors: ['#3e2723', '#ffb300'], strength: 57 },
-    { id: 'rival-larrikins', name: 'Launceston Larrikins', colors: ['#1b5e20', '#c5e1a5'], strength: 42 },
+    { id: 'rival-reapers', name: 'Alice Road Trains', colors: ['#8c2f1b', '#ffc23d'], strength: 70 },
+    { id: 'rival-wolves', name: 'Deniliquin Doughnuts', colors: ['#e0479e', '#fff1d6'], strength: 68 },
+    { id: 'rival-thunder', name: 'Kingaroy Peanuts', colors: ['#a4642c', '#ffe9c2'], strength: 63 },
+    { id: 'rival-cyclones', name: 'Mount Gambier Sinkholes', colors: ['#123c7a', '#7fe0ff'], strength: 61 },
+    { id: 'rival-brumbies', name: 'Innisfail Cassowaries', colors: ['#1494c4', '#c81d25'], strength: 56 },
+    { id: 'rival-mariners', name: 'Kiama Blowholes', colors: ['#0f6f8c', '#e6fbff'], strength: 52 },
+    { id: 'rival-diggers', name: 'Coober Pedy Burrowers', colors: ['#a8752e', '#4ff0dc'], strength: 48 },
+    { id: 'rival-scorpions', name: 'Burnie Blowflies', colors: ['#0d6b52', '#d6a8ff'], strength: 46 },
+    { id: 'rival-crocs', name: 'Ceduna Oysters', colors: ['#6d6a8a', '#f5eefc'], strength: 59 },
+    { id: 'rival-swagmen', name: 'Yeppoon Yabbies', colors: ['#5d7a1f', '#ffe9c7'], strength: 54 },
+    { id: 'rival-gulls', name: 'Byron Bay Bluebottles', colors: ['#2f4fd0', '#c9f2ff'], strength: 50 },
+    { id: 'rival-brollys', name: 'Tully Gumboots', colors: ['#1f7a3a', '#ffe14d'], strength: 44 },
+    { id: 'rival-stingrays', name: 'Birdsville Mirages', colors: ['#b3401f', '#ffe08a'], strength: 65 },
+    { id: 'rival-drovers', name: 'Ballina Big Prawns', colors: ['#e8552d', '#ffe3cf'], strength: 57 },
+    { id: 'rival-larrikins', name: 'Tamworth Twangers', colors: ['#b8860b', '#2a1a08'], strength: 42 },
   ],
 
   // Fictional name pools (BAK-166; #398). Invented surnames only: Anglo-Australian,

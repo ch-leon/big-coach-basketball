@@ -9,6 +9,7 @@ import type { Player, PlayerStats, RivalClub } from '../../core/state';
 import type { RosterEntry, TeamSheet } from '../../sim/events';
 import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, traitStats, withGoldStarTrait, type TraitQuality } from '../../data/traits';
 import { moraleStat } from '../../data/morale';
+import { rivalClubStyle } from '../../data/rivalClubs';
 import { isSelectable, LINEUP_SLOTS, positionFit, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
 import type { HoopsPlayerSheet, HoopsTeamSheet } from '../hoops/sheets';
 import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, DEFENCES, OFFENCES, type TeamTactics } from './plans';
@@ -95,7 +96,7 @@ export function sideCaptain(five: readonly Player[], chosen?: string | null): st
   return [...five].sort((a, b) => b.stats.hoopsIQ - a.stats.hoopsIQ || overallRating(b) - overallRating(a))[0]?.id;
 }
 
-/** A rival's plan: what its starters are best at, with the club's own habit breaking ties. */
+/** The plan of a rival with no style of its own: what its starters are best at, with the club's habit breaking ties. */
 export function rivalTactics(club: { id: string }, roster: readonly RosterEntry[] = []): TeamTactics {
   const habit = hashString(`plan:${club.id}`);
   const stats = roster.flatMap((r) => r.stats ? [{ ...r.stats, big: r.position === 'PF' || r.position === 'C' }] : []);
@@ -117,9 +118,18 @@ export function rivalTactics(club: { id: string }, roster: readonly RosterEntry[
   return { offence: top(offence), defence: top(defence) };
 }
 
-/** A rival's squad-built sheet with the plan its five gives it. */
+/**
+ * How a rival plays: its club's own offence, defence and rotation, the same all season (#90,
+ * match/hoops/words/styles.ts). A club that is not one of ours plays what its five suit.
+ */
+export function rivalPlan(club: { id: string }, roster: readonly RosterEntry[] = []): Pick<TeamSheet, 'tactics' | 'rotation'> {
+  const style = rivalClubStyle(club.id);
+  return style ? { tactics: { offence: style.offence, defence: style.defence }, rotation: style.rotation } : { tactics: rivalTactics(club, roster) };
+}
+
+/** A rival's squad-built sheet with the way it plays. */
 export function withRivalStyle(sheet: TeamSheet, club: { id: string }): TeamSheet {
-  return { ...sheet, tactics: rivalTactics(club, sheet.roster) };
+  return { ...sheet, ...rivalPlan(club, sheet.roster) };
 }
 
 /** A sheet for a rival with no squad of its own: ten generated players around its strength, the same every time. */
@@ -145,7 +155,7 @@ export function teamSheetFromRival(club: RivalClub): TeamSheet {
   }
   return {
     clubId: club.id, name: club.name, ...ratings(roster as { stats: PlayerStats }[]), colors: club.colors,
-    roster, bench: five(3), tactics: rivalTactics(club, roster),
+    roster, bench: five(3), ...rivalPlan(club, roster),
   };
 }
 

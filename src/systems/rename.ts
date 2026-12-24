@@ -11,6 +11,8 @@ import { awaitingCampReplay } from './parkedLeagueFixture';
 import { KIT_PATTERNS, type KitDesign } from '../art/match/kit';
 import { getState, stateInstallation, type GameState, type Player, type RivalClub } from '../core/state';
 import { cleanName } from '../data/names';
+import { AU_CAREER_PROFILE } from '../content/career/au';
+import { FORMER_RIVALS } from '../data/rivalClubs';
 import { colorsContrast } from '../config';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -79,6 +81,24 @@ export function renameClubsPatch(state: GameState, edits: ReadonlyMap<string, Cl
     ...(changed ? { league: { ...state.league, clubs } } : {}),
     ...(clubName !== null ? { clubName } : {}),
   };
+}
+
+/**
+ * A career saved before the basketball clubs moved in (#90) still holds the older rivals'
+ * names. Those clubs take their new name, and their new colours with it; a club the coach
+ * renamed keeps the coach's name, and one he repainted keeps the paint. Null when nothing changes.
+ */
+export function currentClubNamesPatch(state: GameState): Partial<GameState> | null {
+  if (awaitingCampReplay(state)) return null;
+  const edits = new Map<string, ClubEdit>();
+  for (const now of AU_CAREER_PROFILE.clubs) {
+    const club = state.league.clubs.find((c) => c.id === now.id);
+    const was = FORMER_RIVALS[now.id];
+    if (!club || !was?.names.includes(club.name)) continue;
+    const painted = club.colors[0] !== was.colors[0] || club.colors[1] !== was.colors[1];
+    edits.set(now.id, { name: now.name, ...(painted ? {} : { colors: [now.colors[0], now.colors[1]] }) });
+  }
+  return edits.size ? renameClubsPatch(state, edits) : null;
 }
 
 export type RenameResult = { ok: true; patch: Partial<GameState> | null } | { ok: false; why: string };

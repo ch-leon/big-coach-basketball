@@ -23,8 +23,10 @@ coach chooses when to go up.
 
 ## 2. Rivals with a personality
 
-Twenty-four clubs, from the [club list](basketball-clubs.md). It has 18. The coach's
-own club takes one of the 24 places, so five more are needed.
+**Built ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)), except the change when behind**, which
+waits for [#93](https://github.com/ch-leon/big-coach-basketball/issues/93).
+
+Twenty-four clubs: the 23 on the [club list](basketball-clubs.md), and the coach's own.
 
 - **A style that fits the club**: an offence, a defence, a rotation, and what changes when they are
   behind. Longnecks play Inside; Mozzies press late.

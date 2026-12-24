@@ -26,10 +26,10 @@ import { CONVENTIONAL_FINALS_SIZE, PLAYER_ID } from '../../systems/fixtures';
 import { seasonFormGuide, matchStage, nextFixture, nextMatchPreview, type ClubResult, type FormResult, type PreviewSide } from '../../systems/league';
 import { SEASON_ROUNDS } from '../../config';
 import { openRivalSquad } from './rivalSquad';
-import { rivalStyle } from '../../systems/rivalRound';
-import { scoutRead } from '../scoutRead';
-import { tacticsLabel } from '../../match/club/plans';
-import { shortName } from '../../match/club/sheets';
+import { knownStyle, scoutRead, UNKNOWN_STYLE } from '../scoutRead';
+import { rivalClubStyle } from '../../data/rivalClubs';
+import { rivalReason, scoreBetween, scoreBetweenText } from '../../systems/rivalry';
+import { clubNickname } from '../../match/hoops/words/clubName';
 import { buildOpenCupCard } from './openCupEntry';
 import { starsForOverall } from '../../data/player';
 import { ensurePartsStyles, starsEl } from '../parts';
@@ -52,8 +52,8 @@ export function clubNameMap(clubs: readonly RivalClub[]): Record<string, string>
 }
 
 /**
- * One-line summary of a fixture, e.g. "R7 · Reapers 18–12 Wolves" when played or
- * "R7 · Reapers v Wolves" when upcoming. `names` maps ids to display names;
+ * One-line summary of a fixture, e.g. "R7 · Pips 18–12 Mozzies" when played or
+ * "R7 · Pips v Mozzies" when upcoming. `names` maps ids to display names;
  * unknown ids fall back to the raw id.
  */
 export function fmtFixtureLine(f: Fixture, names: Record<string, string>): string {
@@ -299,14 +299,14 @@ export const LADDER_NAME_MAX = 16;
 
 /**
  * What the ladder and the fixtures call each club (#351 X4): one rule for every
- * club, its short name ("Woolloomooloo Wolves" → "Wolves", as the match report
+ * club, its nickname ("Mount Gambier Sinkholes" → "Sinkholes", as the match report
  * says it), unless two clubs share one: those keep their whole names.
  */
 export function clubLabels(clubs: readonly { id: string; name: string }[]): Record<string, string> {
   const count = new Map<string, number>();
-  for (const c of clubs) count.set(shortName(c.name), (count.get(shortName(c.name)) ?? 0) + 1);
+  for (const c of clubs) count.set(clubNickname(c.name), (count.get(clubNickname(c.name)) ?? 0) + 1);
   const m: Record<string, string> = {};
-  for (const c of clubs) m[c.id] = (count.get(shortName(c.name)) ?? 0) > 1 ? c.name : shortName(c.name);
+  for (const c of clubs) m[c.id] = (count.get(clubNickname(c.name)) ?? 0) > 1 ? c.name : clubNickname(c.name);
   return m;
 }
 
@@ -618,7 +618,7 @@ function buildLadder(state: GameState): LeagueColumn {
 /** "Your fixtures" or every game (#351 X2); the choice holds while the game is open. */
 let fixturesView: 'mine' | 'all' = 'mine';
 
-/** One round of the player's season: "R7 · v Wolves (H)", and the result once played, his score first. */
+/** One round of the player's season: "R7 · v Mozzies (H)", and the result once played, his score first. */
 export function fmtMyFixture(f: Fixture, names: Record<string, string>, playerId: string = PLAYER_ID): { label: string; result: FormResult | null; score: string } {
   const home = f.homeId === playerId;
   const opp = names[home ? f.awayId : f.homeId] ?? (home ? f.awayId : f.homeId);
@@ -782,15 +782,22 @@ function nextMatchCard(state: GameState, card: HTMLElement = el('div', { class: 
   const line = (label: string, text: string): void => {
     lines.append(el('div', { class: 'nrl-next-line', attrs: { 'data-preview-line': label } }, el('span', { class: 'nrl-label', text: label }), el('span', { text })));
   };
-  // How they play (N11): the plan of the five they would field today; the Guide's Tactics page explains the words.
+  // The main rival, and why (#90).
+  const why = rivalReason(state, p.opponent.id);
+  if (why) line('Main rival', why);
+  // How they play (N11, #90), once we know it; the Guide's Tactics page explains the words.
   if (oppClub) {
-    line('They play', tacticsLabel(rivalStyle(oppClub)));
+    line('They play', knownStyle(state, oppClub) ?? `${UNKNOWN_STYLE[0]!.toUpperCase()}${UNKNOWN_STYLE.slice(1)}`);
     for (const l of scoutRead(state, oppClub)) line(l.label, `${l.fact}. ${l.so}.`);
   }
   if (p.bestThree.length > 0) {
     line('Their best', p.bestThree.map((b) => `${b.name} (${b.position} ${Math.round(b.overall)})`).join(' · '));
   }
   line('Head to head', fmtHeadToHead(p.headToHead));
+  const between = scoreBetween(state, p.opponent.id);
+  if (between) line('All time', scoreBetweenText(between));
+  const coach = rivalClubStyle(p.opponent.id);
+  if (coach) line(coach.coach, `“${coach.before}”`);
   card.append(lines);
   return card;
 }

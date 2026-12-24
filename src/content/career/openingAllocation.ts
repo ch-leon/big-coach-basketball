@@ -3,6 +3,7 @@ import { difficultyMultipliers, WEEKS_PER_SEASON, type Difficulty } from '../../
 import type { Player, Position } from '../../core/state';
 import { emptyTally, generateFreeAgent, marketWage, overallRating, POSITIONS } from '../../data/player';
 import { admitOpeningSquad, freshCapAccount, publishedCap, salaryDemand, tierCap, tierForRank } from '../../systems/cap';
+import { styleFit } from '../../data/rivalClubs';
 import { LINEUP_SLOTS } from '../../systems/lineup';
 import { hashString, RIVAL_DEPTH_GAP, RIVAL_SQUAD_SIZE } from '../../systems/rivals';
 import { makeRng, type Rng } from '../../utils/rng';
@@ -44,6 +45,25 @@ const rivalSlots: Slot[] = [];
 
 function slot(owner: string, target: number, position: Position | undefined, options: readonly RatedProfile[]): Slot {
   return { owner, target, options: options.filter(person => !position || person.profile.position === position) };
+}
+
+/**
+ * How far a man's fit for his club's style moves him up its list, rating points per stat
+ * point (#90). It only re-orders men already near enough to the slot's rating, so a side
+ * built for its style is no better a side.
+ */
+const STYLE_PULL = 0.25;
+/** The usual fit at each position, so a centre's strength alone does not call him a fit. */
+const usualFit = new Map<string, number>();
+function stylePull(owner: string, person: RatedProfile): number {
+  if (owner === 'player') return 0;
+  const key = `${owner}/${person.profile.position}`;
+  let usual = usualFit.get(key);
+  if (usual === undefined) {
+    const men = stock.filter(p => p.profile.position === person.profile.position);
+    usualFit.set(key, usual = men.reduce((sum, p) => sum + styleFit(owner, p.profile), 0) / men.length);
+  }
+  return STYLE_PULL * (styleFit(owner, person.profile) - usual);
 }
 
 for (const division of profile.divisions) {
@@ -88,7 +108,7 @@ function localSlots(difficulty: Difficulty, rng: Rng): { fixed: RatedProfile[]; 
 /** Find a complete deal. A later slot may move an earlier assignment along a chain of eligible alternatives. */
 function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): RatedProfile[] | undefined {
   const choices = slots.map((entry, index) => ({ index, options: entry.options.map(person => ({
-    person, score: Math.abs(person.rating - entry.target) + rng.next() * 8 + (preferCheaper ? person.salary / 2500 : 0),
+    person, score: Math.abs(person.rating - entry.target) + rng.next() * 8 - stylePull(entry.owner, person) + (preferCheaper ? person.salary / 2500 : 0),
   })).sort((a, b) => a.score - b.score).map(({ person }) => person) }));
   choices.sort((a, b) => a.options.length - b.options.length);
   const owners = new Map<string, number>();

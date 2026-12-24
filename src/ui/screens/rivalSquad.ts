@@ -11,8 +11,8 @@ import type { RivalClub } from '../../core/state';
 import { overallRating, playerStars, ratingText } from '../../data/player';
 import { playerTraitTier, traitLabel, traitTierLabel, type TraitInstance } from '../../data/traits';
 import { button, el, ensureStyles, hintScroll, openModal, segmented } from '../dom';
-import { rivalStyle } from '../../systems/rivalRound';
-import { scoutRead } from '../scoutRead';
+import { knownStyle, scoutRead, UNKNOWN_STYLE } from '../scoutRead';
+import { rivalClubStyle } from '../../data/rivalClubs';
 import { getState, setState } from '../../core/state';
 import { save } from '../../core/save';
 import { colorsContrast } from '../../config';
@@ -25,7 +25,7 @@ import { ensureLineupStyles, shortName } from './lineup';
 import { kitFromColors } from '../../art/match/kit';
 import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
-import { BENCH, tacticsLabel } from '../../match/club/plans';
+import { BENCH } from '../../match/club/plans';
 import type { Player } from '../../core/state';
 import { ensurePlayerTableStyles, posShort, traitBadge } from '../playerTable';
 
@@ -325,7 +325,8 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
   const render = (): void => {
     const club = live();
     const rows = rivalSquadRows(club);
-    const style = rivalStyle(club);
+    const plays = knownStyle(getState(), club);
+    const coach = rivalClubStyle(club.id)?.coach;
     // What the Analyst has on them, against the side we would send out today.
     const scout = scoutRead(getState(), club);
     const line = (text: string, attrs: Record<string, string>): HTMLElement => el('p', { text, attrs: { ...attrs, title: text } });
@@ -359,7 +360,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         el('div', { class: 'nrl-rival-lines' },
           draft
             ? line('Rename the club and pick its kit. Results already played keep the old name.', {})
-            : line(`They play ${tacticsLabel(style)}`, { 'data-style': `${style.offence}/${style.defence}` }),
+            : line(`${coach ? `Coach ${coach}. ` : ''}${plays ? `They play ${plays}` : `How they play: ${UNKNOWN_STYLE}`}`, { 'data-style': plays ?? 'unknown' }),
           ...(draft ? [] : scout.map((l) => line(`${l.label}: ${l.fact}. ${l.so}.`, { 'data-scout': '' }))),
         ),
         ...(draft ? [] : [views.el, edit]),

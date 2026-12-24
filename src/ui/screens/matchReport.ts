@@ -47,6 +47,9 @@ import { matchKits } from '../../match/club/kits';
 import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName } from '../../match/club/sheets';
+import { clubNickname } from '../../match/hoops/words/clubName';
+import { rivalClubStyle } from '../../data/rivalClubs';
+import { mainRivalId, scoreBetween, scoreBetweenText } from '../../systems/rivalry';
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
 import { honourIcon, honourStage, premiershipArtwork, type HonourCaptain } from '../honoursArt';
@@ -56,7 +59,7 @@ import { miniMissionFixture, miniMissionReport, type MissionFixture } from '../m
 export interface ReportSide {
   id: string;
   name: string;
-  /** The club's last word ("Larrikins"), for the narrow stats columns. */
+  /** The club's nickname ("Twangers"), for the narrow stats columns. */
   short: string;
   score: number;
   /** The top scorers, best first, "Name 12". */
@@ -97,6 +100,9 @@ export interface MatchReport {
   /** The match itself, for the score by quarter and the box score. */
   result: MatchResult;
   potm: { line: string; who: string; name: string; teamId: string; playerId?: string; short: string } | null;
+  /** What the other coach had to say (#90), and the score with a main rival. */
+  rival?: { coach: string; line: string };
+  rivalry?: string;
   /** "Why did I lose?" (#368): on a loss only, most telling first. */
   reasons: LossReason[];
 }
@@ -109,7 +115,7 @@ function side(result: MatchResult, id: string, name: string, score: number): Rep
   return {
     id,
     name,
-    short: shortName(name),
+    short: clubNickname(name),
     score,
     scorers: mine.filter((p) => p.points > 0).sort((a, b) => b.points - a.points || b.score - a.score)
       .slice(0, TOP_SCORERS).map((p) => ({ name: shortName(p.name), points: p.points })),
@@ -180,7 +186,7 @@ export function buildMatchReport(
   const official = saved?.status === 'completed' ? saved.fixture.result : undefined;
   const home = side(result, fixture.homeId, names[fixture.homeId] ?? fixture.homeId, official?.homeScore ?? result.homeScore);
   const away = side(result, fixture.awayId, names[fixture.awayId] ?? fixture.awayId, official?.awayScore ?? result.awayScore);
-  // Two clubs with the same last word ("Brisbane Larrikins" v "Launceston Larrikins"): full names.
+  // Two clubs with the same nickname ("Brisbane Twangers" v "Tamworth Twangers"): full names.
   if (home.short === away.short) {
     home.short = home.name;
     away.short = away.name;
@@ -667,6 +673,8 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(r.finals ? [finalsReceipt(r.finals, r.premiership)] : []),
     ...(r.note ? [el('p', { class: 'nrl-report-note', text: r.note })] : []),
     ...(r.summary.length ? [el('p', { class: 'nrl-report-summary', text: r.summary.join(' ') })] : []),
+    ...(r.rival ? [el('p', { class: 'nrl-report-summary', text: `${r.rival.coach}, ${clubNickname(r.home.id === PLAYER_ID ? r.away.name : r.home.name)} coach: “${r.rival.line}”`, attrs: { 'data-rival-coach': '' } })] : []),
+    ...(r.rivalry ? [el('p', { class: 'nrl-report-summary', text: r.rivalry, attrs: { 'data-main-rival': '' } })] : []),
     boxScoreEl(r.result.players, r.home, r.away),
     ...(payments ? paymentSections(payments) : []),
     // #368: on a loss, "Why did I lose?" folds at the foot, so the scorers stay above the fold.
@@ -762,6 +770,11 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
+    const theirs = fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId;
+    const style = rivalClubStyle(theirs);
+    if (style && report.headline) report.rival = { coach: style.coach, line: report.headline.kind === 'win' ? style.lost : style.won };
+    const between = scoreBetween(state, theirs);
+    if (between && mainRivalId(state) === theirs) report.rivalry = `Main rival. ${scoreBetweenText(between)}.`;
     if (accepted && actual?.status === 'completed' && actual.result && actual.result.decider !== 'forfeit') {
       const mission = miniMissionFixture(state, fixture);
       if (mission) report.miniMission = mission;

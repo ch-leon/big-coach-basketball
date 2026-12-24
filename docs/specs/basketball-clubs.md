@@ -1,15 +1,14 @@
-# Basketball clubs (a proposal)
+# Basketball clubs
 
 Built for [#37](https://github.com/ch-leon/big-coach-basketball/issues/37):
 `src/match/hoops/words/clubs.ts` and `words/nicknames.ts`. Tests:
-`tests/match/hoops/clubs.test.ts`. The names are a proposal and easy to change until a
-saved career carries their ids (Stage 2).
+`tests/match/hoops/clubs.test.ts`. They are the career's rivals since #90.
 
 | Club | Home | Away | Stadium | Character |
 | --- | --- | --- | --- | --- |
 | Wyong Bin Chickens | `#2b2b30` `#ff9eb5` | `#f3efe6` `#2b2b30` | The Food Court | Ugly, loud and first to every scrap. Never leave your chips. |
 | Ballina Big Prawns | `#e8552d` `#ffe3cf` | `#ffdccb` `#b8391a` | The Esky | All legs, no neck. Best served cold in the last quarter. |
-| Alice Springs Road Trains | `#8c2f1b` `#ffc23d` | `#ffe9b8` `#8c2f1b` | The Truck Stop | Slow to start, slower to stop. Do not stand in the way. |
+| Alice Road Trains | `#8c2f1b` `#ffc23d` | `#ffe9b8` `#8c2f1b` | The Truck Stop | Slow to start, slower to stop. Do not stand in the way. |
 | Coober Pedy Burrowers | `#a8752e` `#4ff0dc` | `#d9fff8` `#7a5218` | The Dugout | Play underground, defend like it. Hate a sunny day. |
 | Tamworth Twangers | `#b8860b` `#2a1a08` | `#fff3c4` `#5c3d10` | The Big Shed | Every loss becomes a song. They have a lot of songs. |
 | Kiama Blowholes | `#0f6f8c` `#e6fbff` | `#dff6ff` `#0f6f8c` | The Spout | Quiet, quiet, quiet, then a mess all over the visitors. |
@@ -31,8 +30,8 @@ saved career carries their ids (Stage 2).
 | Deniliquin Doughnuts | `#e0479e` `#fff1d6` | `#ffe6f4` `#b01f73` | The Burnout Pad | Round and round until you are dizzy, then a layup. |
 | Birdsville Mirages | `#b3401f` `#ffe08a` | `#fde3d3` `#9a3114` | The Last Tap | Looked open, did he? Look again. Nearest away game is a day off. |
 
-- **Towns are real, clubs are not.** No town or nickname is shared with the rugby league
-  game's clubs.
+- **Towns are real, clubs are not.** The Road Trains are plain Alice, as the locals say it: the
+  whole town and nickname is a letter longer than the 24 a club's name may be.
 - **Checked by web search, 24 December 2026.** Each nickname was searched for with its town and
   "basketball". None of the first eighteen, or of the five added for #90, turned up as a basketball club there. Two first choices
   did turn up and were dropped: Goannas (a former Gold Coast side and the national deaf men's
@@ -56,9 +55,9 @@ saved career carries their ids (Stage 2).
 ## How they play
 
 `src/match/hoops/words/styles.ts` ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)). A club keeps its
-style all season. **Written, not switched on:** the club game still deals the older rival clubs, and
-the change when behind needs [#93](https://github.com/ch-leon/big-coach-basketball/issues/93). Each coach has a
-line before the match, one for beating us and one for losing.
+style all season, whoever is fit. The change when behind is **written, not switched on**: it needs
+[#93](https://github.com/ch-leon/big-coach-basketball/issues/93). Each coach has a line before the match,
+on the next-match card, and one for beating us or losing to us, in the match report.
 
 | Club | Coach | Offence | Defence | Rotation | When behind |
 | --- | --- | --- | --- | --- | --- |
@@ -85,3 +84,27 @@ line before the match, one for beating us and one for losing.
 | Sinkholes | Glenys Hollowood | Balanced | Zone | Standard | Motion, Press |
 | Doughnuts | Gaz Burnley | Motion | Zone | Standard | Run and gun, Man |
 | Mirages | Dusty Farrow | Perimeter | Press | Tight | Run and gun, Press |
+
+## In the career
+
+`src/data/rivalClubs.ts` says which club each career rival is. Saves, seeds and the opening players key on
+the rivals' older ids (`rival-reapers`), so the ids stay and only the names and colours changed.
+A career saved before that takes the new names when it opens (`currentClubNamesPatch` in
+`systems/rename.ts`), except for a club the coach had renamed; a kit the coach had repainted keeps its paint.
+
+| League | Clubs, weakest first |
+| --- | --- |
+| Local | Pips, Twangers, Gumboots, Barrels, Blowflies, Longnecks, Burrowers, and the coach's own club |
+| Championship | Mozzies, Bluebottles, Blowholes, Wharfies, Yabbies, Paddlers, Cassowaries, Big Prawns |
+| Premier | Bin Chickens, Oysters, Sinkholes, Pickaxes, Peanuts, then the Big Three: Mirages, Doughnuts, Road Trains |
+
+- **Squads.** The opening deal still fills each place with a man near its rating. Among those, it
+  leans to the ones who suit the club's plans (`STYLE_PULL` in `openingAllocation.ts`; what each plan
+  wants is `BUILT` in `hoops/sheets.ts`). Later signings lean the same way (`SUIT_WEIGHT` in
+  `systems/rivals.ts`), choosing between men of one position.
+- **Scouting.** How a rival plays shows once the Film Room is level 2, or once you have met this season.
+  Before that the next-match card, the Plan screen and its squad page say it is not known.
+- **The main rival** (`systems/rivalry.ts`). Lose a finals match and that club is your main rival. A loss by
+  3 or fewer does it too, but only when you have no rival in your league. The score between you and
+  every club is kept over all seasons, league and finals matches only. The next-match card and
+  the match report say both.

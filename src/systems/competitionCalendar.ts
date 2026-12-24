@@ -15,6 +15,7 @@ import type { CompetitionCalendarSlot } from '../data/competitionCalendar';
 import { isOpenCupInstance, openCupProblem } from './openCup';
 import { validateInput } from '../core/saveValidation';
 import { countSponsorQuestFixture } from './sponsorQuests';
+import { countRivalry } from './rivalry';
 import { bus } from '../core/events';
 import { grantClubGear } from './gear';
 
@@ -273,8 +274,8 @@ function commitFixtureResult(state: GameState, bridge: Fixture, score: { homeSco
     ? competitionLadder(updated) : state.league.ladder;
   const committed = reconcileMatchEffects({ ...state, competitions, league: ladder === state.league.ladder ? state.league : { ...state.league, ladder },
   });
-  // The club loop's league-wins quest (#1018).
-  const sponsored = countSponsorQuestFixture(committed, updated, played);
+  // The club loop's league-wins quest (#1018), and the score between the two clubs (#90).
+  const sponsored = countRivalry(countSponsorQuestFixture(committed, updated, played), updated, played);
   // Earlier careers can still have a live Cup with no cash reward policies.
   if (forfeit || !isOpenCupInstance(instance)) return sponsored;
   const tie = result.winnerId === state.clubId ? grantClubGear(sponsored, 'nogginBucket') : sponsored;

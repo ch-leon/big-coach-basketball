@@ -30,21 +30,21 @@ describe('AU pack', () => {
   it("holds today's 15 clubs with their ids, colours and strengths", () => {
     // Home coordinates are additive; the original identities and balance stay pinned.
     expect(AU_PACK.clubs.map(({ id, name, colors, strength }) => ({ id, name, colors, strength }))).toEqual([
-      { id: 'rival-reapers', name: 'Redcliffe Reapers', colors: ['#8e1c1c', '#f2c14e'], strength: 70 },
-      { id: 'rival-wolves', name: 'Woolloomooloo Wolves', colors: ['#37474f', '#b0bec5'], strength: 68 },
-      { id: 'rival-thunder', name: 'Toowoomba Thunder', colors: ['#1a237e', '#ffd54f'], strength: 63 },
-      { id: 'rival-cyclones', name: 'Cairns Cyclones', colors: ['#00695c', '#e0f2f1'], strength: 61 },
-      { id: 'rival-brumbies', name: 'Ballarat Bushrangers', colors: ['#4e342e', '#d7a86e'], strength: 56 },
-      { id: 'rival-mariners', name: 'Mackay Marlins', colors: ['#01579b', '#4fc3f7'], strength: 52 },
-      { id: 'rival-diggers', name: 'Dubbo Diggers', colors: ['#5d4037', '#a1887f'], strength: 48 },
-      { id: 'rival-scorpions', name: 'Shellharbour Scorpions', colors: ['#212121', '#ff7043'], strength: 46 },
-      { id: 'rival-crocs', name: 'Katherine Crocs', colors: ['#33691e', '#aed581'], strength: 59 },
-      { id: 'rival-swagmen', name: 'Wagga Swagmen', colors: ['#4a148c', '#ce93d8'], strength: 54 },
-      { id: 'rival-gulls', name: 'Geelong Gulls', colors: ['#0d47a1', '#ffffff'], strength: 50 },
-      { id: 'rival-brollys', name: 'Broken Hill Brollys', colors: ['#bf360c', '#ffcc80'], strength: 44 },
-      { id: 'rival-stingrays', name: 'Southport Stingrays', colors: ['#006064', '#80deea'], strength: 65 },
-      { id: 'rival-drovers', name: 'Darwin Drovers', colors: ['#3e2723', '#ffb300'], strength: 57 },
-      { id: 'rival-larrikins', name: 'Launceston Larrikins', colors: ['#1b5e20', '#c5e1a5'], strength: 42 },
+      { id: 'rival-reapers', name: 'Alice Road Trains', colors: ['#8c2f1b', '#ffc23d'], strength: 70 },
+      { id: 'rival-wolves', name: 'Deniliquin Doughnuts', colors: ['#e0479e', '#fff1d6'], strength: 68 },
+      { id: 'rival-thunder', name: 'Kingaroy Peanuts', colors: ['#a4642c', '#ffe9c2'], strength: 63 },
+      { id: 'rival-cyclones', name: 'Mount Gambier Sinkholes', colors: ['#123c7a', '#7fe0ff'], strength: 61 },
+      { id: 'rival-brumbies', name: 'Innisfail Cassowaries', colors: ['#1494c4', '#c81d25'], strength: 56 },
+      { id: 'rival-mariners', name: 'Kiama Blowholes', colors: ['#0f6f8c', '#e6fbff'], strength: 52 },
+      { id: 'rival-diggers', name: 'Coober Pedy Burrowers', colors: ['#a8752e', '#4ff0dc'], strength: 48 },
+      { id: 'rival-scorpions', name: 'Burnie Blowflies', colors: ['#0d6b52', '#d6a8ff'], strength: 46 },
+      { id: 'rival-crocs', name: 'Ceduna Oysters', colors: ['#6d6a8a', '#f5eefc'], strength: 59 },
+      { id: 'rival-swagmen', name: 'Yeppoon Yabbies', colors: ['#5d7a1f', '#ffe9c7'], strength: 54 },
+      { id: 'rival-gulls', name: 'Byron Bay Bluebottles', colors: ['#2f4fd0', '#c9f2ff'], strength: 50 },
+      { id: 'rival-brollys', name: 'Tully Gumboots', colors: ['#1f7a3a', '#ffe14d'], strength: 44 },
+      { id: 'rival-stingrays', name: 'Birdsville Mirages', colors: ['#b3401f', '#ffe08a'], strength: 65 },
+      { id: 'rival-drovers', name: 'Ballina Big Prawns', colors: ['#e8552d', '#ffe3cf'], strength: 57 },
+      { id: 'rival-larrikins', name: 'Tamworth Twangers', colors: ['#b8860b', '#2a1a08'], strength: 42 },
     ]);
   });
 
