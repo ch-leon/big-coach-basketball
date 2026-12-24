@@ -22,6 +22,13 @@ describe('release changelog', () => {
     expect([...new Set(ios)]).toEqual([APP_VERSION]);
   });
 
+  it('talks about the basketball game, in no rugby league words', () => {
+    const rugby = /rugby|\bnrl\b|footy|kick|\btr(y|ies)\b|scrum|tackl|line-?out|offload|conversion|sin.?bin|origin|champions series|half-?back|hooker|\bprops?\b|grand final|play the ball|state of/i;
+    for (const { bullets, details = [] } of CHANGELOG) for (const line of [...bullets, ...details]) expect(line).not.toMatch(rugby);
+    expect('Coach a local club from kickoff to finals').toMatch(rugby);
+    expect(CHANGELOG.flatMap((e) => e.bullets).join(' ')).toMatch(/basketball/);
+  });
+
   it('accepts newest-first numeric versions and rejects inversions and duplicates', () => {
     expect(() => validateChangelog([entry('1.10.0'), entry('1.9.0')], '1.10.0')).not.toThrow();
     expect(() => validateChangelog([entry('1.9.0'), entry('1.10.0')], '1.9.0')).toThrow(/newest first/);

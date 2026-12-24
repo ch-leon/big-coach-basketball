@@ -50,9 +50,15 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
-- **The Monday back page.** The full-time card in the match lab has a Paper tab: a headline and a few
-  sentences on the match, every one of them true
-  ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39)).
+- **The Monday back page.** Every career match report opens with a headline and a few sentences on the
+  match, every one of them true. The match lab has it too, on the full-time card's Paper tab
+  ([#39](https://github.com/ch-leon/big-coach-basketball/issues/39),
+  [#149](https://github.com/ch-leon/big-coach-basketball/issues/149)).
+- **Light singlets keep their colour.** They take dark numbers, so a yellow side reads as yellow
+  ([#134](https://github.com/ch-leon/big-coach-basketball/issues/134)).
+- **Small fixes.** The season review's Season button always closes it, and See all changes is about this game
+  ([#145](https://github.com/ch-leon/big-coach-basketball/issues/145),
+  [#136](https://github.com/ch-leon/big-coach-basketball/issues/136)).
 - **Two sides anyone can tell apart.** When two kits are too close, for colour-blind players too,
   the visitors change, in the lab and in your club's matches. The lab's clubs now wear their own colours
   ([#41](https://github.com/ch-leon/big-coach-basketball/issues/41)).

@@ -9,7 +9,7 @@ import { periodName } from '../clock';
 import type { Side } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopsSnapshot } from '../snapshot';
-import { clubNickname } from '../words/clubName';
+import { boardNames } from '../words/teamNames';
 import type { HoopsLayout } from './layout';
 
 /** The two sides' colours, shared by the scoreboard, the feed and the summary. The lab's, unless `colourBoards` has set a club match's. */
@@ -55,29 +55,6 @@ export function nameRoom(l: HoopsLayout): { w: number; px: number } {
   const z = SIZE[l.orientation];
   const side = Math.min(WIDEST, (l.board.w - 2 * EDGE - 3 * GAP - z.clock - z.shot) / 2);
   return { w: side - 2 * (z.pad + BORDER) - z.beside - BALL, px: l.board.w < NARROW ? z.name - 1 : z.name };
-}
-
-/** The most letters of a name the board shows whole. */
-export const BOARD_NAME = 14;
-
-/** What to call two sides where there is no room for all of it: `Kingaroy Peanuts` is `Peanuts`, unless the other side are Peanuts too. */
-export function boardNames(teams: Readonly<Record<Side, string>>): Record<Side, string> {
-  const fits = (s: string): boolean => s.length <= BOARD_NAME;
-  const words = (s: string): string[] => s.trim().split(/\s+/);
-  const last = (s: string): string => {
-    if (fits(s)) return s;
-    const w = words(s);
-    const end = clubNickname(s);
-    // `Echidnas FC`, not `FC`.
-    const two = w.slice(-2).join(' ');
-    return end.length <= 3 && fits(two) ? two : end;
-  };
-  const first = (s: string): string => (fits(s) ? s : words(s)[0]!);
-  for (const cut of [last, first]) {
-    const out = { home: cut(teams.home), away: cut(teams.away) };
-    if (out.home.toLowerCase() !== out.away.toLowerCase()) return out;
-  }
-  return { ...teams };
 }
 
 export interface BoardSide {

@@ -15,6 +15,7 @@ import { stubDocument, type StubNode } from '../stubDom';
 import { openMatchReport, readMatchReportIncome, buildMatchReport, countUpValue, initials, injuryChip, ladderMove, resultHeadline } from '../../../src/ui/screens/matchReport';
 import { fmtPotmLine, fmtPotmShort } from '../../../src/ui/screens/potm';
 import { playerOfTheMatch } from '../../../src/systems/stats';
+import { paperNames } from '../../../src/match/hoops/words/teamNames';
 import { matchSummary } from '../../../src/ui/matchSummary';
 import type { MatchResult, TeamSheet } from '../../../src/sim/events';
 
@@ -65,6 +66,52 @@ describe('match report (N9.5)', () => {
     expect(r.summary).toEqual(matchSummary(result, r.home, r.away));
     expect(r.summary.length).toBeGreaterThanOrEqual(2);
     expect(r.summary[0]!.startsWith(result.homeScore > result.awayScore ? 'Test FC' : 'Gulls')).toBe(true);
+  });
+
+  it('prints the Monday back page on the match, the same each time, instead of the short summary (#149)', () => {
+    const again = runMatch(sheet('player', 'Live Test FC'), sheet('rival-gulls', 'Gulls'), { seed: 11 });
+    expect(result.page!.headline).toBeTruthy();
+    expect(paperNames({ home: 'Dubbo Diggers', away: 'Live Test FC' })).toEqual({ home: 'Diggers', away: 'Test FC' });
+    expect(paperNames({ home: 'Ballina Big Prawns', away: 'Kingaroy Peanuts' })).toEqual({ home: 'Big Prawns', away: 'Peanuts' });
+    expect(paperNames({ home: 'Redcliffe Reapers', away: 'Bendigo Reapers' })).toEqual({ home: 'Redcliffe Reapers', away: 'Bendigo Reapers' });
+    expect(result.page!.story.length).toBeGreaterThanOrEqual(3);
+    expect(again.page).toEqual(result.page);
+    const [hi, lo] = [Math.max(result.homeScore, result.awayScore), Math.min(result.homeScore, result.awayScore)];
+    expect(result.page!.story[0]).toContain(`${hi}–${lo}`);
+    expect(result.page!.story.join(' ')).toMatch(/Test FC|Gulls/);
+    stubDocument();
+    try {
+      const body = openMatchReport(r) as unknown as StubNode;
+      expect(body.querySelector('.hr-head')?.textContent).toBe(result.page!.headline);
+      for (const line of result.page!.story) expect(body.words()).toContain(line);
+      expect(body.querySelector('.nrl-report-summary')).toBeNull();
+      closeModal();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('calls a beaten side the favourite only when its whole five can be rated', () => {
+    const upset = /better side on paper|not meant to win|form guide|bigger names/;
+    const told = (men: number) => [1, 2, 3, 4, 5, 6].map((seed) => {
+      const fancied = { ...sheet('player', 'Reapers'), attack: 90, defense: 90 };
+      const m = runMatch({ ...fancied, roster: fancied.roster!.slice(0, men) }, sheet('rival-gulls', 'Gulls'), { seed });
+      return { lost: m.homeScore < m.awayScore, upset: upset.test(m.page!.story[0]!) };
+    });
+    const full = told(5), short = told(1);
+    expect(full.some((m) => m.lost)).toBe(true);
+    expect(full.map((m) => m.upset)).toEqual(full.map((m) => m.lost));
+    expect(short.some((m) => m.lost)).toBe(true);
+    expect(short.some((m) => m.upset)).toBe(false);
+  });
+
+  it('still finishes the match when a saved club name is blank, without a back page', () => {
+    const m = runMatch(sheet('player', ' '), sheet('rival-gulls', 'Gulls'), { seed: 11 });
+    expect(m.page).toBeUndefined();
+    expect([m.homeScore, m.awayScore]).toEqual([result.homeScore, result.awayScore]);
+  });
+
+  it('does without the back page on a result that has none', () => {
+    const { page: _page, ...old } = result;
+    expect(buildMatchReport(old, fixture, names, null).page).toBeUndefined();
   });
 
   it('lists the injured with their weeks, and short names over the numbers', () => {
