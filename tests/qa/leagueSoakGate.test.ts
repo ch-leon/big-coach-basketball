@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
-function report(cardWeek = false) {
+function report(persona = 'casual-weekly') {
   return {
-    careerMode: 'league', cardWeek, pack: 'au', seasons: 2, seeds: 1, climb: true,
+    careerMode: 'league', pack: 'au', seasons: 2, seeds: 1, climb: true,
     results: [{
-      careerMode: 'league', cardWeek, pack: 'au', difficulty: 'normal', seed: 7919,
-      persona: cardWeek ? 'min-maxer' : 'casual-weekly',
+      careerMode: 'league', pack: 'au', difficulty: 'normal', seed: 7919,
+      persona,
       saves: ['season-1-entry', 'season-1-complete', 'season-2-entry', 'season-2-complete'],
       seasons: [
         { season: 1, status: 'complete', spending: [{ bought: [{ kind: 'signing' }] }] },
@@ -21,11 +21,11 @@ function report(cardWeek = false) {
   };
 }
 
-function check(standard: unknown, cardWeek: unknown = report(true)) {
+function check(casual: unknown, minMaxer: unknown = report('min-maxer')) {
   const dir = mkdtempSync(join(tmpdir(), 'league-soak-gate-'));
   try {
-    const paths = [join(dir, 'standard.json'), join(dir, 'card-week.json')];
-    [standard, cardWeek].forEach((payload, index) => {
+    const paths = [join(dir, 'casual.json'), join(dir, 'min-maxer.json')];
+    [casual, minMaxer].forEach((payload, index) => {
       if (payload !== undefined) writeFileSync(paths[index]!, JSON.stringify(payload));
     });
     return spawnSync(process.execPath, [
@@ -36,26 +36,26 @@ function check(standard: unknown, cardWeek: unknown = report(true)) {
   }
 }
 
-it('passes the exact Standard and Card Week careers', () => {
+it('passes the exact casual and min-maxer careers', () => {
   const result = check(report());
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain('## Standard\nPASS');
-  expect(result.stdout).toContain('## Card Week\nPASS');
+  expect(result.stdout).toContain('## Casual\nPASS');
+  expect(result.stdout).toContain('## Min-maxer\nPASS');
 });
 
 it('fails a missing report and still checks the other career', () => {
   const result = check(undefined);
   expect(result.status).toBe(1);
-  expect(result.stdout).toContain('## Standard\nFAIL');
-  expect(result.stdout).toContain('standard.json');
-  expect(result.stdout).toContain('## Card Week\nPASS');
+  expect(result.stdout).toContain('## Casual\nFAIL');
+  expect(result.stdout).toContain('casual.json');
+  expect(result.stdout).toContain('## Min-maxer\nPASS');
 });
 
-it('checks the Card Week result even when Standard succeeds', () => {
+it('checks the min-maxer even when the casual career passes', () => {
   const result = check(report(), report());
   expect(result.status).toBe(1);
-  expect(result.stdout).toContain('## Standard\nPASS');
-  expect(result.stdout).toContain('## Card Week\nFAIL');
+  expect(result.stdout).toContain('## Casual\nPASS');
+  expect(result.stdout).toContain('## Min-maxer\nFAIL');
 });
 
 it.each([
@@ -71,14 +71,14 @@ it.each([
   ['missing problems list', (payload) => { Reflect.deleteProperty(payload.results[0]!, 'problems'); }, 'Missing career problems list'],
   ['reported problem', (payload) => { payload.results[0]!.problems.push('save refused'); }, 'save refused'],
   // #1769: a career that never spends proves nothing about signings or buildings.
-  ['no climbing', (payload) => { payload.climb = false; }, 'climbing Standard'],
+  ['no climbing', (payload) => { payload.climb = false; }, 'climbing Casual'],
   ['no signing', (payload) => { payload.results[0]!.seasons[0]!.spending = []; }, 'Saw 0 signings and 1 buildings'],
   ['no building', (payload) => { payload.results[0]!.seasons[1]!.spending = []; }, 'Saw 1 signings and 0 buildings'],
 ] satisfies [string, (payload: ReturnType<typeof report>) => void, string][])('rejects %s', (_, change, message) => {
-  const standard = report();
-  change(standard);
-  const result = check(standard);
+  const casual = report();
+  change(casual);
+  const result = check(casual);
   expect(result.status).toBe(1);
-  expect(result.stdout).toContain('## Standard\nFAIL');
+  expect(result.stdout).toContain('## Casual\nFAIL');
   expect(result.stdout).toContain(message);
 });

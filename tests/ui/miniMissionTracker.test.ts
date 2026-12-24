@@ -544,7 +544,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     expect(miniMissionView(getState(),run).dates).toEqual(view.dates);
   });
 
-  it('requires one fit player at kickoff for our side and the competition minimum for the opponent', async () => {
+  it('requires one fit player at kickoff for our side and five for the opponent', async () => {
     const {player,slot} = await benchStory();
     const {miniMissionView} = await import('../../src/systems/miniMissions/view');
     const s = getState();
@@ -557,7 +557,7 @@ describe('selection forecast uses the same rules as settlement', () => {
     const squad = hurt.map(p => p.id === player.id ? {...p,injuredWeeks:1} : p);
     const game = regularMiniMissionGames(s).find(f => f.slot === s.week)!;
     const rivalId = game.homeId === s.clubId ? game.awayId : game.homeId;
-    const min = s.competitions!.instances.find(i => i.id === game.competitionId)!.definition.lineup.minSquad;
+    const min = s.competitions!.instances.find(i => i.id === game.competitionId)!.definition.lineup.onField;
     const withFit = (n: number) => ({...s,squad,lineup,league:{...s.league,clubs:s.league.clubs.map(c => c.id === rivalId
       ? {...c,squad:c.squad!.map((p,i) => ({...p,injuredWeeks:i < n ? 0 : 1}))} : c)}});
     // Our recovery is before kickoff. The rivals' recovery is after it.

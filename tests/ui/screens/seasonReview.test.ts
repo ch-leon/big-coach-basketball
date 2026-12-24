@@ -139,8 +139,8 @@ describe('formatting', () => {
   });
 
   it('reads the record, the books and the movers', () => {
-    expect(fmtRecord({ season: 1, ladderPosition: 3, premiership: false, wins: 14, losses: 9, draws: 1, pointsFor: 480, pointsAgainst: 400 }))
-      .toBe('W14 L9 D1 · 480 for, 400 against');
+    expect(fmtRecord({ season: 1, ladderPosition: 3, premiership: false, wins: 14, losses: 9, pointsFor: 480, pointsAgainst: 400 }))
+      .toBe('W14 L9 · 480 for, 400 against');
     expect(fmtRecord({ season: 1, ladderPosition: 3, premiership: false })).toBe('');
     expect(fmtMoneyInOut({ in: 812_000, out: 790_000 })).toBe('In $812,000 · Out $790,000 · Net +$22,000');
     expect(fmtMoneyInOut({ in: 100, out: 250 })).toBe('In $100 · Out $250 · Net −$150');

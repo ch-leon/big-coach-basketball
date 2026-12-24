@@ -20,7 +20,6 @@ const INDEX_HTML = Object.values(import.meta.glob('../index.html', { query: '?ra
 // The iPhone app's launch colour and name (docs/specs/ios.md §2), written by gen-icons and by hand.
 const IOS_LAUNCH_COLOR = Object.values(import.meta.glob('../ios/App/App/Assets.xcassets/LaunchBackground.colorset/Contents.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
 const IOS_INFO_PLIST = Object.values(import.meta.glob('../ios/App/App/Info.plist', { query: '?raw', import: 'default', eager: true }))[0] as string;
-const OLD_SAVE = Object.values(import.meta.glob('./fixtures/saves/v19-mid-season.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
 
 /** Just enough of a DOM element for the title heading and the save picker. */
 class StubEl {
@@ -178,10 +177,12 @@ describe('export file name and import', () => {
     expect(exportFilename(s).startsWith(`${BRAND.exportSlug}-`)).toBe(true);
   });
 
-  it('an older save requires a new career; current exports still round-trip', () => {
-    // A save from an older version, shaped the old way, as a player has it on their phone.
-    const res = importSave(OLD_SAVE);
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
+  it('a save from a later version, or from the rugby league game, is refused; current exports still round-trip', () => {
+    // Saves restarted at version 1, so the rugby league game's (89 at the fork) read as later ones.
+    for (const version of [SAVE_VERSION + 1, 89]) {
+      const res = importSave(JSON.stringify({ ...createNewGame('Crushers', 1), version }));
+      expect(res).toMatchObject({ ok: false, reason: 'future' });
+    }
     // Today's export round-trips too.
     const s = createNewGame('Crushers', 1);
     expect(importSave(exportSave(s)).ok).toBe(true);

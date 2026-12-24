@@ -38,7 +38,7 @@ export { addPotm, buildSeasonReview, finalsRun, MOVERS_SHOWN, potmSummary, snaps
 /** "W12 L10 D2 · 480 for, 400 against" or '' for a record without one. */
 export function fmtRecord(e: SeasonRecord): string {
   if (e.wins === undefined) return '';
-  return `W${e.wins} L${e.losses ?? 0} D${e.draws ?? 0} · ${e.pointsFor ?? 0} for, ${e.pointsAgainst ?? 0} against`;
+  return `W${e.wins} L${e.losses ?? 0} · ${e.pointsFor ?? 0} for, ${e.pointsAgainst ?? 0} against`;
 }
 
 /** "In $812,000 · Out $790,000 · Net +$22,000". */

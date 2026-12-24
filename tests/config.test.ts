@@ -12,7 +12,7 @@ describe('config constants', () => {
     expect(config.WEEKS_PER_SEASON).toBe(27);
     expect(config.SQUAD_CAP).toBe(12);
     expect(config.SQUAD_MIN).toBe(10);
-    expect(config.FORFEIT_SCORE).toBe(24);
+    expect(config.FORFEIT_SCORE).toBe(20);
     expect(config.RETIRE_SOFT_AGE).toBe(34);
     expect(config.RETIRE_HARD_AGE).toBe(38);
     expect(config.ON_FIELD).toBe(5);

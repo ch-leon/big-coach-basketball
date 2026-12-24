@@ -7,11 +7,7 @@ import { describe, expect, it } from 'vitest';
 // ordinary footy lines such as “Marquee gamble” do not trip the check.
 const rewardFlows = new Set([
   'src/data/cards.ts',
-  'src/data/roguelite.ts',
-  'src/systems/cardWeek.ts',
   'src/systems/leagueCareerSetup.ts',
-  'src/ui/cardWeek.ts',
-  'src/ui/screens/rogueliteOpening.ts',
 ]);
 
 const chanceReward = /\b(?:card packs?|(?:opening|starter|booster|mystery|random) packs?|rerolls?|random rewards?|loot box(?:es)?)\b/;

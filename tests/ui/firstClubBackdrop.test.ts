@@ -123,14 +123,12 @@ it('samples the grounds only during a pending simulation and restores on the fir
   expect(g.events.listenerCount('postrender')).toBe(0);
 });
 
-it('leaves a live match, a contest and an active drag at full rate', () => {
+it('leaves a live match and an active drag at full rate', () => {
   const { g, list, original, paint } = rig(() => true);
   list.push(1);
-  for (const scene of ['Match', 'IndividualChallenge']) {
-    g.scene.isActive = name => name === 'Grounds' || name === scene;
-    paint();
-    expect(g.loop.callback).toBe(original);
-  }
+  g.scene.isActive = name => name === 'Grounds' || name === 'Match';
+  paint();
+  expect(g.loop.callback).toBe(original);
   g.scene.isActive = name => name === 'Grounds';
   paint();
   expect(g.loop.callback).not.toBe(original);

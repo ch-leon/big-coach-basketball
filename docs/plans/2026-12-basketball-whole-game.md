@@ -47,9 +47,9 @@ is built on. Each is **Open** until the owner answers.
 | **3. A career** | Five seasons hold up: rivals still threaten, money still matters, there is an end to reach |
 | **4. Launch** | The game can be bought and played on the web, Android and iPhone |
 
-The foundation (basketball in the club, one season start to finish) is being built on its own
-branch. Until it lands, issues that touch the club say "Blocked by" it. Work that can run beside it:
-match engine work in `src/match/hoops/`, and the lab's picture.
+The foundation (basketball in the club, one season start to finish) is
+[#85](https://github.com/ch-leon/big-coach-basketball/issues/85). Issues that touch the club say
+"Blocked by" it.
 
 **One engine lane at a time.** Anything that changes match results moves the same knobs and bands,
 so two at once spoil each other's numbers. Engine order: plans that matter, how much stats matter,
