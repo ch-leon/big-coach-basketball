@@ -20,6 +20,8 @@ export class BootScene extends Phaser.Scene {
     const cancel = paintFacilitiesWhenIdle(this, () => this.game.scene.isActive('Match'));
     this.game.events.once(Phaser.Core.Events.DESTROY, cancel);
 
-    this.scene.start('Grounds');
+    // A match being picked up again is on already: the grounds wait for its Back to Club.
+    if (this.game.scene.isActive('Match')) this.scene.stop();
+    else this.scene.start('Grounds');
   }
 }
