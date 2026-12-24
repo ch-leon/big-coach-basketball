@@ -326,7 +326,7 @@ as the game's own "Play out rival matches" setting allows. Publish from a run wi
   seeds it also gets paired gaps: each coach against the average of the others on the same
   seeds, with a 95% range. A seed where any career hit a problem is left out and counted.
 
-Basketball result, 24 December 2026: [money for a squad of 12](../status/2026-12-basketball-money.md).
+Basketball result, 25 December 2026: [money for a squad of 12](../status/2026-12-basketball-money.md).
 Rugby league result, 23 December 2026: [keeping a large balance led every average, with no clear winner on
 titles](../status/2026-12-spending-strategies.md).
 
