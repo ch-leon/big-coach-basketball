@@ -47,6 +47,12 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Matches read better on a phone.** Both sides' names show whole on the scoreboard, a dunk
+  and its AND ONE! are one call, the dunk reel plays when it opens, and the highlights always have
+  the basket that won an overtime
+  ([#64](https://github.com/ch-leon/big-coach-basketball/issues/64),
+  [#82](https://github.com/ch-leon/big-coach-basketball/issues/82),
+  [#66](https://github.com/ch-leon/big-coach-basketball/issues/66)).
 - **The club game is on the web.** The [public site](https://ch-leon.github.io/big-coach-basketball/) opens the
   club game, and the match lab and dunk reel keep their own links
   ([#103](https://github.com/ch-leon/big-coach-basketball/issues/103)).

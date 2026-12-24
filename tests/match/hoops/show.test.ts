@@ -94,7 +94,8 @@ describe('the dunks', () => {
     const e = { tick: 1, kind: 'make', side: 'home', player: 4, points: 2, text: '' } as const;
     expect(popupFor(e, s.players, true)).toBeNull();
     expect(popupFor(e, s.players)?.text).toMatch(/SCORES/);
-    expect(popupFor({ ...e, fouled: true } as HoopsEvent, s.players, true)?.text).toMatch(/AND ONE/);
+    // Fouled on it, AND ONE! goes under the word (dunkLine).
+    expect(popupFor({ ...e, fouled: true } as HoopsEvent, s.players, true)).toBeNull();
   });
 });
 
