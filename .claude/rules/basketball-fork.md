@@ -33,7 +33,7 @@ rugby league game; nothing runs them.
 
 - Take work in the build order, issue #129, each piece with an issue in this repository and a
   "done when" line. It replaces the order of the spec's delivery table (§15), which still says
-  what each match slice contains. Only one match engine issue is open at a time.
+  what each match slice contains. Only one match engine issue is worked on at a time.
 - The sim is state plus phase modules, not a chain of classes (spec §14). Each
   contest is a function that can be tested with a seed and a situation.
 - It is deterministic: same seed, same match. All randomness comes from the seed.
