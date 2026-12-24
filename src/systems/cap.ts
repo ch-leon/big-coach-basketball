@@ -7,7 +7,7 @@ import type { GameState, Player } from '../core/state';
 import { WEEKS_PER_SEASON } from '../config';
 import { overallRating, shownStats } from '../data/player';
 import {
-  annualCapQuote, annualSalaryQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers,
+  annualCapQuote, annualSalaryQuote, annualWorthQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers,
   releasePayoutQuote, type FinanceLevel, type FinanceTier,
 } from '../data/financeRules';
 
@@ -63,11 +63,22 @@ export function freshCapAccount(tier: FinanceTier): CapAccount {
   };
 }
 
-export function salaryDemand(player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>): number {
+type Priced = Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>;
+
+function priced(player: Priced): [rating: number, age: number, headroom: number] {
   const rating = overallRating(player);
   const keys = shownStats(player.position);
   const ceiling = keys.reduce((sum, key) => sum + (player.ceilings?.[key] ?? player.stats[key]), 0) / keys.length;
-  return annualSalaryQuote(rating, player.age, Math.max(0, ceiling - rating));
+  return [rating, player.age, Math.max(0, ceiling - rating)];
+}
+
+export function salaryDemand(player: Priced): number {
+  return annualSalaryQuote(...priced(player));
+}
+
+/** What two players are compared on when squads are drawn; not a price anyone pays. */
+export function playerWorth(player: Priced): number {
+  return annualWorthQuote(...priced(player));
 }
 
 /** A new agreement, priced on ability now. Age and potential only nudge it. Welfare trims 3%. */

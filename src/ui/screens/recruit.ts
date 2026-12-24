@@ -808,7 +808,7 @@ export function openRecruitScreen(): void {
         class: 'nrl-chip', text: "Coach's pick",
         attrs: { 'data-coach-pick': '', title: 'The biggest lift to your starting side you can sign today.' },
       }));
-      if (agent.junior) badges.push(el('span', { class: 'nrl-chip nrl-chip-academy', text: 'Academy', attrs: { title: "Academy prospect: a quarter of one year's wage" } }));
+      if (agent.junior) badges.push(el('span', { class: 'nrl-chip nrl-chip-academy', text: 'Academy', attrs: { title: "Academy prospect: a quarter of the usual fee" } }));
       const fitLine = (): HTMLElement => el('span', { class: 'nrl-recruit-fit', text: fit.text, attrs: { 'data-fit': fit.kind } });
       const portrait = portraitDataUrl(agent, TRAINING_KIT);
       if (layout === 'cards') {

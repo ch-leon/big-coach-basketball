@@ -4,7 +4,7 @@
 import { PROGRESSION } from '../config';
 import { AU_CAREER_PROFILE } from '../content/career/au';
 import { openClubLoop, type ClubLoopState, type GameState, type PlacedFacility, type Player } from '../core/state';
-import { DRILLS, drillDef } from '../data/drills';
+import { drillDef } from '../data/drills';
 import { FACILITY_CATALOG, weeklyProduction, type ClubCurrency, type FacilityDefId } from '../data/facility';
 import { MISSIONS, type MissionId } from '../data/missions';
 import { generatePlayerAround, overallRating, POSITION_GROUPS, shownStats } from '../data/player';
@@ -13,13 +13,14 @@ import { LINEUP_SLOTS } from '../systems/lineup';
 import { teamSheetFromSquad } from '../match/club/sheets';
 import type { MatchResult, TeamSheet } from '../sim/events';
 import { agePlayer } from '../systems/aging';
-import { applyDrill, canAfford, drillBlock, drillGain, drillPlaces, drillUnlocked, previewDrill, type DrillClub, type DrillPreview } from '../systems/drills';
+import { applyDrill, previewDrill, type DrillClub } from '../systems/drills';
 import { settleMissionOffers } from '../systems/missionOffers';
 import { applyMission, missionOptionBlock, type MissionPreview } from '../systems/missions';
 import { createCeilings, potentialStars } from '../systems/potential';
 import { foldBox, playerOfTheMatch } from '../systems/stats';
 import { applyMatchXp, facilityXpMultiplier, injuryRecoveryPerWeek, spendByFocus, trainWeek } from '../systems/training';
 import { makeRng } from '../utils/rng';
+import { bestSession } from './drillSession';
 import { chooseMissionPlayer, MISSION_PRIORITY } from './personas/missions';
 
 export const DEFAULT_PROGRESSION_REPORT_SEED = 541;
@@ -222,29 +223,6 @@ const shownTotal = (squad: readonly Player[]): number =>
   squad.reduce((sum, p) => sum + shownStats(p.position).reduce((a, k) => a + p.stats[k], 0), 0);
 
 /**
- * The session a coach would pick: of the drills he can unlock and afford, the
- * one whose best-placed players, three at most, gain most (ties to catalogue order).
- * Null once no affordable drill adds anything. Uses the game's own preview.
- */
-function bestSession(club: DrillClub): DrillPreview | null {
-  let best: DrillPreview | null = null;
-  let bestGain = 0;
-  for (const drill of DRILLS) {
-    if (drill.effect.kind !== 'stat' || !drillUnlocked(club.facilities, drill) || !canAfford(club, drill)) continue;
-    const stat = drill.effect.stat, base = drill.effect.gain;
-    const picks = club.squad.filter(p => drillBlock(club, drill, p) === null)
-      .map((p, i) => ({ id: p.id, gain: drillGain(p, stat, base), i }))
-      .sort((a, b) => b.gain - a.gain || a.i - b.i).slice(0, Math.min(3, drillPlaces(club.facilities, drill)));
-    if (!picks.length) continue;
-    const result = previewDrill(club, drill.id, picks.map(p => p.id));
-    if (!result.ok) throw new Error(`Drill setup refused ${drill.id}: ${result.message}`);
-    const gain = result.preview.players.reduce((sum, p) => sum + p.gain, 0);
-    if (gain > bestGain) { best = result.preview; bestGain = gain; }
-  }
-  return best;
-}
-
-/**
  * #964: the matchday ten (all 25 at the start) over the shared tape, per drill
  * setup: the five who started every match and five bench players, who
  * take bench XP (the replayed results were played without them). XP as #965
@@ -270,7 +248,7 @@ function runDrillSetups(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
         xpPoints += shownTotal(squad) - before;
         const { electrolytes, smarts, snags } = career.clubLoop;
         career = { squad, clubLoop: { ...career.clubLoop, electrolytes: electrolytes + weekly.electrolytes, smarts: smarts + weekly.smarts, snags: snags + weekly.snags } };
-        for (let session = bestSession(drillClubOf(career, facilities)); session; session = bestSession(drillClubOf(career, facilities))) {
+        for (let session = bestSession(drillClubOf(career, facilities), 3); session; session = bestSession(drillClubOf(career, facilities), 3)) {
           career = applyDrill(career, session);
           drillPoints += session.players.reduce((sum, p) => sum + p.gain, 0);
           sessions++;
@@ -404,7 +382,7 @@ function runMissionArms(fixture: ReturnType<typeof commonWorkload>, benchSeed: n
           }
         }
         const awayNow = new Set(away ? [away.trip.playerId] : []);
-        for (let session = bestSession(drillClubOf(career, facilities, awayNow)); session; session = bestSession(drillClubOf(career, facilities, awayNow))) {
+        for (let session = bestSession(drillClubOf(career, facilities, awayNow), 3); session; session = bestSession(drillClubOf(career, facilities, awayNow), 3)) {
           career = applyDrill(career, session);
           out.drillPoints += session.players.reduce((sum, p) => sum + p.gain, 0);
           out.sessions++;

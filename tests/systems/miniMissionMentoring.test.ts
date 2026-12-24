@@ -31,7 +31,7 @@ describe('Pass it on (#1359)', () => {
     expect(preview.dates.map(d => d.week)).toEqual([2,3]);
     expect(getState()).toBe(offered);
     const accepted = startLesson();
-    expect(accepted.money).toBe(59000);
+    expect(accepted.money).toBe(89000);
     expect(accepted.squad).toEqual(offered.squad);
     expect(playSlot()).toBe(false);
     const one = reload();

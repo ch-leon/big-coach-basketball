@@ -1,7 +1,7 @@
 // QA-only optional League harness. No code on the normal game or Classic soak path.
 import { bus } from '../../core/events';
 import { __setStorage, __unlockSaves, captureSlot, flushSaveMeta, getActiveSlot, importSave, saveIfChanged, setActiveSlot } from '../../core/save';
-import { getState, loadState, setState, type GameState } from '../../core/state';
+import { getState, loadState, setState, type GameState, type Player } from '../../core/state';
 import { careerNamespace, setCareerNamespace } from '../../core/storage/local';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, TICK_ORDER, weekHeld } from '../../core/time';
 import { type FacilityDefId } from '../../data/facility';
@@ -57,6 +57,8 @@ interface LeaguePersonaSeason {
   bestFive: number;
   capLevel: number;
   payroll: number;
+  /** The other clubs of the league at the endpoint, their fives averaged: whether rivals can still pay for a side. */
+  rivalFive: number;
   cash: number;
   wins: number;
   draws: number;
@@ -75,6 +77,8 @@ interface LeaguePersonaSeason {
    * signed, and how many are signed at the endpoint (#1025).
    */
   clubLoop?: { supporters: number; snags: number; outreachDays: number; sitDowns: number; sponsors: number; signed: { sponsor: string; week: number }[] };
+  /** Drill sessions the coach ran and the stat points they added; absent for a coach who never drills. */
+  drills?: { sessions: number; points: number };
   /** #1769: what the coach bought each week, and why not when it bought nothing. */
   spending: SpendingWeek[];
   /** #1000: the coach's missions and scouts this season (only with `missions`). */
@@ -149,6 +153,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   let spending: SpendingWeek[] = [];
   let cashRound7: number | null = null;
   let outreachDays = 0;
+  let drills = { sessions: 0, points: 0 };
   let sitDowns = 0;
   let signed: { sponsor: string; week: number }[] = [];
   const kickoffs = new Map<string,Kickoff>();
@@ -229,16 +234,18 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
     }
     const club = view.ladder.findIndex(row => row.clubId === state.clubId);
     const cupTiesPlayed = fixtures.filter(f => f.kind === 'cup' && f.decider !== 'forfeit').length;
+    const rivals = state.league.clubs.filter(c => c.id !== state.clubId && view.instance.entrantIds.includes(c.id));
     return {
       season: state.season, status, leagueId: view.division.id,
-      bestFive: bestFiveOf(state), capLevel: state.capAccount.purchasedLevel,
+      rivalFive: rivals.reduce((n, c) => n + bestFiveOf(c.squad ?? []), 0) / Math.max(1, rivals.length),
+      bestFive: bestFiveOf(state.squad), capLevel: state.capAccount.purchasedLevel,
       payroll: state.squad.reduce((n, p) => n + activeSalary(p, state.season), 0),
       cash: state.money, cashRound7, wins, draws, losses, ladderPosition: club === -1 ? null : club + 1,
       premiership: history?.premiership ?? false,       patience: state.boardPatience, injuries: fixtures.reduce((sum,f) => sum + f.injuries.length,0), injuryWeeksLost,
       bonusEventsEntered: Number(currentSkillsCamp(state)?.status === 'completed') + cupTiesPlayed,
       ...(clubLoopOn(state) ? { clubLoop: { supporters: supporterCount(state.reputation), snags: state.clubLoop.snags, outreachDays,
         sitDowns, sponsors: state.clubLoop.sponsors.signed.length, signed } } : {}),
-      fixtures, spending,
+      fixtures, spending, ...(config?.drills ? { drills } : {}),
       ...(missionPolicy ? { missions: missionPolicy.finish(state) } : {}),
     };
   }
@@ -247,7 +254,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       difficulty: result.difficulty}, {slot: 1, expectedOriginal: null});
     if (!started.ok) throw new Error(started.message);
     registerAllSystems();
-    if (options.liveRivals) setState({settings:{...getState().settings,liveRivals:true}});
+    if (options.liveRivals !== undefined) setState({settings:{...getState().settings,liveRivals:options.liveRivals}});
     setSpendMode('manual');
     // A fixed club setup (#1000): placed free, as the progression report places its buildings.
     for (const { defId, level } of options.buildings ?? []) {
@@ -288,6 +295,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
       spending = [];
       cashRound7 = null;
       outreachDays = 0;
+      drills = { sessions: 0, points: 0 };
       sitDowns = 0;
       signed = [];
       kickoffs.clear();
@@ -300,6 +308,7 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
         const week = manager.takeLog();
         if (week.outreach) outreachDays++;
         if (week.outreachRefused) result.problems.push(`${stage}: outreach refused (${week.outreachRefused})`);
+        if (week.drills) drills = { sessions: drills.sessions + week.drills.sessions, points: drills.points + week.drills.points };
         if (week.sitDown) sitDowns++;
         if (week.sponsorSigned) signed.push({ sponsor: week.sponsorSigned, week: before.week });
         if (week.sitDownRefused) result.problems.push(`${stage}: sit-down refused (${week.sitDownRefused})`);
@@ -345,8 +354,8 @@ export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePers
   return result;
 }
 
-const bestFiveOf = (s: GameState): number => {
-  const best = s.squad.map(overallRating).sort((a, b) => b - a).slice(0, ON_FIELD);
+const bestFiveOf = (squad: readonly Player[]): number => {
+  const best = squad.map(overallRating).sort((a, b) => b - a).slice(0, ON_FIELD);
   return best.length ? best.reduce((a, b) => a + b, 0) / best.length : 0;
 };
 const medianOf = (values: readonly number[]): number => {

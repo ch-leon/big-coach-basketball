@@ -26,7 +26,7 @@ export function reload() {
 export async function opening(seed = 368) {
   await leagueCareer(seed);
   const star = rivalStars(getState()).find(r => r.player.id === cliveId())!;
-  expect([star.fee,effectiveRating(star.player,'C'),effectiveRating(mick(),'C')]).toEqual([15200,41,42]);
+  expect([star.fee,effectiveRating(star.player,'C'),effectiveRating(mick(),'C')]).toEqual([12150,41,42]);
   limitMissionDraws(1,['rivalUnsettled'],cliveId());
   dueMissionDraw();
   return getState();

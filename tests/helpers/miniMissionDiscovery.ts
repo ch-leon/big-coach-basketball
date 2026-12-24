@@ -34,7 +34,7 @@ export async function draw(seed = 188, week = 9) {
   setState(move.state);
   if (!getState().lineup.bench.includes(kid.id)) commitLineup(placeAt(getState().lineup, {kind:'bench',index:0}, kid.id));
   if (seed === 188) {
-    expect([seller.id, fee]).toEqual(['rival-au-bellbirds',12300]);
+    expect([seller.id, fee]).toEqual(['rival-au-bellbirds',9850]);
     expect([effectiveRating(kid,'PF'), effectiveRating(cash(),'PF'), potentialStars(kid)]).toEqual([33,41,3]);
   }
   while (getState().week < week) playSlot();

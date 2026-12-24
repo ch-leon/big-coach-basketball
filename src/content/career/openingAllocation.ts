@@ -2,7 +2,7 @@ import { profileAppearanceKey } from '../../data/playerAppearance';
 import { difficultyMultipliers, WEEKS_PER_SEASON, type Difficulty } from '../../config';
 import type { Player, Position } from '../../core/state';
 import { emptyTally, generateFreeAgent, marketWage, overallRating, POSITIONS } from '../../data/player';
-import { admitOpeningSquad, freshCapAccount, publishedCap, salaryDemand, tierCap, tierForRank } from '../../systems/cap';
+import { admitOpeningSquad, freshCapAccount, publishedCap, playerWorth, tierCap, tierForRank } from '../../systems/cap';
 import { styleFit } from '../../data/rivalClubs';
 import { LINEUP_SLOTS } from '../../systems/lineup';
 import { hashString, RIVAL_DEPTH_GAP, RIVAL_SQUAD_SIZE } from '../../systems/rivals';
@@ -15,7 +15,7 @@ import { CAPTAIN_ID, OPENING_CATALOGUE, RIVAL_REGULARS, type CanonicalPlayer } f
 interface RatedProfile {
   profile: CanonicalPlayer;
   rating: number;
-  salary: number;
+  worth: number;
 }
 
 export interface OpeningPerson {
@@ -37,7 +37,7 @@ interface Slot {
 const profile = AU_CAREER_PROFILE;
 const bigThree = bigThreeForProfile(profile.id)!;
 const tiers = ['local', 'championship', 'premier'] as const;
-const stock = OPENING_CATALOGUE.map(entry => ({ profile: entry, rating: overallRating(entry), salary: salaryDemand(entry) }));
+const stock = OPENING_CATALOGUE.map(entry => ({ profile: entry, rating: overallRating(entry), worth: playerWorth(entry) }));
 const byId = new Map(stock.map(person => [person.profile.id, person]));
 const regulars = new Set(Object.values(RIVAL_REGULARS));
 const capByClub = new Map<string, number>();
@@ -89,7 +89,7 @@ function localSlots(difficulty: Difficulty, rng: Rng): { fixed: RatedProfile[]; 
 /** Find a complete deal. A later slot may move an earlier assignment along a chain of eligible alternatives. */
 function assignSlots(slots: readonly Slot[], rng: Rng, preferCheaper: boolean): RatedProfile[] | undefined {
   const choices = slots.map((entry, index) => ({ index, options: entry.options.map(person => ({
-    person, score: Math.abs(person.rating - entry.target) + rng.next() * 8 + (preferCheaper ? person.salary / 2500 : 0),
+    person, score: Math.abs(person.rating - entry.target) + rng.next() * 8 + (preferCheaper ? person.worth / 2500 : 0),
   })).sort((a, b) => a.score - b.score).map(({ person }) => person) }));
   choices.sort((a, b) => a.options.length - b.options.length);
   const owners = new Map<string, number>();
@@ -186,9 +186,9 @@ function openingMarket(seed: number, desired: readonly Player[], occupied: Reado
   const available = new Set(market);
   const reference = desired.map(target => {
     const rating = overallRating(target);
-    const salary = salaryDemand(target);
+    const worth = playerWorth(target);
     const options = [...available].map(person => ({ person, score: Math.abs(person.rating - rating) * 1.8
-      + Math.abs(person.salary - salary) / 2100 + Math.abs(person.profile.age - target.age) * 0.18
+      + Math.abs(person.worth - worth) / 2100 + Math.abs(person.profile.age - target.age) * 0.18
       + (person.profile.position === target.position ? 0 : 9) + rng.next() * 5 }));
     const selected = options.reduce((best, item) => item.score < best.score ? item : best).person;
     available.delete(selected);
@@ -200,7 +200,7 @@ function openingMarket(seed: number, desired: readonly Player[], occupied: Reado
   const mix = makeRng((seed ^ hashString('opening-market:1:unsigned')) >>> 0);
   return reference.map(person => {
     const similar = [...unsigned].filter(candidate => candidate.profile.position === person.profile.position
-      && Math.abs(candidate.rating - person.rating) <= 1 && Math.abs(candidate.salary - person.salary) <= 2_000
+      && Math.abs(candidate.rating - person.rating) <= 1 && Math.abs(candidate.worth - person.worth) <= 2_000
       && Math.abs(candidate.profile.age - person.profile.age) <= 3);
     const selected = mix.pick([person, ...similar]);
     unsigned.delete(selected);
