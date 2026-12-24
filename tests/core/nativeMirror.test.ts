@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __setStorage, deleteSlot, listSlotMeta, loadSlot, save, setActiveSlot, type StorageLike } from '../../src/core/save';
 import { createNewGame, getState } from '../../src/core/state';
+import { FINALS_PREFIX, FINALS_RUN_KEY } from '../../src/core/storageKeys';
 import {
   ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, COMMERCIAL_FIRST_RUN_KEY, CORRUPT_SAVE_KEY, DEV_SETTINGS_UNLOCK_KEY, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, DEVICE_ID_KEY,
   ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, IOS_INSTALL_HINT_KEY, LABS_KEY, LEGACY_SAVE_KEY,
@@ -111,6 +112,8 @@ describe('which keys are mirrored', () => {
       LEGACY_SAVE_KEY, DEVICE_ID_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, IOS_INSTALL_HINT_KEY,
       ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX + 'blueprint:academy',
       ENTITLEMENTS_CACHE_KEY, ENTITLEMENTS_STUB_KEY, COMMERCIAL_FIRST_RUN_KEY,
+      // The launch demo's finals club, so iOS cannot lose it between the two weeks (#1321).
+      FINALS_RUN_KEY, ...[slotKey(1), saveMetaKey(1), liveMatchKey(1), recoveryKey(1)].map(key => FINALS_PREFIX + key),
     ];
     for (const key of mirrored) expect(isMirroredKey(key), key).toBe(true);
     expect(mirrored).toEqual(expect.arrayContaining([

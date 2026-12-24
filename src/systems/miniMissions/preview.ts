@@ -18,6 +18,8 @@ import { conditioningPrice } from './conditioning';
 import { curfewCover } from './curfew';
 import { miniMissionBenchSwap, miniMissionSelectionView, projectedMissionPlayers, type MiniMissionSelection } from './selection';
 import { closeMiniMission, miniMissionRoster } from './participants';
+import { COACH_ENDED, COACH_ENDED_ABSENT } from './progress';
+import { miniMissionOpportunities } from './settle';
 import { validMiniMissions } from './validation';
 import { miniMissionVariant, type MiniMissionVariant } from './variants';
 
@@ -136,7 +138,8 @@ export function quoteMiniMissionAbandon(s: GameState, runKey: string) {
   if (!open(s)) return refuse('closed', 'The season is closed.');
   const run = s.miniMissions.active;
   if (!run || run.terms.runKey !== runKey) return refuse('not-offered', 'This mission has already ended.');
-  const reason = 'The coach ended the mission.';
+  const reason = run.terms.kind === 'unhappyTalk'
+    && miniMissionOpportunities(s, run) < MINI_MISSIONS[run.terms.kind].goals.length - run.won ? COACH_ENDED_ABSENT : COACH_ENDED;
   const state = closeMiniMission(s, run, reason);
   const preview = { action: 'abandon' as const, run: structuredClone(run) };
   const booked = bookDecision({ state, money: [], news: [{ text: reason, kind: 'info', miniMissionKey: runKey }] });

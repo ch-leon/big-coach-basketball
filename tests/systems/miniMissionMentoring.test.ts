@@ -198,7 +198,7 @@ describe('Pass it on (#1359)', () => {
   it('rejects impostors, dates and sidecar claims, and accepts a real play after the source leaves the log', async () => {
     // Revision 41's gas moved Toby's seeded offload in this trial; the test is about the evidence, so it plays on
     // the original gas and defensive line (no goal-line hold, no quick play-the-ball edge).
-    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0 }));
+    onTestFinished(applyTuning({ 'live.holdGoalLine': 0, 'live.shortLineBust': 0, 'gas.tankBase': 0.5, 'gas.breakRefill': 0, 'live.restartChaseOn': 0 }));
     await drawLesson();
     startLesson();
     playSlot();

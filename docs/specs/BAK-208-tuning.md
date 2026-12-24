@@ -206,6 +206,8 @@ Weighting only open play (`live.receiverAtRuck` 0) leaves the first receiver as 
 | `live.fullbackDeepM` / `live.fullbackLastM` | `live/knobs.ts` | 16 / 24 m | Fullback depth behind the line; he goes to the landing spot as the kicker shapes. |
 | `live.fullbackEarlyPull` | `live/knobs.ts`, `live/positioning.ts` | 0.25 | Share of the ball's lateral offset from centre that a fullback covers while holding his depth during ordinary open play (not inside a tackle or ruck) on every tackle except the last two (tackles 1–3 of a five-tackle set). Lower values hold him closer to the middle until he is committed. |
 | `live.chaseThroughM` | `live/knobs.ts` | 2 m | Chasers run flat out until this close. |
+| `live.restartChaseOn` | `live/knobs.ts`, `live/positioning.ts` | 1 | Switch for the kick-off and drop-out chase (coach-calls §11). 1: on every kick-off and drop-out the kicking side chases while the ball is up. 0 restores the earlier behaviour, where only a Short sent chasers and the rest waited for the catch. Recorded replays and pinned matches set 0 to keep their old match. |
+| `live.restartChaseNarrow` | `live/knobs.ts`, `live/positioning.ts` | 0.3 | Kick-off and drop-out chase (coach-calls §11): while the ball is up, the kicking side (not the fullback) runs to the line `live.onsideM` short of the catch. Each man closes this share of his lane's gap to the catch by the time it lands. They cruise, and sprint only when cruise would arrive late. The catcher's two nearest teammates go to the support spots. Before → after (23 Dec; probe of 200 even 60 v 60 matches): kicking-side players still moving as a kick-off lands 0.3 → 4.8, mean distance to the catch 19.7 → 16.2 m, first-tackle metres after a kick-off 9.2 → 9.0, kick-offs scored from without a tackle 19 → 43, tries 4.1 → 4.6 a match. The standard plan's 200-match rows moved −0.3 to +0.4 tries, average about +0.1. 0.5 gave the most movement (5.9 moving) but 79 tries without a tackle per 300 matches against 33 before; 0 keeps the chase on its lanes (0.55 moving). |
 | `live.grubberChaseFromM` | `live/knobs.ts` | 24 m | Inside this, the wingers start the grubber chase on the second-last tackle. The fullback joins once the kick is aimed. 28 m (25 Oct, first cut) put a try on too many of them. |
 | `live.grubberChaseDepthM` | `live/knobs.ts` | 10 m | The chase does not sit closer than this to the try line until the kick is aimed. |
 | `live.grubberChaseLeadM` | `live/knobs.ts` | 3 m | How far in front of the ball the chase may lead before the kick is aimed. 4 m (25 Oct, first cut) did the same. |
@@ -1121,6 +1123,11 @@ stays 0: it only decides bare simulations without a fixture log.
   wrestle. Multiply the base by 1 plus 0.55 per Hothead, 0.25 for a Hitman
   tackler and 0.25 within six points. Cap at one incident per match. Neither
   side can already be at its bin limit. No advantage, siren or golden point.
+- `scuffle.settle` 40: match seconds before the launch demo's semi-final can go
+  up (#1321). That one match uses the `certain` rule instead of the odds above:
+  its first high shot or big hit after this, or from half-time a multi-defender
+  wrestle, is the incident. Raise it to give a new coach longer to settle in. No
+  career match reads it.
 - The coach controls the player on the left. The fighters keep their match
   looks and strips. Lean builds use the quick-hands style, stocky builds hit
   harder and athletic builds use the all-rounder. Tap Punch to jab, hold for
@@ -1143,6 +1150,99 @@ stays 0: it only decides bare simulations without a fixture log.
 - In `20261212-130919-handbags-contact`, 128 seeds per side pairing, a 0.03
   big-hit trigger gave 33 scuffles in even 60 v 60 games and 39 in Reapers v
   Stingrays. Check the penalty and scoring trade-off before any wider rollout.
+
+#### The fight's own numbers (#1807)
+
+These live in the code, not the balance harness: only the verdict enters the match,
+so no knob name reaches them. Times are in seconds. Balance and
+stamina are bars of 100. Everything is in `src/match/biff/fight.ts` unless the row
+says `dialog.ts` (`src/match/biff/dialog.ts`). Most are written where they are used,
+so the first column names the function or field to look for.
+
+**The bout and the two fighters**
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `duration` | `fight.ts` | 10 s | Length of the fight. Longer favours whoever manages stamina and gives more time for a knockdown. |
+| `player()` balance / stamina | `fight.ts` | 100 / 100 | Where both men start. More balance means fewer knockdowns; more stamina means more early swinging. |
+| `profile()` lean speed / power | `fight.ts` | 1.16 / 0.89 | Quick hands. Speed divides his wind-up and recovery, power multiplies his damage. |
+| `profile()` stocky speed / power | `fight.ts` | 0.91 / 1.17 | Big hitter: slower and harder. |
+| `profile()` athletic speed / power | `fight.ts` | 1 / 1.04 | All-rounder. |
+
+**Damage, stamina costs, wind-up and recovery** (`moves`)
+
+| Move | File | Damage | Stamina cost | Wind-up | Recovery |
+|---|---|---|---|---|---|
+| Jab | `fight.ts` | 14 | 18 | 0.145 s | 0.27 s |
+| Heavy | `fight.ts` | 30 | 31 | 0.32 s | 0.48 s |
+| Tug | `fight.ts` | 7 | 20 | 0.18 s | 0.29 s |
+
+More damage ends fights sooner. A higher cost means fewer in a row and more resting.
+A longer wind-up is easier to read, block and dodge. A longer recovery leaves him open
+after he swings. The costs are repeated as plain numbers in `opponent()` and in `dialog.ts`
+("Catch breath" and the rest hint), so change those with them.
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `chargeTime` | `fight.ts` | 0.34 s | How long Punch is held before it becomes a heavy. Lower makes heavies easier to throw and jabs easier to spoil. |
+| `attack()` counter wind-up | `fight.ts` | 0.13 s | Replaces the punch's own wind-up on a counter (still divided by speed). Lower is harder to answer. |
+| `resolve()` counter bonus | `fight.ts` | ×1.35 | Damage on a counter. Higher pays more for a good block or dodge. |
+| `resolve()` lean-in bonus | `fight.ts` | ×1.12 past 0.5 lean | Damage when leaning forward, if it isn't a counter. Higher rewards crowding the rival. |
+| `attack()` `tugCooldown` | `fight.ts` | 1.45 s | Wait between tugs. Lower lets a tug be spammed. |
+| `attack()` `repeatWindow` | `fight.ts` | 0.94 s, 1.55 s after a heavy | Throwing the same move again inside this, counted from when the last one was thrown, is a repeat the rival can read. Longer punishes mashing more. |
+| `attack()` `rest` | `fight.ts` | 0.42 s | Pause after any attack before stamina starts to refill. Longer makes mashing cost more. |
+| `advance()` stamina refill | `fight.ts` | 24 a second, 10 while blocking, 0 while holding a punch | Higher means less waiting between attacks. |
+| `attempt()` follow-up | `dialog.ts` | last 0.24 s | After a move lands, a tug pressed this close to its end is held and thrown next. So is any move while "Open!" is up. Longer forgives early presses. |
+
+**Stuns, dodges and blocks**
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `resolve()` `stun` | `fight.ts` | jab 0.15 s, heavy 0.35 s, tug 0.51 s | How long a man hit can't act. Longer makes follow-ups surer. A jab doesn't stun or stop a man throwing a heavy or a counter. |
+| `advance()` `dodge` | `fight.ts` | 0.38 s | Leaning back makes punches miss for this long. A tug still lands. Longer makes dodging easier. |
+| `attack()` dodge cancel | `fight.ts` | last 0.13 s | How early in the end of a dodge a man can attack. Higher answers sooner. |
+| `advance()` `dodgeCooldown` | `fight.ts` | 0.68 s | From the start of one dodge to the next. Lower allows near-constant dodging. |
+| `advance()` dodge cost | `fight.ts` | 10 stamina | Also the least needed to dodge. Higher limits how often. |
+| `advance()` dodge trigger | `fight.ts` | past 0.5 back | How far the lean must go. Lower dodges on a smaller drag. |
+| `advance()` lean speed | `fight.ts` | 17 | How fast the body follows the stick. Higher is snappier and reaches the lean-in bonus sooner. |
+| `resolve()` late block | `fight.ts` | 0.2 s | A guard raised no longer than this before contact parries and opens a counter. Longer makes parries easier. |
+| `resolve()` block cost | `fight.ts` | 16 stamina, 33 for a heavy | Taken off the blocker. Higher breaks a held guard sooner. |
+| `resolve()` guard down | `fight.ts` | 0.85 s no guard, 0.35 s stun | When a block empties the stamina bar. Longer punishes turtling more. |
+| `resolve()` tugged guard | `fight.ts` | 0.86 s | No guard after a tug. Longer leaves more time to cash in. |
+| `opening()` `counter` | `fight.ts` | 0.74 s | How long "Open!" lasts after a parry, a dodge or tugging a guard down. Longer is easier to use. |
+| `opening()` stamina | `fight.ts` | +12 | Given back with the opening. Higher rewards patience. |
+
+**The rival**
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `createFight()` `nextAI` | `fight.ts` | 0.48 s | Before his first move. Higher gives a calmer start. |
+| `opponent()` tell | `fight.ts` | 0.19 s, 0.29 s for a heavy | Added to his wind-up so it can be seen; a counter always gets 0.19 s. Not scaled by speed. Lower makes him harder to read. |
+| `opponent()` gap | `fight.ts` | 0.12 s + up to 0.38 s, 0.3 s after a counter | Wait after his move ends. Lower is more pressure. |
+| `opponent()` heavy chance | `fight.ts` | 0.72 with power over 1.1, 0.28 with speed over 1.1, otherwise 0.5 | Share of his punches that are heavies when he has the 31 stamina. |
+| `opponent()` tug chance | `fight.ts` | 0.8 | When you're blocking, his tug is ready and he has 20 stamina. Higher makes holding block riskier. |
+| `opponent()` guard chance | `fight.ts` | 0.23, or always under 18 stamina | He covers up instead of swinging. The roll only happens when you aren't blocking. Higher is more passive. |
+| `opponent()` guard time | `fight.ts` | 0.38 s, next move at 0.43 s | How long that cover lasts. |
+| `resolve()` read guard | `fight.ts` | 0.72 s, 0.91 s after a heavy, plus his stun | After a repeated move, or any heavy that isn't a counter, he guards for this long and parries whatever punch comes. A tug beats it. Longer punishes predictable punching more. |
+| `resolve()` read stamina | `fight.ts` | over 16 | What he needs left to make that read. Higher makes a tired rival easier to mash. |
+| `opponent()` second heavy | `fight.ts` | 0.42 s, 10 stamina | He leans back from a heavy he was already expecting. |
+| `resolve()` counter delay | `fight.ts` | 0.055 s | From earning an opening to starting his counter, a heavy if he has 31 stamina. Higher gives you time to cover. |
+
+**Feel** (screen and controls; these don't change a hit's damage)
+
+| Number | File | Value | Effect |
+|---|---|---|---|
+| `loop()` ready | `dialog.ts` | 0.91 s | "Ready?" before the clock starts. |
+| `loop()` `freeze` | `dialog.ts` | 0.045 s, 0.083 s on a counter or heavy, 0 on a miss | The fight stops on contact. Longer feels heavier and adds real time to the fight. |
+| `loop()` longest frame | `dialog.ts` | 0.065 s | A slower frame counts as this much, so a hitch can't skip a wind-up. |
+| `loop()` step rate | `dialog.ts` | 60 a second | Longer frames are split so contact isn't skipped. |
+| `loop()` ending | `dialog.ts` | 0.57 s | From the whistle to the result. |
+| `VIBRATE_PATTERNS` | `src/ui/haptics.ts` | block 12 ms, hit 24, hurt 20+20, big hit 55, big hurt 50+50, knockdown 70+130 | The phone buzz for each impact, picked by `src/match/biff/buzz.ts`. Longer feels harder. |
+| `notice()` | `dialog.ts` | 0.36 s, "Biff!" 0.42 s, "Catch breath" 0.3 s, "Counter!" 0.28 s | How long a call stays up. |
+| `attack()` `charged` | `fight.ts` | 0.2 s | A heavy held longer than this swings from the loaded pose. Looks only. |
+| `drag()` | `dialog.ts` | full lean at 0.33 of the pad's width, tug at 0.81 of that | Drag distances. Lower the second for easier tugs and more accidental ones. |
+
+Tests: `tests/match/biff/fight.test.ts`, `tests/match/biff/dialog.test.ts`.
 
 ### Grand Final Week only (#1326)
 
@@ -2351,6 +2451,71 @@ See `tests/systems/roguelitePreparations.test.ts`.
 |---|---:|---|
 | `CARD_BOOSTER.GAIN` (`src/data/cards.ts`) | 10 / 15 / 20 | Level I / II / III gain to one stat on the selected player's saved team-sheet entry, up to the stat maximum. |
 | `balanceFixture.wingerSpeed` | 0 | Harness-only speed gain on the first starting winger on the written home sheet. The game uses the played card's level. |
+
+## Morale in the match
+
+A happy player has surer hands and a sharper head; a cranky one drops it and gets caught
+ball-watching. Each man's own morale at kick-off moves his Handling and Footy IQ, starters
+and bench, by up to `morale.swing` at 0 and 100. Morale 50 changes nothing. Speed, Strength,
+Stamina and Kicking never move. There is no new rule and no dice: the sim already reads those
+two stats for knock-ons, spilt kicks, ball lost in contact, dummies, intercepts and
+ball-watching.
+
+Until this change morale moved only the team sheet's attack and defence totals (`sheets.ts`),
+which the live sim never reads, so a squad at morale 1 and one at 100 played the same match on
+the same seed (12 of 12). The totals are now ability alone, so a loss on low morale no longer
+tells the coach to find a strike player; it says heads weren't in it (`lossReasons.ts`).
+
+It is applied **after** the rating spread (§19), like the difficulty's edge: the spread keeps a
+fifth of the gap between two sides' averages and would all but cancel a whole squad's mood.
+`playerMatchSheet` writes `morale` beside each man's stats, which stay as they are, so Lineup,
+style fit, set plays, the captain and the rival's read of the nine are unchanged. Rival players
+sit at 50. **Card Week leaves morale out**, because its cards were balanced without it.
+Engine revision 49 → 50.
+
+The prologue's Grand Final reads it too (`src/prologue/week.ts`): going on the radio puts the
+Reapers at 57, and without that choice they stay at 50 and play as before.
+
+| Knob | File | Value | Effect |
+|---|---|---|---|
+| `morale.swing` | `src/data/morale.ts` | 0.15 | Share of Handling and Footy IQ gained at morale 100 and lost at 0. At 70, a 60 plays as 64; at 30, as 56. 0 turns it off. |
+
+**Target (Leon, 22 December 2026):** a happy squad (70) wins about 3 or 4 more matches in 100
+than a neutral one. 1200 matches a row, both ways round, ±1.4 on each win rate; the tracked
+side's win rate, a draw not a win:
+
+| Swing | Morale 30 | 50 | 70 | 90 |
+|---|---:|---:|---:|---:|
+| 0.1, flat 60 v 60 | 45.6% | 47.2% | 49.3% | 53.4% |
+| **0.15**, flat 60 v 60 (fresh seeds) | 42.2% | 47.2% | 52.2% | 55.8% |
+| 0.2, flat 60 v 60 | 40.8% | 47.2% | 53.4% | 57.2% |
+| **0.15**, a new career's squad v a level rival | 44.6% | 50.2% | 52.2% | not run |
+| **0.15 with dummy-half cover (#1762)**, flat 60 v 60 | 43.9% | 47.7% | 48.3% | 54.5% |
+| **0.15 with dummy-half cover (#1762)**, career squad v a level rival | 42.1% | 46.2% | 52.0% | not run |
+
+**The last two rows are the match as it ships.** The others were played before dummy-half cover
+merged. In the shipped match 20 points of morale are worth about 3.6 wins in 100, the average of
+the four steps from 50 (flat −3.8 and +0.6, career −4.1 and +5.8). One step is only good to about
+±2, so 0.15 stays.
+
+Before dummy-half cover, at 0.15 a career squad loses 5.6 points at 30 and gains 2.0 at 70, about 3.8 either way. On the
+flat sides at 70 the difference is in tries (2.4 v 2.2 a match) more than errors (2.0 v 2.1).
+Sizing seeds 1 to 600, fresh seeds 5001 to 5600, on 22 December 2026; the dummy-half cover rows
+are seeds 5001 to 5600 on 23 December. `balance/plans/morale.json`
+reruns every row.
+
+**Watch for:** a new squad starts at morale 55 to 85, so a career opens with a small lift that
+fades as morale drifts to 50, and winning feeds morale (+4 a win, a fifth of the way back to 50
+each week). A long winning run settles near 68, or near 90 with a level III Canteen and Coach's
+Office.
+
+**Over whole careers**, before dummy-half cover (`npm run soak -- --managed-only --difficulties normal --seasons 3 --seeds 10`,
+with and without `--tune morale.swing=0`, 720 matches each): the club won 61.5% with morale on and
+61.9% with it off, ±2.6 on the difference. By season, on v off: 61.7% v 57.5%, 62.5% v 70.8%,
+60.4% v 57.5%. No sign of winning feeding on itself; an edge of a point or two would not show here.
+
+Watch it in the lab: `#lab?hmor=30&amor=70`, or the mood pickers. Tests:
+`tests/match/league/morale.test.ts`, `tests/systems/lossReasons.test.ts`.
 
 ## Ball-watching (#1203)
 

@@ -12,8 +12,50 @@ import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log
  *   - MATCHDAY's Plays segment and its own screen, the block play ticked (#1377);
  *   - Release the coach: the bought play stays on the Playbook.
  * At every step nothing is wider than the screen, the body scrolls (or fits), and
- * every button the step uses is a 44px tap. A few seconds a size.
+ * every button the step uses is a 44px tap. A few seconds a size. Each size logs how long
+ * its steps took, and a failure says which step it was on.
  */
+
+/**
+ * Release the attack coach: one tap arms the button, a second inside ARMED_MS (4 s, dom.ts) confirms.
+ * On a slow runner the second can land after the button has gone back to Release, and only arm it
+ * again (#1810). The page notes what each tap landed on, and when: only a second tap that found the
+ * button disarmed with its 4 s up is made again, up to three times. A button that disarmed early, a
+ * tap that never reached it, and an armed tap that released nobody are real failures.
+ */
+const ARMED_MS = 4000;
+async function releaseCoach(page) {
+  // A toast can lie over the button and hold a tap until it goes.
+  await page.waitForFunction(() => !document.querySelector('.nrl-toast'), null, { timeout: 20000 });
+  await page.evaluate(() => {
+    window.__releaseTaps = [];
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest?.('[data-staff-action="attackCoach"]');
+      if (b) window.__releaseTaps.push({ armed: b.classList.contains('nrl-btn-armed'), t: performance.now() });
+    }, true);
+  });
+  const release = page.locator('[data-staff-action="attackCoach"]');
+  const armed = page.locator('[data-staff-action="attackCoach"].nrl-btn-armed');
+  const hire = page.locator('[data-hire-attack="direct"]');
+  for (let i = 0; i < 3; i++) {
+    if (!(await armed.count())) await release.tap();
+    await armed.waitFor();
+    if (await hire.count()) throw new Error('the coach left before release was confirmed');
+    // Past the 300 ms in which a second tap is the same stab at the screen, and the 400 ms double-tap guard.
+    await page.waitForTimeout(450);
+    const n = await page.evaluate(() => window.__releaseTaps.length);
+    await release.tap();
+    const [first, second] = await page.evaluate((n) => [window.__releaseTaps[n - 1], window.__releaseTaps[n]], n);
+    if (!second) throw new Error('the second release tap never reached the button');
+    if (second.armed) { await hire.waitFor(); return; }
+    const after = Math.round(second.t - first.t);
+    // 10 ms for a browser that rounds its clock.
+    if (after < ARMED_MS - 10) throw new Error(`the release button disarmed itself within ${after} ms`);
+    log(`    playbook: the second release tap landed ${after} ms after the first, once the button had disarmed; tapping again`);
+  }
+  throw new Error('three release taps in a row landed after the button had disarmed');
+}
+
 export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
   const started = Date.now();
   const OUT = join(OUT_ROOT, 'webkit', 'playbook');
@@ -22,8 +64,19 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
   for (const [w, h] of sizes) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
     await ctx.addInitScript(closeWeekSummary);
+    // The install hint lifts every sheet for its eight seconds, then drops it under whatever tap is next.
+    await ctx.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
     const page = await ctx.newPage();
     page.setDefaultTimeout(10000);
+    /** The step under way, and how long each one before it took. */
+    let step = '';
+    let stepAt = Date.now();
+    const times = [];
+    const begin = (next) => {
+      if (step) times.push(`${step} ${((Date.now() - stepAt) / 1000).toFixed(1)}s`);
+      step = next;
+      stepAt = Date.now();
+    };
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     /** Nothing wider than the screen; `scroll` scrolls when it overflows; every `taps` 44px tall and on screen once scrolled to. */
@@ -57,6 +110,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await page.screenshot({ path: join(OUT, `${step}-${w}x${h}.png`) });
     };
     try {
+      begin('new club');
       await page.goto(BASE);
       await setupStep(page);
       await page.locator('[data-nrl-open-all]').check();
@@ -67,6 +121,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       if (await skip.count()) await skip.tap();
 
       // No attack coach yet: the Playbook says how to get one.
+      begin('empty playbook');
       await openNav(page, 'playbook');
       await page.locator('[data-playbook] [data-playbook-coach]').waitFor();
       if (!/No attack coach/.test(await page.locator('[data-playbook-coach]').textContent())) throw new Error('no "No attack coach" card');
@@ -74,6 +129,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await check('playbook-empty', '[data-playbook]', '.nrl-pb-scroll', ['[data-playbook-staff]', '[data-playbook-others] summary']);
 
       // Staff & Board: four Hire buttons, Razzle locked at reputation 30.
+      begin('hire the coach');
       await page.locator('[data-playbook-staff]').tap();
       await page.locator('[data-hire-attack="direct"]').waitFor();
       const hires = await page.locator('[data-hire-attack]').evaluateAll((bs) => bs.map((b) => `${b.getAttribute('data-hire-attack')}:${b.getAttribute('aria-disabled') === 'true' ? 'locked' : 'open'}`).join(','));
@@ -85,6 +141,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await check('staff-held', '.nrl-staff', '.nrl-staff-list', ['[data-staff-action="attackCoach"]']);
 
       // The Playbook: buy the block play and take it in.
+      begin('buy and take the play');
       await toGrounds(page);
       await openNav(page, 'playbook');
       await page.locator('[data-playbook-coach="direct"]').waitFor();
@@ -104,6 +161,7 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await check('playbook-owned', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]', '[data-play-card="inside-ball"]']);
 
       // MATCHDAY ▸ Plays (#1377; it was the Squad header's ⋯): its own screen with the block play ticked.
+      begin('the Plays screen');
       await toGrounds(page);
       await openNav(page, 'lineup');
       await check('lineup', '.nrl-lineup', null, ['[data-dock-seg="plays"]', '[data-swap-start]', '[data-auto-pick]']);
@@ -115,15 +173,11 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await toGrounds(page);
 
       // Release the coach: the play stays bought (and taken).
+      begin('release the coach');
       await openNav(page, 'staff');
       await page.locator('[data-staff-card="attackCoach"]').tap();
-      const release = page.locator('[data-staff-action="attackCoach"]');
-      await release.tap();
-      await page.locator('[data-staff-action="attackCoach"].nrl-btn-armed').waitFor();
-      if (await page.locator('[data-hire-attack="direct"]').count()) throw new Error('the coach left before release was confirmed');
-      await page.waitForTimeout(450);
-      await release.tap();
-      await page.locator('[data-hire-attack="direct"]').waitFor();
+      await releaseCoach(page);
+      begin('the play is kept');
       await toGrounds(page);
       await openNav(page, 'playbook');
       await page.locator('[data-playbook-owned] [data-play="block-play"]').waitFor();
@@ -132,12 +186,16 @@ export async function runPlaybook(browser, sizes = [[667, 375], [844, 390]]) {
       await page.locator('[data-play-card="block-play"]').tap();
       await check('playbook-released', '[data-playbook]', '.nrl-pb-scroll', ['[data-play-take="block-play"]']);
       if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
+      begin('');
       log(`ok  playbook ${w}x${h}`);
     } catch (err) {
-      log(`FAIL playbook ${w}x${h} — ${err.message}`);
+      log(`FAIL playbook ${w}x${h} — at "${step}", ${((Date.now() - stepAt) / 1000).toFixed(1)}s in: ${err.message}`);
       await page.screenshot({ path: join(OUT, `failure-${w}x${h}.png`) }).catch(() => {});
       failed++;
-    } finally { await ctx.close(); }
+    } finally {
+      log(`    playbook ${w}x${h} steps: ${times.join(', ')}`);
+      await ctx.close();
+    }
   }
   log(`    playbook (${((Date.now() - started) / 1000).toFixed(1)}s)`);
   return failed;

@@ -75,6 +75,8 @@ the line under them names the style each side is playing. Changing any picker re
 the match from the kick-off on the same seed. `#lab?knobs=live.receiverMargin:0` (any
 knob names from `npm run balance -- --list`, comma-separated) plays the match with those
 values, to watch a mechanic on and off on the same seed.
+The **mood** picker beside each side's tactics sets how its heads are (`#lab?hmor=30&amor=70`; 50 is
+neutral): cranky players drop more ball and get caught ball-watching.
 **Legs** starts everyone fresh, on last-ten-minute legs or cooked (§8,
 `#lab?legs=late`, `legs=spent`); a bar over a tackled carrier shows the wrestle (§8.1).
 **Bench** sets how hard both coaches rotate their four interchange players (off,

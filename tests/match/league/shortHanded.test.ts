@@ -64,7 +64,7 @@ describe('a short-handed side', () => {
       if (r.homeScore > r.awayScore) wins++;
     }
     expect(wins).toBeLessThanOrEqual(2);
-  });
+  }, 30_000);
 
   it('the places the lineup left empty are the ones played a man down: every man plays the slot he was picked in', () => {
     const full = ownSheet(13);

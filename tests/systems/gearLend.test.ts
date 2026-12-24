@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { advanceWeek } from '../../src/core/time';
+import { MORALE } from '../../src/config';
 import { getState, setState, type GameState, type Player } from '../../src/core/state';
 import { gearDef, GEAR, lendEffectText, type GearId } from '../../src/data/gear';
 import type { TraitInstance } from '../../src/data/traits';
@@ -259,7 +260,10 @@ describe('a match where nothing lends', () => {
     others.forEach((g, i) => put(g.id, getState().lineup.starters[i]!));
     playSlot();
     for (const g of others) expect(wornGear(getState(), getState().clubLoop.gear.worn[g.id]!.playerId)).toMatchObject({ wornIn: true, item: { id: g.id } });
-    // Same lineup, same squad, only the clock moved: no lend means not one byte of difference on the sheet.
+    // Same lineup, same squad, only the clock moved. Morale drifts with the clock and the sheet carries it
+    // (BAK-208 tuning, "Morale in the match"), so put each head back: no lend then means not one byte of difference.
+    const heads = new Map([...bare.roster!, ...bare.bench!].map(e => [e.id, e.morale ?? MORALE.NEUTRAL]));
+    setState({ squad: getState().squad.map(p => ({ ...p, morale: heads.get(p.id) ?? p.morale })) });
     expect(sheetOf()).toEqual(bare);
   });
 

@@ -37,6 +37,7 @@ import { clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-cale
 import { midseasonAdvanceNote, rivalEntrySigningsNote } from './e2e-rival-entry.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
 import { setupStep } from './e2e-webkit/newClub.mjs';
+import { HOST, requireFreePort, startPreview } from './lib/previewServer.mjs';
 
 // --size WxH (or E2E_SIZE): 844×390 is a landscape phone with touch (the default);
 // anything 1000px or wider is a desktop window driven by the mouse.
@@ -53,12 +54,14 @@ const OUT = join(OUT_ROOT, `${W}x${H}`);
 const PORT = Number(process.env.E2E_PORT ?? 4199);
 const EXTERNAL = process.env.E2E_URL;
 // `?e2e` makes the game expose itself so the grounds can be checked (main.ts).
-const BASE = `${EXTERNAL ?? `http://localhost:${PORT}/`}?e2e`;
+const BASE = `${EXTERNAL ?? `http://${HOST}:${PORT}/`}?e2e`;
 const CHROMIUM = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
 const SLOT = 'nrl-sim-save-slot-1';
 
 const SAVES = join(OUT, 'saves');
 
+// Before clearing OUT: the run that has the port may be this checkout's, serving from it (#1773).
+if (!EXTERNAL) await requireFreePort(PORT).catch((err) => { console.error(err.message); process.exit(1); });
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(SAVES, { recursive: true });
 
@@ -81,19 +84,16 @@ async function startServer() {
     });
     b.on('exit', (code) => (code === 0 ? res() : rej(new Error(`vite build failed (${code})`))));
   });
-  server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });
-  for (let i = 0; i < 60; i++) {
-    try {
-      const r = await fetch(BASE.replace('?e2e', ''));
-      if (r.ok) return;
-    } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('preview server did not start');
+  const preview = startPreview({ dist, port: PORT });
+  server = preview.server;
+  await preview.ready;
 }
 function stopServer() {
   if (server) try { process.kill(-server.pid); } catch { /* gone */ }
 }
+// The preview is detached, so an interrupt does not reach it: stop it on any exit.
+process.on('exit', stopServer);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130));
 
 // ── Page helpers ──────────────────────────────────────────────────────────────
 let page;

@@ -14,6 +14,7 @@ import { showTitleFlow } from '../../src/ui/title';
 import { stubLocalStorage, type MemStorage } from '../commercial/memStorage';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import { StubNode, stubDocument } from '../ui/stubDom';
+import { oldWeek } from './local';
 
 let storage: MemStorage;
 beforeEach(() => {
@@ -36,7 +37,7 @@ function saved(result: Checkpoint = readPrologue()): Prologue {
   if (!result.ok || !result.run) throw new Error(result.ok ? 'Missing checkpoint' : result.message);
   return result.run;
 }
-function saturday(run = saved(startPrologue(null, 'Sam', false))): Prologue {
+function saturday(run = oldWeek()): Prologue {
   for (const choice of [1, 0, 1, 1, 0] as const) run = saved(chooseDay(run, choice));
   return run;
 }
@@ -80,17 +81,13 @@ describe('Grand Final Week checkpoints (#1323)', () => {
     const root = title();
     expect(root.querySelector('[data-nrl-prologue-start]')!.textContent).toContain('Replay');
     root.querySelector('[data-nrl-prologue-start]')!.click();
+    setCareerNamespace(null); // The page is in the finals club now (#1321).
     expect(saved()).toMatchObject({replay:true, choices:[]});
     expect(saved().id).not.toBe(done.id);
   });
 
-  it('shows the first choice again after leaving, then resumes after the confirmed choice', async () => {
-    const root = title();
-    root.querySelector('[data-nrl-prologue-name]')!.value = '  Sam  ';
-    root.querySelector('[data-nrl-prologue-start]')!.click();
-    expect(saved().coachName).toBe('Sam');
-    root.querySelector('[data-nrl-back]')!.click();
-    expect(saved().choices).toEqual([]);
+  it('still plays out a five-day week saved by an older version', async () => {
+    oldWeek();
     const reload = title();
     reload.querySelector('[data-nrl-prologue-start]')!.click();
     await vi.dynamicImportSettled();
@@ -101,7 +98,7 @@ describe('Grand Final Week checkpoints (#1323)', () => {
   });
 
   it('rejects a stale action, an impossible step and a failed or silently dropped write', () => {
-    const first = saved(startPrologue(null, '', false));
+    const first = oldWeek('');
     expect(acceptLicence(first).ok).toBe(false);
     expect(finishFinal(first, { scored: 6, conceded: 0, won: true }).ok).toBe(false);
     vi.mocked(storage.setItem).mockImplementationOnce(() => { throw new Error('storage full'); });
@@ -155,10 +152,11 @@ describe('Grand Final Week checkpoints (#1323)', () => {
     const root = title();
     root.querySelector('[data-nrl-prologue-entry]')!.click();
     root.querySelector('[data-nrl-prologue-start]')!.click();
+    setCareerNamespace(null);
     const replay = saved();
     expect(replay.id).not.toBe(run.id);
     expect(replay.replay).toBe(true);
-    expect(acceptLicence(saved(finishFinal(saturday(replay), {scored:8, conceded:0, won:true}))).ok).toBe(false);
+    expect(acceptLicence(saved(finishFinal(replay, {scored:8, conceded:0, won:true, opponent:'Wolves'}))).ok).toBe(false);
     expect(storage.getItem(slotKey(1))).toBe(original);
     expect(getEntitlementService().snapshot()).toEqual(entitlements);
     expect(loadSlot(1)).toMatchObject({ status:'ok', state:{ coachName:'Sam', prologue:result.state.prologue } });

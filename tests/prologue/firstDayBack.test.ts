@@ -51,11 +51,21 @@ it('Back on the first day steps back or leaves to the title, never into the lock
   expect(sheet().textContent).not.toContain('First facility');
   expect(reload).toHaveBeenCalledOnce();
 
-  // At the offer: Back is "Later".
+  // Both done: the ground again, and no offer until the coach asks to play on.
   expect(commitFirstChoice(firstChoices(club).builds[0]!).ok).toBe(true);
   sheet().querySelector('[data-nrl-local-sign]')!.click();
   sheet().querySelector('[data-nrl-local-sign-' + firstChoices(getState()).signings[0]!.id + ']')!.click();
-  expect(sheet().querySelector('[data-nrl-paywall-later]')).toBeTruthy();
+  expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
+  // Back and "Not now" both return to the ground, with the club still locked.
+  for (const leave of [() => closeTopMost(), () => sheet().querySelector('[data-nrl-paywall-later]')!.click()]) {
+    sheet().querySelector('[data-nrl-local-play-on]')!.click();
+    expect(sheet().querySelector('[data-nrl-paywall-buy]')!.textContent).toBe('Unlock full career');
+    expect(sheet().querySelector('[data-nrl-paywall-later]')!.textContent).toBe('Not now');
+    leave();
+    expect(sheet().querySelector('[data-nrl-paywall]')).toBeNull();
+    expect(demoBlocked()).toBe(true);
+  }
+  expect(reload).toHaveBeenCalledOnce();
   expect(closeTopMost()).toBe(true);
   expect(dialogOpen()).toBe(true);
   expect(reload).toHaveBeenCalledTimes(2);

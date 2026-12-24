@@ -6,6 +6,8 @@
 // Each finished cell is appended to <run>/results*.jsonl at once, so a run that
 // is stopped keeps what it did and --resume carries on from there (with or
 // without --jobs). The report (<run>/report.md) is rewritten after every cell.
+// A cell that throws stops its process and is named; a run that ends with any
+// cell unplayed exits 1, so a crash never passes for a finished run (#1608).
 // Node only: no game code imports this, so it stays out of the browser bundle.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execSync, spawn } from 'node:child_process';
@@ -53,7 +55,7 @@ export async function runBalance<P extends SweepPlan<{ name: string }>, R extend
   }
 
   const resume = opt('resume');
-  /** A worker started by --jobs: "i/N" runs every Nth remaining cell from i. */
+  /** A worker started by --jobs: "i/N" runs every Nth of the plan's cells from i, less those done. */
   const shard = opt('shard');
   const jobs = Math.max(1, Number(opt('jobs') ?? 1) || 1);
   const planPath = resume ? join(resume, 'plan.json') : opt('plan');
@@ -112,7 +114,16 @@ export async function runBalance<P extends SweepPlan<{ name: string }>, R extend
   const writeReport = (): void => writeFileSync(join(dir, 'report.md'), sport.report({ plan, meta, results: sorted(results), ...(previous ? { previous } : {}) }));
 
   const done = new Set(results.map(keyOf));
-  const todo = cells.filter((c) => !done.has(cellKey(c))).filter((_, i) => !shard || i % shardN === shardIdx);
+  // Share the plan's cells out, not the remaining ones: a worker that starts late
+  // already sees the others' results, and would count its share from a shorter list.
+  const todo = cells.filter((_, i) => !shard || i % shardN === shardIdx).filter((c) => !done.has(cellKey(c)));
+  /** The exit code of a run that got to its end: 1, naming the cells, when any has no result. */
+  const finish = (): number => {
+    const have = new Set(results.map(keyOf));
+    const missing = cells.map(cellKey).filter((k) => !have.has(k));
+    if (!missing.length) return 0;
+    return die(`Run incomplete: ${missing.length} of ${cells.length} cells have no result:\n  ${missing.join('\n  ')}\nCarry on with: npm run balance -- --resume ${dir}`);
+  };
 
   if (jobs > 1 && !shard) {
     // Fan out: one worker per job on the same run directory, then one report.
@@ -125,13 +136,21 @@ export async function runBalance<P extends SweepPlan<{ name: string }>, R extend
     results.splice(0, results.length, ...readRun(dir));
     writeReport();
     console.log(`Report: ${join(dir, 'report.md')}`);
-    return codes.every((c) => c === 0) ? 0 : 1;
+    const code = finish();
+    return codes.every((c) => c === 0) ? code : 1;
   }
   const tag = shard ? `[worker ${shardIdx + 1}/${shardN}] ` : '';
   if (!shard) console.log(`${plan.name}: ${cells.length} cells, ${todo.length} to run → ${dir}`);
   let spent = 0;
   for (const [i, cell] of todo.entries()) {
-    const r = await sport.measure(cell, plan);
+    let r: R;
+    try {
+      r = await sport.measure(cell, plan);
+    } catch (e) {
+      console.error(`${tag}Cell failed: ${cellKey(cell)}`, e);
+      // A worker leaves the list of unplayed cells to the run that started it.
+      return shard ? 1 : finish();
+    }
     appendFileSync(resultsPath, `${JSON.stringify(r)}\n`);
     results.push(r);
     if (!shard) writeReport();
@@ -143,5 +162,5 @@ export async function runBalance<P extends SweepPlan<{ name: string }>, R extend
     writeReport();
     console.log(`Report: ${join(dir, 'report.md')}`);
   }
-  return 0;
+  return shard ? 0 : finish();
 }

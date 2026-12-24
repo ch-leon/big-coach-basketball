@@ -2,7 +2,7 @@
 // choice; native acknowledgement controls presentation and the following command.
 import { exportOriginalSave, getActiveSlot, pendingLeagueSaveProblem, saveIfChanged, slotKey } from '../core/save';
 import { getState, loadState, stateInstallation, type GameState } from '../core/state';
-import { careerNamespace } from '../core/storage/local';
+import { careerNamespace, playerCareer } from '../core/storage/local';
 import { acknowledgeNativeCheckpoint, nativeCheckpointRequired } from '../core/storage/nativeCheckpoint';
 import { failedIntervalProblem, leagueIntervalInProgress, weekHeld } from '../core/time';
 import type { ChallengeEditionId } from '../data/individualChallengeRules';
@@ -32,7 +32,7 @@ function blocked(editionId:ChallengeEditionId):ChallengeRefusal|null {
   if (weekHeld() || leagueIntervalInProgress() || parkedLeagueFixture(state)) return refuseChallenge('held','Resume and finish the club match before changing the contest.');
   const storage = failedIntervalProblem() ?? pendingLeagueSaveProblem();
   if (storage) return refuseChallenge('storage',storage);
-  if (careerNamespace()!==null) return refuseChallenge('unsupported','This contest requires a normal League career.');
+  if (!playerCareer()) return refuseChallenge('unsupported','This contest requires a normal League career.');
   if (!challengeOutcomeVisible(state,editionId)) return refuseChallenge('native','Confirm the saved contest checkpoint before continuing.');
   return null;
 }

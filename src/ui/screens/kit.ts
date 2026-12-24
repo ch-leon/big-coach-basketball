@@ -22,6 +22,7 @@ import {
 import { PLAYER_ID } from '../../systems/fixtures';
 import { bus } from '../../core/events';
 import { button, closeScreen, el, openModal, segmented } from '../dom';
+import { RENAME_UNSAVED_TEXT, keepGrandfathered } from '../../commercial/demo';
 import { changeKit, renameClub } from '../../systems/rename';
 import { save as saveGame } from '../../core/save';
 import { nameField } from '../rename';
@@ -112,6 +113,7 @@ export function openKitDesigner(): HTMLElement {
     onSave: (name) => {
       const res = renameClub(getState(), PLAYER_ID, name);
       if (!res.ok) return res.why;
+      if (res.patch && !keepGrandfathered(getState(), name)) return RENAME_UNSAVED_TEXT;
       clubDraft = name;
       if (res.patch) {
         setState(res.patch);

@@ -7,7 +7,7 @@ import type Phaser from 'phaser';
 import { PixelBuffer } from '../art/pixel';
 import type { Kit } from '../art/match/kit';
 import type { Appearance, Facing } from '../art/prototype/player';
-import { CENTRE, FOOT, HEIGHT, WIDTH, appearanceFor } from '../art/prototype/player';
+import { CENTRE, FOOT, HEIGHT, WIDTH, plainAppearance } from '../art/prototype/player';
 import { drawLivePlayer, type LivePlayerAction } from '../art/match/livePlayer';
 import {
   BIN_SPOT_X,
@@ -227,7 +227,7 @@ export class MatchOfficials {
     this.ref = scene.add.sprite(0, 0, this.refCanvas.key).setOrigin(CENTRE / WIDTH, FOOT / HEIGHT);
     this.refShadow = scene.add.image(0, 0, opts.shadowKey).setDepth(-80_000);
     const buildJudge = (i: number): TouchJudgeView => {
-      const look: Appearance = { ...appearanceFor(`touch-judge-${i}`), tape: false, boots: this.refLook.boots };
+      const look: Appearance = { ...plainAppearance(`touch-judge-${i}`), tape: false, boots: this.refLook.boots };
       return {
         index: i, look,
         image: scene.add.image(0, 0, '__DEFAULT').setVisible(false),

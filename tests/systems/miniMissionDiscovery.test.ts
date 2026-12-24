@@ -495,8 +495,8 @@ describe('development receipts before a discovery', () => {
   });
 });
 
-
-it('forecasts automatic spending when two injury replacements compete for the required start', async () => {
+/** Ezra's required start with the spare game gone, and Lenny Scrumworth signed to the bench as rival cover. */
+async function lennyOnBench() {
   await draw();
   accept();
   playSlot();
@@ -508,8 +508,15 @@ it('forecasts automatic spending when two injury replacements compete for the re
   if (!sale.ok) throw Error(sale.message);
   setState(sale.state);
   commitLineup(placeAt(getState().lineup,{kind:'bench',index:1},lenny.id));
-  const injured = [getState().lineup.starters[6],getState().lineup.starters[8]];
-  setState({squad:getState().squad.map(p => injured.includes(p.id) ? {...p,injuredWeeks:3} : p)});
+}
+
+function injure(...ids: (string | null)[]) {
+  setState({squad:getState().squad.map(p => ids.includes(p.id) ? {...p,injuredWeeks:3} : p)});
+}
+
+it('sees no risk from automatic spending when joint cover keeps the required start with two starters injured', async () => {
+  await lennyOnBench();
+  injure(getState().lineup.starters[6],getState().lineup.starters[8]);
   expect(active()).toMatchObject({subject:{position:'second-row'},projected:1,irreversible:false});
   setSpendPointsMyself(false);
   const before = clone(getState());
@@ -524,4 +531,22 @@ it('forecasts automatic spending when two injury replacements compete for the re
   playSlot();
   const saved = reload();
   expect(saved.miniMissions.active).toMatchObject({won:1,used:2});
+});
+
+it('forecasts automatic spending when it wins the required start from the other bench cover', async () => {
+  await lennyOnBench();
+  injure(getState().lineup.starters[8]);
+  expect(ezra().unspentPoints).toBe(3);
+  // His points banked, Lenny covers the vacancy and the mission would end.
+  setSpendPointsMyself(true);
+  expect(active()).toMatchObject({subject:{position:'bench'},projected:0,irreversible:true});
+  expect(miniMissionRisk(getState(),false)).toMatchObject({lineup:true,irreversible:true});
+  // Spent before kick-off, they make Ezra the better fit.
+  setSpendPointsMyself(false);
+  const before = clone(getState());
+  expect(active()).toMatchObject({subject:{position:'second-row'},projected:1,irreversible:false});
+  expect(miniMissionRisk(getState(),false)).toBeUndefined();
+  expect(getState()).toEqual(before);
+  playSlot();
+  expect(reload().miniMissions.active).toMatchObject({won:1,used:2});
 });

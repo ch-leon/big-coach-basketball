@@ -10,6 +10,7 @@
 // screen. History reopens the review of any season that has one. The
 // builders are pure and unit-tested; the DOM renders them. No Phaser.
 
+import { inFinalsTrial } from '../../prologue/finalsTrial';
 import { EXPANSION_COPY } from '../expansionCopy';
 import { academyClubUnlocked } from '../../core/rogueliteProfile';
 import { getActiveSlot, retryRogueliteProfile, saveIfChanged } from '../../core/save';
@@ -26,6 +27,7 @@ import { whenNoMatch } from '../updatePrompt';
 import { fmtMoney, seasonBooks } from './finance';
 import { ensureHistoryStyles, fmtFinalsOutcome, fmtSeasonEndToast, openHistoryScreen, seasonEndToastKind } from './history';
 import { signedSupporters, supportersText } from '../../systems/supporters';
+import { boardVerdictReason } from '../../systems/board';
 import { championsSeriesInvitation } from '../../systems/championsSeries';
 import { LEAGUE_TITLE_REWARDS, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 import { gearIcon } from '../clubLoop';
@@ -67,6 +69,7 @@ export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: 
   registerSeasonReview();
   let lastReview: string | undefined;
   return bus.on('season:ended', ({ season, ladderPosition, premiership, unlockedLeagueId }) => {
+    if (inFinalsTrial()) return; // The launch demo ends on its own screen (#1321).
     // The event carries enough for the toast on its own (a listener must not throw).
     let state: GameState | null = null;
     try { state = getState(); } catch { /* no game loaded */ }
@@ -255,6 +258,8 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     const b = r.board;
     const verdict = b.sacked ? 'sacked' : b.missed === 0 ? 'all met' : `${b.met} met, ${b.missed} missed`;
     season.append(line('Board', `${verdict} · patience ${b.patience}/${BOARD.MAX_PATIENCE}`, b.missed === 0 ? 'nrl-review-good' : 'nrl-review-bad'));
+    const why = boardVerdictReason(entry);
+    if (why) season.append(el('p', { class: 'nrl-review-why', text: why, attrs: { 'data-review-board-why': '' } }));
     season.append(el('ul', { class: 'nrl-review-objectives' }, ...b.objectives.map((o) => el('li', { class: o.met ? 'nrl-review-good' : 'nrl-review-bad', text: `${tick(o.met)} ${o.text}` }))));
   }
   if (r.reputation) {

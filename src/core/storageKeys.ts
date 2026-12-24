@@ -30,6 +30,8 @@ export const UPDATE_DISMISSED_KEY = 'nrlsim.dismissedUpdate';
 export const SOUND_PREFS_KEY = 'nrlsim.soundPrefs';
 /** 'on' shows the match intros in a browser driven by automation, which goes without them otherwise (matchIntro.ts). */
 export const MATCH_INTRO_KEY = 'nrlsim.matchIntro';
+/** The match opener played last on this device, so the next match gets another (src/ui/openers/beats.ts). Never in a career. */
+export const MATCH_OPENER_KEY = 'nrlsim.matchOpener';
 /** Set once a coach has read BIFF's controls on this device (#1764). Never in a career. */
 export const BIFF_GUIDE_KEY = 'nrl-sim-biff-guide-seen';
 
@@ -79,6 +81,10 @@ export const ENTITLEMENTS_STUB_KEY = 'nrl-sim-entitlements-stub';
 export const COMMERCIAL_FIRST_RUN_KEY = 'nrl-sim-commercial-first-run';
 /** Grand Final Week is playable even with three full career slots. */
 export const PROLOGUE_KEY = 'nrl-sim-grand-final-week';
+/** The launch demo's finals club (#1321): its save, meta and live match, under this prefix so no career slot is touched. */
+export const FINALS_PREFIX = 'nrl-sim-finals:';
+/** Which attempt the finals club belongs to, written after the club itself. */
+export const FINALS_RUN_KEY = 'nrl-sim-finals:run';
 /**
  * Developer settings' "Prologue & free-trial mode" override on this device: `'1'` on, `'0'` off,
  * absent for the build's default (on for the dev site, off in local dev).

@@ -33,8 +33,10 @@ async function devUnlockAt(browser, W, H) {
   const step = (s) => log(`  dev unlock ${tag}: ${s}`);
   /** The title's save slots: a new device opens New club, whose Back is the slots. */
   const toSlots = async () => {
-    await page.locator('[data-nrl-title]').waitFor();
-    if (await page.locator('[data-nrl-back]').count()) await page.locator('[data-nrl-back]').tap();
+    // The title is up before either is drawn: it reads the saves first.
+    const back = page.locator('[data-nrl-back]');
+    await page.locator(LOGO).or(back).waitFor();
+    if (await back.isVisible()) await back.tap();
     await page.locator(LOGO).waitFor();
   };
   /** Whether the title's Settings lists Developer settings. Leaves Settings open when `keepOpen`. */

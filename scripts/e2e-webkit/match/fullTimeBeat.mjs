@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
+import { confirmStartingLeague, closeWeekSummary, holdDate, OUT_ROOT, BASE, IPHONE_UA, log, setupStep } from '../common.mjs';
 
 const WON = ['celebrate', 'fistPump', 'point'];
 const LOST = ['handsOnHead', 'handsOnHips', 'armsFolded'];
@@ -53,7 +53,7 @@ function week() {
 }
 
 async function toTheMatch(page) {
-  await page.clock.setFixedTime(new Date(CAREER)); // the same club and the same match every run
+  await holdDate(page, CAREER); // the same club and the same match every run
   await page.goto(BASE);
   await setupStep(page);
   await page.locator('[data-nrl-start]').tap();
@@ -95,7 +95,7 @@ export async function runFullTimeBeat(browser) {
         page = await ctx.newPage();
         page.setDefaultTimeout(30000);
         page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-        await page.clock.setFixedTime(new Date(CAREER));
+        await holdDate(page, CAREER);
         await page.goto(BASE);
         await page.locator('[data-nrl-continue-1]').click();
         await page.waitForSelector('.nrl-mo-controls');
@@ -165,7 +165,7 @@ export async function runFullTimeBeat(browser) {
         again = await browser.newContext({ ...phone, storageState: stored });
         await again.addInitScript(closeWeekSummary);
         const reopened = await again.newPage();
-        await reopened.clock.setFixedTime(new Date(CAREER));
+        await holdDate(reopened, CAREER);
         reopened.on('pageerror', (e) => problems.push(`pageerror after reopening: ${e.message}`));
         await reopened.goto(BASE);
         await reopened.locator('[data-nrl-continue-1]').tap();

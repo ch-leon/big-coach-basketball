@@ -1,10 +1,10 @@
 import { buildKit } from '../../art/match/kit';
-import { appearanceFor } from '../../art/prototype/player';
+import { plainAppearance } from '../../art/prototype/player';
 import { createDrillSceneActor, type SceneActor } from './drillActor';
 import { frame, lerp, smooth, station } from './drillBeats';
 import { rect, room, shadow } from './drillSet';
 
-const gazLook = appearanceFor('coach-gaz-video');
+const gazLook = plainAppearance('coach-gaz-video');
 const gazKit = buildKit(0xb06c34, 0xf8cf75, 'sleeves');
 const coaches = new WeakMap<CanvasRenderingContext2D, SceneActor>();
 

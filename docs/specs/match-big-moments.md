@@ -64,6 +64,8 @@ gather round the scorer to do it, each on his own.
   which the match art draws. Twins keep both boots planted and the oval tucked,
   are drawn in the scorer's own frame and mirrored whole for either end, and in
   reduced motion hold the jet ski's chop and the ear's nod still.
+  From behind, the bow is a shallower dip from the knees with the sweeping hand hidden by
+  the shirt, so neither his hair nor his arm runs under the number.
 
 ## Snapshot contract and compatibility
 

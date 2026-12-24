@@ -16,7 +16,7 @@ import { conversionAvailable, learnProp, markFormerClubStart, publishConversion 
 import { finishConditioning } from './conditioning';
 import { uncoverTalent } from './discovery';
 import { curfewDecision, curfewStandDown, expireCurfewChoice } from './curfew';
-import { endMiniMission, stepMiniMission, type MiniMissionFact } from './progress';
+import { endMiniMission, MISSED_START, stepMiniMission, type MiniMissionFact } from './progress';
 
 export function projectedMiniMissionSheets(s: GameState, match?: MiniMissionMatch): MiniMissionSheet[] {
   const sheets = s.miniMissions.sheets;
@@ -133,6 +133,16 @@ export function miniMissionBookedDate(run: MiniMissionRun, dates: readonly MiniM
   });
 }
 
+/** He was left out of a start he needed. If he also came out of that week hurt
+ * or banned, and would have had the games otherwise, the absence ended it. */
+function missedStartReason(s: GameState, run: MiniMissionRun): string {
+  const {id} = run.terms.people[0]!;
+  const fit = {...s,squad:s.squad.map(p => p.id === id ? {...p,injuredWeeks:0,suspendedWeeks:0} : p)};
+  return miniMissionOpportunities(fit,run,s.week + 1) < MINI_MISSIONS[run.terms.kind].goals.length - run.won
+    ? MISSED_START : ENFORCED_ABSENCE;
+}
+const ENFORCED_ABSENCE = 'An enforced absence left too few chances this season.';
+
 interface IntervalFacts { conditioning?: ConditioningRecord; match?: MiniMissionMatch; tick?: MiniMissionFact; draw?: MiniMissionDraw }
 
 /** One pure transition on the settled calendar, before payments and close.
@@ -210,7 +220,8 @@ export function settleMiniMissions(s: GameState, facts: IntervalFacts): GameStat
     else if (final) progress = endMiniMission(progress, slot, 'The season ended before the last step.');
     else if (miniMissionOpportunities(s, progress, s.week + 1) < goals.length - progress.won) {
       const reason = t.kind === 'homesick' ? 'No eligible home start remains after leave.'
-        : fact?.proof === 'pause' ? 'An enforced absence left too few chances this season.'
+        : fact?.proof === 'pause' ? ENFORCED_ABSENCE
+        : t.kind === 'unhappyTalk' && fact?.proof === 'miss' ? missedStartReason(s, progress)
         : 'Too few eligible dates remain this season.';
       progress = endMiniMission(progress, slot, reason);
     }

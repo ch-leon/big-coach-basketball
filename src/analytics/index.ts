@@ -35,6 +35,7 @@ import { APP_PLATFORM } from '../platform';
 import { appEnvFrom } from './appEnv';
 import { HANDLED_MAX, handledValue, isHandledFailure, type HandledFailure, type HandledOperation } from './handledFailures';
 import { observeSaveFailures } from '../core/saveFailures';
+import { careerNamespace } from '../core/storage/local';
 
 /** The post-title guard has admitted this page. No local milestone writes on excluded boots. */
 export function gameAnalyticsEnabled(): boolean {
@@ -336,6 +337,9 @@ export function startAnalytics(opts: StartOptions = {}): Promise<void> {
       stop();
       return Promise.resolve();
     }
+    // The launch demo's finals club (#1321), like any namespaced career, sends no curated
+    // events. Error reports, already running since the title, are left as they are.
+    if (careerNamespace() !== null) return Promise.resolve();
     admitted = true;
     if (status === 'ready') {
       flush();

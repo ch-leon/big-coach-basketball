@@ -4,6 +4,7 @@
 // The modal reuses the
 // title/slot flow for "New club" by reloading to the title screen. The save is
 // never deleted: the sacked slot stays and can be reviewed.
+import { inFinalsTrial } from '../../prologue/finalsTrial';
 import { bus } from '../../core/events';
 import { getState, type AttackCoachSpeciality, type GameState, type StaffMember, type StaffRole } from '../../core/state';
 import { getActiveSlot } from '../../core/save';
@@ -248,6 +249,8 @@ export function openSackedScreen(state: GameState = getState()): HTMLElement {
 
 /** Show the game-over modal on 'board:sacked' and for an already-sacked loaded save. */
 export function initBoardUi(): () => void {
+  // The launch demo's board gives its verdict after the club (#1321, ui/prologue/ending.ts).
+  if (inFinalsTrial()) return () => {};
   if (getState().sacked) openSackedScreen();
   return bus.on('board:sacked', () => openSackedScreen());
 }

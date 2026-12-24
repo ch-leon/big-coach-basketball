@@ -38,6 +38,8 @@ export interface SideSpec {
   weeklyFatigue?: { position: Position; points: number; injuryRisk?: number; compareWith?: string };
   /** Applied after flat stats, to starters and bench; exact positions win over groups. */
   positionStats?: Partial<Record<keyof typeof POSITION_GROUPS | Position, Partial<RosterStats>>>;
+  /** Every man's morale, 1–100 (default 50, neutral), as matchday.ts writes it on the player's sheet: it moves his Handling and Footy IQ by `morale.swing`. */
+  morale?: number;
   /** Traits given to every man (starters and bench) at a position or in a group, on top of `traits`; exact positions win over groups ("prop": Wrecking Ball II, for specials). */
   positionTraits?: Partial<Record<keyof typeof POSITION_GROUPS | Position, TraitInstance[]>>;
   tactics?: Partial<TeamTactics>;
@@ -206,6 +208,7 @@ export function checkPlan(p: Plan): string[] {
           }
         }
       }
+      if (spec.morale !== undefined && !(Number.isFinite(spec.morale) && spec.morale >= 1 && spec.morale <= 100)) errs.push(`${s.name} ${side}: morale must be 1–100`);
       if (spec.positionStats !== undefined) {
         if (!spec.positionStats || typeof spec.positionStats !== 'object' || Array.isArray(spec.positionStats)) errs.push(`${s.name} ${side}: positionStats must be an object`);
         else for (const [position, stats] of Object.entries(spec.positionStats)) {

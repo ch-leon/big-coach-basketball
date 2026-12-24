@@ -15,9 +15,12 @@ import type { bus } from '../core/events';
 /**
  * What a buzz says. `tap`: a tab, a segment or a card picked. `press`: a primary button or a
  * call made. `success`: something landed (a signing, a building). `warning`: the second tap of a
- * two-tap Sell or Release, or a week that would not play.
+ * two-tap Sell or Release, or a week that would not play. The rest are BIFF's impacts
+ * (match/biff/buzz.ts): a punch or tug you land, one you take, the heavy or counter of each,
+ * a punch blocked either way, and a man put on the deck.
  */
-export type Haptic = 'tap' | 'press' | 'success' | 'warning';
+export type Haptic = 'tap' | 'press' | 'success' | 'warning'
+  | 'hit' | 'hurt' | 'bigHit' | 'bigHurt' | 'block' | 'knockdown';
 
 /** `navigator.vibrate` patterns in ms (on, off, on). Short: a tick, not a ring. */
 export const VIBRATE_PATTERNS: Readonly<Record<Haptic, number | readonly number[]>> = {
@@ -25,13 +28,34 @@ export const VIBRATE_PATTERNS: Readonly<Record<Haptic, number | readonly number[
   press: 14,
   success: [12, 50, 20],
   warning: [24, 60, 24],
+  block: 12,
+  hit: 24,
+  hurt: [20, 40, 20],
+  bigHit: 55,
+  bigHurt: [50, 40, 50],
+  knockdown: [70, 50, 130],
 };
 
 /** The parts of @capacitor/haptics used here (its enums are these strings). */
 interface HapticsPlugin {
-  impact(options: { style: 'LIGHT' | 'MEDIUM' }): Promise<void>;
-  notification(options: { type: 'SUCCESS' | 'WARNING' }): Promise<void>;
+  impact(options: { style: ImpactStyle }): Promise<void>;
+  notification(options: { type: NotificationType }): Promise<void>;
+  vibrate?(options: { duration: number }): Promise<void>;
 }
+type ImpactStyle = 'LIGHT' | 'MEDIUM' | 'HEAVY';
+type NotificationType = 'SUCCESS' | 'WARNING' | 'ERROR';
+
+/** The same buzzes through the plugin, whose impacts are single and whose notifications are not. */
+const IMPACTS: Partial<Record<Haptic, ImpactStyle>> = { tap: 'LIGHT', press: 'MEDIUM', block: 'LIGHT', hit: 'MEDIUM', bigHit: 'HEAVY' };
+const NOTIFICATIONS: Partial<Record<Haptic, NotificationType>> = { success: 'SUCCESS', hurt: 'WARNING', bigHurt: 'ERROR', knockdown: 'ERROR' };
+const KNOCKDOWN_MS = 250;
+
+function nativeBuzz(plugin: HapticsPlugin, kind: Haptic): Promise<void> {
+  if (kind === 'knockdown' && typeof plugin.vibrate === 'function') return plugin.vibrate({ duration: KNOCKDOWN_MS });
+  const style = IMPACTS[kind];
+  return style ? plugin.impact({ style }) : plugin.notification({ type: NOTIFICATIONS[kind] ?? 'WARNING' });
+}
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   Plugins?: { Haptics?: Partial<HapticsPlugin> };
@@ -82,10 +106,7 @@ export function haptic(kind: Haptic): boolean {
     if (!enabled || mediaMatches('(prefers-reduced-motion: reduce)')) return false;
     const plugin = nativeHaptics();
     if (plugin) {
-      const sent = kind === 'tap' || kind === 'press'
-        ? plugin.impact({ style: kind === 'tap' ? 'LIGHT' : 'MEDIUM' })
-        : plugin.notification({ type: kind === 'success' ? 'SUCCESS' : 'WARNING' });
-      void Promise.resolve(sent).catch(() => {});
+      void Promise.resolve(nativeBuzz(plugin, kind)).catch(() => {});
       return true;
     }
     if (!canVibrate()) return false;

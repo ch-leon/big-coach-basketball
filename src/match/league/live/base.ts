@@ -21,6 +21,7 @@ import { BENCH, DEFAULT_ROTATION, type Rotation } from '../bench';
 import type { CaptainRead, PenaltyChoice } from '../penalties';
 import type { TapOrigin } from '../touch';
 import { edgeSheets, spreadSheets } from '../spread';
+import { moraleSheets } from '../morale';
 import { CallJudge, callDefence, withAttackCall, withDefenceCall, type CallInput, type CallVerdict, type CoachCall } from '../calls';
 import type { KickoffCall, RestartLane } from '../kickoff';
 import { DEFAULT_INJURY_RISK, weatherEffect, windDirection, type WeatherEffect, type WindDirection } from '../weather';
@@ -372,8 +373,9 @@ export abstract class LiveBase {
     this.scrumPlays = { home: scrumPlays('home', home), away: scrumPlays('away', away) };
     this.cardWeekPairings = { home: home.cardWeekPairings === true, away: away.cardWeekPairings === true };
     // How much the rating gap between the sides counts (Phase 3): stats drawn toward the match average;
-    // then the difficulty's edge to the player's rival (N12.2), which the spread would mostly cancel.
-    [home, away] = edgeSheets(...spreadSheets(home, away), opts.difficultyEdge);
+    // then each man's morale, and the difficulty's edge to the player's rival (N12.2): the spread would
+    // mostly cancel either.
+    [home, away] = edgeSheets(...moraleSheets(...spreadSheets(home, away)), opts.difficultyEdge);
     this.matchSeed = seed;
     this.scuffles = opts.scuffles ?? (SCUFFLE.on ? {mode:'occasional'} : undefined);
     this.rng = makeRng(seed);

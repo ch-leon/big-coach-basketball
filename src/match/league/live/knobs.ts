@@ -112,6 +112,10 @@ export const LIVE = {
   dropPressured: 0.18,
   /** Kick chasers this far from the landing point still run flat out at it. */
   chaseThroughM: 2,
+  /** A kick-off or drop-out chase closes this share of each man's lane gap to the catch as the ball comes down. */
+  restartChaseNarrow: 0.3,
+  /** On (1): the kicking side chases every kick-off and drop-out while the ball is up. 0 restores the earlier wait for the catch. */
+  restartChaseOn: 1,
   /** Inside this, the wingers start their run on the second-last tackle, before a grubber is struck. The fullback joins once it is aimed. */
   grubberChaseFromM: 24,
   /** The chase does not sit closer than this to the try line until the kick is aimed. */

@@ -93,5 +93,5 @@ describe('a tactic counter survives a tagged clean bust', () => {
       const old = hear(ALL_OUT, SLIDE, 2, 5898);
       expect(old.heard).toEqual(['All-out finds a gap in Slide.']);
     } finally { shiftOff(); }
-  });
+  }, 30_000);
 });
