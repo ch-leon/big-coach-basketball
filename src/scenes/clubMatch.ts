@@ -8,6 +8,7 @@ import { getState, setState, type Fixture } from '../core/state';
 import type { TeamSheet } from '../sim/events';
 import { luminance } from '../art/match/kit';
 import { resolveKits } from '../art/match/kitClash';
+import { matchVenue } from '../systems/homeCourt';
 import { appearanceFor } from '../art/prototype/player';
 import { installAudioUnlock, type AudioEngine } from '../fx/audio';
 import { Runner, TICK_S } from '../match/core/engine';
@@ -102,6 +103,7 @@ export class ClubMatchScene extends HoopsScene {
     setMatchColours({ homeId: home.clubId, awayId: away.clubId, home: colours.home.jersey, away: colours.away.jersey });
     super.init({
       controller: { runner: this.runner },
+      venue: matchVenue(getState(), match.fixture),
       // The face he has on every screen at the club.
       lookFor: (man) => {
         const entry = this.sides.men[man.id]?.entry;

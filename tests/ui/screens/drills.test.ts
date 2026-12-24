@@ -417,7 +417,7 @@ describe('the Guide in the club loop', () => {
     expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each pre-season\. Scout Office/);
     expect(grounds).toMatch(/Coach’s Office \(\$30,000\) boosts morale\./);
     expect(grounds).toMatch(/Canteen \(\$12,000\): morale\. Sponsor Board/);
-    expect(grounds).toMatch(/Grandstand \(one only\)/);
+    expect(grounds).toMatch(/Home Court \(one only;/);
     // Card Week shows the authored XP bonuses, while the club loop describes drills.
     const section = (id: string, heading: string, state: GameState | null) =>
       (state ? guidePageForCareer(CLUB_PAGES.find(p => p.id === id)!, state) : CLUB_PAGES.find(p => p.id === id)!).sections.find(x => x.heading === heading)!;

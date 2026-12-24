@@ -3,7 +3,7 @@
 // School Gym's brick, high windows and benches, the Leisure Centre's cladding and canteen.
 // arena.ts paints the picture and calls these for what differs. A venue is art only: it is
 // handed to the scene, never to the match. Pure.
-import { drawText, textWidth } from '../../../../art/match/font';
+import { drawText } from '../../../../art/match/font';
 import type { Canvas3D } from '../../../../art/match/iso3d';
 import { buildKit } from '../../../../art/match/kit';
 import { drawLivePlayer } from '../../../../art/match/livePlayer';
@@ -13,9 +13,10 @@ import { HOOPS } from '../../knobs';
 import { TILES_PER_M } from '../layout';
 import { CHALK, INK, KIT_BASE } from './look';
 
+export type HallLevel = 0 | 1 | 2 | 3;
 /** Where a match is played: the home court's level, 0 (Tin Shed) to 3 (The Arena), and the share of its seats taken, 0..1. */
 export interface Venue {
-  level: 0 | 1 | 2 | 3;
+  level: HallLevel;
   fill: number;
 }
 /** The lab's: the full arena, one seat in ten empty. */
@@ -168,7 +169,7 @@ export function sidings(cv: Canvas3D, level: 0 | 1 | 2, { x1, wall }: Place): vo
   cv.box(x * TILES_PER_M, wall * TILES_PER_M, (x + 5.2) * TILES_PER_M, (wall + 0.9) * TILES_PER_M, 0, 14, 0xe6dcc4, 0x4f8a8a, 0x35625f);
   const fans = [KIT_BASE.home, KIT_BASE.away, { jersey: 0x6f7f8f, trim: CHALK }, KIT_BASE.home, { jersey: 0xb9a06a, trim: INK }];
   fans.forEach((k, i) => {
-    const p = cv.at((x + 1 + (i % 2) * 0.5) * TILES_PER_M, (wall + 2.1 + i * 0.95) * TILES_PER_M);
+    const p = cv.at((x + 0.9 + i * 0.75) * TILES_PER_M, (wall + 1.9 + i * 0.62) * TILES_PER_M);
     const who = drawLivePlayer(appearanceFor(`hoops-canteen-${i}`), buildKit(k.jersey, k.trim, 'plain'), i % 2 ? 'handsOnHips' : 'armsFolded', 0, 'back', false);
     cv.buf.blit(who, Math.round(p.x) - CENTRE, Math.round(p.y) - FOOT);
   });

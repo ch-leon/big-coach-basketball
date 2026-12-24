@@ -238,7 +238,7 @@ function emblem(x: number, y: number, m: number): number | null {
 function floorAt(x: number, y: number, i: number, j: number): number | null {
   const c = HOOPS.court;
   if (x < -ROW_FROM || y < -ROW_FROM || x > nearEnd() || y > nearSide()) return null;
-  if (LEVEL < 2) return bareFloor(LEVEL, x, y, i, j, wood(x, y, i, j), EMBLEM.key);
+  if (LEVEL === 0 || LEVEL === 1) return bareFloor(LEVEL, x, y, i, j, wood(x, y, i, j), EMBLEM.key);
   if (x < -HOARD_OUT || y < -HOARD_OUT) {
     // The walkway between the hoardings and the first row.
     const s = 1.2;
@@ -420,11 +420,11 @@ export function paintArena({ level }: Venue = HOUSE): { map: ArenaMap; buf: Pixe
   const cv = new Canvas3D(map.x, map.y, map.w, map.h, 0);
   const hall = HALLS[level];
   const place = { x1: nearEnd(), y1: nearSide(), wall: -(ROW_FROM + hall.rows * ROW_D) };
-  if (level < 3) farWalls(cv, level, place);
+  if (level !== 3) farWalls(cv, level, place);
   if (hall.rows > 0 && level > 1) farStands(cv, map, hall.rows, hall.standTo * place.x1);
-  if (level < 3) nearFloor(cv, level, place);
+  if (level !== 3) nearFloor(cv, level, place);
   paintFloor(map, cv.buf, level);
-  if (level < 3) sidings(cv, level, place);
+  if (level !== 3) sidings(cv, level, place);
   if (level > 1) {
     hoarding(cv, -HOARD_OUT, -HOARD_OUT, courtToWorld(nearEnd() + HOARD_OUT, 0).x, 1, 0);
     hoarding(cv, -HOARD_OUT, nearSide(), courtToWorld(nearSide() + HOARD_OUT, 0).x, -1, 3);

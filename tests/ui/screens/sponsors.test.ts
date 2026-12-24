@@ -574,7 +574,7 @@ describe('the copy around it', () => {
   it('the Supporters screen\'s milestone lines name the sponsor each one opens', () => {
     const brings = (id: string): string => milestoneBrings(SUPPORTER_MILESTONES.find(m => m.id === id)!);
     expect(brings('regulars')).toBe('20 Snags from the supporters\' club, and The Wandering Dim Sim will take a sit-down');
-    expect(brings('standingRoom')).toBe('20 Snags from the supporters\' club, and the Grandstand opens');
+    expect(brings('standingRoom')).toBe('20 Snags from the supporters\' club, and the School Gym opens in Build');
     expect(brings('gotASong')).toContain('Club Song Karaoke Night opens, and Dunks & Duds Sports will take a sit-down');
     expect(brings('awayBus')).toContain('and Bolts & All Hardware will take a sit-down');
     expect(brings('wholeTown')).toContain('and Big Reg\'s Worm Farm will take a sit-down');
