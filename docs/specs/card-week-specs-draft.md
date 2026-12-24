@@ -167,7 +167,7 @@ Every card belongs to one of four colour-coded families, and every card face sho
 
 A player card is the cheaper, better route to a signing; free agency is the route to exactly who you want. Both cost cash up front, so the card needs a clear edge or it is the same thing in two places.
 
-**Today:** a free agent's fee is one year's wage up front (a quarter of that for an Academy prospect), and each Scout Office level takes 10% off. A card player is generated above the club's best natural player at that position (grey +4 overall, gold +18) and pays no fee. Both a free agent and a card player sign for the rest of the season. When the squad or cap is full, the card names the player he replaces and the release payout.
+**Today:** a free agent's fee is half a year's wage up front (a quarter of that for an Academy prospect), and each Scout Office level takes 10% off. A card player is generated above the club's best natural player at that position (grey +4 overall, gold +18) and pays no fee. Both a free agent and a card player sign for the rest of the season. When the squad or cap is full, the card names the player he replaces and the release payout.
 
 **What the fee comes to.** From the wage curve in `src/data/financeRules.ts`, for a 25-year-old with no Scout Office:
 

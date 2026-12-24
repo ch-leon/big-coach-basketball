@@ -332,6 +332,6 @@ Decide these before or during the phase noted; until then use the default.
 | 2 | **Decided: no verdict labels.** The brand book's LOCK / ELITE / MID / FADE / COOKED / RAW words are not used anywhere in the game: they'd be extra terms for players to learn. | — | Don't build them. |
 | 3 | Half-time "read" and opponent tendency lines need a rule. | 2 | Use the Analyst's existing rival-switch info when hired; otherwise show only the score line |
 | 4 | Match report's five stats (possession, completion, run metres, line breaks, missed tackles). | 2 | Use these |
-| 5 | Recruit: fee equals one season's salary, so FEE and CAP/SEASON could be one column. | 1 | Keep both |
+| 5 | Recruit: fee equals one season's salary, so FEE and CAP/SEASON could be one column. | 1 | Keep both (the fee is half a season's salary since basketball's #102) |
 | 6 | Paywall redesign and real prices. | 5 | Reskin only |
 | 7 | Building Move cost and Demolish refund in the popup are placeholders. | 3 | Use the game's values |

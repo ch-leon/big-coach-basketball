@@ -393,10 +393,11 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       }
       if (!hired) { const why = held ?? { reason: 'nothing left' as const }; skipped('staff', why.reason, why.target, why.price); }
     }
+    // Drills cost Protein and Electrolytes, which nothing below spends.
+    if (config.drills && clubLoopOn(getState())) log.drills = runDrills();
     // Club loop careers: the week's sit-down first (#1025), with the cheapest sponsor one
     // can run with, then the cheapest outreach day that can run (#989) on the Snags left.
     // No dice, so every other decision's rolls are untouched.
-    if (config.drills && clubLoopOn(getState())) log.drills = runDrills();
     const sitDown = sitDownWithCheapest();
     if (sitDown && 'sponsor' in sitDown) {
       log.sitDown = sitDown.sponsor;

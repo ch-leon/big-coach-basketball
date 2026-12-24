@@ -22,7 +22,8 @@ What comes next is on the [roadmap](roadmap.md).
   loop, in basketball words.
 - **Weekly event cards**: 52 basketball stories about the building, the squad and the town, each with two or
   three answers, and a word from Mick. None comes round twice in a season.
-- **Recruiting, contracts, the salary cap, staff, the board and club finances.**
+- **Recruiting, contracts, the salary cap, staff, the board and club finances.** Salaries are set so a squad
+  of 12 presses against the cap. Signing a free agent costs half a year's wage up front.
 - **Cup and pre-season trial games** beside the league. No draws anywhere: tied games go to overtime.
 
 ## Match day
