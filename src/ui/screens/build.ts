@@ -43,6 +43,7 @@ import { REP_BASELINE } from '../../systems/league';
 import { drillDef, drillsFor } from '../../data/drills';
 import { openDrillsScreen } from './drills';
 import { clubLoopOn } from '../../systems/clubLoop';
+import { levelLine, nextLevelLine } from '../../systems/facilityLevels';
 import { drillClub, drillPriceView } from '../../systems/drills';
 import { REFRESH_PRICE_STEP, refreshNewFaces } from '../../systems/recruitRefresh';
 import { MISSIONS } from '../../data/missions';
@@ -163,6 +164,12 @@ function extraLoopDetails(def: FacilityDef, level: 1 | 2 | 3): (string | null)[]
     def.id === MISSIONS.bushBus.building ? 'the Bush Bus' : null, signSpacesCopy(def, level, true)];
 }
 
+/** What the next level does, or what the last one did once it is built. `level` is 0 before it is built. */
+const buysNext = (id: FacilityDefId, level: number): string => nextLevelLine(id, level) ?? `${levelLine(id, 3)}.`;
+
+/** Buildings whose own lines above already say what each level does. */
+const saidElsewhere: ReadonlySet<FacilityDefId> = new Set(['sponsorBoard', 'grandstand', 'academy', 'scoutOffice', 'medicalBay', 'canteen', 'coachsOffice']);
+
 /**
  * Human XP / special-effect copy derived from the facility definition.
  * `ctx` is the level described (the build menu's L1, a placed facility's own)
@@ -177,7 +184,7 @@ export function facilityBlurb(def: FacilityDef, ctx: BlurbContext = { level: 1, 
     // The outreach day a building opens is on the facility card only: the tile stays a line (#987).
     const loopLine = [made, drills || null, ...extraLoopDetails(def, ctx.level)].filter(Boolean).join(' · ');
     if (loopLine) parts.push(loopLine);
-  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), signSpacesCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def), outreachUnlockCopy(def)].filter((p): p is string => !!p));
+  } else if (ctx.loop) parts.push(...[productionCopy(def, ctx.level), signSpacesCopy(def, ctx.level), drillUnlockCopy(def), scoutsCopy(def, ctx.level), bushBusCopy(def), outreachUnlockCopy(def), saidElsewhere.has(def.id) ? null : levelLine(def.id, ctx.level)].filter((p): p is string => !!p));
   else if (def.training) parts.push(`+${Math.round(PROGRESSION.FACILITY_XP_BONUS * LEVEL_MULT[ctx.level - 1] * 100)}% XP (total cap ${PROGRESSION.FACILITY_XP_CAP * 100}%)`);
   if (def.special) parts.push(facilitySpecialCopy(def, ctx));
   return parts.length > 0 ? parts.join('. ') : 'A club facility.';
@@ -230,7 +237,10 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
     kind: 'currency', currency: def.production.currency, amount: def.production.weekly[level - 1], suffix: ' a week',
   }]);
   const drills = loop ? drillsFor(def.id).map(d => d.name) : [];
-  const hint = drills.length ? `Opens ${drills.join(' and ')}.` : undefined;
+  const opens = drills.length && !placed ? `Opens ${drills.join(' and ')}.` : undefined;
+  // What the money buys next, in one sentence.
+  const line = loop ? buysNext(def.id, placed?.level ?? 0) : undefined;
+  const hint = [opens, line].filter(Boolean).join(' ') || undefined;
   const ctx: BlurbContext = { level, reputation: s.reputation, tier: matchIncomeTier(s), loop, tile: true };
   const details = loop ? [extraLoopDetails(def, level).filter(Boolean).join(' · '), facilitySpecialCopy(def, ctx)].filter(Boolean).join('. ')
     : facilityBlurb(def, ctx);
@@ -238,7 +248,7 @@ export function buildCardOffer(def: FacilityDef, s: GameState) {
   const face: CardView = {
     family: 'Club', type: 'Facility', title: def.name, picture: facilityPicture(def.id, level),
     artTag: 'One only', level: { current: placed?.level ?? 0 },
-    facts, hint: [hint, details].filter(Boolean).join(' '),
+    facts, hint: hint ?? details,
     ...(!locked || built ? { promise: built ? 'Built' : 'Build' } : {}),
     ...(cash ? { price: blocked && was === null ? { kind: 'short', amount: price - s.money } : cash } : {}),
     ...(blocked ? { availability: { kind: locked ? 'locked' : 'refused', reason: built ?? blocked } } : {}),
@@ -352,6 +362,7 @@ export function openBuildScreen(scene: GroundsSceneLike | null = activeGroundsSc
             // A unique facility already built has no price to pay (3c: "—").
             buildCostEl(built ? null : buildPriceView(s, def, 1))),
           el('div', { class: 'nrl-build-blurb', text: facilityBlurb(def, { level: 1, reputation, tier: matchIncomeTier(s), loop, tile: true }) }),
+          ...(loop ? [el('div', { class: 'nrl-build-blurb', text: buysNext(def.id, placed?.level ?? 0), attrs: { 'data-build-next': '' } })] : []),
           // Can't build: the meta line turns amber and says why first. One only and on the grounds (SuperCOOKED 22):
           // green, its level, and where to upgrade it.
           blocked
@@ -479,7 +490,7 @@ export function openStadiumPopup(scene: GroundsSceneLike | null = activeGroundsS
       el('div', { class: 'nrl-facility-box nrl-facility-next' },
         el('span', { class: 'nrl-facility-box-tag', text: 'Next level' }),
         el('strong', { text: STADIUM_TIERS[next] }),
-        el('span', { text: `${ECON.CAPACITY[next].toLocaleString('en-AU')} capacity` }),
+        el('span', { text: `${levelLine('grandstand', next)}.` }),
         ...(price.was === null ? [] : [buildCostEl(price)])),
       el('div', { class: 'nrl-facility-actions' }, previewButton, upgrade),
       ...(blocked ? [el('p', { class: 'nrl-facility-why', text: blocked })] : []));

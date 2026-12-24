@@ -1,6 +1,7 @@
 // The same speaker in the existing channels; presentation only, never saved.
 import { coachFaceDataUrl, type CoachMood } from '../art/coachFace';
 import { el } from './dom';
+import { HOOPS_EVENT_COMMENTS, HOOPS_EVENT_MOODS } from './hoopsEventLines';
 import type { WeekSummary } from './weekSummary';
 
 export const COACH_NAME = 'Mick Dorney';
@@ -39,6 +40,7 @@ export function newsMood(kind: 'info' | 'success' | 'danger'): CoachMood {
 }
 
 export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
+  ...HOOPS_EVENT_COMMENTS,
   billboardSponsor: 'They reckon you can see the corner from the showroom.',
   starPayRise: 'He brought his highlights. They\'re all from the same game.',
   tvFeature: 'They\'ve asked me to do my serious face. I thought I already had.',
@@ -70,6 +72,7 @@ export const EVENT_COMMENTS: Readonly<Record<string, string>> = {
 
 /** His face for a card (#1726). He says the rest of them with a straight one. */
 export const EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
+  ...HOOPS_EVENT_MOODS,
   billboardSponsor: 'pleased', fanDay: 'pleased', veteranMentor: 'pleased', merchDeal: 'pleased',
   councilClinics: 'pleased', shortsSponsor: 'pleased', foodTruck: 'pleased',
   homesick: 'worried', radioGaffe: 'worried', stormDamage: 'worried', unhappyTalk: 'worried', pressSpray: 'worried',

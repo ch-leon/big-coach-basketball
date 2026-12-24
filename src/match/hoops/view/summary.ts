@@ -171,6 +171,11 @@ export class FullTimeCard {
     this.root.toggleAttribute('data-more', b.scrollHeight - b.clientHeight - b.scrollTop > 4);
   }
 
+  /** Put away by hand, and asked for again. */
+  reopen(): void {
+    this.closed = false;
+  }
+
   private close(): void {
     this.closed = true;
     this.ft = null;

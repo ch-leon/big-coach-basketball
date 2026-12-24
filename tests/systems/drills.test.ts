@@ -3,7 +3,7 @@ import { createNewGame, getState, openClubLoop, type GameState, type Player } fr
 import { DRILLS, drillDef, drillsFor, type DrillId } from '../../src/data/drills';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import {
-  applyDrill, drillBlock, drillCandidates, drillClub, drillCost, drillPriceView, drillGain, previewDrill, samePreview, type DrillClub, type DrillPreview,
+  applyDrill, drillBlock, drillCandidates, drillClub, drillCost, drillPriceView, drillGain, drillPlaces, previewDrill, samePreview, type DrillClub, type DrillPreview,
 } from '../../src/systems/drills';
 
 function mkPlayer(id: string, over: Partial<Player> = {}): Player {
@@ -42,14 +42,29 @@ describe('drill catalogue (#964)', () => {
       ['Outdoor Court', 'Chase the Ute', { electrolytes: 8 }, { kind: 'stat', stat: 'speed', gain: 0.5 }],
       ['Outdoor Court', 'Hot Potato', { electrolytes: 4, smarts: 4 }, { kind: 'stat', stat: 'handling', gain: 0.5 }],
       ['Weights Room', 'Milk Crate Max-Out', { electrolytes: 8 }, { kind: 'stat', stat: 'strength', gain: 0.5 }],
-      ['Team Gym', 'The Stairwell of Regret', { electrolytes: 8 }, { kind: 'stat', stat: 'stamina', gain: 0.5 }],
+      ['Home Court', 'The Stairwell of Regret', { electrolytes: 8 }, { kind: 'stat', stat: 'stamina', gain: 0.5 }],
       ['Film Room', 'Pause It There, Gaz', { smarts: 8 }, { kind: 'stat', stat: 'hoopsIQ', gain: 0.5 }],
-      ["Coach's Office", 'Shoot It Past the Bins', { smarts: 8 }, { kind: 'stat', stat: 'shooting', gain: 0.5 }],
+      ['Shooting Cage', 'Shoot It Past the Bins', { smarts: 8 }, { kind: 'stat', stat: 'shooting', gain: 0.5 }],
       ['Physio Centre', 'Ice baths', { electrolytes: 8 }, { kind: 'recovery', weeks: 1 }],
     ]);
     expect(drillsFor('academy')).toEqual([]);
     expect(drillsFor('scoutOffice')).toEqual([]);
     expect(drillsFor('trainingPaddock').map(d => d.id)).toEqual(['chaseTheUte', 'hotPotato']);
+  });
+
+  it('takes 3, 4 and 5 players by the building\'s level, and 2 in the Tin Shed', () => {
+    const squad = Array.from({ length: 6 }, (_, i) => mkPlayer(`p${i}`, { position: 'C' }));
+    const ids = squad.map(p => p.id);
+    const run = (n: number, facilities: DrillClub['facilities'], drill: DrillId = 'milkCrateMaxOut') => previewDrill(club(squad, { facilities }), drill, ids.slice(0, n));
+    for (const level of [1, 2, 3] as const) {
+      const at = [{ defId: 'weightsRoom' as const, level }];
+      expect(run(level + 2, at).ok).toBe(true);
+      expect(run(level + 3, at)).toMatchObject({ ok: false, reason: 'selection', message: `Pick one to ${['three', 'four', 'five'][level - 1]} different players.` });
+    }
+    expect(drillPlaces([], drillDef('milkCrateMaxOut')!)).toBe(0);
+    expect(run(2, [], 'stairwellOfRegret')).toMatchObject({ ok: true });
+    expect(run(3, [], 'stairwellOfRegret')).toMatchObject({ ok: false, message: 'Pick one to two different players.' });
+    expect(run(5, [{ defId: 'grandstand', level: 3 }], 'stairwellOfRegret').ok).toBe(true);
   });
 
   it('unlocks with any placed copy, locks when the last goes, and costs the same at every level', () => {

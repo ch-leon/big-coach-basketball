@@ -75,6 +75,8 @@ export interface Player {
   injuredWeeks: number; // 0 = fit
   /** Weeks left of a ban (#324). 0 or absent = available. The lineup treats it like an injury; the medics do not shorten it. */
   suspendedWeeks?: number;
+  /** The week he last played most of a match (systems/legs.ts). Absent: fresh. */
+  bigGame?: { season: number; week: number };
   traits: import('../data/traits').TraitInstance[];
   wage: number; // per week, legacy display. The signed commitment is `deal`.
   contractWeeks: number; // remaining

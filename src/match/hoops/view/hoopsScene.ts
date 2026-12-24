@@ -19,7 +19,7 @@ import { hoopAt, type Dir } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
 import { cameraTarget, courtToWorld, FIGURE_ART_PX, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
-import { popupFor } from './popups';
+import { dunkLine, popupFor } from './popups';
 import { crowdMood, isDunk, netFrame, readMoments, rimBend, rimShake } from './anim';
 import { HOOPER_SCALE, Stage, tipped } from './stage';
 import { paceOf, type Show } from './show/choreo';
@@ -247,7 +247,7 @@ export class HoopsScene extends Phaser.Scene {
 
   /** A Flag can carry its own court (a wider arc, a deeper hoop) and every club match its own colours: when either has changed, what was painted to the old ones goes. */
   private dropStaleCourt(): void {
-    const key = JSON.stringify([HOOPS.court, KIT_BASE, this.venue.level]);
+    const key = JSON.stringify([HOOPS.court, KIT_BASE, this.venue.level, this.venue.signs]);
     if (key === this.courtKey) return;
     this.courtKey = key;
     for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX) || k === CROWD_TEX.front || k === CROWD_TEX.back) this.textures.remove(k);
@@ -425,7 +425,12 @@ export class HoopsScene extends Phaser.Scene {
       sight.ball.y = stage.ball.ground - stage.ball.height;
       sight.colour = KIT_BASE[side].jersey;
     }
-    const struck = fx.update(sight, dt, (s) => [callFor(s.style, s.oop, stage.moments.makeTick), `#${cur.players[s.who]!.num} ${cur.players[s.who]!.name}`], this.layout);
+    const struck = fx.update(sight, dt, (s) => {
+      const { makeTick } = stage.moments;
+      const { num, name } = cur.players[s.who]!;
+      const fouled = this.ctrl.runner.history.some((e) => e.tick === makeTick && e.kind === 'make' && e.fouled === true);
+      return [callFor(s.style, s.oop, makeTick), dunkLine(num, name, fouled)];
+    }, this.layout);
     if (struck && show && this.ctrl.runner.speed <= 1) this.ctrl.runner.freeze(LEAN.stop[STYLES[show.style].big - 1]!);
   }
 
@@ -534,6 +539,8 @@ export class HoopsScene extends Phaser.Scene {
       const o = prev.players[p.player]!;
       const s = courtToWorld(o.at.x + (q.at.x - o.at.x) * alpha, o.at.y + (q.at.y - o.at.y) * alpha, 0, this.pt);
       const rise = (Math.min(p.age, POPUP_MS) / POPUP_MS) * POPUP_RISE;
+      // The same size on the page however far the camera is leaning in, and never wider than the window.
+      p.text.setScale(Math.min(1 / (l.artPx * (this.cameras.main.zoom / l.zoom)), (this.window.w * 0.96) / p.text.width));
       const h = p.text.displayHeight;
       const x = s.x;
       const y = s.y - FIGURE_ART_PX - 4 - rise - h / 2;

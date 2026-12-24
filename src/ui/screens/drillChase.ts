@@ -218,10 +218,12 @@ export function chaseTheUte(ctx: CanvasRenderingContext2D, actors: readonly Scen
   actors.forEach((paint, index) => {
     const trail = actors.length - 1 - index;
     const t = Math.max(0, elapsed - trail * 75);
-    const y = 122 - trail * 10;
-    const x = 130 - trail * 46 - 4 * smooth(t / 130)
+    // Four or five run closer together, so the last man is still in the picture.
+    const crowd = actors.length > 3;
+    const y = 122 - trail * (crowd ? 8 : 10);
+    const x = 130 - trail * (crowd ? 29 : 46) - 4 * smooth(t / 130)
       + 40 * smooth((t - 100) / 910) + 49 * smooth((t - 730) / 1160)
-      + lerp(9, 0, trail / 2) * smooth((t - 1730) / 460);
+      + lerp(9, 0, clamp(trail / 2)) * smooth((t - 1730) / 460);
     const stride = Math.floor(t / 75 - 3 * clamp((t - 1630) / 560) ** 2) % 6;
     if (t >= STOP) {
       paint({ x, y }, 1, 'winded', Math.floor((t - STOP) / 150) % 2);

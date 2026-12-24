@@ -1,0 +1,70 @@
+// What Mick says about each card in the weekly deck (src/match/hoops/words/), and the face he says it
+// with. Kept apart from the cards: the coach's words are the club's, not the match folder's.
+import type { CoachMood } from '../art/coachFace';
+
+export const HOOPS_EVENT_COMMENTS: Readonly<Record<string, string>> = {
+  // The building
+  hoopsStickyFloor: 'I lost a shoe to it this morning. It\'s still out there.',
+  hoopsLeakyRoof: 'The landlord says it adds character. So does he, and we don\'t mop him up.',
+  hoopsDoubleBooked: 'Don\'t laugh. Have you seen how fast those shuttlecocks go?',
+  hoopsShotClock: 'It was right once on Tuesday. Everybody cheered.',
+  hoopsKindRim: 'I had a go. Eight from eight. I haven\'t made eight since school.',
+  hoopsHeatwave: 'I asked the scorer to share the fan. You\'d think I\'d asked for a kidney.',
+  hoopsCanteenQueue: 'I sent the team manager for a toastie in the first quarter. We\'re still hopeful.',
+  hoopsChipsBeforeTip: 'You can tell who\'s had some. Look for the thumbprints.',
+  hoopsDrumKid: 'Better timekeeper than our clock, that kid.',
+  hoopsHalfTimeAct: 'The juggler said he had too much on. I let it go.',
+  hoopsScoreboard: 'Ask her before you buy anything. She has a look, and you don\'t want it.',
+  hoopsLastScoresheet: 'Thirty-one years and never once told a coach he was wrong. She just turned the sheet around.',
+  hoopsBusNoise: 'It isn\'t the engine. I know that because the engine was off.',
+  hoopsShortBeds: 'Last year our centre slept in the bath. He said it was the best night he had.',
+  hoopsNeighbourGym: 'They\'d do it for us. They\'d go on about it, but they\'d do it.',
+  // The squad
+  hoopsGrowthSpurt: 'He says sorry to doorframes now. Lovely manners.',
+  hoopsOutgrownShoes: 'One of them told me he likes playing in socks. He doesn\'t.',
+  hoopsExamWeek: 'I offered to help with the maths. He said he was right, thanks, very quickly.',
+  hoopsVisitingImport: 'He asked what time we start. Then he asked what time we really start.',
+  hoopsAgentReel: 'The music\'s good. I\'d sign the music.',
+  hoopsHolidayTable: 'I\'ve been the bloke with nowhere to go. You remember who rang.',
+  hoopsFreeThrowSlump: 'Everyone\'s told him to stop thinking about it. That\'s four hundred times he\'s thought about it.',
+  hoopsOldKnees: 'I took a brolly on his say-so. Only dry bloke in town.',
+  hoopsLoudShoes: 'I could hear them from the car park. The shoes, not the squad.',
+  hoopsNumberOnTheWall: 'He asked nicely. He\'d also already measured the frame.',
+  hoopsLeakedChat: 'I\'m not in the group chat. I\'d like it noted that I\'m not in the group chat.',
+  hoopsNanInHospital: 'He told me he was fine three times. You only say it three times when you\'re not.',
+  hoopsFirstToLeave: 'I found his water bottle still full. That\'s not like him.',
+  hoopsBigsVersusGuards: 'I\'ve seen those bibs. Somebody has to lose, for all our sakes.',
+  hoopsMascotDunk: 'I asked the mascot if it was all right with this. It shook its head, but it does that.',
+  hoopsBenchDance: 'I\'m on the chart. Apparently I do a spin.',
+  hoopsQuietDefender: 'Nice kid. He sent me a text to say the gym was on fire. It was a drill, but still.',
+  hoopsLateGaming: 'He says the dentist has very quick hands. I\'d hope so.',
+  // The town
+  hoopsRefNight: 'Forty whistles in one room. I\'ll be doing the banking that night.',
+  hoopsYoungRef: 'She\'s back this Saturday. That\'s more guts than he\'s got.',
+  hoopsWrongCall: 'I\'ve waited twenty years for one of these. I may need a minute.',
+  hoopsSlowClap: 'The worst part is he kept good time.',
+  hoopsMissedLayup: 'I\'ve watched it eleven times. The ball had every chance.',
+  hoopsElevenYearOldScout: 'Page two is about me. Page two is fair.',
+  hoopsPodcast: 'He\'s asked me on as a guest. I said I\'d have to check with the balls.',
+  hoopsStreamDog: 'The dog\'s got better court vision than the bloke holding the camera.',
+  hoopsNightHoop: 'I learned to shoot on a hoop like that. The neighbours hated me too.',
+  hoopsSnoozeDome: 'I had a lie down on the display model. I missed the rest of the pitch.',
+  hoopsGiantTeeth: 'It follows you round the room. I\'ve started flossing.',
+  hoopsPlungerBonus: 'He brought the plunger to the meeting. It was gift-wrapped.',
+  hoopsFreeShoes: 'I tried a pair on. One\'s a left. So\'s the other.',
+  hoopsRunOutKid: 'He makes a very good vanilla slice, that baker. I\'m only saying it so it\'s been said.',
+  hoopsEnergyDrink: 'I had half a can on Monday. I\'ve cleaned the whole office. Twice.',
+  hoopsStoryTime: 'I\'ve read ahead. The duck\'s all right in the end.',
+  hoopsWheelchairGame: 'I\'ve seen them play. Tell the boys to keep their elbows in and their opinions to themselves.',
+  hoopsCentreCourt: 'Eleven straight. I\'d like them to come and talk to our lot about boxing out.',
+  hoopsNapkinPlay: 'I counted the players twice. Then I turned it over, in case there was a bench.',
+};
+
+/** His face for a card. He says the rest with a straight one. */
+export const HOOPS_EVENT_MOODS: Readonly<Record<string, CoachMood>> = {
+  hoopsKindRim: 'pleased', hoopsDrumKid: 'pleased', hoopsGrowthSpurt: 'pleased', hoopsVisitingImport: 'pleased',
+  hoopsBigsVersusGuards: 'pleased', hoopsWrongCall: 'pleased', hoopsElevenYearOldScout: 'pleased',
+  hoopsPlungerBonus: 'pleased', hoopsStoryTime: 'pleased', hoopsWheelchairGame: 'pleased', hoopsCentreCourt: 'pleased',
+  hoopsLeakyRoof: 'worried', hoopsBusNoise: 'worried', hoopsOutgrownShoes: 'worried', hoopsLeakedChat: 'worried',
+  hoopsNanInHospital: 'worried', hoopsFirstToLeave: 'worried', hoopsYoungRef: 'worried', hoopsSlowClap: 'worried',
+};

@@ -61,7 +61,8 @@ jobs:
   check:
     name: open the site
     needs: deploy
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: that is now 26.04, which this Playwright cannot install a browser on.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read

@@ -114,7 +114,7 @@ interface ActivityRule {
 /** Facility type → what people do there (issue #23 table, plus the rest). */
 export const ACTIVITY_RULES: Record<FacilityDefId, ActivityRule> = {
   weightsRoom: { activity: 'lift', staffOnly: false, dwell: [8, 14] },
-  teamGym: { activity: 'lift', staffOnly: false, dwell: [8, 14] },
+  teamGym: { activity: 'pass', staffOnly: false, dwell: [8, 14] },
   trainingPaddock: { activity: 'drill', staffOnly: false, dwell: [2, 4] },
   canteen: { activity: 'sit', staffOnly: false, dwell: [10, 18] },
   physioCentre: { activity: 'treat', staffOnly: false, dwell: [12, 20] },

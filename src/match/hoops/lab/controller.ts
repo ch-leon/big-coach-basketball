@@ -80,6 +80,8 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
     super(reel ? reelFactory(sides.home, sides.away, reel) : hoopsFactory(sides.home, sides.away), params.seed, params, onStep);
     this.params = { ...params };
     if (params.tick > 0) this.runner.seek(params.tick);
+    // The reel is there to be watched. A match waits for its scout card, and a tick in the address is a moment to look at.
+    else if (reel) this.play();
   }
 
   override reseed(seed: number): void {

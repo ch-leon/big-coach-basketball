@@ -304,8 +304,19 @@ function paintFloor(a: ArenaMap, buf: PixelBuffer, level: Venue['level']): void 
 
 /** Lettering that reads on `bg`. */
 const letters = (bg: number): number => (luminance(bg) > 150 ? INK : CHALK);
-/** The hoardings' panels, round and round. */
-const panels = (): readonly { text: string; bg: number; fg: number }[] => [
+interface Panel {
+  text: string;
+  bg: number;
+  fg: number;
+}
+/** Whose colours the paying signs take, in turn: none of them a side's. */
+const SIGN_BG = [0xf4c430, 0x2456a6, 0xd9482b, 0x2f7d5b, 0xf3eedd, 0x5b3a8c, 0x1f8a9e, 0x23263a];
+const signPanels = (signs: readonly string[]): Panel[] => signs.map((text, i) => {
+  const bg = SIGN_BG[i % SIGN_BG.length]!;
+  return { text, bg, fg: letters(bg) };
+});
+/** The house's own panels, round and round. */
+const panels = (): readonly Panel[] => [
   { text: BRAND.name.toUpperCase(), bg: 0x23263a, fg: 0xffc83d },
   { text: 'DEFENCE!', bg: KIT_BASE.home.jersey, fg: letters(KIT_BASE.home.jersey) },
   { text: 'HOT CHIPS', bg: 0xe39a2d, fg: 0x23202e },
@@ -314,21 +325,25 @@ const panels = (): readonly { text: string; bg: number; fg: number }[] => [
   { text: 'GO HARD', bg: 0x2f7d5b, fg: CHALK },
 ];
 const PANEL_PX = 84;
+/** Signs that fit down the far sideline, and how wide a panel is when sponsors are up, so the last one is whole. */
+export const FAR_SIGNS = 5;
+export const SIGN_PX = 78;
+/** The far sideline's hoarding, world px. */
+export const farStrip = (): number => courtToWorld(nearEnd() + HOARD_OUT, 0).x;
 
 /** A strip of hoarding from court point (x, y), `len` world px long: `dir` 1 runs along the court, −1 across it toward the far corner. */
-function hoarding(cv: Canvas3D, x: number, y: number, len: number, dir: 1 | -1, seed: number): void {
-  const PANELS = panels();
+function hoarding(cv: Canvas3D, x: number, y: number, len: number, dir: 1 | -1, seed: number, PANELS = panels(), px = PANEL_PX): void {
   const s = cv.at(x * TILES_PER_M, y * TILES_PER_M);
   const plot = (u: number, r: number, c: number, alpha = 1): void => cv.buf.set(Math.round(s.x) + u, Math.round(s.y) + dir * Math.floor(u / 2) - HOARD_H + r, c, alpha);
   for (let u = 0; u < len; u++) {
-    const p = PANELS[(Math.floor(u / PANEL_PX) + seed) % PANELS.length]!;
-    for (let r = 0; r < HOARD_H; r++) plot(u, r, r === 0 || u % PANEL_PX === 0 ? FRAME : r === 1 ? mix(p.bg, 0xffffff, 0.25) : r === HOARD_H - 1 ? shade(p.bg, 0.7) : p.bg);
+    const p = PANELS[(Math.floor(u / px) + seed) % PANELS.length]!;
+    for (let r = 0; r < HOARD_H; r++) plot(u, r, r === 0 || u % px === 0 ? FRAME : r === 1 ? mix(p.bg, 0xffffff, 0.25) : r === HOARD_H - 1 ? shade(p.bg, 0.7) : p.bg);
     plot(u, HOARD_H, 0x000000, 0.3);
     plot(u, HOARD_H + 1, 0x000000, 0.15);
   }
-  for (let k = 0; k * PANEL_PX < len; k++) {
+  for (let k = 0; k * px < len; k++) {
     const p = PANELS[(k + seed) % PANELS.length]!;
-    const from = k * PANEL_PX + Math.floor((PANEL_PX - textWidth(p.text)) / 2);
+    const from = k * px + Math.floor((px - textWidth(p.text)) / 2);
     drawText(p.text, (gx, gy) => {
       if (from + gx < len) plot(from + gx, 2 + gy, p.fg);
     });
@@ -415,7 +430,7 @@ function scorersTable(cv: Canvas3D): void {
 }
 
 /** The whole arena, one art px per world px: the lab's, or a club's home court at its level. */
-export function paintArena({ level }: Venue = HOUSE): { map: ArenaMap; buf: PixelBuffer } {
+export function paintArena({ level, signs = [] }: Venue = HOUSE): { map: ArenaMap; buf: PixelBuffer } {
   const map = arenaMap();
   const cv = new Canvas3D(map.x, map.y, map.w, map.h, 0);
   const hall = HALLS[level];
@@ -425,10 +440,17 @@ export function paintArena({ level }: Venue = HOUSE): { map: ArenaMap; buf: Pixe
   if (level !== 3) nearFloor(cv, level, place);
   paintFloor(map, cv.buf, level);
   if (level !== 3) sidings(cv, level, place);
-  if (level > 1) {
-    hoarding(cv, -HOARD_OUT, -HOARD_OUT, courtToWorld(nearEnd() + HOARD_OUT, 0).x, 1, 0);
-    hoarding(cv, -HOARD_OUT, nearSide(), courtToWorld(nearSide() + HOARD_OUT, 0).x, -1, 3);
-  }
+  // The signs that are paid for go up first, along the far sideline and then the far baseline. The
+  // bigger halls fill the rest with the house's own; the smaller ones have no hoardings but these.
+  const paid = signPanels(signs);
+  const side = farStrip();
+  const base = courtToWorld(nearSide() + HOARD_OUT, 0).x;
+  const first = paid.slice(0, FAR_SIGNS);
+  const rest = paid.slice(FAR_SIGNS);
+  const own = level > 1;
+  const px = paid.length ? SIGN_PX : PANEL_PX;
+  if (own || first.length) hoarding(cv, -HOARD_OUT, -HOARD_OUT, own ? side : Math.min(side, first.length * px), 1, 0, own ? [...first, ...panels()] : first, px);
+  if (own || rest.length) hoarding(cv, -HOARD_OUT, nearSide(), own ? base : Math.min(base, rest.length * px), -1, rest.length ? 0 : 3, own ? [...rest, ...panels()] : rest, px);
   scorersTable(cv);
   if (hall.nearRows > 0) nearTerraces(cv, hall.nearRows);
   return { map, buf: cv.buf };

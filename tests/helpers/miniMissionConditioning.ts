@@ -4,7 +4,7 @@ import { commitLineup, placeAt } from '../../src/systems/lineup';
 import { captureMiniMissionPreview, confirmMiniMission } from '../../src/systems/miniMissionCommit';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { leagueCareer, playSlot } from './clubLoopCareer';
-import { limitMissionDraws } from './miniMissionDraw';
+import { dueMissionDraw, limitMissionDraws } from './miniMissionDraw';
 import { reload } from './miniMissionMentoring';
 
 export const dane = (s = getState()) => s.squad.find(p => p.catalogueId === 'v1-local-166')!;
@@ -16,7 +16,9 @@ export async function drawConditioning() {
   await leagueCareer(195);
   limitMissionDraws(8,['specialistCoach']);
   start();
-  while (getState().week < 9) playSlot();
+  while (getState().week < 8) playSlot();
+  dueMissionDraw();
+  playSlot();
   const saved = reload();
   expect(dane()).toMatchObject({name:'Dane Whitbread',age:19,stats:{stamina:28},ceilings:{stamina:47}});
   expect(saved.miniMissions.sheets.map(sheet => sheet.starters[4])).toEqual([dane().id,dane().id]);

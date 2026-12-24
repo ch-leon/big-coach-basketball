@@ -369,7 +369,7 @@ describe('the deck the soak actually takes', () => {
         expect(c.choices[0]!.label).toBe('Give them the trip');
         continue;
       }
-      expect(c.choices[0]!.effects.some((e) => e.kind === 'suspend' || e.kind === 'chance')).toBe(false);
+      expect(c.choices[0]!.effects.some((e) => e.kind === 'suspend' || (e.kind === 'chance' && e.hit.some((h) => h.kind === 'suspend')))).toBe(false);
     }
   });
 });

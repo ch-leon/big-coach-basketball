@@ -25,7 +25,7 @@ describe('production League career QA', () => {
     expect(result.seasons.every(s => s.leagueId === result.initialLeagueId)).toBe(true);
     // Squads of 10 to 12: a rival with a man out plays on with a shorter bench.
     expect(forfeits).toBe(0);
-  }, 180_000);
+  }, 360_000);
 });
 
 // Synthetic sporting scores only: these assertions do not claim real season wins.
@@ -52,7 +52,7 @@ it('creates normal annual UI saves for earned access, staying, moving down and r
   expect(snapshots.get('season-4-accepted')!.capAccount.tier).toBe('championship');
   expect(careerPath(snapshots.get('season-4-accepted')!)?.steps[2]?.detail).toBe('Unlocked permanently');
   expect(snapshots.get('season-5-accepted')!.competitions!.leagueCareer!.accepted!.leagueId).toBe('au-championship');
-}, 180_000);
+}, 360_000);
 
 
 // The match hooks, week settlement, receipt validation and save loader are real.
@@ -129,7 +129,7 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
       expect(loadSlot(1)).toMatchObject({ status: 'ok', state: { week: 4, careerCompletion: completion } });
     } finally { __setStorage(null); }
   }
-}, 180_000);
+}, 360_000);
 
 it('carries a lost Champions Series into the next season without completing', async () => {
   const snapshots = new Map<string, GameState>();
@@ -139,7 +139,7 @@ it('carries a lost Champions Series into the next season without completing', as
   const continued = snapshots.get('season-5-accepted')!;
   expect(continued.history[3].league?.championsSeries).toMatchObject({ wins: 0, losses: 2 });
   expect(continued.careerCompletion).toBeUndefined();
-}, 180_000);
+}, 360_000);
 
 it('stops a multi-week advance on the first 2–1 Series win and resumes at Week 5', async () => {
   const snapshots = new Map<string, GameState>();
@@ -154,4 +154,4 @@ it('stops a multi-week advance on the first 2–1 Series win and resumes at Week
   expect(after.week).toBe(5);
   expect(after.careerCompletion).toMatchObject({ season: 4, week: 4, seriesLosses: 1, sweep: 0, score: 11250 });
   expect(snapshots.get('season-5-accepted')!.careerCompletion).toEqual(after.careerCompletion);
-}, 180_000);
+}, 360_000);

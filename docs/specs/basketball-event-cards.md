@@ -1,7 +1,7 @@
 # Basketball weekly event cards
 
-**Status: written and tested, not switched on (#38).** Nothing imports the deck into the
-club game. The club game still draws its own cards from `src/data/events.ts`.
+**Status: switched on, 24 December 2026 (#98).** Written in #38. The club game's weekly draw deals
+these cards and no others, apart from mini mission invitations.
 
 The deck is `HOOPS_EVENT_CARDS` in `src/match/hoops/words/events.ts`, made of three files:
 
@@ -10,6 +10,23 @@ The deck is `HOOPS_EVENT_CARDS` in `src/match/hoops/words/events.ts`, made of th
 | `eventsStadium.ts` | The building: floor, roof, rims, clocks, canteen, volunteers, trips away |
 | `eventsPlayers.ts` | The squad: juniors, imports, old legs, slumps, shoes, the group chat |
 | `eventsTown.ts` | Everyone else: referees, sponsors, the internet, the board, the town |
+
+## How they are dealt
+
+- The draw keeps the club game's rules (`EVENTS` in `src/config.ts`): two weeks between cards, then a
+  40% chance a week, and never more than two waiting. That is a card about every four weeks.
+- A card drawn this season or last waits while a fresher one can be drawn, so none repeats in a season.
+- **Mini missions** still arrive on the older cards in `src/data/events.ts` ("A word in the locker room",
+  "Curfew went missing" and the like). Such a card is dealt only when it carries a mission: half of the
+  draws where a man is eligible, and always the third. The end-of-season trip is still offered once a year.
+- The other older cards are never dealt. They stay in the file so one waiting in a save is answered as written.
+- The Welfare Manager halves the odds of three cards: the first one out, the loud shoes and the nan in hospital.
+- Mick has a line for each card, in `src/ui/hoopsEventLines.ts`.
+
+**Money, measured** over 48 simulated seasons of cards (six careers, eight seasons each,
+`tests/systems/eventsBasketballDeck.test.ts`). Always taking the cash, with every win bonus paid, earns $3,500 to
+$5,100 a season on average and $17,000 in the best season. Always paying costs $5,200 to $9,400 on average
+and $27,000 in the dearest. These are the cards' own sums: a mini mission's fee or reward is not in them.
 
 ## Rules the cards follow
 
@@ -28,7 +45,7 @@ Written by hand and not checked by a test: the tone ([tone.md](../hub/tone.md)),
 moods, and that nothing unsuitable for children is advertised to the juniors. Most cards are light. A few are not meant to be funny first: the junior referee, the
 nan in hospital, the scorer's last game, the shoes families can't afford.
 
-## For whoever switches them on
+## Not covered yet
 
 - **Imports.** The deck can pick a star, a youngster or a veteran, but not an import, so
   the import cards are about visitors. A new subject rule would allow cards about our own.

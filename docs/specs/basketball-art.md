@@ -141,7 +141,10 @@ of it is played slowly.
   light round him, copies behind him and a tail on the ball; at the ring a burst, a
   shake, a bent rim and the word for it. With *reduce motion* set, the zoom, shake and
   flashes stay off. `ShowFx.lean` and `ShowFx.shake` are the scene's one camera director.
-- **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends;
+- **One call at a time.** The word has the screen to itself. A dunk he was fouled on says
+  `AND ONE!` on the line under it, with his number and name, and not in a pop-up as well.
+  Pop-ups stay the same size on the page while the camera leans in, and never pass the window's edges.
+- **The reel**: `#hooplab?reel=all` (the *Dunks* button) plays every one at both ends, from the moment it opens;
   `reel=oop` the alley-oops; `reel=windmill` and so on one of them. It is not a match, so it
   has no banners, commentary, scout report or highlights, and the row for how to watch is
   greyed out; the choice made there is kept for the match after it.
@@ -214,7 +217,12 @@ A strip in the bottom left corner of the court window, above the
 player's head, clear of the ring (`popupClearOf`), and stay inside the court window; the full-time card lies over the window.
 The panel's buttons are at least 40 px (36 px on its side), the play, step, restart and
 speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
-the canvas takes no scroll or zoom gestures and the page doesn't rubber-band.
+the canvas takes no scroll or zoom gestures and the page doesn't rubber-band. At 844 × 390 the
+panel shows every row without scrolling (`sidePanelHeight`).
+
+The scoreboard has room for 14 letters of a side's name (`nameRoom`): upright on a line of its
+own over the fouls and the score. A longer one is cut to its last word, or to its first when both
+sides end the same (`boardNames`), so Redcliffe Reapers are Reapers.
 
 ## Highlights
 
@@ -231,7 +239,7 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
 | `measure.ts` | How long the reels take, over many seeds |
 
 - **What is picked.** Full time and the last basket from open play always, and the points
-  that forced an overtime; then, when the last minute (after an overtime, the last
+  that forced an overtime, the basket or free throw that won one, and the last play of one nobody scored in; then, when the last minute (after an overtime, the last
   overtime's) starts with the sides within six points, its baskets, free throws, steals
   and late misses that mattered; then the best basket of each quarter and overtime; then the best of
   the rest until the reel is full (97 seconds). A basket is worth more for capping a run
@@ -253,7 +261,8 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
   overtime are no longer: 91 to 97 s.
 - **Changing over.** Highlights and Full match carry on from where the match is, or from
   the tip once it is over. The choice holds for the next match, which then opens straight
-  into it, past the scout report; but a link or Flag to a moment opens in full.
+  into it, past the scout report; but a link or Flag to a moment opens in full. Play at full
+  time changes nothing, and Result only then brings back a full-time card that was closed.
 
 ## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`, `flowChart.ts`, `reasonsTab.ts`)
 

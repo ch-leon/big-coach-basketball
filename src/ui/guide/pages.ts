@@ -101,7 +101,7 @@ export interface GuidePage {
 const LOCAL = AU_CAREER_PROFILE.divisions.find((d) => d.id === AU_CAREER_PROFILE.startingDivisionId)!;
 
 /** What the Physio Centre, Medical Bay, Academy and Scout Office do besides training: the club loop's lines keep these (#965). */
-const PHYSIO_LINE = `injuries heal a week faster. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`;
+const PHYSIO_LINE = `injuries heal a week faster. A player who plays most of a match starts the next one with heavy legs, and the Physio Centre gives back 3, 6 or 9 of the 9 by its level. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`;
 const ACADEMY_LINE = `more and better juniors each pre-season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`;
 
 export const CLUB_PAGES: readonly GuidePage[] = [
@@ -219,7 +219,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Hire staff on Staff & Board in Club. You pay a one-off appointment fee, and they stay until you let them go.',
           `${STAFF.assistantCoach.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.assistantCoach)} upfront): doubles the XP players earn for what they do in a match.`,
           `${STAFF.analyst.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.analyst)} upfront): on the next-match card and the rival’s squad page, reads the matchup against your side: who to watch, who shoots, and who is bigger or quicker.`,
-          `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (a meeting, a pay-rise demand, a homesick youngster) and takes 3% off a new agreement.`,
+          `${STAFF.welfare.title} (${fmtMoney(STAFF_APPOINTMENT_PRICES.welfare)} upfront): halves the odds of a player’s grievance card (the first one out the door, a star with loud shoes, a nan in hospital) and takes 3% off a new agreement.`,
         ],
       },
       {
@@ -285,11 +285,11 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'news',
     sections: [
       {
-        text: 'Every few weeks a decision turns up: a fan day, a sponsor’s offer, a player unsettled at a rival, a story about one of yours. The ✉ top right turns red and counts them, and the inbox lists them under Needs you; Review opens the card. While one has weeks left, Play Week wears a small red count. When this week would take its default, Play Week turns red and reads Answer 1 first: a tap opens the card, and you can still take the default and advance. Each choice says what surely happens and, on its own line, any risk.',
+        text: 'Every few weeks a decision turns up: a sticky floor, a sponsor’s offer, a story about one of yours. Some bring a mini mission. The ✉ top right turns red and counts them, and the inbox lists them under Needs you; Review opens the card. While one has weeks left, Play Week wears a small red count. When this week would take its default, Play Week turns red and reads Answer 1 first: a tap opens the card, and you can still take the default and advance. Each choice says what surely happens and, on its own line, any risk.',
       },
       {
         bullets: [
-          'Most cards give you two weeks to answer. A storm decision closes at tip-off, and a sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
+          'Most cards give you two weeks to answer. A sponsor call gives you a shorter window. The season-end trip is due before you play the first week of the new season.',
           'Play Week never takes a default without asking: when a card would fall due it opens it first, and with one that has weeks left it asks whether to answer now or later.',
           'Money from a choice goes through the ledger like everything else, and the outcome is posted to News. Some choices leave a temporary effect for a few weeks.',
           `A risky choice shows the odds and what can happen. A Welfare Manager halves the risk. A ban shows as BAN on the squad and the player misses the stated number of fixture weeks. After the season the boys ask for a trip to ${activePack().events.trip.destination}, and you can hold a local send-off instead.`,
@@ -405,7 +405,7 @@ export const CLUB_LOOP_GUIDE = {
       ],
     };
   },
-  training: 'In this career, buildings unlock drills under Training ▸ Drills. Drills can lift one stat for up to three players at a time, up to each player’s ceiling. Buildings give no XP bonus.',
+  training: 'In this career, buildings unlock drills under Training ▸ Drills. Drills lift one stat for a few players at a time, up to each player’s ceiling. A better building takes more of them: three at level 1, four at level 2 and five at level 3. Buildings give no XP bonus.',
   get grounds(): GuideSection {
     const makers = (Object.keys(FACILITY_CATALOG) as FacilityDefId[]).filter(id => FACILITY_CATALOG[id].production || drillsFor(id).length);
     return {
@@ -414,7 +414,7 @@ export const CLUB_LOOP_GUIDE = {
         'Each week that settles (trials, rests and byes included), every building type pays its currency once, at its best level: a second copy adds nothing. Building or upgrading changes the next week’s pay, not one already paid. Buildings give no XP bonus in this career.',
         ...Object.entries(CURRENCY_ROLE).map(([key, role]) => `${CURRENCY_LABEL[key as keyof typeof CURRENCY_LABEL]}: ${role}`),
         ...makers.map(loopBuildingLine),
-        'Spend Protein and Electrolytes from Training ▸ Drills: one drill, one to three players, one price. Younger players gain more, and a player near his ceiling gains less.',
+        'Spend Protein and Electrolytes from Training ▸ Drills: one drill, one price, and up to three, four or five players by the building’s level. Younger players gain more, and a player near his ceiling gains less.',
         `Snags buy outreach days on Club ▸ Supporters and sit-downs on Club ▸ Sponsors. The supporters chip in too: 1 Snag a week for every ${SUPPORTERS_PER_SNAG} of them.`,
       ],
     };
@@ -487,6 +487,7 @@ function clubLoopBuildingBullets(bullets: readonly string[]): string[] {
   const [, , , canteen, , grandstand] = bullets;
   return [
     coachsOfficeBullet(true),
+    `Film Room (${price('videoRoom')}): a better scout report before the tip. Level 1 names their main scorer, level 2 how they play, level 3 what they do when behind.`,
     `Physio Centre (${price('physioCentre')}): ${PHYSIO_LINE}`,
     canteen!,
     `Academy (${price('academy')}): ${ACADEMY_LINE}`,

@@ -158,6 +158,9 @@ describe('the right moment', () => {
     expect(stand({ quarter: 1, game: 15, shot: null, job: 'drive' })).toEqual([]);
     expect(stand({ quarter: 4, game: 40, shot: 14, home: 24 })).toEqual(['hold:lead']);
     expect(stand({ quarter: 5, game: 40, shot: 14, home: 24 })).toEqual(['hold:lead']);
+    // In front with the shot clock run down, he shoots: that is nobody holding for the last one.
+    expect(stand({ quarter: 4, game: 7.5, shot: 6, home: 24 })).toEqual([]);
+    expect(stand({ quarter: 4, game: 7.5, shot: 6 })).toEqual(['hold:last-shot']);
     // Too far behind to wait for one shot.
     expect(stand({ quarter: 4, game: 15, shot: null, away: 25 })).toEqual([]);
   });

@@ -313,7 +313,7 @@ function dunksAndDuds(lot: Lot): void {
     }
     // A jersey in one window, a ball in the other.
     decalV(l, ['oo.oo', 'ooooo', 'owwwo', '.ooo.', '.www.', '.ooo.', '.ooo.'], { o: 0xef7f33, w: WHITE }, 14, b.v1, 11);
-    decalV(l, ICON.ball, iconPal(0x9b4b2d), 42, b.v1, 10);
+    decalV(l, ICON.ball, iconPal(0xe07a24, 0x5a2a14), 42, b.v1, 10);
     windowU(l, b.u1, 16, 38, 3, 12, blue);
   });
   // One enormous boot on the roof. The other is on order.
