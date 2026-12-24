@@ -722,7 +722,11 @@ and the fork starts its own tuning reference with M1.
 
 ## 15. Delivery
 
-Each slice is one or more PRs with lab sign-off. The order is fixed; the numbers are
+**Changed 24 December 2026.** M5 to M7 are now built in the order in the
+[whole game plan](../plans/2026-12-basketball-whole-game.md#milestones), which puts what the club needs
+first. The table still says what each slice contains.
+
+Each slice is one or more PRs with lab sign-off. Apart from that change the order is fixed; the numbers are
 negotiable. The four PRs in [§14](#14-code) come before the slices that need them.
 
 | Slice | Builds | Done when |
