@@ -1,6 +1,7 @@
 // tests/match/hoops/clubs.test.ts — the basketball league's clubs and nicknames: all there, all
 // different, none of them real, and any two of
 // them playable in the lab without moving a result.
+import { isPlayBook, PLAY_IDS } from '../../../src/match/club/plans';
 import { describe, expect, it } from 'vitest';
 import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import clubLeagues from '../../../src/match/hoops/balance/club-leagues.json';
@@ -92,8 +93,13 @@ describe('the styles', () => {
     expect(Math.max(...Object.values(count((s) => `${s.offence}/${s.defence}`)))).toBeLessThanOrEqual(4);
   });
 
+  it('gives each club two or three set plays, and every play to at least four clubs', () => {
+    for (const s of styles) expect(isPlayBook([...s.plays]) && s.plays.length, s.coach).toBeGreaterThanOrEqual(2);
+    for (const id of PLAY_IDS) expect(styles.filter((s) => s.plays.includes(id)).length, id).toBeGreaterThanOrEqual(4);
+  });
+
   it('is measured as it is: the league balance plan has each club playing its own style', () => {
-    const plan = (id: string) => { const s = clubStyle(id)!; return `${s.offence}.${s.defence}.${s.rotation}.down${BEHIND_BY}${s.behind.offence}-${s.behind.defence}`; };
+    const plan = (id: string) => { const s = clubStyle(id)!; return `${s.offence}.${s.defence}.${s.rotation}.down${BEHIND_BY}${s.behind.offence}-${s.behind.defence}.${s.plays.join('.')}`; };
     for (const { name, with: sides } of clubLeagues.scenarios) {
       const [home, away] = name.split(' v ') as [string, string];
       expect(sides, name).toEqual({ home: plan(home), away: plan(away) });

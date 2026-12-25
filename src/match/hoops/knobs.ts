@@ -666,14 +666,14 @@ export const HOOPS = {
     /** The post man seals his defender this often, %, plus per point of his edge; and is worth this many points to the post-up. */
     sealed: 70,
     perEdge: 2,
-    sealEdge: 18,
+    sealEdge: 14,
     /** Going at his man with the side cleared, points to the drive; and with the floor spread, points of % off help coming. */
     alone: 52,
     /** Coming off a play's screen, points to the drive on top of `screen.overDrive`: the floor was set for it. */
     drawn: 42,
-    spread: 30,
+    spread: 40,
     /** A shot at the rim or from short range that a play made, not off a lob, is this much better, %. */
-    look: 7,
+    look: 15,
     /**
      * How well it suits the five (`suitOf`): each point of what its man is picked on, over `suitFrom` more than the five are worth on
      * average, is points of % on its screen, seal or pop, and points to its drive. No more than `suitMax` either way counts.

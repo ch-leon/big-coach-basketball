@@ -56,6 +56,9 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Set plays for every club.** Take up to three of the six into a match on Matchday ▸ Game plan, where each says whether it suits
+  your five. Call a timeout and you can pick the one to run next. Every rival has plays of its own
+  ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
   coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
   beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop
@@ -76,9 +79,6 @@ A career from the rugby league game does not open here.
   scores and upsets a real match would give. Your own side can also
   change plan at a break; the club has no screen for that yet
   ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)).
-- **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
-  [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
-  matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **Tired men, a real bench and slow motion.** Tired players stand with their hands on their knees and trudge
   back. The bench is the five who are really off the court, and they walk on and off when you change them.
   A shot for the lead in the last minute, or on the buzzer, plays in slow motion with the camera close; the 🎬

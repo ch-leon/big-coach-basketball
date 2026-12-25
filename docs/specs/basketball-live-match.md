@@ -503,12 +503,16 @@ A play starts from one of four places: a half-court set, out of a timeout, a sid
 inbound, a baseline inbound. Each is a short script of named steps with roles. It is
 shown on court, and it visibly works or breaks down.
 
-**Built first (24 December 2026, [#123](https://github.com/ch-leon/big-coach-basketball/issues/123)), and tried in
-the lab only.** Six plays run from a half-court set, and from a sideline inbound once the ball has come up. No
-club has any yet, and a side without plays plays exactly the match it did. Still to come: plays for your
-club and its rivals, calling one from a timeout ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)),
-buying them from the attack coach ([#116](https://github.com/ch-leon/big-coach-basketball/issues/116)), and a
-baseline inbound under the hoop you attack, which the match does not have.
+**Built** ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)): six plays, run from a half-court set, and from a
+sideline inbound once the ball has come up. They were tried in the lab first, and from 25 December 2026 clubs run them.
+
+- **Your club** takes up to three into a match, picked on Matchday ▸ Game plan. It knows all six. A club that has not picked
+  takes Up High, Feed the Big Fella and Special Delivery.
+- **Each rival** has two or three of its own, the same all season, to go with how it plays (`words/styles.ts`).
+- **From a timeout** the coach may pick one for his side's next trip that comes to a set. A coach the match plays for picks
+  the one in his book that suits the five he has out there best.
+- **Still to come:** plays bought from the attack coach
+  ([#116](https://github.com/ch-leon/big-coach-basketball/issues/116)), and a baseline inbound under the hoop you attack, which the match does not have.
 
 | Play | Family | What happens | It breaks down when |
 |---|---|---|---|
@@ -520,6 +524,9 @@ baseline inbound under the hoop you attack, which the match does not have.
 | **Special Delivery** | Off the ball | A back screen, and a lob thrown up at the rim | His man is not caught on the screen |
 
 - **Who.** The play picks its own man: the best at what it asks for among the places it may go to.
+- **Does it suit you.** A play works more often for a side that has the man for it, and less for one built for something else: the best
+  at what it asks for, against how good the five are on average (`play.suit`). Up High goes by the point guard's drive. The Game plan
+  says so on each play: *Suits your five*, *Will do* or *Not your five*.
 - **How often.** A side with three plays calls one on 35% of the trips that come to a set (65% off a sideline inbound), a third
   as often for each play. None is started late in the clock, or by a side holding the ball or chasing the game.
 - **The defence learns.** Each time it has seen a play that match, the play works a little less.
