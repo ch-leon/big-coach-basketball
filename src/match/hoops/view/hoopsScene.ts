@@ -347,10 +347,10 @@ export class HoopsScene extends Phaser.Scene {
       if (!p) continue;
       // One pop-up at a time over a player; the newest replaces his last.
       for (const old of this.popups) if (old.player === p.player) old.age = POPUP_MS;
+      // Canvas takes the texture resolution at creation. Setting it later leaves the drawn call wider than its measured bounds.
       const text = this.add
-        .text(0, 0, p.text, { fontFamily: 'sans-serif', fontStyle: 'bold', fontSize: `${p.big ? Math.round(this.layout.popupPx * 1.25) : this.layout.popupPx}px`, color: p.big ? '#ffe14d' : '#ffffff', stroke: '#000000', strokeThickness: 4 })
+        .text(0, 0, p.text, { resolution: this.layout.density, fontFamily: 'sans-serif', fontStyle: 'bold', fontSize: `${p.big ? Math.round(this.layout.popupPx * 1.25) : this.layout.popupPx}px`, color: p.big ? '#ffe14d' : '#ffffff', stroke: '#000000', strokeThickness: 4 })
         .setOrigin(0.5, 1)
-        .setResolution(this.layout.density)
         .setScale(1 / this.layout.artPx)
         .setDepth(DEPTH.popup);
       this.popups.push({ text, player: p.player, age: 0 });
