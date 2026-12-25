@@ -795,6 +795,7 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
   made three, dunk, miss, free throw made or missed, and one; block, steal, turnover;
   foul, foul-out; timeout, substitution; scoring run; set play; coach call; injury.
   Every shot carries its zone, where it was taken from (`at`) and whether it came on a fast break.
+  The shot chart is drawn from them ([basketball-season-stats.md](basketball-season-stats.md) §5).
 - **Player of the match:** the highest game score on the winning side, where game score
   is points + rebounds + assists + 2 × steals + 2 × blocks − turnovers. In a drawn match it
   is the highest on either side. Level on game score: more points, then fewer missed shots
@@ -828,6 +829,7 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
 
   Both sides together score 63 in each, and a margin strays about 9 from its average in each. The match's own figures are good to
   ±1.5 wins in 100 and ±0.3 points.
+  Each man's line comes from the score afterwards ([basketball-season-stats.md](basketball-season-stats.md) §2).
 
 ## 14. Code
 

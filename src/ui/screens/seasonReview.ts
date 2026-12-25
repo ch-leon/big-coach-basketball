@@ -28,6 +28,7 @@ import { championsSeriesInvitation } from '../../systems/championsSeries';
 import { LEAGUE_TITLE_REWARDS, titleRewardsEarnedIn } from '../../systems/leagueTitleRewards';
 import { gearIcon } from '../clubLoop';
 import { gearDef } from '../../data/gear';
+import { clubAwards, openAwardsNight } from './awardsNight';
 import { honourIcon, premiershipArtwork } from '../honoursArt';
 
 // ── Pure builders ───────────────────────────────────────────────────────────
@@ -84,7 +85,10 @@ export function initSeasonReview(opts: { onChooseLeague?: (invitationLeagueId?: 
       if (current.sacked) return;
       const progress = current.competitions?.leagueCareer;
       if (entry.league && (progress?.phase !== 'next-season-choice' || progress.close?.id !== entry.league.closeId)) return;
-      openSeasonReview(entry, { ...opts, ...(unlockedLeagueId ? { invitationLeagueId: unlockedLeagueId } : {}) });
+      const review = (): void => { openSeasonReview(entry, { ...opts, ...(unlockedLeagueId ? { invitationLeagueId: unlockedLeagueId } : {}) }); };
+      // Awards night comes first (#111), and hands over to the review.
+      if (entry.awards) openAwardsNight(entry, () => { if (stateInstallation() === installation) review(); });
+      else review();
     });
   });
 }
@@ -215,6 +219,11 @@ export function openSeasonReview(entry: SeasonRecord, opts: {
     const { total, best } = r.potm;
     const awards = fmtPotmTotal({ total });
     season.append(line('Player of the match', best ? [awards, ' · most: ', ...nameCount(best.name, best.count)] : awards));
+  }
+  if (entry.awards) {
+    const again = button('Awards night ▸', () => { openAwardsNight(entry, () => {}); }, { class: 'nrl-btn-outline' });
+    again.setAttribute('data-review-awards', '');
+    season.append(line('Awards', [`${clubAwards(entry.awards, state.clubId) || 'None for the club this time.'} `, again]));
   }
   if (r.board) {
     const b = r.board;

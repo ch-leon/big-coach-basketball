@@ -69,6 +69,7 @@ const ON_SCREEN = [
   ['skip the match', '[data-match-panel] [data-watch="result"]'],
   ['back to the club', '[data-back-to-club]'],
   ['on from the shield', '[data-minor-premiership] > button'],
+  ['leave awards night', '[data-awards-skip], [data-awards-next]'],
   ['close the dialog', '.nrl-modal .nrl-screen-x, .nrl-modal [data-back]'],
   ['PLAY WEEK', '[data-hud="advance"]:not([disabled]):not([aria-disabled="true"])'],
 ];

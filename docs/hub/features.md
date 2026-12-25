@@ -31,6 +31,7 @@ What comes next is on the [roadmap](roadmap.md).
 - **The All-Star weekend**, week 16: send a man in the league's top eight to the dunk contest or the three-point
   shootout and coach him through it.
 - **Pre-season trial games** before the league. No draws anywhere: tied games go to overtime.
+- **Season averages, league leaders and awards night.** Every player in your league has a season on record, rivals included.
 
 ## Match day
 
@@ -106,6 +107,13 @@ A career from the rugby league game does not open here.
   three-point shootout. You pick every dunk from three, or where the money rack goes and how fast he shoots, with
   the odds in words. Win for supporters, morale and a line on his record. He misses a Cup game that week
   ([#110](https://github.com/ch-leon/big-coach-basketball/issues/110)).
+- **Shot chart.** The match report, and the match lab's full-time card, show every shot of the match on a half court: a dot went
+  in, a cross missed. Pick a side or one player, and read how they shot from each part of the floor
+  ([#32](https://github.com/ch-leon/big-coach-basketball/issues/32)).
+- **Season stats and awards night.** A player's page shows his season averages and shooting percentages. SEASON has a
+  Leaders tab: the league's best in points, rebounds, assists, steals and blocks, the rival clubs' men beside yours.
+  After the grand final, awards night names six winners, one at a time, with the numbers that won it
+  ([#111](https://github.com/ch-leon/big-coach-basketball/issues/111)).
 - **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
   [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
   matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).

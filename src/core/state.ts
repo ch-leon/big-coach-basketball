@@ -46,6 +46,17 @@ export interface PlayerStats {
 /** Event-derived individual tallies (GitHub #46). */
 export interface StatTally { games: number; points: number; rebounds: number; assists: number; steals: number; blocks: number; threes: number }
 
+/**
+ * What a season page needs that a `StatTally` lacks (#111): his games counted here, how many of them
+ * off the bench, seconds on the floor, then shots, threes and free throws, each made and taken. A
+ * list, not an object: nearly 300 players carry one in every save.
+ */
+export type FloorTally = [games: number, bench: number, seconds: number, shotsMade: number, shotsTaken: number, threesMade: number, threesTaken: number, freeMade: number, freeTaken: number];
+/** What a man's season is measured from for most improved: last season, or his first games of this one. */
+export type SeasonBase = [season: number, games: number, points: number];
+/** One season's record. `floor` and `base` are absent on seasons played before they were kept. */
+export interface SeasonStats extends StatTally { season: number; floor?: FloorTally; base?: SeasonBase }
+
 /** Only the four shown stats have ceilings. Fixed at creation/load except for hidden talent (#1358). */
 export type PlayerCeilings = Readonly<Partial<PlayerStats>>;
 
@@ -91,9 +102,9 @@ export interface Player {
   junior?: boolean; // Academy prospect awaiting signing (default false) — #42
   departed?: boolean; // left the club (contract expired / released): survives free-agent re-rolls — #40
   career?: StatTally; // folded from match events — #46
-  seasonStats?: StatTally & { season: number }; // current season only; stale when season differs
   /** The All-Star contests he has won (systems/allStar.ts), oldest first. Absent: none. */
   allStarWins?: import('../data/allStar').AllStarWin[];
+  seasonStats?: SeasonStats; // current season only; stale when season differs
   joinedSeason?: number; // first season at the club (drives clubLegend)
 }
 
@@ -384,6 +395,8 @@ export interface SeasonRecord {
   /** The season review (v12+, #190). */
   review?: SeasonReview;
   league?: import('../data/leagueCareer').LeagueHistoryFacts;
+  /** Awards night (#111): the winners in the club's league and the numbers they won with. Absent on seasons from before it. */
+  awards?: import('../systems/awards').SeasonAwards;
 }
 
 /** Our record against each club we have played, over every season, and the one that hurts most (#90). */

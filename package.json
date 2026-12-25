@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "balance": "vite-node src/match/hoops/balance/cli.ts --",
     "quick-fit": "vite-node scripts/quick-fit.ts --",
+    "quick-box": "vite-node scripts/quick-box.ts --",
     "soak": "vite-node scripts/soak.ts --",
     "qa:progression": "vite-node scripts/qa-progression.ts --",
     "qa:sponsors": "vite-node scripts/qa-sponsors.ts --",
