@@ -23,12 +23,13 @@ export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-
  * A pass that is a `lob` is caught in the air
  * at the rim, and the man who catches it begins his shot on that tick; that shot is an
  * `oop`. `dunk` says whether a shot is one (left out, the view decides), and `style` names
- * the dunk (the lab's reel: view/show/styles.ts).
+ * the dunk (the lab's reel: view/show/styles.ts). A `flop` is a dunk that comes off the ring: only
+ * an All-Star contest has them (allstar/show.ts).
  */
 export type HoopsBall =
   | { kind: 'held'; by: number; dribbling: boolean }
   | { kind: 'pass'; from: Vec; to: Vec; t0: number; ticks: number; passer: number; receiver: number; fate: PassOutcome; by: number | null; setup: boolean; lob?: true }
-  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; at?: Vec; oop?: true; dunk?: boolean; style?: string }
+  | { kind: 'shot'; from: Vec; to: Vec; t0: number; ticks: number; shooter: number; made: boolean; zone: Zone; points: 1 | 2 | 3; assist: number | null; fast: boolean; fouled?: boolean; at?: Vec; oop?: true; dunk?: boolean; style?: string; flop?: true }
   | { kind: 'toss'; at: Vec; t0: number; ticks: number }
   | { kind: 'loose'; from: Vec; to: Vec; t0: number; ticks: number; fromLift: number; chaser: number };
 
@@ -127,6 +128,9 @@ export interface HoopsEvent {
   oop?: true;
   dunk?: boolean;
   style?: string;
+  flop?: true;
+  /** An All-Star contest's own pop-up for it, in place of the match's; empty for none. */
+  call?: string;
   /** A shot, make or miss on which the shooter was fouled: a make is an "and one", a miss is not a shot taken. */
   fouled?: boolean;
   /** A make or miss from the free-throw line (no zone): which one, of how many. */
@@ -227,6 +231,8 @@ export interface HoopsSnapshot {
   teamFouls: Record<Side, number>;
   penalty: Record<Side, boolean>;
   teams: Record<Side, string>;
+  /** An All-Star contest, not a match: nobody guards anybody, and the rest watch. `cheer` is the man who has won it, once he has. */
+  exhibition?: { cheer: number | null };
   /** Each side's timeouts and calls, or null for a side that has none. */
   calls: Record<Side, SideCalls | null>;
 }

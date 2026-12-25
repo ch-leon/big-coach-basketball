@@ -53,20 +53,10 @@ a season, and a neutral final.
 
 ## 4. All-Star weekend
 
-Agreed by the owner on 24 December 2026, for milestone 2. Week 16. Each league holds one. Two events, each about a minute.
-
-**Who goes.** Up to one man an event, if he ranks in the league's top eight for it: dunks and
-Strength with Speed for the dunk contest; threes for the shootout. If our club has a Cup game that week, he misses it.
-
-**Dunk contest.** Four men, two rounds. For each dunk the coach picks one of three from the man's
-list, easy to hard. Harder scores more and misses more; the odds are shown in words. Repeating a dunk
-scores less. A miss may be tried once more for a lower score. It uses the dunks in `src/match/hoops/view/show/`.
-
-**Three-point shootout.** Four men, five racks of five. The coach picks where the money rack goes
-and how fast he shoots: quick risks form, slow risks the clock.
-
-**Prizes.** Supporters, morale and an honour on his card. No cash and no stat gain *(start)*. Results come
-from their own seed and touch no league statistic. There is nothing to bet on.
+Agreed by the owner on 24 December 2026, for milestone 2. Week 16: a dunk contest and a three-point shootout, each
+about a minute, for a man in the league's top eight. Built in
+[#110](https://github.com/ch-leon/big-coach-basketball/issues/110). The rules, the odds and what was built are in the
+[All-Star weekend spec](basketball-all-star.md).
 
 ## 5. Finals
 

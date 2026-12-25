@@ -116,6 +116,15 @@ export const MORALE = {
   EXPIRING_PENALTY: -1,
 } as const;
 
+/** The All-Star weekend (docs/specs/basketball-all-star.md, systems/allStar.ts). How the contests
+ *  themselves play is ALLSTAR in match/hoops/allstar/knobs.ts. */
+export const ALL_STAR = {
+  WEEK: 16,
+  TOP: 8,              // a man must rank this high in the league for the event
+  REP: [3, 1, 0, 0],   // reputation for 1st to 4th (supporters are 30 a point)
+  MORALE: [8, 4, 2, 2],
+} as const;
+
 /** Random events deck (GitHub #75, systems/events.ts). With a 2-week gap and a
  *  40% weekly chance after it, a card turns up about every 3.5 weeks. */
 export const EVENTS = {

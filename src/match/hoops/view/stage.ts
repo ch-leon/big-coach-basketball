@@ -408,7 +408,8 @@ export class Stage {
   private toRim(i: number, now: HoopsSnapshot, pick: AnimPick): void {
     const b = this.bodies[i]!;
     const show = pick.show;
-    const after = show?.part === 'after';
+    const flop = show?.part === 'flop';
+    const after = show?.part === 'after' || flop;
     const side = now.players[i]!.side;
     const hoop = hoopOf(side);
     courtToWorld(hoop.x, hoop.y, 0, this.pt);
@@ -440,7 +441,7 @@ export class Stage {
       b.fell.ground = b.ground;
       b.fell.up = b.up;
       b.fell.tick = now.ball.t0 + now.ball.ticks;
-    } else if (show && b.fell.tick === this.moments.makeTick) {
+    } else if (show && b.fell.tick === (flop ? this.moments.flopTick : this.moments.makeTick)) {
       // From the hand that put it in to the hand that hangs on: he swings across.
       const w = 1 - smooth(show.s / SWING_S);
       b.x = mix(b.x, b.fell.x, w);
