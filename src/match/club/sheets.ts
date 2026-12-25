@@ -11,8 +11,9 @@ import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, traitStats, withGoldStar
 import { moraleStat } from '../../data/morale';
 import { rivalClubStyle } from '../../data/rivalClubs';
 import { BEHIND_BY } from '../hoops/words/styles';
-import { isSelectable, LINEUP_SLOTS, positionFit, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
-import type { HoopsPlayerSheet, HoopsTeamSheet } from '../hoops/sheets';
+import { coverSeats, isSelectable, LINEUP_SLOTS, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
+import { minutesPlan, type HoopsPlayerSheet, type HoopsTeamSheet } from '../hoops/sheets';
+import { coveredMinutes, validMinutes } from './minutes';
 import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, DEFENCES, OFFENCES, type TeamTactics } from './plans';
 
 const clampStat = (n: number): number => Math.max(1, Math.min(STAT_MAX, n));
@@ -86,6 +87,8 @@ export function teamSheetFromSquad(
     ...(best.length < ON_FIELD ? { shortHanded: ON_FIELD - best.length } : {}),
     ...(bench.length > 0 ? { bench: bench.map(toRosterEntry) } : {}),
     ...(selection && picked.length > 0 ? { rotation: selection.rotation } : {}),
+    ...(selection?.minutes && picked.length > 0 ? { minutes: selection.minutes } : {}),
+    ...(selection?.backups && picked.length > 0 ? { backups: selection.backups } : {}),
     ...(selection?.tactics ? { tactics: selection.tactics } : {}),
     ...(captain ? { captain } : {}),
   };
@@ -207,27 +210,14 @@ function matchStats(entry: RosterEntry, edge: number): HoopsPlayerSheet['stats']
   return { ...rest, iq: hoopsIQ };
 }
 
-/** The bench in the match's order: seat i covers position i. Best fit first, then the better player. */
-function benchOrder(bench: readonly RosterEntry[]): (RosterEntry | undefined)[] {
-  const seats: (RosterEntry | undefined)[] = LINEUP_SLOTS.map(() => undefined);
-  const pairs = bench.flatMap((entry, i) => LINEUP_SLOTS.map((pos, seat) => ({ entry, i, seat, fit: positionFit(entry.position, pos) })));
-  pairs.sort((a, b) => b.fit - a.fit || a.i - b.i || a.seat - b.seat);
-  const used = new Set<RosterEntry>();
-  for (const { entry, seat } of pairs) {
-    if (seats[seat] || used.has(entry)) continue;
-    seats[seat] = entry;
-    used.add(entry);
-  }
-  return seats;
-}
-
 /** The ten of a side, starters then bench, each in position order; `taken` holds the shirt numbers already worn. */
 function sideMen(sheet: TeamSheet, edge: number, taken: Set<number>): SideMan[] {
   const starters = LINEUP_SLOTS.map((pos) => sheet.roster?.find((r) => r.position === pos));
   // A sheet without a slot order (best five by rating) puts whoever is left in the open places.
   const spare = (sheet.roster ?? []).filter((r) => !starters.includes(r));
   starters.forEach((s, i) => { if (!s) starters[i] = spare.shift(); });
-  const seats = benchOrder((sheet.bench ?? []).slice(0, BENCH.size));
+  // The bench in the match's order: seat i covers position i.
+  const seats = coverSeats((sheet.bench ?? []).slice(0, BENCH.size), sheet.backups);
   let extra = 0;
   return [...starters, ...seats].map((entry, place): SideMan => {
     const pos = LINEUP_SLOTS[place % ON_FIELD]!;
@@ -274,6 +264,7 @@ export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEd
       id: sheet.clubId, name: sheet.name, rating: Math.round((sheet.attack + sheet.defense) / 2),
       players: sheets.slice(0, ON_FIELD), bench: sheets.slice(ON_FIELD),
       rotation: sheet.rotation ?? DEFAULT_ROTATION, offence: tactics.offence, defence: tactics.defence,
+      ...(validMinutes(sheet.minutes) ? { minutes: minutesPlan(coveredMinutes(sheet.minutes, men.slice(ON_FIELD).map((m) => m.entry))) } : {}),
       ...(sheet.breaks ? { breaks: sheet.breaks } : {}), ...(sheet.behind ? { behind: sheet.behind } : {}),
       ...(sheet.calls ? { calls: sheet.calls } : {}),
     }, men.map((m) => ({ ...m, side }))];

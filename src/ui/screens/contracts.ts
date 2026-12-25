@@ -25,6 +25,8 @@ import { contractRows, renewEarly, renewalRefusal } from '../../systems/contract
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
 import { hasStaff } from '../../systems/staff';
+import { moraleWord } from '../mood';
+import { openRolePicker } from '../rolePicker';
 import { fmtMoneyShort } from '../../utils/money';
 import { ARMED_CLASS, armGuard, armedTap, el, button, openScreen, screenHead, backButton } from '../dom';
 import { EXPIRY_WINDOW_WEEKS, ensureFinanceStyles, fmtMoney, openFinanceScreen } from './finance';
@@ -145,12 +147,12 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     const queued = p.deal?.renewal;
     const start = queued?.startSeason ?? (p.deal && p.deal.endSeason >= careerActionClock(s).season ? p.deal.endSeason + 1 : careerActionClock(s).season);
     const changed = p.deal && ask.salary !== p.deal.salary ? ` ${ask.why}.` : '';
-    const blocked = renewalRefusal(s, p);
+    const blocked = renewalRefusal(s, p, 'starter'); // the least he asks: no role fits when this one doesn't
     const meta = queued
       ? `age ${p.age} · renewal queued from season ${queued.startSeason} at ${fmtMoney(queued.salary)}/season`
       : blocked
         ? `age ${p.age} · ${blocked.message}`
-        : `age ${p.age} · morale ${p.morale} · renews from season ${start} at ${fmtMoney(ask.salary)}/season, no fee${changed}`;
+        : `age ${p.age} · ${moraleWord(p.morale).toLowerCase()} · renews from season ${start} at ${fmtMoney(ask.salary)}/season, no fee${changed}`;
     // A Renew that is off says why in amber, on a line that stays when the others fold away (§3.2).
     const metaLine = blocked && !queued
       ? el('span', { class: 'nrl-contract-meta nrl-contract-why', text: whyRenewOff(blocked), attrs: { 'data-contract-why': p.id } })
@@ -184,10 +186,12 @@ function render(sub: HTMLElement, tbody: HTMLElement, saleHost: HTMLElement): vo
     } else {
       renew = button('RENEW', () => {
         arm(null);
-        const res = renewEarly(getState(), p.id);
-        if (res.ok) renewed.add(p.id);
-        act(res);
-        rerender();
+        openRolePicker(p.id, (role) => {
+          const res = renewEarly(getState(), p.id, role);
+          if (res.ok) renewed.add(p.id);
+          act(res);
+          rerender();
+        });
       });
       renew.title = `No fee. From season ${start} at ${fmtMoney(ask.salary)} a season.${changed}`;
     }

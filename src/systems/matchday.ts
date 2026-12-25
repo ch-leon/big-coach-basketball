@@ -35,6 +35,7 @@ import { awayPlayerIds } from './playerAssignments';
 import { curfewOmitted, lineupAbsences } from './playerAvailability';
 import { autoPick, describeFills, resolveLineup } from './lineup';
 import { afterMatchLegs } from './legs';
+import { afterMatchMinutes } from './promises';
 import { calendarFixtureContext, calendarKnockout, finaliseCalendarFixture, hasStructuralCalendar, sameFixtureIdentity } from './competitionCalendar';
 
 /**
@@ -238,7 +239,9 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
     settled = grantMatchGear(applied, sim.players.filter(p => p.teamId === PLAYER_ID));
   }
-  const squad = afterMatchLegs(applyMatchStats(before.squad, sim.players, ownSheet, before.season), sim, PLAYER_ID, before);
+  const league = !structural || context?.instance.definition.format.kind === 'league';
+  const played = applyMatchStats(before.squad, sim.players, ownSheet, before.season);
+  const squad = afterMatchLegs(league ? afterMatchMinutes(played, sim, PLAYER_ID, lineupAbsences(before)) : played, sim, PLAYER_ID, before);
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   commitMatchState(settled, {
     squad: seriesDecider ? squad : applyMatchXp(squad,

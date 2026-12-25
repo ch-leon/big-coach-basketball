@@ -31,6 +31,7 @@ import { bookPlayerMovement } from './playerCareer';
 import { reconcileMiniMissionRoster } from './miniMissions/participants';
 import { returnDepartingGear } from './gear';
 import { signingNote } from './lineup';
+import type { Role } from '../data/promises';
 
 /** How long the Undo stays on offer. */
 export const UNDO_MS = 5000;
@@ -188,12 +189,12 @@ export function offerDemolish(f: PlacedFacility, index: number, refund: number, 
 }
 
 /** Sign from a screen (Recruit, the player page): signPlayer with the Undo toast in place of its own. */
-export function signWithUndo(playerId: string): SignResult {
+export function signWithUndo(playerId: string, role?: Role): SignResult {
   const s = getState();
   const index = s.freeAgents.findIndex((p) => p.id === playerId);
   const asWas = s.freeAgents[index];
   const fee = asWas ? signingFee(s, asWas) : 0;
-  const res = signPlayer(s, playerId, { toast: false, intoLineup: true });
+  const res = signPlayer(s, playerId, { toast: false, intoLineup: true, ...(role ? { role } : {}) });
   const after = getState();
   const signed = after.squad.find((p) => p.id === playerId);
   // "Signed Deakin Cronky: goes straight into the five at centre" (#416).
