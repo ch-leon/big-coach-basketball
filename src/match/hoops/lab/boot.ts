@@ -9,7 +9,8 @@ import { installAudioUnlock, type AudioEngine } from '../../../fx/audio';
 import { ensureStyles, getRoot } from '../../../ui/dom';
 import { initToasts } from '../../../ui/toasts';
 import { densityScaleConfig, trackDensity } from '../../../world/density';
-import { knobsText } from '../../lab/runControl';
+import { hashQuery, knobsText } from '../../lab/runControl';
+import { bootStarLab, starEvent } from '../allstar/lab';
 import { applyHoops, checkHoops } from '../knobs';
 import { HoopsScene, HOOPS_SCENE_KEY, type HoopsSceneData } from '../view/hoopsScene';
 import { HoopLabController, parseHoopLabHash, type HoopLabParams } from './controller';
@@ -36,6 +37,10 @@ const CUT_MS = 220;
 export function bootHoopLab(): void {
   ensureStyles();
   initToasts(getRoot());
+  // An All-Star contest in place of a match (allstar/lab.ts).
+  const asked = hashQuery(location.hash);
+  const star = starEvent(asked.get('star'));
+  if (star) return bootStarLab(star, Number(asked.get('seed')) || 1);
   const notify = (text: string): void => bus.emit('ui:notify', { text, kind: 'info' });
   let game: Phaser.Game | null = null;
   let panel: HoopLabPanel | null = null;

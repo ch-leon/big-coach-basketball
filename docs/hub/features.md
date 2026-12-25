@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 What is in the basketball game today. The rugby league game's list, up to the point the
 two games parted, is in [nrl-sim](https://github.com/ch-leon/nrl-sim/blob/main/docs/hub/features.md).
@@ -28,6 +28,8 @@ What comes next is on the [roadmap](roadmap.md).
 - **The Open Cup**, open to all 24 clubs. The club from the lower league hosts, so Arena sides have to visit the Tin
   Shed. Beat a club from a higher league and it is a giant-killing: 60 more supporters and the front page. Cups you
   win stand in the corner of your home court.
+- **The All-Star weekend**, week 16: send a man in the league's top eight to the dunk contest or the three-point
+  shootout and coach him through it.
 - **Pre-season trial games** before the league. No draws anywhere: tied games go to overtime.
 
 ## Match day
@@ -82,6 +84,10 @@ A career from the rugby league game does not open here.
   scores and upsets a real match would give. Your own side can also
   change plan at a break; the club has no screen for that yet
   ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)).
+- **The All-Star weekend.** In week 16 a man in the league's top eight may go to the dunk contest or the
+  three-point shootout. You pick every dunk from three, or where the money rack goes and how fast he shoots, with
+  the odds in words. Win for supporters, morale and a line on his record. He misses a Cup game that week
+  ([#110](https://github.com/ch-leon/big-coach-basketball/issues/110)).
 - **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
   [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
   matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).

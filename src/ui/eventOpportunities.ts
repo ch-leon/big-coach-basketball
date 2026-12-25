@@ -14,6 +14,7 @@ import { backButton, button, closeModal, el, openModal, openScreen, screenHead }
 import { seasonTabs } from './dockTabs';
 import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
+import { openAllStarEntry } from './screens/allStar';
 import { openMissionsScreen } from './screens/missions';
 import { miniMissionHistory, miniMissionRows, onMiniMissionSettled } from './miniMission';
 
@@ -25,6 +26,7 @@ function eventsOpener(): HTMLElement | null {
 function openEvent(id: OpportunityId): void {
   const opener = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-open-opportunity="${id}"]`) ?? eventsOpener();
   if (id === 'skills-camp') openSkillsCamp(opener);
+  else if (id === 'all-star') openAllStarEntry();
   else openOpenCupEntry(opener);
 }
 
