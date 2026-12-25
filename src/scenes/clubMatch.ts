@@ -11,9 +11,9 @@ import { matchVenue } from '../systems/homeCourt';
 import { appearanceFor } from '../art/prototype/player';
 import { installAudioUnlock, type AudioEngine } from '../fx/audio';
 import { Runner, TICK_S } from '../match/core/engine';
-import { clubEvents, clubFactory, clubResult, matchClock } from '../match/club/match';
+import { clubEvents, clubFactory, clubResult, matchClock, type ClubSim } from '../match/club/match';
 import { matchKits } from '../match/club/kits';
-import { DEFAULT_TACTICS, type PlanInput, type TeamTactics } from '../match/club/plans';
+import type { CallInput, PlanInput, TeamTactics } from '../match/club/plans';
 import { hoopsSides, type HoopsSides } from '../match/club/sheets';
 import type { HoopsSnapshot } from '../match/hoops/snapshot';
 import { scoutReport } from '../match/hoops/insight/scout';
@@ -67,6 +67,7 @@ export class ClubMatchScene extends HoopsScene {
   private sides!: HoopsSides;
   private runner!: Runner<HoopsSnapshot>;
   private plans: PlanInput[] = [];
+  private calls: CallInput[] = [];
   private savedTick = 0;
   private finishedMs: number | null = null;
   private reported = false;
@@ -89,13 +90,14 @@ export class ClubMatchScene extends HoopsScene {
     const { home, away, live } = match;
     this.match = match;
     this.plans = [...(live.plans ?? [])];
+    this.calls = [...(live.calls ?? [])];
     this.finishedMs = null;
     this.reported = false;
     this.skipping = false;
     this.panel = this.scout = null;
     this.parts = [];
     this.sides = hoopsSides(home, away, live.difficultyEdge, live.injuryRate);
-    this.runner = new Runner<HoopsSnapshot>(clubFactory(this.sides, this.plans), live.seed);
+    this.runner = new Runner<HoopsSnapshot>(clubFactory(this.sides, this.plans, this.calls), live.seed);
     const kits = matchKits(home, away);
     dressSides({ home: kits.home, away: kits.away });
     const colours = boardColours(kits);
@@ -131,6 +133,13 @@ export class ClubMatchScene extends HoopsScene {
       skip: () => this.skip(),
       saveAndExit: () => this.saveAndExit(),
       mute: () => this.mute(),
+    }, {
+      runner: this.runner, side: live.planSide, plan: () => this.tactics(),
+      made: () => this.calls.filter((c) => c.tick === this.runner.tick),
+      make: (call) => {
+        this.calls.push({ ...call, tick: this.runner.tick, side: live.planSide });
+        this.saveProgress();
+      },
     });
     this.parts = [this.board, this.panel, this.ticker];
     if (live.resumeAt) {
@@ -160,8 +169,9 @@ export class ClubMatchScene extends HoopsScene {
 
   private tactics(): TeamTactics {
     const { planSide } = this.match.live;
-    const mine = this.plans.filter((p) => p.side === planSide);
-    return mine[mine.length - 1]?.tactics ?? this.match[planSide].tactics ?? DEFAULT_TACTICS;
+    // A change made on this tick is taken as the match moves on. A break or a timeout may have changed it too.
+    const made = this.plans.find((p) => p.side === planSide && p.tick === this.runner.tick);
+    return made?.tactics ?? (this.runner.current as ClubSim).sim.state.plan[planSide];
   }
 
   /** After every tick, watched or skipped. */
@@ -232,7 +242,7 @@ export class ClubMatchScene extends HoopsScene {
   private readonly saveProgress = (): boolean => {
     if (this.reported) return true;
     this.savedTick = this.runner.tick;
-    return this.match.live.onProgress?.(this.runner.tick, this.plans, this.runner.speed as ClubSpeed) ?? false;
+    return this.match.live.onProgress?.(this.runner.tick, this.plans, this.runner.speed as ClubSpeed, this.calls) ?? false;
   };
 
   private saveAndExit(): void {

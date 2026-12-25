@@ -1,4 +1,5 @@
-import { playerMatchSheet } from './playerMatchSheet';
+import { coachsOfficeLevel, playerMatchSheet } from './playerMatchSheet';
+import { OFFICE_CALLS } from '../match/club/plans';
 import { leagueFixtureView } from './leagueSeasonView';
 import { freezeMatchEffects, matchIncomePatch, commitMatchState, reconcileMatchEffects } from './matchIncome';
 // Orchestrator-owned: the PLAYER's match of the round (rival-vs-rival matches
@@ -92,9 +93,12 @@ export function resumePlayerMatch(): boolean {
     && rec.competitionId === parked.record.competitionId && rec.fixtureId === parked.record.fixtureId && rec.slot === parked.record.slot) {
     if (!liveMatchSameRules(rec) || rec.engineId !== parked.record.engineId) {
       live.plans = [];
+      delete live.calls;
       delete live.resumeAt;
       delete live.playbackSpeed;
       const restarted = { ...parked.record, plans: [], tick: 0 };
+      delete restarted.calls;
+      delete parked.record.calls;
       delete restarted.playbackSpeed;
       // The held week and its sheets/options already exist; no week hook reruns.
       Object.assign(parked.record, restarted);
@@ -104,6 +108,7 @@ export function resumePlayerMatch(): boolean {
       parked.restartExplained = true;
     } else {
       live.plans = [...rec.plans];
+      live.calls = [...(rec.calls ?? [])];
       if (rec.tick > 0) live.resumeAt = rec.tick;
       else delete live.resumeAt;
       if (rec.playbackSpeed !== undefined) live.playbackSpeed = rec.playbackSpeed;
@@ -337,6 +342,9 @@ export function registerPlayerMatchSystem(): void {
     const rival = state.league.clubs.find(c => c.id === rivalId)!;
     const opponent = rivalMatchSheet(rival);
     const rivalSide = fixture.homeId === PLAYER_ID ? 'away' as const : 'home' as const;
+    // Both coaches get what this club's Coach's Office allows. The rival's makes his own; yours are for you to make.
+    player.calls = OFFICE_CALLS[coachsOfficeLevel(state)]!;
+    opponent.calls = { ...player.calls, auto: true };
     // The difficulty's edge to the rival, after the rating spread (N12.2); none on Normal.
     const edge = rivalEdge(rivalSide, state.settings.difficulty);
     const structural = hasStructuralCalendar(state);
@@ -372,6 +380,7 @@ export function registerPlayerMatchSystem(): void {
       const record: LiveMatchRecord = {
         season: state.season, week: state.week, round: fixture.round, homeId: fixture.homeId, awayId: fixture.awayId, seed,
         plans: resumed ? [...resumed.plans] : [], tick: resumed?.tick ?? 0,
+        ...(resumed?.calls?.length ? { calls: [...resumed.calls] } : {}),
         ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
         engineId: matchEngineIdentity(),
       };
@@ -403,19 +412,21 @@ export function registerPlayerMatchSystem(): void {
         ...(matchOpts.difficultyEdge ? { difficultyEdge: matchOpts.difficultyEdge } : {}),
         ...(knockout ? { knockout: true } : {}),
         plans: record.plans,
+        ...(record.calls ? { calls: record.calls } : {}),
         ...(record.tick > 0 ? { resumeAt: record.tick } : {}),
         ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),
         planSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const),
       };
       // Keep the tick and the plan changes on the parked match too, so Resume still has it if the
       // stored record is later missing or unreadable.
-      live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed) => {
+      live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed, calls = live.calls) => {
         if (!writer.current() || !release.current()) return false;
-        const progress = { ...record, plans: [...plans], tick };
+        const progress: LiveMatchRecord = { ...record, plans: [...plans], tick, ...(calls?.length ? { calls: [...calls] } : {}) };
         if (playbackSpeed !== undefined) progress.playbackSpeed = playbackSpeed;
         const wrote = writer.write(progress);
         if (wrote) {
           live.plans = progress.plans;
+          if (progress.calls) live.calls = progress.calls;
           if (tick > 0) live.resumeAt = tick;
           if (playbackSpeed !== undefined) live.playbackSpeed = playbackSpeed;
         }

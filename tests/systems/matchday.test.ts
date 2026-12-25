@@ -21,6 +21,7 @@ import type { MatchResult, TeamSheet } from '../../src/sim/events';
 import type { LiveMatchData } from '../../src/core/events';
 import { playerBox } from '../helpers/result';
 import { runMatch } from '../../src/match/club/match';
+import { OFFICE_CALLS } from '../../src/match/club/plans';
 import { LINEUP_SLOTS, autoPick, placeAt, resolveLineup, swapSpots } from '../../src/systems/lineup';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../../src/match/club/sheets';
 import { hoopsSides } from '../../src/match/club/sheets';
@@ -485,7 +486,9 @@ describe('difficulty plays in the match: the rival’s edge (N12.2)', () => {
       const theirs = pick(k, [k.home, k.away], 'rival');
       const club = getState().league.clubs.find((c) => c.id === theirs.clubId)!;
       const fit = club.squad!.filter((p) => p.injuredWeeks <= 0);
-      expect(theirs).toEqual(withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club));
+      const { calls, ...sheet } = theirs;
+      expect(calls).toEqual({ ...pick(k, [k.home, k.away], 'own').calls, auto: true });
+      expect(sheet).toEqual(withRivalStyle(teamSheetFromSquad(fit, club.id, club.name, club.colors, resolveLineup(autoPick(fit), fit)), club));
       const flat = hoopsSides(k.home, k.away).men, edged = hoopsSides(k.home, k.away, k.live.difficultyEdge).men;
       edged.forEach((m, i) => {
         const before = flat[i]!.sheet.stats, now = m.sheet.stats;
@@ -520,7 +523,7 @@ describe('difficulty plays in the match: the rival’s edge (N12.2)', () => {
     const theirs = pick(k, [k.home, k.away], 'rival');
     expect(theirs.roster!.every((r) => r.id === undefined)).toBe(true);
     const expected = teamSheetFromRival(getState().league.clubs.find((c) => c.id === theirs.clubId)!);
-    expect(theirs).toEqual(expected);
+    expect(theirs).toEqual({ ...expected, calls: { ...OFFICE_CALLS[0], auto: true } });
     expect(k.live.difficultyEdge).toEqual({ side: k.rival, points: DIFFICULTY.hard.rivalEdge });
   });
 });

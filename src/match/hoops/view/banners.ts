@@ -89,6 +89,11 @@ function readEvent(d: BannerDesk, e: HoopsEvent, s: HoopsSnapshot): void {
   if (e.kind === 'foul' && man && e.personal === HOOPS.foul.out - 1) {
     d.waiting.push({ kind: 'foul', side: man.side, title: `FOUL TROUBLE: ${who}`, line: oneOf(FOUL_LINES, e.tick), tick: e.tick, man: man.id });
   }
+  // A timeout ends the other side's run (§8).
+  if (e.kind === 'timeout' && d.run.side !== e.side) {
+    d.run = { side: null, points: 0, next: BANNER.run };
+    drop(d, (b) => b.kind === 'run');
+  }
   if (e.kind !== 'make') return;
   const n = e.points!;
   d.lead += e.side === 'home' ? n : -n;

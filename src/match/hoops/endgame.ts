@@ -2,7 +2,8 @@
 // held for, a lead late in the match is sat on, a side three or more behind hunts a three, and a
 // side behind with no time left fouls to stop the clock. It is read from the clocks and the score
 // alone: no rolls.
-import { lastPeriod } from './clock';
+import { called } from './calls';
+import { lastPeriod, timeLeft } from './clock';
 import type { Zone } from './court';
 import { otherSide, zonePoints } from './court';
 import { HOOPS } from './knobs';
@@ -20,6 +21,8 @@ export function holds(st: HoopsState): boolean {
   const e = HOOPS.endgame;
   const { game, shot } = st.clock;
   if (runsItOut(st)) return true;
+  // The coach has called for the last shot: they wait, up to the shot clock if that is all there is.
+  if (called(st, st.offence, 'hold')) return timeLeft(st) > ticks(HOOPS.call.hold.until);
   if (late(st, e.leadFrom) && margin(st) > 0) return shot > ticks(e.leadShot);
   // The last shot of the period is theirs. Too far behind to win or level it, they do not wait.
   if (game > shot + ticks(e.spare) || game <= ticks(e.lastShot)) return false;
@@ -40,5 +43,6 @@ export function lateTaste(st: HoopsState, zone: Zone): number {
 export function foulsLate(st: HoopsState): boolean {
   const e = HOOPS.endgame;
   const up = margin(st);
+  if (called(st, otherSide(st.offence), 'foul')) return up > 0;
   return late(st, e.foulFrom) && up > 0 && up <= e.foulBehind && st.clock.game <= st.clock.shot + ticks(e.foulSpare);
 }

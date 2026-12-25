@@ -40,7 +40,7 @@ export const REEL = {
 /** What each thing about a basket is worth in the edit; `quarter` is added for each quarter gone. */
 export const WORTH = { basket: 1, run: 4, inRun: 1.5, lead: 3, level: 1.5, steal: 2.5, oop: 4, dunk: 2, andOne: 1.5, three: 1.2, fast: 0.8, buzzer: 3.5, quarter: 0.35 } as const;
 
-export type Reason = 'run' | 'lead' | 'level' | 'steal' | 'alley-oop' | 'dunk' | 'and-one' | 'three' | 'fast-break' | 'buzzer' | 'closing' | 'overtime' | 'last-basket' | 'winner' | 'full-time' | 'basket';
+export type Reason = 'run' | 'lead' | 'level' | 'steal' | 'alley-oop' | 'dunk' | 'and-one' | 'three' | 'fast-break' | 'buzzer' | 'closing' | 'overtime' | 'last-basket' | 'winner' | 'full-time' | 'basket' | 'call';
 
 /** Ticks `from` up to and including `to`, and why it is in. */
 export interface Clip {
@@ -207,10 +207,41 @@ function takes(m: MatchRecord): { must: Take[]; closing: Take[]; rest: Take[] } 
   return { must, closing, rest };
 }
 
-/** The reel: clips in match order, none overlapping, the last one running to full time. */
-export function pickMoments(m: MatchRecord): Clip[] {
+/** Where the highlights stop for the coach (spec §8): each quarter break, and once a half when the other side is on a run. */
+export interface Stop {
+  tick: number;
+  why: 'break' | 'run';
+}
+export function stopsOf(m: MatchRecord, side: Side): Stop[] {
+  const marks = new Map(m.marks.map((k) => [k.tick, k]));
+  const out: Stop[] = [];
+  const halves = new Set<boolean>();
+  let run = 0;
+  for (const e of m.events) {
+    const { quarter } = marks.get(e.tick)!;
+    if (e.kind === 'quarter-end' && quarter < m.periods) out.push({ tick: e.tick, why: 'break' });
+    else if (e.kind === 'timeout' && e.side === side) run = 0;
+    else if (e.kind === 'make') {
+      run = e.side === side ? 0 : run + (e.points ?? 0);
+      const second = quarter > m.quarters / 2;
+      if (run < REEL.run || halves.has(second)) continue;
+      halves.add(second);
+      out.push({ tick: e.tick, why: 'run' });
+    }
+  }
+  return out;
+}
+
+/** What a call made at `tick` did: from there until the ball has changed hands twice. */
+export function followCall(m: MatchRecord, tick: number): Clip {
+  const trips = m.events.filter((e) => e.kind === 'possession' && e.tick > tick);
+  return { from: tick, to: Math.min(m.ticks, (trips[1] ?? trips[0])?.tick ?? m.ticks), why: ['call'] };
+}
+
+/** The reel: clips in match order, none overlapping, the last one running to full time. `also` goes in whatever it is worth. */
+export function pickMoments(m: MatchRecord, also: readonly Clip[] = []): Clip[] {
   const { must, closing, rest } = takes(m);
-  let reel = joinClips(must);
+  let reel = joinClips([...must, ...also]);
   const add = (t: Take, most: number): boolean => {
     const next = joinClips([...reel, t]);
     if (reelSeconds(next) > most) return false;

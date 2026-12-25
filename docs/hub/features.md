@@ -52,18 +52,15 @@ own in the [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab).
 ## Not in the game
 
 Card Week, Roguelite, one-on-one challenges, Grand Final Week and the BIFF fights came out with the
-rugby league match. So did weather, draws, coach calls and match specials, and rugby league's set plays.
+rugby league match. So did weather, draws and match specials, and rugby league's set plays.
 A career from the rugby league game does not open here.
 
 ## Recently added
 
-- **Shot chart.** The match report, and the match lab's full-time card, show every shot of the match on a half court: a dot went
-  in, a cross missed. Pick a side or one player, and read how they shot from each part of the floor
-  ([#32](https://github.com/ch-leon/big-coach-basketball/issues/32)).
-- **Season stats and awards night.** A player's page shows his season averages and shooting percentages. SEASON has a
-  Leaders tab: the league's best in points, rebounds, assists, steals and blocks, the rival clubs' men beside yours.
-  After the grand final, awards night names six winners, one at a time, with the numbers that won it
-  ([#111](https://github.com/ch-leon/big-coach-basketball/issues/111)).
+- **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
+  coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
+  beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop
+  for you at each break and once a half when they are on a run, then show what your call did ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)).
 - **Promised minutes and moods.** You sign or renew a man as a Starter, a Rotation man or a Prospect. A bigger role
   costs less and wants more of the match. Keep the promise or his mood drops, and he asks more next time.
   Minutes warns you before you break one
@@ -80,6 +77,13 @@ A career from the rugby league game does not open here.
   scores and upsets a real match would give. Your own side can also
   change plan at a break; the club has no screen for that yet
   ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)).
+- **Shot chart.** The match report, and the match lab's full-time card, show every shot of the match on a half court: a dot went
+  in, a cross missed. Pick a side or one player, and read how they shot from each part of the floor
+  ([#32](https://github.com/ch-leon/big-coach-basketball/issues/32)).
+- **Season stats and awards night.** A player's page shows his season averages and shooting percentages. SEASON has a
+  Leaders tab: the league's best in points, rebounds, assists, steals and blocks, the rival clubs' men beside yours.
+  After the grand final, awards night names six winners, one at a time, with the numbers that won it
+  ([#111](https://github.com/ch-leon/big-coach-basketball/issues/111)).
 - **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
   [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
   matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).

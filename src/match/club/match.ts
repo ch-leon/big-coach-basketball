@@ -12,7 +12,7 @@ import { paperNames } from '../hoops/words/teamNames';
 import type { MatchEvent, MatchInjury, MatchResult, PlayerBox, TeamBox, TeamSheet } from '../../sim/events';
 import { makeRng } from '../../utils/rng';
 import { hoopsSides, type DifficultyEdge, type HoopsSides } from './sheets';
-import type { PlanInput } from './plans';
+import type { CallInput, PlanInput } from './plans';
 
 export interface ClubMatchOptions {
   seed: number;
@@ -21,15 +21,17 @@ export interface ClubMatchOptions {
   difficultyEdge?: DifficultyEdge;
   /** Plan changes made during the match, in tick order. */
   plans?: readonly PlanInput[];
+  /** Timeouts and live calls he made. */
+  calls?: readonly CallInput[];
 }
 
-/** The match, with the coach's plan changes made on the ticks he made them. `plans` is read live, so a change can be added as it is played. */
+/** The match, with the coach's plan changes made on the ticks he made them. `plans` and `calls` are read live, so one can be added as it is played. */
 export class ClubSim implements MatchSim<HoopsSnapshot> {
   readonly sim: HoopsSim;
   private readonly plans: readonly PlanInput[];
 
-  constructor(sides: HoopsSides, seed: number, plans: readonly PlanInput[] = []) {
-    this.sim = new HoopsSim(sides.home, sides.away, seed);
+  constructor(sides: HoopsSides, seed: number, plans: readonly PlanInput[] = [], calls: readonly CallInput[] = []) {
+    this.sim = new HoopsSim(sides.home, sides.away, seed, calls);
     this.plans = plans;
   }
   get tick(): number { return this.sim.tick; }
@@ -41,12 +43,12 @@ export class ClubSim implements MatchSim<HoopsSnapshot> {
   snapshot(): HoopsSnapshot { return this.sim.snapshot(); }
 }
 
-export const clubFactory = (sides: HoopsSides, plans?: readonly PlanInput[]) => (seed: number): ClubSim => new ClubSim(sides, seed, plans);
+export const clubFactory = (sides: HoopsSides, plans?: readonly PlanInput[], calls?: readonly CallInput[]) => (seed: number): ClubSim => new ClubSim(sides, seed, plans, calls);
 
 /** Play a fixture with nobody watching. */
 export function runMatch(home: TeamSheet, away: TeamSheet, opts: ClubMatchOptions): MatchResult {
   const sides = hoopsSides(home, away, opts.difficultyEdge, opts.injuryRate);
-  const sim = new ClubSim(sides, opts.seed, opts.plans);
+  const sim = new ClubSim(sides, opts.seed, opts.plans, opts.calls);
   const events: HoopsEvent[] = [];
   while (!sim.finished) {
     if (sim.tick >= MAX_MATCH_TICKS) throw new Error(`Match did not finish in ${MAX_MATCH_TICKS} ticks (seed ${opts.seed})`);
