@@ -1,14 +1,13 @@
 // src/match/hoops/words/styles.ts — how each club plays and who coaches it (#90, spec
 // docs/specs/basketball-seasons.md §2). A club keeps its style all season, so a coach who has
-// met it once knows what to plan for. `behind` is what it changes to when it is losing late.
-// The career's rivals play it (src/data/rivalClubs.ts), except `behind`, which waits for the match
-// to take a second plan (#93).
+// met it once knows what to plan for. `behind` is what it changes to when it is well down at a break.
+// The career's rivals play it (src/data/rivalClubs.ts), `behind` too, at the breaks between quarters.
 import type { Rotation } from '../sheets';
 import type { Plan } from '../tactics';
 
 export interface ClubStyle extends Plan {
   rotation: Rotation;
-  /** The plan it turns to when it is behind late. */
+  /** The plan it turns to at a break it reaches `BEHIND_BY` or more points down, and then keeps. */
   behind: Plan;
   /** Its coach, invented, and what they say: before a match with us, after beating us, after losing to us. */
   coach: string;
@@ -16,6 +15,9 @@ export interface ClubStyle extends Plan {
   won: string;
   lost: string;
 }
+
+/** How far down a club is at a break before it turns to its second plan. */
+export const BEHIND_BY = 8;
 
 /** By club id (words/clubs.ts). */
 export const CLUB_STYLES: Readonly<Record<string, ClubStyle>> = {
