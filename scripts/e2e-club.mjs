@@ -208,7 +208,17 @@ async function watchMatch() {
     noErrors();
     // The highlights stop for the coach at the breaks and on a run: he plays on.
     const on = await reachable([['play on', '[data-match-panel] [data-waiting]']]);
-    if (on) { await touch(on); stops++; }
+    if (on) {
+      // The first time he leaves instead: the match comes back at the same stop.
+      if (!stops) {
+        await tap('[data-match-exit]');
+        await page.locator('[data-match-panel]').waitFor({ state: 'detached' });
+        await tap('[data-hud="advance"]');
+        await page.locator('[data-match-panel] [data-waiting]').waitFor({ timeout: 30_000 });
+      }
+      await tap('[data-match-panel] [data-waiting]');
+      stops++;
+    }
     if (Date.now() > end) throw new Error('the match did not reach full time');
   }
   if (stops < 3) throw new Error(`the highlights stopped ${stops} times, not at every break`);

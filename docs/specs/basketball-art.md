@@ -293,7 +293,7 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
   time changes nothing, and Result only then brings back a full-time card that was closed.
 - **In a club match** (`src/scenes/clubMatch.ts`) Highlights is how it opens. The scout report stays
   up until Tip off, and before that a tap on the row is only a choice. The last choice is kept in the career (`settings.watch`)
-  and a match picked up again carries on in it. There is no way back to the tip once it is over.
+  and a match picked up again carries on in it, at the stop he left it on. There is no way back to the tip once it is over, saved there or not (`match/club/watching.ts`).
 - **After a call or a change of plan** the rest is picked again as the match goes on, not at the tap: that plays the match
   out unseen, about a fifth of a second on a computer, and longer on a phone. The same pause comes at the tip.
 

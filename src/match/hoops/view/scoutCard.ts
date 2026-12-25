@@ -82,7 +82,7 @@ export class ScoutCard {
 
   /** What its button says it does. */
   label(go: string): void {
-    this.go.textContent = go;
+    if (this.go.textContent !== go) this.go.textContent = go;
   }
 
   /** Over the court window, never past its edges. */

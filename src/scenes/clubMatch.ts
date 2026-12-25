@@ -15,8 +15,9 @@ import { clubEvents, clubFactory, clubResult, matchClock, type ClubSim } from '.
 import { matchKits } from '../match/club/kits';
 import type { CallInput, PlanInput, TeamTactics } from '../match/club/plans';
 import { hoopsSides, type HoopsSides } from '../match/club/sheets';
+import { ClubWatch, WATCH_FIRST } from '../match/club/watching';
 import { recordMatch } from '../match/hoops/highlights/record';
-import { Watch, type WatchMode } from '../match/hoops/highlights/watch';
+import { Watch } from '../match/hoops/highlights/watch';
 import type { HoopsSnapshot } from '../match/hoops/snapshot';
 import { scoutReport } from '../match/hoops/insight/scout';
 import { SoundBooth } from '../match/hoops/sound/booth';
@@ -52,8 +53,6 @@ const SAVE_EVERY_S = 2;
 const FULL_TIME_BEAT_MS = 1600;
 /** Up from black as the highlights jump, ms. */
 const CUT_MS = 180;
-/** How a match opens until the coach picks another way. */
-const WATCH_FIRST: WatchMode = 'highlights';
 
 /** One player for every club match: browsers allow only so many audio contexts. */
 let sound: SoundPlayer | null = null;
@@ -78,9 +77,8 @@ export class ClubMatchScene extends HoopsScene {
   private finishedMs: number | null = null;
   private reported = false;
   private skipping = false;
-  /** How he watches it, chosen before the tip or since. The match starts this way. */
-  private want: WatchMode = WATCH_FIRST;
   private watch!: Watch;
+  private watching!: ClubWatch;
   private parts: { place(l: HoopsLayout): void; destroy(): void }[] = [];
   private board!: Scoreboard;
   private strip!: BannerStrip;
@@ -108,9 +106,11 @@ export class ClubMatchScene extends HoopsScene {
     this.sides = hoopsSides(home, away, live.difficultyEdge, live.injuryRate);
     const factory = clubFactory(this.sides, this.plans, this.calls);
     const runner = (this.runner = new Runner<HoopsSnapshot>(factory, live.seed));
-    this.want = getState().settings.watch ?? WATCH_FIRST;
     this.watch = new Watch(() => this.cameras.main.fadeIn(CUT_MS), () => this.report(true));
-    this.watch.open({ runner, record: () => recordMatch(factory, live.seed), side: live.planSide });
+    this.watching = new ClubWatch(this.watch, { runner, record: () => recordMatch(factory, live.seed), side: live.planSide }, getState().settings.watch ?? WATCH_FIRST, (mode) => {
+      const { settings } = getState();
+      if ((settings.watch ?? WATCH_FIRST) !== mode) setState({ settings: { ...settings, watch: mode } });
+    });
     const kits = matchKits(home, away);
     dressSides({ home: kits.home, away: kits.away });
     const colours = boardColours(kits);
@@ -140,7 +140,7 @@ export class ClubMatchScene extends HoopsScene {
     this.runner.onStep = () => this.stepped();
     this.runner.setSpeed(CLUB_SPEEDS.includes(live.playbackSpeed as ClubSpeed) ? live.playbackSpeed! : 1);
     this.panel = new MatchPanel(this.tactics(), {
-      toggle: () => (this.atTip ? this.start() : this.runner.toggle()),
+      toggle: () => this.watching.toggle(),
       speed: (s) => { this.runner.setSpeed(s); this.saveProgress(); },
       plan: (t) => this.changePlan(t),
       saveAndExit: () => this.saveAndExit(),
@@ -153,7 +153,8 @@ export class ClubMatchScene extends HoopsScene {
         this.watch.called();
         this.saveProgress();
       },
-    }, this.watching());
+      play: () => this.watching.playOn(),
+    }, this.watching);
     this.parts = [this.board, this.panel, this.ticker];
     if (live.resumeAt) {
       this.skipping = true;
@@ -163,54 +164,16 @@ export class ClubMatchScene extends HoopsScene {
       bus.emit('match:resumed', { fixture, events: clubEvents(home, away, this.sides, this.runner.history), t: matchClock(cur), quarter: cur.clock.quarter });
     } else {
       const mine = live.planSide, theirs = mine === 'home' ? 'away' : 'home';
-      this.scout = new ScoutCard(this.sides[theirs].name, scoutReport(this.sides[mine], this.sides[theirs], facilityLevel(getState(), 'videoRoom')), () => this.start());
-      this.labelTip();
+      this.scout = new ScoutCard(this.sides[theirs].name, scoutReport(this.sides[mine], this.sides[theirs], facilityLevel(getState(), 'videoRoom')), () => this.watching.start());
       this.parts.push(this.scout);
     }
     this.savedTick = this.runner.tick;
     super.create();
-    if (live.resumeAt) this.start();
+    if (live.resumeAt) this.watching.resume();
     setMatchBack(() => this.saveAndExit());
     setFullTimeExit(() => void this.scene.start('Grounds'));
     bus.on('match:save-progress', this.saveProgress);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
-  }
-
-  /** Nothing has been played: the scout report is up, or he has put it away. */
-  private get atTip(): boolean {
-    return this.runner.tick === 0 && !this.runner.playing;
-  }
-
-  /** Off the match goes, watched the way he wants. */
-  private start(): void {
-    this.watch.choose(this.want);
-    if (this.want === 'full') this.runner.play();
-  }
-
-  /** The panel's row for how to watch: before the tip a tap is only a choice, but for the result, which needs no tip. */
-  private watching(): ConstructorParameters<typeof MatchPanel>[3] {
-    const { watch } = this;
-    const mode = (): WatchMode => this.want;
-    return {
-      get mode() { return mode(); },
-      get progress() { return watch.progress; },
-      get off() { return watch.off; },
-      get waiting() { return watch.waiting; },
-      choose: (to) => this.watchAs(to),
-    };
-  }
-
-  private watchAs(mode: WatchMode): void {
-    // Over: the way back to the tip is not for a match that counts.
-    if (this.reported || (this.runner.finished && mode !== 'result')) return;
-    this.want = mode;
-    if ((getState().settings.watch ?? WATCH_FIRST) !== mode) setState({ settings: { ...getState().settings, watch: mode } });
-    if (this.atTip && mode !== 'result') this.labelTip();
-    else this.start();
-  }
-
-  private labelTip(): void {
-    this.scout?.label(this.want === 'result' ? 'See the result' : 'Tip off');
   }
 
   private place(l: HoopsLayout): void {
@@ -241,9 +204,10 @@ export class ClubMatchScene extends HoopsScene {
     this.board.sync(r.cur);
     this.strip.sync(r.cur);
     this.ticker.sync(this.words.calls, r.speed);
+    this.scout?.label(this.watching.go === 'Result' ? 'See the result' : 'Tip off');
     this.scout?.sync(r);
     this.panel?.sync({
-      playing: r.playing, waiting: this.watch.waiting !== null, speed: r.speed, muted: getState().settings.muted, tactics: this.tactics(),
+      playing: r.playing, go: this.watching.go, speed: r.speed, muted: getState().settings.muted, tactics: this.tactics(),
       men: r.cur.men.filter((m) => m.side === this.match.live.planSide),
     });
     this.watch.frame();

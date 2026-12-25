@@ -73,8 +73,8 @@ export class Watch {
     else if (this._mode !== 'full') this.choose(this._mode);
   }
 
-  /** Watch it this way from here, or from the tip if it is already over. */
-  choose(mode: WatchMode): void {
+  /** Watch it this way from here, or from the tip if it is already over. A stop up to `again` ticks back is made again. */
+  choose(mode: WatchMode, again = 0): void {
     const r = this.on?.runner;
     if (!r) return;
     this._mode = mode;
@@ -90,7 +90,7 @@ export class Watch {
     if (mode === 'highlights') {
       if (!this.clips) this.cut();
       else if (this.calledAt !== null) this.cut(this.calledAt);
-      this.stopped = r.tick;
+      this.stopped = r.tick - again;
       r.play();
       this.frame();
     }

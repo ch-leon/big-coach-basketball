@@ -23,8 +23,8 @@ export interface MatchPanelHooks {
 
 export interface MatchPanelView {
   playing: boolean;
-  /** The highlights have stopped for him. */
-  waiting: boolean;
+  /** What play does now. */
+  go: 'Play' | 'Play on' | 'Result';
   speed: number;
   muted: boolean;
   tactics: TeamTactics;
@@ -100,13 +100,13 @@ export class MatchPanel {
     this.watchBar.sync();
     const floor = v.men.filter((m) => m.place !== null).sort((a, b) => a.place! - b.place!)
       .map((m) => ({ name: m.name, pos: m.pos, fouls: m.fouls, trouble: m.trouble, legs: Math.round(m.legs / 5) * 5 }));
-    const key = JSON.stringify([v.playing, v.waiting, v.speed, v.muted, v.tactics, floor]);
+    const key = JSON.stringify([v.playing, v.go, v.speed, v.muted, v.tactics, floor]);
     if (key === this.last) return;
     this.last = key;
     this.tactics = v.tactics;
-    this.play.textContent = v.playing ? '⏸' : v.waiting ? '▶ Play on' : '▶';
-    this.play.toggleAttribute('data-waiting', v.waiting);
-    this.play.setAttribute('aria-label', v.playing ? 'Pause' : v.waiting ? 'Play on' : 'Play');
+    this.play.textContent = v.playing ? '⏸' : v.go === 'Play' ? '▶' : `▶ ${v.go}`;
+    this.play.toggleAttribute('data-waiting', v.go === 'Play on');
+    this.play.setAttribute('aria-label', v.playing ? 'Pause' : v.go === 'Result' ? 'See the result' : v.go);
     this.muteBtn.textContent = v.muted ? '🔇' : '🔊';
     this.muteBtn.setAttribute('aria-label', v.muted ? 'Sound on' : 'Mute');
     const press = (buttons: readonly HTMLButtonElement[], on: number): void => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === on)));
