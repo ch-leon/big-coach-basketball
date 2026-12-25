@@ -138,7 +138,9 @@ describe('Make me a prop (#1360)', () => {
     const weekly = trainedSquad(initial,new Set()).find(p => p.id === cliveId())!.xp!;
     const s = focusStrength(0,100 - weekly - 1);
     expect(miniMissionRisk(s,true)).toBeUndefined();
-    const advance = () => advanceUntil({kind:'weeks',weeks:2},async () => {});
+    // The Concrete Classic's closing reminder has been seen.
+    const seen = new Set(closingEventOpportunities(s,1).map(e => e.key));
+    const advance = () => advanceUntil({kind:'weeks',weeks:2},async () => {},seen);
     expect(await advance()).toMatchObject({weeksPlayed:1,stop:{kind:'mini-mission',text:expect.stringMatching(/Strength.*\+4 → \+3/)}});
     expect(getState().week).toBe(s.week+1);
     expect(clive().stats.strength).toBe(clive(s).stats.strength);

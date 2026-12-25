@@ -254,7 +254,7 @@ export interface HoopsSides {
 
 /** The chance of being hurt for a man of risk 20 who plays the whole match. */
 export const INJURY_CHANCE = 0.022;
-const injuryChance = (entry: RosterEntry, rate: number): number =>
+export const injuryChance = (entry: Pick<RosterEntry, 'injuryRisk' | 'traits'>, rate: number): number =>
   INJURY_CHANCE * ((entry.injuryRisk ?? 20) / 20) * rate * (entry.traits?.some((t) => t.id === 'injuryProne') ? 1.6 : 1);
 
 /** Both club sheets as the match plays them. No two men wear the same number. `injuryRate` is × the injury chance (the difficulty's). */

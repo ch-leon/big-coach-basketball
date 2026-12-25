@@ -8,6 +8,7 @@ import { initialPlayerPopulation, installPlayerHistory } from '../systems/player
 import type { TeamTactics } from '../match/club/plans';
 import type { CompetitionCareerState } from '../data/competition';
 import type { CompetitionRewardRecord } from '../data/competitionRewards';
+import type { ClassicRecord } from '../data/classic';
 import type { CareerCompletion } from '../systems/careerScore';
 import { bus } from './events';
 import { getState, hasCareer, peekState, putState } from './stateStore';
@@ -88,6 +89,8 @@ export interface Player {
   suspendedWeeks?: number;
   /** The week he last played most of a match (systems/legs.ts). Absent: fresh. */
   bigGame?: { season: number; week: number };
+  /** He went to the Concrete Classic and the club has not played since (systems/legs.ts). */
+  classicLegs?: true;
   /** His share, %, of his last league matches he was available for, newest last (systems/promises.ts). */
   recentMinutes?: number[];
   traits: import('../data/traits').TraitInstance[];
@@ -548,6 +551,8 @@ export interface GameState {
   potmTally?: PotmTally;
   /** The score between us and each club, and the main rival (#90, systems/rivalry.ts); absent until our first league result. */
   rivalry?: ClubRivalry;
+  /** The coach's answer to each season's Concrete Classic, oldest first (data/classic.ts); absent until the first. */
+  classics?: ClassicRecord[];
   /** Our men at the latest All-Star weekend (systems/allStar.ts); absent until the first. */
   allStar?: import('../data/allStar').AllStarWeekend;
   rngSeed: number; // advanced state of the seeded RNG

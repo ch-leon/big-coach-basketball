@@ -8,7 +8,8 @@ import { el } from '../dom';
 import { fitnessTone, playerCard } from '../parts';
 import { fitnessPct } from './player';
 
-export function playerChoices(state: GameState, players: Player[], label: string, selected: string | null,
+/** Cards to tap. `selected` is the one picked, or the several. */
+export function playerChoices(state: GameState, players: Player[], label: string, selected: string | null | readonly string[],
   onPick: (id: string) => void): HTMLElement {
   const colors = state.league.clubs.find(c => c.id === state.clubId)?.colors ?? DEFAULT_PLAYER_COLORS;
   const kit = kitFromColors(colors, state.clubId);
@@ -21,7 +22,7 @@ export function playerChoices(state: GameState, players: Player[], label: string
       onClick: () => onPick(p.id),
     });
     card.setAttribute('data-player-choice', p.id);
-    card.setAttribute('aria-pressed', String(selected === p.id));
+    card.setAttribute('aria-pressed', String(typeof selected === 'string' ? selected === p.id : !!selected?.includes(p.id)));
     grid.append(card);
   }
   return grid;

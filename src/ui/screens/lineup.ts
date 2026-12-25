@@ -480,7 +480,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     if (legs < 100 && !injured && !banned && !away) {
       const pill = statusPill(`Legs ${legs}%`, 'neg');
       pill.classList.add('nrl-legs');
-      pill.title = 'He played most of the last match. A Physio Centre freshens him up';
+      pill.title = p.classicLegs ? 'Still sore from the Concrete Classic. Fresh again after this match' : 'He played most of the last match. A Physio Centre freshens him up';
       body.append(pill);
     }
     const state = getState();

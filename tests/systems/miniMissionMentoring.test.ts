@@ -12,6 +12,8 @@ import { closeMiniMission } from '../../src/systems/miniMissions/participants';
 import { miniMissionVariant } from '../../src/systems/miniMissions/variants';
 import { miniMissionView } from '../../src/systems/miniMissions/view';
 import { transferBetweenClubs } from '../../src/systems/playerTransfers';
+import { classicBlock } from '../../src/systems/classic';
+import { classicOwner, confirmClassic } from '../../src/systems/classicCommit';
 import { leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { drawLesson, eventId, previewLesson, pupil, reload, startLesson, teacher } from '../helpers/miniMissionMentoring';
 import { clone, installCupTestHooks } from '../helpers/openCupCareer';
@@ -20,6 +22,22 @@ installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
 describe('Pass it on (#1359)', () => {
+  it('waits a week when the pupil is at the Concrete Classic, and says so', async () => {
+    await drawLesson();
+    const run = startLesson().miniMissions.active!;
+    expect(miniMissionView(getState(),run).dates.map(d => d.week)).toEqual([2,3]);
+    const s = getState();
+    const men = [pupil().id,...s.squad.filter(p => p.id !== pupil().id && p.id !== teacher().id && !classicBlock(s,p)).slice(0,3).map(p => p.id)];
+    expect(confirmClassic(classicOwner(),{kind:'enter',men,style:'fast'}).ok).toBe(true);
+    const view = miniMissionView(getState(),getState().miniMissions.active!);
+    expect(view.dates.map(d => d.week)).toEqual([3,4]);
+    expect(view.blocked).toContain('at the Concrete Classic');
+    playSlot();
+    expect(reload().miniMissions.active).toMatchObject({won:0,used:0});
+    playSlot();
+    expect(reload().miniMissions.active).toMatchObject({won:1,used:1});
+  });
+
   it('quotes actual XP and the missed level, then awards only level I after two saved pre-season lessons', async () => {
     const offered = await drawLesson();
     const preview = previewLesson();

@@ -28,6 +28,8 @@ What comes next is on the [roadmap](roadmap.md).
 - **The Open Cup**, open to all 24 clubs. The club from the lower league hosts, so Arena sides have to visit the Tin
   Shed. Beat a club from a higher league and it is a giant-killing: 60 more supporters and the front page. Cups you
   win stand in the corner of your home court.
+- **The Concrete Classic**, a free 3x3 in Week 2. Send four men and pick Inside, Outside or Fast, or stay home. They come
+  back with XP and heavy legs, and a title brings 60 supporters.
 - **The All-Star weekend**, week 16: send a man in the league's top eight to the dunk contest or the three-point
   shootout and coach him through it.
 - **Pre-season trial games** before the league. No draws anywhere: tied games go to overtime.
@@ -62,6 +64,8 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **A 3x3 before the season.** Week 2 has the Concrete Classic: eight clubs, three quick games and a short report. It is a run for
+  the men who don't get one ([#109](https://github.com/ch-leon/big-coach-basketball/issues/109)).
 - **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
   page and brings 60 more supporters, and the cups you win stand in your home court
   ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
