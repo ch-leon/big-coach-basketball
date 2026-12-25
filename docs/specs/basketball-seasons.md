@@ -23,21 +23,21 @@ coach chooses when to go up.
 
 ## 2. Rivals with a personality
 
-**Built ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)), except the change when behind**, which
-waits for [#93](https://github.com/ch-leon/big-coach-basketball/issues/93).
+**Built** ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)). How each club plays and how it was
+measured is in the [club list](basketball-clubs.md).
 
 Twenty-four clubs: the 23 on the [club list](basketball-clubs.md), and the coach's own.
 
 - **A style that fits the club**: an offence, a defence, a rotation, and what changes when they are
-  behind. Longnecks play Inside; Mozzies press late.
+  behind. Longnecks play Inside; Mozzies press when they are behind.
 - **A named coach** with a line before and after the match.
 - **A squad built for the style**, so a good read of it is worth something.
 - **One main rival**, the club that beat you in a final or a close match. The game remembers the
   score between you and says so.
 
 The style is fixed through a season. The Film Room's scout report shows it from level 2; before that
-the coach learns it by playing them. The starting plan is already on the team sheet. Changing plan
-during a match, such as a late press, needs the engine work on plan changes first. Accept: across a simulated league no style wins more than
+the coach learns it by playing them. The starting plan is already on the team sheet. What they change
+to when well behind at a break shows from level 3, and the commentary says so when they do. Accept: across a simulated league no style wins more than
 53% at equal ratings.
 
 ## 3. The Cup

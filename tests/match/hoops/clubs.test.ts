@@ -6,7 +6,7 @@ import { HoopLabController, parseHoopLabHash } from '../../../src/match/hoops/la
 import clubLeagues from '../../../src/match/hoops/balance/club-leagues.json';
 import { labSides, parseTeamId, ROTATIONS } from '../../../src/match/hoops/sheets';
 import { CLUBS, clubById, clubName, clubSides, LAB_TEAMS, withTeam } from '../../../src/match/hoops/words/clubs';
-import { CLUB_STYLES, clubStyle } from '../../../src/match/hoops/words/styles';
+import { BEHIND_BY, CLUB_STYLES, clubStyle } from '../../../src/match/hoops/words/styles';
 import { DEFENCES, OFFENCES } from '../../../src/match/hoops/tactics';
 import { NICKNAMES, nicknamesFor } from '../../../src/match/hoops/words/nicknames';
 
@@ -93,7 +93,7 @@ describe('the styles', () => {
   });
 
   it('is measured as it is: the league balance plan has each club playing its own style', () => {
-    const plan = (id: string) => { const s = clubStyle(id)!; return `${s.offence}.${s.defence}.${s.rotation}`; };
+    const plan = (id: string) => { const s = clubStyle(id)!; return `${s.offence}.${s.defence}.${s.rotation}.down${BEHIND_BY}${s.behind.offence}-${s.behind.defence}`; };
     for (const { name, with: sides } of clubLeagues.scenarios) {
       const [home, away] = name.split(' v ') as [string, string];
       expect(sides, name).toEqual({ home: plan(home), away: plan(away) });

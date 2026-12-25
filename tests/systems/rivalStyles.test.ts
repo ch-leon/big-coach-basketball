@@ -5,6 +5,8 @@ import { describe, it, expect } from 'vitest';
 import { DEFENCES, OFFENCES } from '../../src/match/club/plans';
 import { rivalPlan, rivalTactics } from '../../src/match/club/sheets';
 import { createNewGame, type PlayerStats, type Position } from '../../src/core/state';
+import { rivalClubStyle } from '../../src/data/rivalClubs';
+import { BEHIND_BY } from '../../src/match/hoops/words/styles';
 import { initLeague } from '../../src/systems/fixtures';
 import { LINEUP_SLOTS } from '../../src/systems/lineup';
 import { rivalSheet, rivalStyle } from '../../src/systems/rivalRound';
@@ -43,6 +45,7 @@ describe('rival plans', () => {
     for (const c of league.clubs.filter((c) => c.id !== 'player')) {
       const sheet = rivalSheet(c);
       expect(sheet).toMatchObject(rivalPlan(c));
+      expect(sheet.behind).toEqual({ ...rivalClubStyle(c.id)!.behind, by: BEHIND_BY });
       expect(rivalStyle(c)).toEqual(sheet.tactics);
     }
   });

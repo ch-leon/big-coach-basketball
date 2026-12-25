@@ -26,6 +26,8 @@ const rimShare = (ts: TeamTotals[]): number => sum(ts, (t) => t.shots.rim) / sum
 describe('a plan', () => {
   it('comes with the team id; the usual ones otherwise', () => {
     expect(parseTeamId('red.inside.zone')).toEqual({ id: 'red', rating: 60, offence: 'inside', defence: 'zone' });
+    expect(parseTeamId('red.inside.down8gun-press')).toEqual({ id: 'red', rating: 60, offence: 'inside', behind: { offence: 'gun', defence: 'press', by: 8 } });
+    expect(parseTeamId('red.down8gun-bluff').behind).toBeUndefined();
     const { home, away } = labSides('red.gun.press', 'blue');
     expect([home.offence, home.defence, away.offence, away.defence]).toEqual(['gun', 'press', 'balanced', 'man']);
   });
