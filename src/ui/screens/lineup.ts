@@ -20,15 +20,16 @@ import { matchdayTabs } from '../dockTabs';
 import { getState, type GameState, type Player, type Position } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars, positionLabel } from '../../data/player';
-import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, type Defence, type Offence } from '../../match/club/plans';
+import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, MOST_PLAYS, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, PLAY_IDS, PLAYS, type Defence, type Offence, type PlayId } from '../../match/club/plans';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { knownStyle, UNKNOWN_STYLE } from '../scoutRead';
-import { sideCaptain } from '../../match/club/sheets';
+import { playFits, sideCaptain, type PlayFit } from '../../match/club/sheets';
+import { kickoffSheet } from '../../systems/rivalRound';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
-  resolveLineup, sameSpot, setCaptain, setTactics, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
+  resolveLineup, sameSpot, setCaptain, setTactics, togglePlay, playBook, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
@@ -264,6 +265,10 @@ const LINEUP_CSS = `
 .nrl-lineup-plan .nrl-seg { display: flex; padding: 3px; }
 .nrl-lineup-plan .nrl-seg > .nrl-btn { flex: 1 1 0; min-height: 38px; padding: 0 8px; font-size: 1.0625rem; letter-spacing: 0.02em; text-transform: none; }
 @media (pointer: coarse) { .nrl-lineup-plan .nrl-seg > .nrl-btn { min-height: 44px; } }
+.nrl-lineup-plays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.nrl-lineup-plays > .nrl-btn { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; min-height: 44px; padding: 2px 10px; font-size: 0.9375rem; line-height: 1.15; letter-spacing: 0.02em; text-transform: none; text-align: left; }
+.nrl-lineup-plays > .nrl-btn > small { font-size: 0.75rem; font-weight: 400; letter-spacing: 0; opacity: 0.85; }
+.nrl-lineup-plays > .nrl-btn[aria-pressed='true'] { background: var(--nrl-accent); color: var(--nrl-on-accent); }
 .nrl-lineup-plan-foot { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
 .nrl-lineup-tac-hint { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-lineup-tac-hint b { color: var(--nrl-text); font-weight: 600; }
@@ -281,6 +286,7 @@ const LINEUP_CSS = `
 /* A narrow upright window (#1377, a screen now): each row's label over its picks, two picks a line. */
 @media (max-width: 560px) {
   .nrl-lineup-plan-rows { grid-template-columns: minmax(0, 1fr); }
+  .nrl-lineup-plays { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nrl-lineup-plan .nrl-lineup-tac { flex-wrap: wrap; }
   .nrl-lineup-plan .nrl-lineup-tac > .nrl-btn { flex: 1 1 calc(50% - 4px); }
 }
@@ -807,8 +813,10 @@ export function shortName(name: string): string {
   return parts.length > 1 ? `${parts[0]![0]}. ${parts[parts.length - 1]}` : name;
 }
 
+const PLAY_FIT: Readonly<Record<PlayFit, string>> = { good: 'Suits your five', fair: 'Will do', bad: 'Not your five' };
+
 /**
- * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): the offence and the defence;
+ * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): the offence, the defence and the set plays;
  * how much the bench plays is Minutes (minutes.ts). Each pick is kept as it is tapped, and the screen follows the save
  * while it is open.
  */
@@ -819,6 +827,25 @@ export function openPlanScreen(): HTMLElement {
   const defence = segmented<Defence>(DEFENCES.map((p) => ({ id: p, label: DEFENCE_NAMES[p], title: DEFENCE_BLURB[p] })), null,
     (p) => commitLineup(setTactics(getState().lineup, { defence: p })), { class: 'nrl-lineup-tac', label: 'Defence' });
   for (const seg of [offence, defence]) for (const [p, b] of seg.buttons as Map<string, HTMLButtonElement>) b.setAttribute('data-tactic', p);
+  // The set plays he takes into a match: up to three, each marked with how it suits the five he has picked.
+  let told: PlayId | null = null;
+  let full = false;
+  const plays = PLAY_IDS.map((id) => {
+    const b = button('', () => {
+      const { lineup } = getState();
+      const next = togglePlay(lineup, id);
+      told = id;
+      full = next === lineup;
+      if (full) render();
+      else commitLineup(next);
+    });
+    const fit = el('small');
+    b.append(el('span', { text: PLAYS[id].name }), fit);
+    b.title = PLAYS[id].line;
+    b.setAttribute('data-set-play', id);
+    return { id, b, fit };
+  });
+  const playRow = el('div', { class: 'nrl-lineup-plays', attrs: { role: 'group', 'aria-label': 'Set plays' } }, ...plays.map((p) => p.b));
   // Each pick explained in the foot (#351 L2), and what the next opponent plays in the head.
   const hint = el('p', { class: 'nrl-lineup-tac-hint' });
   const planSub = el('span', { class: 'nrl-lineup-plan-sub' });
@@ -826,7 +853,7 @@ export function openPlanScreen(): HTMLElement {
   const label = (text: string): HTMLElement => el('span', { class: 'nrl-lineup-plan-label', text });
   const plan = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-matchday-body' },
     el('div', { class: 'nrl-lineup-plan-head' }, planSub, oppLine),
-    el('div', { class: 'nrl-lineup-plan-rows' }, label('Offence'), offence.el, label('Defence'), defence.el),
+    el('div', { class: 'nrl-lineup-plan-rows' }, label('Offence'), offence.el, label('Defence'), defence.el, label('Set plays'), playRow),
     el('div', { class: 'nrl-lineup-plan-foot' }, hint),
   );
   const screen = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plan-screen': '' } },
@@ -840,6 +867,16 @@ export function openPlanScreen(): HTMLElement {
       el('b', { text: `${OFFENCE_NAMES[tactics.offence]}: ` }), OFFENCE_BLURB[tactics.offence], el('br'),
       el('b', { text: `${DEFENCE_NAMES[tactics.defence]}: ` }), DEFENCE_BLURB[tactics.defence],
     );
+    const book = playBook(s.lineup);
+    const ours = kickoffSheet(s);
+    const fits = ours ? playFits(ours) : null;
+    for (const { id, b, fit } of plays) {
+      b.setAttribute('aria-pressed', String(book.includes(id)));
+      fit.textContent = fits ? PLAY_FIT[fits[id]] : '';
+    }
+    const about = told ?? book[0];
+    hint.append(el('br'), el('b', { text: about ? `${PLAYS[about].name}: ` : 'Set plays: ' }),
+      full ? `${MOST_PLAYS} is the most you can take. Drop one first.` : about ? PLAYS[about].line : 'None. They make it up as they go.');
     const league = leagueSeasonView(s);
     const next = league ? nextSeasonFixture(s) : nextFixture(s.league.fixtures, s.week, PLAYER_ID);
     const opp = next ? s.league.clubs.find((c) => c.id === (next.homeId === PLAYER_ID ? next.awayId : next.homeId)) : undefined;

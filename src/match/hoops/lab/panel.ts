@@ -151,7 +151,7 @@ export class HoopLabPanel {
     }, { class: 'hl-btn' });
 
     this.calls = p.reel || !ctrl.side ? null : new CallSheet({
-      runner: ctrl.runner, side: ctrl.side, plan: () => ctrl.plan(), made: () => ctrl.made(),
+      runner: ctrl.runner, side: ctrl.side, plan: () => ctrl.plan(), plays: () => ctrl.plays(), made: () => ctrl.made(),
       make: (call) => {
         ctrl.make(call);
         hooks.watch.called();

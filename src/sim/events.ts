@@ -76,6 +76,8 @@ export interface TeamSheet {
   shortHanded?: number;
   /** What the side runs; Balanced and Man when absent. */
   tactics?: import('../match/club/plans').TeamTactics;
+  /** The set plays in its book, up to three; none when absent. */
+  plays?: readonly import('../match/club/plans').PlayId[];
   /** Up to five on the bench. */
   bench?: RosterEntry[];
   /** How much the bench plays; Standard when absent. */

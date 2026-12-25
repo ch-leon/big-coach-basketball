@@ -653,7 +653,9 @@ export const HOOPS = {
     setBy: 1.4,
     stepBy: 2,
     /** An off-ball screen leaves the runner's man behind this often, %, plus per point of (Speed and Hoops IQ) over his Perimeter defence; he stands this long, s. The runner is off it this near the screener, m. */
-    screened: 36,
+    screened: 32,
+    /** A second screen for the same man is expected: this much less, points of %. */
+    again: 9,
     perPoint: 0.5,
     lag: 1.1,
     offAt: 1.5,
@@ -664,12 +666,22 @@ export const HOOPS = {
     /** The post man seals his defender this often, %, plus per point of his edge; and is worth this many points to the post-up. */
     sealed: 70,
     perEdge: 2,
-    sealEdge: 12,
+    sealEdge: 18,
     /** Going at his man with the side cleared, points to the drive; and with the floor spread, points of % off help coming. */
-    alone: 36,
+    alone: 52,
     /** Coming off a play's screen, points to the drive on top of `screen.overDrive`: the floor was set for it. */
-    drawn: 22,
+    drawn: 42,
     spread: 30,
+    /** A shot at the rim or from short range that a play made, not off a lob, is this much better, %. */
+    look: 7,
+    /**
+     * How well it suits the five (`suitOf`): each point of what its man is picked on, over `suitFrom` more than the five are worth on
+     * average, is points of % on its screen, seal or pop, and points to its drive. No more than `suitMax` either way counts.
+     */
+    suit: 2.2,
+    suitDrive: 3,
+    suitFrom: 1,
+    suitMax: 10,
     /** Each time they have seen it this match, points of % off a screen or a seal, and points off the drive; no more than `knownMax` times count. */
     known: 5,
     knownDrive: 1.5,

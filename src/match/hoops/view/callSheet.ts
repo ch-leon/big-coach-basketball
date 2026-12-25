@@ -6,6 +6,7 @@ import { button, el, mount } from '../../../ui/dom';
 import type { Runner } from '../../core/engine';
 import { CALL_NAMES, cannotCall, LIVE_CALLS, lookAt, type CallInput, type LiveCall } from '../calls';
 import { otherSide, type Side } from '../court';
+import { PLAYS, type PlayId } from '../plays/book';
 import { POSITIONS, type PlanChange } from '../sheets';
 import type { HoopsSnapshot, ManView } from '../snapshot';
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../tactics';
@@ -23,7 +24,7 @@ export const CALL_BLURB: Readonly<Record<Call, string>> = {
   clear: 'One man, on his own',
   hold: 'Wait, then shoot late',
   foul: 'Send them to the line, quickly',
-  timeout: 'Stop it, rest a little, change things',
+  timeout: 'Rest a little, change things, call a play',
 };
 
 export interface CallChoice {
@@ -85,6 +86,8 @@ export interface CallHost {
   readonly side: Side;
   /** What his side runs now. */
   plan(): { offence: Offence; defence: Defence };
+  /** The set plays he can call for. */
+  plays(): readonly PlayId[];
   /** Calls made on this tick. */
   made(): readonly CallInput[];
   /** Make it, on this tick. */
@@ -219,14 +222,18 @@ export class CallSheet {
       });
       return p;
     });
+    let play: PlayId | 'none' = 'none';
+    const book = this.host.plays();
+    const names = { none: 'None', ...Object.fromEntries(book.map((id) => [id, PLAYS[id].name])) } as Record<PlayId | 'none', string>;
     const show = (): void => picks.forEach((p, slot) => (p.value = String(five[slot])));
     show();
     const go = button('Call timeout', () => {
       const change: PlanChange = { ...(plan.offence === was.offence ? {} : { offence: plan.offence }), ...(plan.defence === was.defence ? {} : { defence: plan.defence }) };
-      this.make({ call: 'timeout', ...(Object.keys(change).length ? { plan: change } : {}), ...(five.some((m, i) => m !== now[i]) ? { five } : {}) });
+      this.make({ call: 'timeout', ...(Object.keys(change).length ? { plan: change } : {}), ...(five.some((m, i) => m !== now[i]) ? { five } : {}), ...(play === 'none' ? {} : { play }) });
     }, { class: 'cs-btn cs-wide cs-go' });
     go.setAttribute('data-timeout-go', '');
     this.fill('Timeout', 'It comes when your side has the ball, or at the next whistle. A five you change stays on for the quarter', [
+      ...(book.length ? [row('Run this next', ['none', ...book] as const, names, () => play, (id) => (play = id))] : []),
       row('Offence', OFFENCES, OFFENCE_NAMES, () => plan.offence, (offence) => (plan = { ...plan, offence })),
       row('Defence', DEFENCES, DEFENCE_NAMES, () => plan.defence, (defence) => (plan = { ...plan, defence })),
       ...picks.map((p, slot) => el('label', { class: 'cs-man' }, el('span', { text: POSITIONS[slot]! }), p)),

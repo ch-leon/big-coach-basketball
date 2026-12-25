@@ -11,6 +11,7 @@ import { capReached, quarterOver, timeLeft } from '../clock';
 import { contestOf, scoreChance, shotContest, type ShotSituation, type ShotStyle } from '../contests';
 import { interiorNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
+import { playOn } from '../plays/where';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
 import { attack, cover } from '../tactics';
@@ -78,6 +79,8 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
   if (!packed && caught) plan += c.shift * Math.max(0, st.passes - HOOPS.coverFrom.passes);
   if (early) plan += c.quick;
   if (early || st.fast) plan += a.run * over(s.speed);
+  // A set play got him there: the floor was cleared for it.
+  if (packed && !oop && playOn(st)?.on) plan += HOOPS.play.look;
   return {
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,

@@ -8,7 +8,7 @@
 import type { Runner } from '../../core/engine';
 import { decodeFlag } from '../../core/flag';
 import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams, type RunPoint } from '../../lab/runControl';
-import type { PlayId } from '../plays/book';
+import { PLAY_IDS, type PlayId } from '../plays/book';
 import { parseTeamId, withPlays, type HoopsTeamSheet, type PlanChange } from '../sheets';
 import { callsText, COACH, parseCalls, type CallInput } from '../calls';
 import type { Side } from '../court';
@@ -163,6 +163,10 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
   /** His plan now, and the calls he has made on this tick. */
   plan(): Required<Omit<PlanChange, 'rotation'>> {
     return (this.runner.current as HoopsSim).state.plan.home;
+  }
+  /** What he can call from a timeout: the side's own book, or in a side without one, any of them. */
+  plays(): readonly PlayId[] {
+    return (this.runner.current as HoopsSim).state.teams.home.plays ?? PLAY_IDS;
   }
   made(): CallInput[] {
     return this.calls.filter((c) => c.tick === this.tick);

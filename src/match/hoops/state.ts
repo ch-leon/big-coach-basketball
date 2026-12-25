@@ -110,6 +110,8 @@ export interface PlayRun {
   cast: Record<Role, number>;
   /** Which way round it is run: 1 as it is drawn, -1 turned over. */
   turn: 1 | -1;
+  /** How well it suits the five on the floor (`suitOf`). */
+  suit: number;
   started: boolean;
   /** Which of its steps is on, and since when. */
   step: number;
@@ -228,7 +230,7 @@ export interface HoopsState {
 export const ticks = (s: number): number => Math.max(1, Math.round(s / TICK_S));
 
 /** A man's stats as the match plays them: drawn toward the baseline by `stat.effect`, so one good season does not decide every game. */
-function playedStats(s: HoopsStats): HoopsStats {
+export function playedStats(s: HoopsStats): HoopsStats {
   const { baseline, effect } = HOOPS.stat;
   const f = (v: number): number => baseline + (v - baseline) * effect;
   return { speed: f(s.speed), strength: f(s.strength), stamina: f(s.stamina), handling: f(s.handling), shooting: f(s.shooting), iq: f(s.iq) };

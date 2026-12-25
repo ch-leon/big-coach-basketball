@@ -317,6 +317,8 @@ export interface Lineup {
   rotation: import('../match/club/plans').Rotation;
   /** What the side runs: Balanced and Man unless the coach picks. */
   tactics: TeamTactics;
+  /** The set plays in his book, up to three. Absent = the ones a club starts with. */
+  plays?: import('../match/club/plans').PlayId[];
   /** The captain the coach picked (a player id); null, or a man not starting, = the default (club/sheets.ts). */
   captain: string | null;
   /** Each starter's minutes, s of match clock, in LINEUP_SLOTS order; his backup plays the rest. Absent = the rotation preset. */

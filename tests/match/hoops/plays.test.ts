@@ -5,7 +5,7 @@ import { attackDir, distToHoop } from '../../../src/match/hoops/court';
 import { playParams, playShown, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import { applyHoops, HOOPS } from '../../../src/match/hoops/knobs';
 import { MOST_PLAYS, PLAY_IDS, PLAYS, ROLES, STARTER_PLAYS } from '../../../src/match/hoops/plays/book';
-import { askForPlay, castFor, offScreenContest, sealContest } from '../../../src/match/hoops/plays/run';
+import { askForPlay, castFor, bestPlay, offScreenContest, sealContest, suitOf } from '../../../src/match/hoops/plays/run';
 import { playTallies } from '../../../src/match/hoops/plays/show';
 import { runMatch } from '../../../src/match/hoops/runMatch';
 import { labSides, parseTeamId, withPlays } from '../../../src/match/hoops/sheets';
@@ -41,11 +41,41 @@ describe('the book', () => {
 
 describe('the defence’s answers', () => {
   it('a screen and a seal work in their shares, less against a better man and each time they have been seen', () => {
-    expect(share((r) => offScreenContest(r, { edge: 0, plan: 0, seen: 0 }))).toBeCloseTo(HOOPS.play.screened, 0);
-    expect(share((r) => offScreenContest(r, { edge: -10, plan: 0, seen: 0 }))).toBeLessThan(HOOPS.play.screened);
-    expect(share((r) => offScreenContest(r, { edge: 0, plan: 0, seen: 2 }))).toBeCloseTo(HOOPS.play.screened - 2 * HOOPS.play.known, 0);
-    expect(share((r) => sealContest(r, { edge: 0, seen: 0 }))).toBeCloseTo(HOOPS.play.sealed, 0);
-    expect(share((r) => sealContest(r, { edge: 5, seen: 0 }))).toBeGreaterThan(HOOPS.play.sealed);
+    expect(share((r) => offScreenContest(r, { edge: 0, plan: 0, seen: 0, suit: 0 }))).toBeCloseTo(HOOPS.play.screened, 0);
+    expect(share((r) => offScreenContest(r, { edge: -10, plan: 0, seen: 0, suit: 0 }))).toBeLessThan(HOOPS.play.screened);
+    expect(share((r) => offScreenContest(r, { edge: 0, plan: 0, seen: 2, suit: 0 }))).toBeCloseTo(HOOPS.play.screened - 2 * HOOPS.play.known, 0);
+    expect(share((r) => sealContest(r, { edge: 0, seen: 0, suit: 0 }))).toBeCloseTo(HOOPS.play.sealed, 0);
+    expect(share((r) => sealContest(r, { edge: 5, seen: 0, suit: 0 }))).toBeGreaterThan(HOOPS.play.sealed);
+  });
+});
+
+describe('how a play suits a side', () => {
+  const suits = (id: string, play: (typeof PLAY_IDS)[number]): number => {
+    const { home, away } = labSides(id, 'blue');
+    return suitOf(new HoopsSim(home, away, 1).state.players.slice(0, 5), PLAYS[play]);
+  };
+
+  it('a squad built for a play suits it, one built for something else does not, and an ordinary one is in between', () => {
+    expect(suits('red.forinside', 'feed')).toBeGreaterThan(suits('red', 'feed') + 3);
+    expect(suits('red.forperimeter', 'feed')).toBeLessThan(suits('red', 'feed') - 3);
+    expect(suits('red.forperimeter', 'stagger')).toBeGreaterThan(suits('red', 'stagger') + 3);
+    expect(suits('red.forgun', 'clearout')).toBeGreaterThan(suits('red', 'clearout') + 3);
+    for (const id of PLAY_IDS) expect(Math.abs(suits('red', id))).toBeLessThan(4);
+  });
+
+  it('moves how often its screen and its seal work', () => {
+    expect(share((r) => offScreenContest(r, { edge: 0, plan: 0, seen: 0, suit: 5 }))).toBeCloseTo(HOOPS.play.screened + 5 * HOOPS.play.suit, 0);
+    expect(share((r) => sealContest(r, { edge: 0, seen: 0, suit: -5 }))).toBeCloseTo(HOOPS.play.sealed - 5 * HOOPS.play.suit, 0);
+  });
+
+  it('is what a coach the match plays for goes by', () => {
+    const best = (id: string): string | undefined => {
+      const { home, away } = labSides(id, 'blue');
+      return bestPlay(new HoopsSim(home, away, 1).state, 'home');
+    };
+    expect(best('red.forinside.stagger.feed')).toBe('feed');
+    expect(best('red.forperimeter.feed.stagger')).toBe('stagger');
+    expect(best('red')).toBeUndefined();
   });
 });
 
