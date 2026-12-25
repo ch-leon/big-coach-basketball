@@ -29,15 +29,22 @@ export function afterMatchMinutes(squad: readonly Player[], sim: Pick<MatchResul
   });
 }
 
-/** The share of the match, %, the plan gives each man in the side. Anyone else is given none. */
-export function plannedShares(lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>): Map<string, number> {
+/** The seconds the plan gives each man in the side. Anyone else is given none. */
+export function plannedSeconds(lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>): Map<string, number> {
   const seats = coverSeats(today.bench, lineup.backups);
   const minutes = minutesToday(lineup, seats), whole = matchSeconds();
   const out = new Map<string, number>();
-  today.starters.forEach((p, i) => { if (p) out.set(p.id, Math.round(minutes[i]! / whole * 100)); });
-  seats.forEach((p, i) => { if (p) out.set(p.id, Math.round((whole - minutes[i]!) / whole * 100)); });
+  today.starters.forEach((p, i) => { if (p) out.set(p.id, minutes[i]!); });
+  seats.forEach((p, i) => { if (p) out.set(p.id, whole - minutes[i]!); });
   return out;
 }
+
+/** Those seconds as shares of the match, %. */
+export const sharesOf = (seconds: ReadonlyMap<string, number>): Map<string, number> =>
+  new Map([...seconds].map(([id, s]) => [id, Math.round(s / matchSeconds() * 100)]));
+
+/** The share of the match, %, the plan gives each man in the side. Anyone else is given none. */
+export const plannedShares = (lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>): Map<string, number> => sharesOf(plannedSeconds(lineup, today));
 
 export interface BrokenPlan { player: Player; promised: number; planned: number }
 

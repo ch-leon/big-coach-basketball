@@ -1,3 +1,5 @@
+import { sideNeeds, signingEffect } from '../../systems/recruitNeeds';
+import { RECRUIT_NEEDS_CSS, effectView, needsStrip } from '../recruitNeedsView';
 import { careerActionClock } from '../../core/season';
 import { missionFinds } from '../../systems/playerCareer';
 // src/ui/screens/recruit.ts — free-agency browser screen (BAK-179, WU-9; SuperCOOKED 34).
@@ -139,6 +141,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 .nrl-recruit-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .nrl-recruit-name > .nrl-row-name { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-size: 0.875rem; font-weight: 600; }
 .nrl-recruit-line { font-size: 0.6875rem; color: var(--nrl-muted); padding-right: 0; }
+${RECRUIT_NEEDS_CSS}
 .nrl-recruit-reach { font-size: 0.6875rem; color: var(--nrl-neg); white-space: normal; }
 .nrl-recruit .nrl-row .nrl-num { font-size: 0.75rem; }
 .nrl-recruit .nrl-recruit-fee { font-weight: 700; }
@@ -455,6 +458,7 @@ export function openRecruitScreen(): void {
   signBar.hidden = true;
   const signInfo = el('div', { class: 'nrl-recruit-signbar-info' });
   hintScroll(signInfo); // beside the rail long lines scroll in it, and its foot fades while there is more (#1744)
+  const needsRow = el('div'); // what the side lacks (docs/specs/basketball-recruiting.md §4)
   const layoutSwitch = cardsListSwitch({
     pref: recruitLayoutPref, current: layout, label: 'Recruit view', dataAttr: 'data-recruit-layout', class: 'nrl-recruit-layout',
     onPick: (id) => {
@@ -736,6 +740,10 @@ export function openRecruitScreen(): void {
     }
     const pools = recruitPools(s);
     const pool = pools.all;
+    const needs = sideNeeds(s);
+    const strip = needsStrip(needs);
+    needsRow.replaceChildren(...(strip ? [strip] : []));
+    needsRow.hidden = !strip;
     const finds = missionFinds(s);
     const matchesGroup = (p: Player): boolean => group === 'all' || POSITION_GROUPS[p.position] === group;
     const lists: Record<RecruitView, Player[]> = {
@@ -851,6 +859,7 @@ export function openRecruitScreen(): void {
             el('div', { class: 'nrl-recruit-signbar-deal', attrs: { 'aria-live': 'polite' } },
               el('div', { class: 'nrl-recruit-signbar-name', text: [agent.name, positionWord(agent.position), headline ? traitLabel(headline) : null].filter(Boolean).join(' · ') }),
               el('div', { class: 'nrl-recruit-signbar-fit', text: fitBarText(fit), attrs: { 'data-fit': fit.kind, 'data-signbar-fit': '' } }),
+              effectView(signingEffect(s, agent, needs)),
               ...(agent.import && !imports ? [el('div', { class: 'nrl-recruit-amount-under', text: importSpotText(s.squad), attrs: { 'data-signbar-import': '' } })] : [])),
             amount('Fee · from cash', 'data-signbar-fee', fmtMoney(fee), discount),
             amount('Wage · on the cap', 'data-signbar-wage', fmtMoney(salary),
@@ -911,6 +920,7 @@ export function openRecruitScreen(): void {
         feeCell,
         el('span', { class: 'nrl-num nrl-row-dim', text: fmtMoneyShort(salary), attrs: { title: `${fmtMoney(salary)} a season on the cap` } }),
         action,
+        effectView(signingEffect(s, agent, needs)), // under the row, its whole width
       ], openAgent));
     }
     // The signed man's gap holds until his card lands in the Squad tab (§6).
@@ -942,7 +952,8 @@ export function openRecruitScreen(): void {
     el('div', { class: 'nrl-recruit-row' }, tabs, groups.el,
       el('div', { class: 'nrl-recruit-gauges' }, capGauge.el, squadGauge.el, importGauge.el)),
     el('div', { class: 'nrl-recruit-row' }, views.el, discovery,
-      el('div', { class: 'nrl-recruit-tools' }, layoutSwitch.el, sort.button, scouts)));
+      el('div', { class: 'nrl-recruit-tools' }, layoutSwitch.el, sort.button, scouts)),
+    needsRow);
   const columns = gridHead(['', 'Player', 'Pos', 'Rating', 'Fee', 'Cap / season', '']);
   const screen = el('div', { class: 'nrl-screen nrl-sq nrl-recruit' });
   // A tap on the grid between the cards, or Escape, puts the dock back.

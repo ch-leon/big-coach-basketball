@@ -56,6 +56,11 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Recruit by need.** Recruit says the two things your side is shortest of against the clubs in your league:
+  shooting, size, ball handling, defence at the rim or depth, each with its number and its place. Every free
+  agent shows what he adds there, whose minutes he takes, any promise signing him would break, and
+  whether he suits the plan you play
+  ([#107](https://github.com/ch-leon/big-coach-basketball/issues/107)).
 - **Two import spots.** Your scouts now list imports: better and taller than the usual free agents, 15% dearer, and
   signed one season at a time. No squad can hold more than two, rivals included. Recruit, Squad and a rival's
   page show the count and who has the spots, and a better Scout Office lists more of them. A career already

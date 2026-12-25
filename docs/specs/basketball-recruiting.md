@@ -1,6 +1,6 @@
 # Basketball recruiting: imports, juniors and needs
 
-**Status: imports (§2) and growing juniors (§3) are built; recruit by need (§4) is next.** Issues [#105](https://github.com/ch-leon/big-coach-basketball/issues/105),
+**Status: built. Imports (§2), growing juniors (§3) and recruit by need (§4).** Issues [#105](https://github.com/ch-leon/big-coach-basketball/issues/105),
 [#106](https://github.com/ch-leon/big-coach-basketball/issues/106) and
 [#107](https://github.com/ch-leon/big-coach-basketball/issues/107), milestone 2 of the
 [build order](https://github.com/ch-leon/big-coach-basketball/issues/129). The ideas come from
@@ -82,15 +82,15 @@ Five areas, each one number you can check on the player pages:
 
 | Area | The number |
 |---|---|
-| Shooting | The five starters' average Shooting |
+| Shooting | The starters' average Shooting, the centre left out: his page does not show it |
 | Size | The five starters' average height, cm |
 | Ball handling | The two guards' average Handling |
 | Defence at the rim | The power forward's and centre's average inside defence, as the match works it out |
-| Depth | The five bench men's average rating |
+| Depth | The five bench men's average rating, an empty seat counting as 0 |
 
 The same five numbers are worked out for every club in your division, from the side each would field. The strip at
-the top of Recruit names the two you rank lowest in: **"You lack size: 191 cm, 8th of 8 (average 196)"**. Equal ranks go to
-the one further below the average, counted in the division's usual spread. A side that is above average everywhere
+the top of Recruit names the two you rank lowest in: **"You lack size: 191 cm, 8th of 8 (average 196)"**. One you are not
+below the average in reads "Next, depth: ..." instead. Equal ranks go to the one further below the average, counted in the division's usual spread. A side that is below average in neither
 is told so, and shown its two smallest leads.
 
 ### 4.2 What each player changes ([part 2](https://github.com/ch-leon/big-coach-basketball/issues/166))
@@ -101,7 +101,7 @@ Put him in the side where signing would put him, then read the difference:
   start can fix depth and nothing else.
 - **Whose minutes:** "Takes 6:00 from J. Tran", from your own minutes plan.
 - **Promises:** "Breaks your promise to J. Tran: 55%, he would get 25%". Only promises that this signing breaks, not
-  ones already in trouble. It warns; it never blocks.
+  ones already in trouble. One left within the 3 points' margin says "gets tight" instead. It warns; it never blocks.
 
 Shown on his card's sale bar, in the list and on his page. Coach's pick keeps its rule, the biggest lift today.
 
@@ -118,7 +118,8 @@ Only the plans measured in the [match spec](basketball-live-match.md) §6.2, by 
 | Zone | Strength |
 | Press | Speed and Stamina |
 
-"Suits Run and gun: Speed 71, Handling 66", when he is better in all of them than the man whose place he takes.
+"Suits Run and gun: Speed 71, Handling 66", when he is better in all of them than the man whose place he takes, and
+his page shows all of them. So only a guard can suit Run and gun or Motion, and only a centre Press.
 Balanced and Man ask for nothing special, so they show nothing. No win percentages: the measurement was of whole squads
 built for a plan, not of one man.
 
