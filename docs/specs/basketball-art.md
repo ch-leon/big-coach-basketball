@@ -243,10 +243,20 @@ A strip in the bottom left corner of the court window, above the
 `layout.ts` keeps the scoreboard, the court window and the panel apart at 390 × 844 and
 844 × 390, with and without a notch's safe-area insets (tested). Pop-ups sit over the
 player's head, clear of the ring (`popupClearOf`), and stay inside the court window; the full-time card lies over the window.
-The panel's buttons are at least 40 px (36 px on its side), the play, step, restart and
-speed buttons on one row upright; text fields are 16 px so Safari doesn't zoom into them;
+Every button and field in the lab, on the scout and full-time cards and on the club's match panel is at least 44 px each way
+(`TOUCH_PX`), the lab's play, step, restart and speed buttons on one row at 390 px upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band. At 844 × 390 the
-panel shows every row without scrolling (`sidePanelHeight`).
+panel shows everything that plays the match without scrolling (`sidePanelHeight`); the sides, the seed, the Flag codes and the
+reel are a scroll below. Panels end above the home bar, so a row scrolled past is never under it.
+
+Three new pictures of players are painted in a frame (`PAINT` in `frames.ts`): when all ten change at once, some keep
+the one they have on, for two frames at most. Some never wait: a man who has just come on, one whose hands the ball has just come into
+or left (it is part of his picture), and everyone after a seek or a step (`paintTurns.test.ts`).
+
+When the device asks for reduced motion there is no slow motion, camera lean, shake, flash, spark, dust or trail; the
+crowd stands and sits without jumping, and pop-ups stay where they come up. It is read when a match opens.
+
+`node scripts/phone-lab.mjs` checks the buttons and times the frames ([what it measured](basketball-phone.md)).
 
 The scoreboard has room for 14 letters of a side's name (`nameRoom`): upright on a line of its
 own over the fouls and the score. A longer one is cut to its last word, or to its first when both
@@ -291,6 +301,11 @@ minute and a half) and **Result only**. Tests: `tests/match/hoops/highlights.tes
   the tip once it is over. The choice holds for the next match, which then opens straight
   into it, past the scout report; but a link or Flag to a moment opens in full. Play at full
   time changes nothing, and Result only then brings back a full-time card that was closed.
+- **In a club match** (`src/scenes/clubMatch.ts`) Highlights is how it opens. The scout report stays
+  up until Tip off, and before that a tap on the row is only a choice. The last choice is kept in the career (`settings.watch`) and in the match's own record
+  and a match picked up again carries on in it, at the stop he left it on. There is no way back to the tip once it is over, saved there or not (`match/club/watching.ts`).
+- **After a call or a change of plan** the rest is picked again as the match goes on, not at the tap: that plays the match
+  out unseen, about a fifth of a second on a computer, and longer on a phone. The same pause comes at the tip.
 
 ## The full-time card (`summary.ts`, `cardTab.ts`, `boxScore.ts`, `flowChart.ts`, `reasonsTab.ts`)
 

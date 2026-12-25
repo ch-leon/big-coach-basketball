@@ -417,7 +417,8 @@ style, and a spread. It is **not** a fixture, so it touches no ladder, statistic
 A watched version needs one hoop, three a side, a check-ball restart and its own knobs. The sim assumes
 five places and two hoops throughout. That is a project the size of a match slice.
 
-**First version.** Pick four, pick a style, read three scores and a two-line report.
+**First version.** Pick four, pick a style, read three scores and a two-line report. The full rules are in
+[the Concrete Classic](basketball-3x3.md).
 
 ## 9. How they fit together
 

@@ -25,7 +25,9 @@ import { runMatch } from '../match/club/match';
 import { rivalEdge } from '../match/club/sheets';
 import { clubMatchRules } from '../match/club/rules';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
+import { giantKilling, giantKillingNews, giantKillingReputation, leagueNameAt } from './giantKilling';
 import { hasStaff } from './staff';
+import { supporterChangeText } from './supporters';
 import { applyMatchStats, emptyTally, foldBox, recordMatchAward } from './stats';
 import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
@@ -114,6 +116,7 @@ export function resumePlayerMatch(): boolean {
       else delete live.resumeAt;
       if (rec.playbackSpeed !== undefined) live.playbackSpeed = rec.playbackSpeed;
       else delete live.playbackSpeed;
+      if (rec.watch !== undefined) live.watch = rec.watch;
     }
   }
   emitMatchStarted(parked);
@@ -240,6 +243,10 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
     settled = grantMatchGear(applied, sim.players.filter(p => p.teamId === PLAYER_ID));
   }
+  // The other club's men have a season on record too (#181).
+  const theirSheet = ownSheet === home ? away : home;
+  settled = { ...settled, league: { ...settled.league, clubs: settled.league.clubs.map(c => c.id !== theirSheet.clubId || !c.squad ? c
+    : { ...c, squad: applyMatchStats(c.squad, sim.players, theirSheet, before.season) }) } };
   const league = !structural || context?.instance.definition.format.kind === 'league';
   const played = applyMatchStats(before.squad, sim.players, ownSheet, before.season);
   const squad = afterMatchLegs(league ? afterMatchMinutes(played, sim, PLAYER_ID, lineupAbsences(before)) : played, sim, PLAYER_ID, before);
@@ -268,6 +275,9 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     : [sim.awayScore, sim.homeScore];
   const savedResult = before.competitions?.leagueCareer ? applied.competitions!.instances.find(i => i.id === fixture.competitionId)!.fixtures.find(f => f.id === fixture.id)!.result : undefined;
   const verdict = savedResult?.winnerId ? savedResult.winnerId === PLAYER_ID ? 'WIN' : 'LOSS' : us > them ? 'WIN' : us < them ? 'LOSS' : 'DRAW';
+  const cup = applied.competitions?.leagueCareer ? applied.competitions.instances.find(i => i.id === fixture.competitionId) : undefined;
+  const tie = cup?.fixtures.find(f => f.id === fixture.id);
+  const killing = cup && tie && giantKilling(cup, tie);
   // There are no draws: a level match plays overtime until somebody is in front.
   const extra = sim.periods.home.length - clubMatchRules().quarters;
   const overtimeNote = extra > 1 ? ` after ${extra} overtimes` : extra === 1 ? ' in overtime' : '';
@@ -277,6 +287,15 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
       // A loss is news, not a problem (#339): red is kept for injuries, debt and errors.
       kind: verdict === 'WIN' ? 'success' : 'info',
     });
+    if (killing) {
+      const rival = before.league.clubs.find(c => c.id === (playerHome ? fixture.awayId : fixture.homeId))?.name ?? 'the visitors';
+      const gained = giantKillingReputation(applied, tie!.id);
+      const league = leagueNameAt(before, cup!.leagueRanks![killing.loserId]!) ?? 'league above';
+      bus.emit('ui:notify', {
+        text: giantKillingNews(killing, { id: PLAYER_ID, name: before.clubName }, rival, league, gained ? supporterChangeText(gained) : ''),
+        kind: killing.winnerId === PLAYER_ID ? 'success' : 'info',
+      });
+    }
     for (const text of injuryToasts) bus.emit('ui:notify', { text, kind: 'danger' });
   };
 }
@@ -381,6 +400,7 @@ export function registerPlayerMatchSystem(): void {
         plans: resumed ? [...resumed.plans] : [], tick: resumed?.tick ?? 0,
         ...(resumed?.calls?.length ? { calls: [...resumed.calls] } : {}),
         ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
+        ...(resumed?.watch !== undefined ? { watch: resumed.watch } : {}),
         engineId: matchEngineIdentity(),
       };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
@@ -414,20 +434,23 @@ export function registerPlayerMatchSystem(): void {
         ...(record.calls ? { calls: record.calls } : {}),
         ...(record.tick > 0 ? { resumeAt: record.tick } : {}),
         ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),
+        ...(record.watch !== undefined ? { watch: record.watch } : {}),
         planSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const),
       };
       // Keep the tick and the plan changes on the parked match too, so Resume still has it if the
       // stored record is later missing or unreadable.
-      live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed, calls = live.calls) => {
+      live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed, calls = live.calls, watch = live.watch) => {
         if (!writer.current() || !release.current()) return false;
         const progress: LiveMatchRecord = { ...record, plans: [...plans], tick, ...(calls?.length ? { calls: [...calls] } : {}) };
         if (playbackSpeed !== undefined) progress.playbackSpeed = playbackSpeed;
+        if (watch !== undefined) progress.watch = watch;
         const wrote = writer.write(progress);
         if (wrote) {
           live.plans = progress.plans;
           if (progress.calls) live.calls = progress.calls;
           if (tick > 0) live.resumeAt = tick;
           if (playbackSpeed !== undefined) live.playbackSpeed = playbackSpeed;
+          if (watch !== undefined) live.watch = watch;
         }
         return wrote;
       };

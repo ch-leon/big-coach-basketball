@@ -2,6 +2,7 @@
 // result that comes back (src/match/club/). Pure types, no Phaser.
 import type { LessonSkill } from '../data/miniMissions';
 import type { Position, TraitInstance } from '../core/state';
+import type { ShotMark } from '../match/hoops/shots';
 
 /** Per-player stats carried on a sheet roster for outcome-tied actor picks. */
 export interface RosterStats {
@@ -150,4 +151,6 @@ export interface MatchResult {
   injuries: MatchInjury[];
   /** What the Monday paper made of it. The same match always reads the same. */
   page?: { headline: string; story: string[] };
+  /** Every shot from the floor, in order, for the shot chart; `man` is his place in `players`. */
+  shots?: ShotMark[];
 }

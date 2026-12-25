@@ -6,6 +6,7 @@ import { validAppearanceKey } from '../data/playerAppearance';
 import { validMiniMissions } from '../systems/miniMissions/validation';
 import { validMatchIncome } from '../systems/matchIncome';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
+import { validSeasonStats } from '../systems/seasonStats';
 import { validCareerCompletion } from '../systems/careerScore';
 import { FINANCE_LINES, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
@@ -30,6 +31,7 @@ import { validAllStar, validAllStarWins } from '../data/allStar';
 import type { RunningCamp } from '../data/playerAssignments';
 import { assignmentOwnerProblem } from '../systems/assignmentEvidence';
 import { competitionInstanceId, validateCompetitions } from '../data/competition';
+import { cupDefinition } from '../data/openCupEntry';
 import { FINANCE_TIERS, tierForRank } from '../data/financeRules';
 import { canonicalLeagueJson, validateLeagueHistory } from '../data/leagueCareer';
 
@@ -84,8 +86,8 @@ export function isPlayer(v: unknown): v is Player {
     && (v.growth.nextSeason === undefined || integer(v.growth.nextSeason, 1)))) return false;
   if (v.joinedSeason !== undefined && !integer(v.joinedSeason, 1)) return false;
   if (v.career !== undefined && !tally(v.career)) return false;
-  if (v.seasonStats !== undefined && (!tally(v.seasonStats) || !record(v.seasonStats) || !integer(v.seasonStats.season, 1))) return false;
   if (v.allStarWins !== undefined && !validAllStarWins(v.allStarWins)) return false;
+  if (v.seasonStats !== undefined && !validSeasonStats(v.seasonStats)) return false;
   if (!Array.isArray(v.traits)) return false;
   return v.traits.every(t => record(t) && typeof t.id === 'string' && knownTrait(t.id) && integer(t.level, 1, 3)) && unique(v.traits.map(t => (t as Record<string, unknown>).id));
 }
@@ -197,6 +199,11 @@ function settledCupProblem(state: GameState): string | null {
   const c = state.competitions;
   if (!c?.leagueCareer) return null;
   const template = c.openCupEntry?.current.definition;
+  // The final's prizes under each hosting rule, with and without a giant-killing on offer.
+  const finals = c.openCupEntry ? (['lower-league-home', 'drawn-home'] as const).flatMap(hosting => {
+    const round = cupDefinition(c, hosting).rewards.filter(p => p.round === template!.stages[0]?.rounds);
+    return [round, round.filter(p => p.execution?.trigger !== 'giant-killing')].map(canonicalLeagueJson);
+  }) : [];
   const rewards = new Map(state.competitionRewards.map(r => [r.fixtureId,r]));
   const ordinary = new Map(state.matchIncome.map(r => [r.fixture.id,r]));
   for (const instance of c.instances) {
@@ -221,7 +228,7 @@ function settledCupProblem(state: GameState): string | null {
         || reward.definitionVersion !== template.version || reward.definitionName !== template.name
         || reward.instanceId !== competitionInstanceId(template.id,reward.season,0)
         || reward.stageId !== final.id || reward.round !== final.rounds || reward.slot !== final.slotIds?.[final.rounds-1]
-        || canonicalLeagueJson(reward.policies.map(p=>p.policy)) !== canonicalLeagueJson(template.rewards.filter(p=>p.round === final.rounds)))
+        || !finals.includes(canonicalLeagueJson(reward.policies.map(p=>p.policy))))
         return 'unsupported reward history';
       continue;
     }
@@ -506,7 +513,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   if (!unique(ladderIds)) return fail('duplicate ladder club');
   if (!record(v.settings) || typeof v.settings.muted !== 'boolean' || typeof v.settings.tutorialDone !== 'boolean' || !range(v.settings.volume, 0, 1) || (!oneOf(v.settings.difficulty, ['easy', 'normal', 'hard']))) return fail('settings');
   for (const key of ['liveRivals', 'weekSummary', 'spendPointsMyself', 'haptics']) if (v.settings[key] !== undefined && typeof v.settings[key] !== 'boolean') return fail(`settings.${key}`);
-  if ((v.settings.playbackSpeed !== undefined && !oneOf(v.settings.playbackSpeed, [1, 2, 4, 8])) || (v.settings.textSize !== undefined && !oneOf(v.settings.textSize, ['normal', 'large', 'larger'])) || (v.settings.hintsSeen !== undefined && !strings(v.settings.hintsSeen))) return fail('settings preferences');
+  if ((v.settings.playbackSpeed !== undefined && !oneOf(v.settings.playbackSpeed, [1, 2, 4, 8])) || (v.settings.watch !== undefined && !oneOf(v.settings.watch, ['full', 'highlights', 'result'])) || (v.settings.textSize !== undefined && !oneOf(v.settings.textSize, ['normal', 'large', 'larger'])) || (v.settings.hintsSeen !== undefined && !strings(v.settings.hintsSeen))) return fail('settings preferences');
   if (!Array.isArray(v.history) || !v.history.every(record)) return fail('history');
   const missions = clubLoopMissionsProblem(v as unknown as GameState);
   if (missions) return fail(missions);

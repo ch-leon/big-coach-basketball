@@ -6,13 +6,15 @@ import { el } from '../../../ui/dom';
 export interface Printed {
   headline: string;
   story: readonly string[];
+  /** The masthead, when it is not the back page. */
+  mast?: string;
 }
 
 export const backPageEl = (page: Printed): HTMLElement =>
   el(
     'article',
     { class: 'hr-page' },
-    el('div', { class: 'hr-mast', text: 'The Monday Back Page' }),
+    el('div', { class: 'hr-mast', text: page.mast ?? 'The Monday Back Page' }),
     el('h3', { class: 'hr-head', text: page.headline }),
     ...page.story.map((text) => el('p', { text })),
   );

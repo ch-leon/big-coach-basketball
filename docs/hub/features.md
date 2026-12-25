@@ -25,9 +25,13 @@ What comes next is on the [roadmap](roadmap.md).
 - **Recruiting, contracts, the salary cap, staff, the board and club finances.** Salaries are set so a squad
   of 12 presses against the cap. Signing a free agent costs half a year's wage up front. A new career on
   Normal opens with $90,000.
+- **The Open Cup**, open to all 24 clubs. The club from the lower league hosts, so Arena sides have to visit the Tin
+  Shed. Beat a club from a higher league and it is a giant-killing: 60 more supporters and the front page. Cups you
+  win stand in the corner of your home court.
 - **The All-Star weekend**, week 16: send a man in the league's top eight to the dunk contest or the three-point
   shootout and coach him through it.
-- **Cup and pre-season trial games** beside the league. No draws anywhere: tied games go to overtime.
+- **Pre-season trial games** before the league. No draws anywhere: tied games go to overtime.
+- **Season averages, league leaders and awards night.** Every player in your league has a season on record, rivals included.
 
 ## Match day
 
@@ -63,6 +67,12 @@ A career from the rugby league game does not open here.
   agent shows what he adds there, whose minutes he takes, any promise signing him would break, and
   whether he suits the plan you play
   ([#107](https://github.com/ch-leon/big-coach-basketball/issues/107)).
+- **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
+  page and brings 60 more supporters, and the cups you win stand in your home court
+  ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
+- **A home crowd that helps.** Your side shoots a touch better at home, and visitors miss a few more free throws. The bigger and fuller the
+  court, the more it helps: a full Arena is worth about 2 more wins in every 100 matches. The same goes for rivals at their place
+  ([#87](https://github.com/ch-leon/big-coach-basketball/issues/87)).
 - **Two import spots.** Your scouts now list imports: better and taller than the usual free agents, 15% dearer, and
   signed one season at a time. No squad can hold more than two, rivals included. Recruit, Squad and a rival's
   page show the count and who has the spots, and a better Scout Office lists more of them. A career already
@@ -72,9 +82,12 @@ A career from the rugby league game does not open here.
   The card shows a range that is always true, and a better Academy narrows it. They grow between
   seasons and are done by 21. Men already in a career keep their height; new juniors can grow
   ([#106](https://github.com/ch-leon/big-coach-basketball/issues/106)).
-- **A home crowd that helps.** Your side shoots a touch better at home, and visitors miss a few more free throws. The bigger and fuller the
-  court, the more it helps: a full Arena is worth about 2 more wins in every 100 matches. The same goes for rivals at their place
-  ([#87](https://github.com/ch-leon/big-coach-basketball/issues/87)).
+- **Matches are easier to play on a phone.** Every button in a match is big enough for a finger, and none hides under the
+  home bar. With the phone set to reduce motion, sparks, trails and the jumping crowd stop too. There are fewer
+  short hitches when everyone moves at once ([#43](https://github.com/ch-leon/big-coach-basketball/issues/43)).
+- **Matches open in Highlights.** About a minute and a half, stopping for you at the breaks and once a half when they are
+  on a run. Full match and Result only sit beside it, and your choice is kept. Play Week no longer stops for a decision that can
+  wait or a mission offer running out; both are still marked on the dock ([#100](https://github.com/ch-leon/big-coach-basketball/issues/100)).
 - **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
   coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
   beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop
@@ -99,6 +112,13 @@ A career from the rugby league game does not open here.
   three-point shootout. You pick every dunk from three, or where the money rack goes and how fast he shoots, with
   the odds in words. Win for supporters, morale and a line on his record. He misses a Cup game that week
   ([#110](https://github.com/ch-leon/big-coach-basketball/issues/110)).
+- **Shot chart.** The match report, and the match lab's full-time card, show every shot of the match on a half court: a dot went
+  in, a cross missed. Pick a side or one player, and read how they shot from each part of the floor
+  ([#32](https://github.com/ch-leon/big-coach-basketball/issues/32)).
+- **Season stats and awards night.** A player's page shows his season averages and shooting percentages. SEASON has a
+  Leaders tab: the league's best in points, rebounds, assists, steals and blocks, the rival clubs' men beside yours.
+  After the grand final, awards night names six winners, one at a time, with the numbers that won it
+  ([#111](https://github.com/ch-leon/big-coach-basketball/issues/111)).
 - **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
   [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
   matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).

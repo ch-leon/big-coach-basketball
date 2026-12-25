@@ -118,7 +118,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. After a Series win, the path links to your first win in History.',
+        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional, and the club from the lower league hosts. Once the regular season ends, your finals sit at the top of the fixtures. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
@@ -137,7 +137,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Advancing further',
         bullets: [
-          'Play Week starts the club fixture when one is scheduled. Once the match is on screen, you can Skip to full time.',
+          'Play Week starts the club fixture when one is scheduled. It opens in Highlights: about a minute and a half, stopping for you at the breaks. Full match and Result only are beside it, and the game remembers which you like.',
           `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in the inbox, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
         ],
       },
@@ -271,7 +271,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Changing it in a match',
-        text: 'The panel beside the court has both rows. Tap one and your side switches the next time it matters. Skip plays the rest on the plan you last picked.',
+        text: 'The panel beside the court has both rows. Tap one and your side switches the next time it matters. Highlights stop at each break, and once a half when they are on a run, so you can. Result only plays the rest on the plan you last picked.',
       },
       {
         heading: 'Captain',

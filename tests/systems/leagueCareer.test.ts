@@ -86,6 +86,16 @@ describe('pure League season close', () => {
     expect(closed.matchIncome).toEqual(paid.matchIncome);expect(closed.matchIncome[0]!.receipt).toBeDefined();
     expect(closed.history[0]!.review!.money).toBeDefined();expect(closed.capAccount).toBe(s.capAccount);
   });
+  it('puts the season\'s awards on its record, where the save keeps them', () => {
+    const s=closingState();
+    expect(closeLeagueSeason(s).history[0]).not.toHaveProperty('awards');
+    const [star,...rest]=s.squad;
+    const closed=closeLeagueSeason({...s,squad:[{...star!,seasonStats:{season:1,games:9,points:90,rebounds:9,assists:9,steals:9,blocks:9,threes:9,floor:[9,0,2700,36,72,9,18,9,9]}},...rest]});
+    expect(closed.history[0]!.awards!.winners.best).toMatchObject({id:star!.id,name:star!.name,clubId:'player'});
+    expect(validateInput(JSON.parse(JSON.stringify(closed)))).toBeNull();
+    const broken=structuredClone(closed);Object.assign(broken.history[0]!.awards!,{five:[{}]});
+    expect(validateInput(broken as unknown as Record<string,unknown>)).not.toBeNull();
+  });
   it('does not confuse a minor premiership with the official finals title', () => {
     const s=closingState();const i=s.competitions!.instances[0]!;const final=i.fixtures[2]!;
     const other=i.entrantIds.find(id=>id!=='player')!;

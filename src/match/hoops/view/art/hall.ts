@@ -20,6 +20,8 @@ export interface Venue {
   fill: number;
   /** Signs put up by whoever pays for them, in capitals. They go up before the house's own. */
   signs?: readonly string[];
+  /** Cups the home side has won: they stand in the far corner, as many as there is room for. */
+  cups?: number;
 }
 /** The lab's: the full arena, one seat in ten empty. */
 export const HOUSE: Venue = { level: 3, fill: 0.9 };

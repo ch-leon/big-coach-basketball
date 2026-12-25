@@ -26,6 +26,8 @@ export class Watch {
   private stops: Stop[] = [];
   /** The last stop made, or where the reel was picked up: those up to here are behind it. */
   private stopped = 0;
+  /** When he made the calls the reel has not been cut for yet. */
+  private calledAt: number | null = null;
   private held: Stop['why'] | null = null;
   private _skipping = false;
 
@@ -64,14 +66,15 @@ export class Watch {
   open(on: Watched | null): void {
     this.on = on;
     this.clips = null;
+    this.calledAt = null;
     this.held = null;
     if (!on) return;
     if (on.runner.tick > 0) this._mode = 'full';
     else if (this._mode !== 'full') this.choose(this._mode);
   }
 
-  /** Watch it this way from here, or from the tip if it is already over. */
-  choose(mode: WatchMode): void {
+  /** Watch it this way from here, or from the tip if it is already over. A stop up to `again` ticks back is made again. */
+  choose(mode: WatchMode, again = 0): void {
     const r = this.on?.runner;
     if (!r) return;
     this._mode = mode;
@@ -86,19 +89,25 @@ export class Watch {
     }
     if (mode === 'highlights') {
       if (!this.clips) this.cut();
-      this.stopped = r.tick;
+      else if (this.calledAt !== null) this.cut(this.calledAt);
+      this.stopped = r.tick - again;
       r.play();
       this.frame();
     }
   }
 
-  /** The coach has made a call: what is left of the match is a new one, so the reel is cut again from here, his call first. */
+  /**
+   * The coach has made a call: what is left of the match is a new one, so the reel is cut again from
+   * here, his call first. It is cut as the match goes on, since that plays the match out: a second
+   * change while it stands still costs nothing more.
+   */
   called(): void {
-    if (this._mode === 'highlights' && this.clips && this.on) this.cut(this.on.runner.tick);
+    if (this._mode === 'highlights' && this.clips && this.on) this.calledAt = this.on.runner.tick;
     else this.clips = null;
   }
 
   private cut(from?: number): void {
+    this.calledAt = null;
     const m = this.on!.record();
     this.clips = pickMoments(m, from === undefined ? [] : [followCall(m, from)]);
     this.stops = this.on!.side ? stopsOf(m, this.on!.side) : [];
@@ -116,6 +125,7 @@ export class Watch {
     // Wound back and set going after the result: it is being watched after all.
     if (this._mode === 'result') this._mode = 'full';
     if (this._mode !== 'highlights' || !this.clips) return;
+    if (this.calledAt !== null) this.cut(this.calledAt);
     const to = cutFrom(this.clips, r.tick);
     // Wound back: what was behind it is ahead again.
     this.stopped = Math.min(this.stopped, r.tick);
