@@ -161,7 +161,7 @@ export class HoopsScene extends Phaser.Scene {
   private readonly aim = { x: 0, y: 0 };
   /** Every picture painted so far, bounded; it outlives a restart. */
   private readonly frames = new HooperFrames();
-  private ball!: Phaser.GameObjects.Image;
+  protected ball!: Phaser.GameObjects.Image;
   private ballShadow!: Phaser.GameObjects.Image;
   private ring!: Phaser.GameObjects.Image;
   private boundRing!: Phaser.GameObjects.Image;
@@ -536,14 +536,15 @@ export class HoopsScene extends Phaser.Scene {
   private drawRings(): void {
     const l = this.layout;
     const cur = this.stage.ctx.snap;
-    const holder = cur.ball.kind === 'held' ? cur.ball.by : -1;
+    // (In a contest only a man on his way in with it is marked: everybody knows who is up.)
+    const holder = cur.ball.kind === 'held' && (!cur.exhibition || cur.ball.dribbling) ? cur.ball.by : -1;
     this.ring.setVisible(holder >= 0);
     if (holder >= 0) {
       const urgent = cur.clock.shot !== null && cur.clock.shot <= URGENT_S && cur.phase !== 'interval' && cur.phase !== 'over';
       this.ring.setPosition(snapPx(l, this.stage.bodies[holder]!.x), snapPx(l, this.stage.bodies[holder]!.ground)).setTint(urgent ? HOOPS_COLOURS.urgent : HOOPS_COLOURS.ring);
     }
     // Who the ball is going to (a pass) or who is going for it (loose): a thin ring.
-    const bound = cur.ball.kind === 'pass' ? cur.ball.receiver : cur.ball.kind === 'loose' ? cur.ball.chaser : -1;
+    const bound = cur.exhibition ? -1 : cur.ball.kind === 'pass' ? cur.ball.receiver : cur.ball.kind === 'loose' ? cur.ball.chaser : -1;
     this.boundRing.setVisible(bound >= 0);
     if (bound >= 0) {
       const at = this.stage.bodies[bound]!;
