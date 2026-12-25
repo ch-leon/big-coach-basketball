@@ -7,6 +7,7 @@
 // It is also the scene's camera director: `lean` (how far in) and `shake` (where it is
 // knocked to). Anything else that wants a zoom or a knock should ask here.
 import Phaser from 'phaser';
+import { calmDevice } from '../moment';
 import { SHOW, type Show } from './choreo';
 import { STYLES } from './styles';
 
@@ -99,7 +100,7 @@ export class ShowFx {
     const copy = (): Phaser.GameObjects.Image => scene.add.image(0, 0, '__WHITE').setVisible(false);
     this.edge = EDGE.map(copy);
     this.ghosts = Array.from({ length: FX.ghosts }, copy);
-    this.calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.calm = calmDevice();
   }
 
   /** Knock the camera: `size` world px, dying away over `s` seconds. */
@@ -137,7 +138,7 @@ export class ShowFx {
 
     let struck = false;
     if (show && dt > 0) {
-      if (show.part === 'air' || show.part === 'catch') this.tail.push({ x: sight.ball.x, y: sight.ball.y, age: 0 });
+      if (!this.calm && (show.part === 'air' || show.part === 'catch')) this.tail.push({ x: sight.ball.x, y: sight.ball.y, age: 0 });
       if (show.part === 'air' && show.a < 0.12 && this.lastS < -1e3) this.puff(man.x, man.ground, 7);
       const s = show.part === 'after' ? show.s : show.part === 'air' ? show.s : -1;
       if (this.lastS < 0 && this.lastS > -1e3 && s >= 0 && s < 0.2) {
@@ -162,7 +163,8 @@ export class ShowFx {
   }
 
   private strike(rim: { x: number; y: number }, big: 1 | 2 | 3, colour: number): void {
-    const n = FX.sparks[big - 1]!;
+    // Asked for less motion: the light and the word say it went in, and nothing flies.
+    const n = this.calm ? 0 : FX.sparks[big - 1]!;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + Math.random() * 0.3;
       const v = 60 + Math.random() * 150;
@@ -174,6 +176,7 @@ export class ShowFx {
   }
 
   private puff(x: number, y: number, n: number): void {
+    if (this.calm) return;
     for (let k = 0; k < n; k++) {
       const side = k % 2 ? 1 : -1;
       this.bits.push({ x: x + side * 4, y, vx: side * (18 + Math.random() * 40), vy: -6 - Math.random() * 18, g: 30, age: 0, life: 0.3 + Math.random() * 0.3, size: 2 + Math.floor(Math.random() * 2), colour: DUST });
@@ -225,7 +228,7 @@ export class ShowFx {
       if (up) as(o, sprite).setPosition(sprite.x + EDGE[k]![0], sprite.y + EDGE[k]![1]).setAngle(sprite.angle).setTintFill(k % 2 ? GOLD : HOT);
     });
     this.ghosts.forEach((o, k) => {
-      const t = up ? this.trail.find((p) => p.age >= FX.apart * (k + 1)) : undefined;
+      const t = up && !this.calm ? this.trail.find((p) => p.age >= FX.apart * (k + 1)) : undefined;
       const far = !!t && Math.hypot(t.x - sprite!.x, t.y - sprite!.y) > 3;
       o.setVisible(far);
       if (far) as(o, sprite!).setPosition(t.x, t.y).setAngle(t.angle).setTintFill(colour).setAlpha(0.5 * (1 - k / FX.ghosts)).setDepth(sprite!.depth - 1e-3);

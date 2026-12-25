@@ -24,7 +24,7 @@ import { PlayMarks } from './playMarks';
 import { crowdMood, isDunk, netFrame, readMoments, rimBend, rimShake } from './anim';
 import { HOOPER_SCALE, Stage, tipped } from './stage';
 import type { Show } from './show/choreo';
-import { bigShot, playback, slowMotion, type Playback } from './moment';
+import { bigShot, calmDevice, playback, slowMotion, type Playback } from './moment';
 import { ShowFx, type ShowSight } from './show/fx';
 import { callFor, isDunkMake, STYLES } from './show/styles';
 import { KIT_BASE } from './art/look';
@@ -65,6 +65,8 @@ const POPUP_MS = 1400;
 const POPUP_RISE = 9;
 /** The ring and the air a shot drops through, world px about the rim's centre: pop-ups keep off it. */
 const RING_CLEAR = { w: 20, up: 16, h: 28 } as const;
+/** New pictures painted in one frame, at most: when ten men change at once (a whistle, a basket), some keep the one they have on for a frame or two more. */
+const PAINT_MOST = 3;
 /** More ticks than this between two frames is a seek, not play. */
 const MOST_TICKS = 12;
 /** A dunk: the camera leans in to this many times its zoom at most and never to a window shorter than `tall` world px, on a point this far over the floor under the ring (metres), and time stops this long at the ring (ms, by how big a moment it is). */
@@ -102,6 +104,8 @@ interface Body {
   image: ImageData;
   pixels: PixelBuffer;
   shown: string;
+  /** Whose picture that is. */
+  man: Hooper | null;
 }
 
 interface HoopView {
@@ -161,6 +165,8 @@ export class HoopsScene extends Phaser.Scene {
   private readonly aim = { x: 0, y: 0 };
   /** Every picture painted so far, bounded; it outlives a restart. */
   private readonly frames = new HooperFrames();
+  /** How many more may be painted this frame. */
+  private paints = Infinity;
   private ball!: Phaser.GameObjects.Image;
   private ballShadow!: Phaser.GameObjects.Image;
   private ring!: Phaser.GameObjects.Image;
@@ -174,6 +180,8 @@ export class HoopsScene extends Phaser.Scene {
   /** The court knobs and colours the arena and hoops on file were painted to. */
   private courtKey = '';
   private crowdShown = NaN;
+  /** The device asks for less motion: the stands stand and sit without jumping, and pop-ups stay where they come up. */
+  private calm = false;
   private spin = 0;
   private playMarks!: PlayMarks;
   private fx!: ShowFx;
@@ -207,6 +215,7 @@ export class HoopsScene extends Phaser.Scene {
     this.how = { pace: 1, focus: 0 };
     this.lastTick = -1;
     this.crowdShown = NaN;
+    this.calm = calmDevice();
   }
 
   create(): void {
@@ -251,7 +260,7 @@ export class HoopsScene extends Phaser.Scene {
       const image = canvas.getContext().createImageData(FRAME_W, FRAME_H);
       const sprite = this.add.image(0, 0, key).setOrigin(ORIGIN_X / FRAME_W, ORIGIN_Y / FRAME_H).setScale(HOOPER_SCALE);
       const shadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.shadow);
-      return { sprite, shadow, canvas, image, pixels: new PixelBuffer(FRAME_W, FRAME_H, image.data), shown: '' };
+      return { sprite, shadow, canvas, image, pixels: new PixelBuffer(FRAME_W, FRAME_H, image.data), shown: '', man: null };
     };
     this.bodies = this.stage.bodies.map((_, i) => body(PLAYER_TEX + i));
     this.bench = this.stage.bench.seats.map((_, i) => body(BENCH_TEX + i));
@@ -381,6 +390,8 @@ export class HoopsScene extends Phaser.Scene {
     this.drawHoops(cur, time);
     this.drawCrowd(cur, time);
     this.stage.update(prev, cur, alpha, dt, jumped, r.history);
+    // After a jump or a step every picture is the right one at once.
+    this.paints = jumped || !r.playing ? Infinity : PAINT_MOST;
     this.drawBodies();
     this.drawBench();
     this.drawRings();
@@ -485,7 +496,7 @@ export class HoopsScene extends Phaser.Scene {
     this.crowdShown = key;
     for (const s of this.fans) {
       fanPose(s.fan, tick, m.mood, this.pose);
-      s.bob.y = s.y - this.pose.lift * FAN_PX;
+      s.bob.y = s.y - (this.calm ? 0 : this.pose.lift * FAN_PX);
       if (this.pose.frame === s.frame) continue;
       s.frame = this.pose.frame;
       s.bob.setFrame(crowdFrameName(s.fan.member, this.pose.frame));
@@ -496,10 +507,16 @@ export class HoopsScene extends Phaser.Scene {
   private dress(b: Body, hooper: Hooper, picture: HooperPicture): void {
     const key = this.frames.key(hooper, picture);
     if (key === b.shown) return;
+    if (!this.frames.has(key)) {
+      // Never another man's: one who has just come on is painted whatever it takes.
+      if (this.paints <= 0 && b.man === hooper) return;
+      this.paints--;
+    }
     this.frames.read(hooper, picture, b.pixels, key);
     b.canvas.getContext().putImageData(b.image, 0, 0);
     b.canvas.refresh();
     b.shown = key;
+    b.man = hooper;
   }
 
   private drawBench(): void {
@@ -582,7 +599,7 @@ export class HoopsScene extends Phaser.Scene {
       const q = cur.players[p.player]!;
       const o = prev.players[p.player]!;
       const s = courtToWorld(o.at.x + (q.at.x - o.at.x) * alpha, o.at.y + (q.at.y - o.at.y) * alpha, 0, this.pt);
-      const rise = (Math.min(p.age, POPUP_MS) / POPUP_MS) * POPUP_RISE;
+      const rise = this.calm ? 0 : (Math.min(p.age, POPUP_MS) / POPUP_MS) * POPUP_RISE;
       // The same size on the page however far the camera is leaning in, and never wider than the window.
       p.text.setScale(Math.min(1 / (l.artPx * (this.cameras.main.zoom / l.zoom)), (this.window.w * 0.96) / p.text.width));
       const h = p.text.displayHeight;

@@ -165,6 +165,8 @@ src/
   vendor/phaser-slim.js    # the Phaser the production build ships (#400)
 scripts/
   e2e-club.mjs             # plays the club in Chromium, a new game into season 2 (fork-club-play.yml)
+  phone-lab.mjs            # the match lab on a phone's screen: button sizes, and frame times on a slowed processor
+  same-match.mjs           # the same seeds in Node, Chromium and WebKit, compared to the bit (fork-same-match.yml)
   fork-check-site.mjs      # opens the published site after a deploy (fork-pages.yml)
 tests/                     # Vitest specs mirroring src/; tests/qa/ (corpus, soak);
                            #   tests/fixtures/saves/ (the save corpus, §4)
@@ -590,6 +592,7 @@ CI (`.github/workflows/`):
 | `fork check` | every PR, `main` | both typechecks, the production build, the match tests (`fork-ci.yml`) |
 | `full suite` | every PR, `main` | every test file, in parallel parts (`fork-full-suite.yml`) |
 | `play the club` | every push to `main`, before the site is published; on demand | `npm run e2e:club` in Chrome (`fork-club-play.yml`). Screenshots, saves and the report: the `club-play` artifact, 7 days |
+| `same match everywhere` | on demand | 20 seeds in Node, Chromium and WebKit on Linux and on a Mac must be the same matches (`fork-same-match.yml`) |
 
 The rest are inherited from the rugby league game and switched off in this repository.
 `android-apk.yml` and `android-aab.yml` build the Android test APK and Play bundle;

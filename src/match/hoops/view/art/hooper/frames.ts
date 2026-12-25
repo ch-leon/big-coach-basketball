@@ -49,6 +49,11 @@ export class HooperFrames {
     return `${id} ${pictureKey(p)}`;
   }
 
+  /** Is this picture painted already? */
+  has(key: string): boolean {
+    return this.frames.has(key);
+  }
+
   /** Fill `out` (FRAME_W × FRAME_H) with a player's picture, painting it if it isn't kept. */
   read(h: Hooper, p: HooperPicture, out: PixelBuffer, key = this.key(h, p)): void {
     if (out.w !== FRAME_W || out.h !== FRAME_H) throw new Error('A hooper frame is ' + FRAME_W + ' x ' + FRAME_H);

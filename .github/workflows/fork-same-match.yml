@@ -8,8 +8,6 @@ name: Fork same match
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-2rt95w]
   pull_request:
     paths:
       - scripts/same-match.mjs

@@ -9,7 +9,7 @@ import { HOOPS } from '../knobs';
 import { flagParams, playParams, playShown, type HoopLabController, type HoopLabParams } from './controller';
 import { WatchBar } from '../highlights/bar';
 import type { Watch } from '../highlights/watch';
-import type { HoopsLayout } from '../view/layout';
+import { TOUCH_PX, type HoopsLayout } from '../view/layout';
 import { PLAY_IDS, PLAYS, type PlayId } from '../plays/book';
 import { slowMotion } from '../view/moment';
 import { parseTeamId } from '../sheets';
@@ -26,11 +26,11 @@ const STYLE_ID = 'hoops-lab-styles';
 /** Lines of the running feed. */
 const FEED_LINES = 4;
 
-/** The panel beside the court, CSS px: three lines of the feed, a line of buttons, the hint, and what is between and round them. */
-const SIDE = { feed: 54, row: 36, hint: 15, gap: 5, pad: 8, wrap: 5 } as const;
+/** The panel beside the court, CSS px: two lines of the feed, a line of buttons, and what is between and round them. */
+const SIDE = { feed: 36, row: TOUCH_PX, gap: 5, pad: 8, wrap: 5 } as const;
 
-/** How tall the panel is beside the court with `rows` rows of controls: the plays and speeds take two lines, the rest one. */
-export const sidePanelHeight = (rows: number): number => SIDE.feed + rows * SIDE.row + SIDE.row + SIDE.wrap + SIDE.hint + (rows + 1) * SIDE.gap + 2 * SIDE.pad;
+/** How much of the panel beside the court its first `rows` rows of controls take: the plays and speeds take two lines, the rest one. */
+export const sidePanelHeight = (rows: number): number => SIDE.feed + rows * SIDE.row + SIDE.row + SIDE.wrap + rows * SIDE.gap + SIDE.pad;
 
 export class HoopLabPanel {
   private readonly root: HTMLElement;
@@ -248,41 +248,42 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 #game-root canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hl-panel {
   position: fixed; box-sizing: border-box; z-index: 30; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 6px; padding: ${SIDE.pad}px calc(10px + env(safe-area-inset-right, 0px)) calc(${SIDE.pad}px + env(safe-area-inset-bottom, 0px)) 10px;
+  display: flex; flex-direction: column; gap: 6px; padding: ${SIDE.pad}px calc(10px + env(safe-area-inset-right, 0px)) ${SIDE.pad}px 10px;
+  /* A border and not padding, so a row being scrolled past never shows, or takes a tap, under the home bar. */
+  border: 0 solid #141a2c; border-bottom-width: env(safe-area-inset-bottom, 0px);
   background: #141a2c; color: #fff; font-family: sans-serif; line-height: 1.25;
 }
-.hl-feed { display: flex; flex-direction: column; gap: 2px; min-height: 5.2em; }
+.hl-feed { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; min-height: 5.2em; }
 .hl-line { color: #aab4d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 4px solid transparent; padding-left: 6px; }
 .hl-line.hl-home { border-left-color: ${SIDE_CSS.home}; }
 .hl-line.hl-away { border-left-color: ${SIDE_CSS.away}; }
 .hl-line.hl-home, .hl-line.hl-away { box-shadow: inset 1px 0 0 ${SIDE_EDGE}; }
 .hl-line.hl-new { color: #fff; font-weight: 700; }
-.hl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.hl-row { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .hl-panel .hl-btn {
-  font: inherit; font-weight: 700; min-height: 40px; min-width: 40px; padding: 2px 9px; border-radius: 9px;
+  font: inherit; font-weight: 700; min-height: ${TOUCH_PX}px; min-width: ${TOUCH_PX}px; padding: 2px 9px; border-radius: 9px;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
 }
 .hl-panel .hl-btn:active { transform: translateY(1px); filter: brightness(0.9); }
 .hl-panel .hl-btn[data-active] { outline: 2px solid #ffe14d; }
 .hl-readout { flex: 0 0 auto; min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; color: #c9d1ea; }
-.hl-scrub { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; accent-color: #ffe14d; min-height: 28px; touch-action: pan-x; }
-.hl-scrubrow { flex-wrap: nowrap; }
-.hl-panel[data-orient='landscape'] .hl-btn { min-height: ${SIDE.row}px; min-width: ${SIDE.row}px; padding: 2px 7px; }
+.hl-scrub { flex: 1 1 ${TOUCH_PX}px; width: auto; min-width: ${TOUCH_PX}px; margin: 0; accent-color: #ffe14d; min-height: ${TOUCH_PX}px; touch-action: pan-x; }
+/* Eight across a phone upright. */
+.hl-panel[data-orient='portrait'] .hl-plays { gap: 2px; }
+.hl-panel[data-orient='landscape'] .hl-btn { padding: 2px 7px; }
 /* 16px or more: iOS Safari zooms the page into any smaller field it focuses. */
-.hl-input { font: inherit; font-size: max(16px, 1em); border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }
+.hl-input { font: inherit; font-size: max(16px, 1em); border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; min-height: ${TOUCH_PX}px; box-sizing: border-box; }
 .hl-seed { width: 6em; }
 .hl-code { flex: 1 1 8em; }
 .hl-teams { flex-wrap: nowrap; }
-.hl-team { flex: 1 1 0; min-height: 40px; text-overflow: ellipsis; }
+.hl-team { flex: 1 1 0; text-overflow: ellipsis; }
 .hl-hint { color: #8a96b8; }
-/* Beside the court: every row on it at once (sidePanelHeight). */
+/* Beside the court: everything that plays the match is on it at once (sidePanelHeight); the seed, the codes and the reel are a scroll below. */
 .hl-panel[data-orient='landscape'] { gap: ${SIDE.gap}px; }
 .hl-panel[data-orient='landscape'] .hl-feed { min-height: 0; height: ${SIDE.feed}px; overflow: hidden; }
-.hl-panel[data-orient='landscape'] .hl-line:nth-child(n + 4) { display: none; }
+.hl-panel[data-orient='landscape'] .hl-line:nth-child(n + 3) { display: none; }
 .hl-panel[data-orient='landscape'] .hl-word { display: none; }
-.hl-panel[data-orient='landscape'] .hl-line1 { flex-wrap: nowrap; }
-.hl-panel[data-orient='landscape'] .hl-line1 .hl-input { flex: 1 1 0; }
-.hl-panel[data-orient='landscape'] .hl-input { height: ${SIDE.row}px; min-height: 0; box-sizing: border-box; }
-.hl-panel[data-orient='landscape'] .hl-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: ${SIDE.hint}px; }`;
+.hl-panel[data-orient='landscape'] .hl-line1 .hl-input { flex: 1 1 0; min-width: ${TOUCH_PX}px; }
+.hl-panel[data-orient='landscape'] .hl-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}`;
   document.head.appendChild(style);
 }

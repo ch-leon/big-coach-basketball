@@ -8,6 +8,7 @@ import { HOOPS } from '../knobs';
 import { arenaMap } from './art/arena';
 import type { HallLevel } from './art/hall';
 import { courtToWorld } from './layout';
+import { calmDevice } from './moment';
 
 /** Over the players and the near crowd, under the pop-ups. */
 const DEPTH = 9e5;
@@ -49,7 +50,7 @@ export class HallLights {
 
   create(): void {
     if (this.level !== 0 && this.level !== 3) return;
-    this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.still = calmDevice();
     const { length, width } = HOOPS.court;
     const mid = courtToWorld(length / 2, width / 2);
     if (this.level === 0) {
