@@ -3,7 +3,8 @@
 // is tickerModel, pure; the rest is the DOM. It sits under the full-time card and takes no taps.
 import { el, mount } from '../../../ui/dom';
 import type { Call } from '../words/commentary';
-import type { HoopsLayout } from './layout';
+import { TICKER_H, type HoopsLayout } from './layout';
+export { TICKER_H };
 
 export interface TickerModel {
   text: string;
@@ -23,9 +24,6 @@ export function tickerModel(calls: readonly Call[], speed: number): TickerModel 
   }
   return null;
 }
-
-/** The strip's height, CSS px. It is always one row. */
-export const TICKER_H = 30;
 
 /** The layout with the court window ending at the top of the strip: for whatever else is laid along the foot of it. */
 export const aboveTicker = (l: HoopsLayout): HoopsLayout => ({ ...l, court: { ...l.court, h: l.court.h - TICKER_H } });

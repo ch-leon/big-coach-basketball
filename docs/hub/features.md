@@ -80,6 +80,9 @@ A career from the rugby league game does not open here.
   The card shows a range that is always true, and a better Academy narrows it. They grow between
   seasons and are done by 21. Men already in a career keep their height; new juniors can grow
   ([#106](https://github.com/ch-leon/big-coach-basketball/issues/106)).
+- **See the chase on a fast break.** The camera follows the ball and the nearest chasing defender, with room
+  ahead for the pass and the runners’ feet clear of the commentary when they fit
+  ([#216](https://github.com/ch-leon/big-coach-basketball/issues/216)).
 - **Matches are easier to play on a phone.** Every button in a match is big enough for a finger, and none hides under the
   home bar. With the phone set to reduce motion, sparks, trails and the jumping crowd stop too. There are fewer
   short hitches when everyone moves at once ([#43](https://github.com/ch-leon/big-coach-basketball/issues/43)).

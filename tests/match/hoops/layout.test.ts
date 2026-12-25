@@ -199,7 +199,7 @@ describe('hoops lab layout', () => {
     const s = sets(1, 1)[0]!;
     const ends = ([1, -1] as const).map((dir) => {
       const x = dir > 0 ? 20 : 8;
-      return cameraTarget(l, { dir, ballAt: { x, y: 7.5 }, players: [{ at: { x, y: 7.5 } }] });
+      return cameraTarget(l, { ...s, dir, ballAt: { x, y: 7.5 }, players: [{ ...s.players[0]!, at: { x, y: 7.5 } }] });
     });
     // Home's hoop is down and to the right of away's.
     expect(ends[0]!.x).toBeGreaterThan(ends[1]!.x);
