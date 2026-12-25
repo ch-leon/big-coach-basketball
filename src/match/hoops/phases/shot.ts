@@ -81,6 +81,7 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
   if (early || st.fast) plan += a.run * over(s.speed);
   // A set play got him there: the floor was cleared for it.
   if (packed && !oop && playOn(st)?.on) plan += HOOPS.play.look;
+  plan += HOOPS.home.shot * (st.teams[p.side].homeEdge ?? 0);
   return {
     zone,
     skill: zone === 'rim' ? finishRating(s) : s.shooting,

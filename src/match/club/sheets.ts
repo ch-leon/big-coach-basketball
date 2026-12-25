@@ -212,6 +212,14 @@ function matchStats(entry: RosterEntry, edge: number): HoopsPlayerSheet['stats']
   return { ...rest, iq: hoopsIQ };
 }
 
+/** A steady shirt number for a man: from his id, the next one free if it is in `taken`, which it joins. */
+export function shirtNumber(id: string, taken: Set<number>): number {
+  let num = hashString(`shirt:${id}`) % 55 + 1;
+  while (taken.has(num)) num = num % 55 + 1;
+  taken.add(num);
+  return num;
+}
+
 /** The ten of a side, starters then bench, each in position order; `taken` holds the shirt numbers already worn. */
 function sideMen(sheet: TeamSheet, edge: number, taken: Set<number>): SideMan[] {
   const starters = LINEUP_SLOTS.map((pos) => sheet.roster?.find((r) => r.position === pos));
@@ -223,10 +231,7 @@ function sideMen(sheet: TeamSheet, edge: number, taken: Set<number>): SideMan[] 
   let extra = 0;
   return [...starters, ...seats].map((entry, place): SideMan => {
     const pos = LINEUP_SLOTS[place % ON_FIELD]!;
-    // A steady number for each man: from his id, the next one free if it is taken.
-    let num = hashString(`shirt:${entry?.id ?? entry?.name ?? `${sheet.clubId}:${place}`}`) % 55 + 1;
-    while (taken.has(num)) num = num % 55 + 1;
-    taken.add(num);
+    const num = shirtNumber(entry?.id ?? entry?.name ?? `${sheet.clubId}:${place}`, taken);
     const starter = place < ON_FIELD;
     if (!entry) {
       const name = VOLUNTEERS[extra++ % VOLUNTEERS.length]!;
@@ -280,6 +285,7 @@ export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEd
       rotation: sheet.rotation ?? DEFAULT_ROTATION, offence: tactics.offence, defence: tactics.defence,
       ...(validMinutes(sheet.minutes) ? { minutes: minutesPlan(coveredMinutes(sheet.minutes, men.slice(ON_FIELD).map((m) => m.entry))) } : {}),
       ...(sheet.breaks ? { breaks: sheet.breaks } : {}), ...(sheet.behind ? { behind: sheet.behind } : {}),
+      ...(sheet.homeEdge ? { homeEdge: sheet.homeEdge } : {}),
       ...(sheet.calls ? { calls: sheet.calls } : {}), ...(sheet.plays?.length ? { plays: sheet.plays } : {}),
     }, men.map((m) => ({ ...m, side }))];
   };

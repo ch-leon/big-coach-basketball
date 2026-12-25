@@ -1,11 +1,13 @@
 // tests/match/hoops/plays.test.ts — set plays (spec §7): a side with none on its sheet plays as it
 // always did; each play starts, and works or breaks down, for the man it is for; and the lab shows them.
 import { describe, expect, it } from 'vitest';
-import { attackDir, distToHoop } from '../../../src/match/hoops/court';
+import { attackDir, distToHoop, hoopOf } from '../../../src/match/hoops/court';
 import { playParams, playShown, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import { applyHoops, HOOPS } from '../../../src/match/hoops/knobs';
 import { MOST_PLAYS, PLAY_IDS, PLAYS, ROLES, STARTER_PLAYS } from '../../../src/match/hoops/plays/book';
 import { askForPlay, castFor, bestPlay, offScreenContest, sealContest, suitOf } from '../../../src/match/hoops/plays/run';
+import { shotSituationFor } from '../../../src/match/hoops/phases/shot';
+import { toward } from '../../../src/match/hoops/positions';
 import { playTallies } from '../../../src/match/hoops/plays/show';
 import { runMatch } from '../../../src/match/hoops/runMatch';
 import { labSides, parseTeamId, withPlays } from '../../../src/match/hoops/sheets';
@@ -66,6 +68,39 @@ describe('how a play suits a side', () => {
   it('moves how often its screen and its seal work', () => {
     expect(share((r) => offScreenContest(r, { edge: 0, plan: 0, seen: 0, suit: 5 }))).toBeCloseTo(HOOPS.play.screened + 5 * HOOPS.play.suit, 0);
     expect(share((r) => sealContest(r, { edge: 0, seen: 0, suit: -5 }))).toBeCloseTo(HOOPS.play.sealed - 5 * HOOPS.play.suit, 0);
+  });
+
+  it('counts in the match: a side that suits a play brings it off more often than one that does not', () => {
+    const works = (id: string): number => {
+      let run = 0, on = 0;
+      for (let seed = 1; seed <= 16; seed++) {
+        const { home, away } = labSides(id, 'blue');
+        const t = playTallies(runMatch(home, away, { seed }).events).home.feed!;
+        run += t?.run ?? 0;
+        on += t?.on ?? 0;
+      }
+      return on / run;
+    };
+    expect(works('red.forinside.feed')).toBeGreaterThan(works('red.forperimeter.feed') + 0.2);
+    // Without it the two are closer: his man is still easier to seal.
+    const undo = applyHoops({ 'play.suit': 0, 'play.suitDrive': 0 });
+    const plain = works('red.forinside.feed') - works('red.forperimeter.feed');
+    undo();
+    expect(works('red.forinside.feed') - works('red.forperimeter.feed')).toBeGreaterThan(plain + 0.1);
+  }, 60_000);
+
+  it('a shot in close that a play made is a better one, and a lob is not', () => {
+    const st = new HoopsSim(labSides('red', 'blue').home, labSides('red', 'blue').away, 1).state;
+    const p = st.players[3]!;
+    const at = toward(hoopOf('home'), p.body.pos, 1);
+    const plan = (oop: boolean): number => shotSituationFor(st, p, at, 'dribble', false, oop).plan!;
+    const [before, lob] = [plan(false), plan(true)];
+    st.offence = 'home';
+    st.play = { id: 'clearout', possession: st.possession, cast: castFor(st.players.slice(0, 5), PLAYS.clearout), suit: 0, turn: 1, started: true, step: 0, since: 0, tried: 0, free: false, on: true };
+    expect(plan(false) - before).toBeCloseTo(HOOPS.play.look, 6);
+    expect(plan(true)).toBeCloseTo(lob, 6);
+    st.play.on = false;
+    expect(plan(false)).toBeCloseTo(before, 6);
   });
 
   it('is what a coach the match plays for goes by', () => {

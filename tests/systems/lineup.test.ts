@@ -380,8 +380,12 @@ describe('the set plays (#123)', () => {
     expect(playBook(book)).toEqual(['highscreen', 'backdoor', 'stagger']);
     expect(autoPickKeepingPlan(men, book).plays).toEqual(book.plays);
     expect(resolveLineup(book, men).plays).toEqual(book.plays);
+    // And the match runs them.
+    const sheet = teamSheetFromSquad(men, 'me', 'Me', ['#111', '#eee'], resolveLineup(book, men));
+    expect(hoopsSides(sheet, sheet).home.plays).toEqual(book.plays);
     const none = book.plays!.reduce((x, id) => togglePlay(x, id), book);
     expect(playBook(none)).toEqual([]);
+    expect(resolveLineup(none, men).plays).toEqual([]);
   });
 });
 

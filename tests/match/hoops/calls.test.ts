@@ -109,6 +109,17 @@ describe('a timeout', () => {
     }
   });
 
+  it('of a coach the match plays for calls the play that suits his five, and he has none to call without a book', () => {
+    for (const [plays, want] of [[['stagger', 'feed'], 'feed'], [undefined, null]] as const) {
+      const { home } = labSides('red.forinside', 'blue');
+      const sim = new HoopsSim({ ...home, calls: { ...COACH, auto: true }, ...(plays ? { plays } : {}) }, BLUE, 4);
+      until(sim, (s) => inHand(s, 'home'));
+      expect(makeCall(sim.state, { side: 'home', call: 'timeout' })).toBe(true);
+      until(sim, (s) => s.state.phase.kind === 'timeout');
+      expect(sim.state.asked.home).toBe(want);
+    }
+  }, 60_000);
+
   /** The five on the floor by position after a timeout with these picks. */
   const after = (side: 'home' | 'away', five: number[], set: (sim: HoopsSim) => void = () => {}): { sim: HoopsSim; five: number[] } => {
     const sim = new HoopsSim(withCalls(), { ...BLUE, calls: COACH }, 4);

@@ -89,6 +89,8 @@ export interface TeamSheet {
   /** What the side changes to at each break, the first after the first quarter, and at one it reaches `by` points behind or more. */
   breaks?: readonly (import('../match/club/plans').PlanChange | null)[];
   behind?: import('../match/club/plans').PlanChange & { by: number };
+  /** How much of a full top home court is behind it, 0 to 1 (systems/homeCourt.ts); absent at a neutral venue and for the visitors. */
+  homeEdge?: number;
   /** What its coach may call during the match, and whether the match calls it for him. */
   calls?: import('../match/club/plans').CallAllowance;
   /** The captain's roster id. */

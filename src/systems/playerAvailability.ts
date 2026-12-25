@@ -2,6 +2,8 @@
 import type { GameState } from '../core/state';
 import type { CompetitionFixture } from '../data/competition';
 import { MISSIONS, missionReservationId } from '../data/missions';
+import { ALL_STAR } from '../config';
+import { STAR_EVENTS } from '../data/allStar';
 import { CAMP_RULES } from '../data/playerAssignmentRules';
 
 export type ClubRoster = Pick<GameState, 'season' | 'clubId' | 'competitions'> & Partial<Pick<GameState, 'week' | 'clubLoop'>>;
@@ -52,7 +54,7 @@ export function awayPlayerIds(state: ClubRoster): ReadonlySet<string> {
 
 /** Being left out does not stop training, gear or any other club activity.
  * Only this kick-off and its lineup previews must skip the fit reserve. */
-type SelectionState = ClubRoster & Partial<Pick<GameState,'miniMissions'>>;
+type SelectionState = ClubRoster & Partial<Pick<GameState,'miniMissions'|'allStar'>>;
 export function curfewOmitted(state: SelectionState) {
   const run = state.miniMissions?.active;
   if (run?.terms.kind === 'missedCurfew' && !run.won && run.curfew?.omitAt !== undefined
@@ -60,7 +62,16 @@ export function curfewOmitted(state: SelectionState) {
   return;
 }
 
+/** Our men at the All-Star weekend this week. They train as usual, and miss a game that falls in it. */
+export function atAllStar(state: SelectionState): ReadonlySet<string> {
+  const { allStar } = state;
+  if (!allStar || allStar.season !== state.season || state.week !== ALL_STAR.WEEK) return new Set();
+  return new Set(STAR_EVENTS.flatMap(event => allStar[event]?.field[0]!.id ?? []));
+}
+export const AT_ALL_STAR = 'At the All-Star weekend';
+
 export function lineupAbsences(state: SelectionState, away = awayPlayerIds(state)): ReadonlySet<string> {
   const omitted = curfewOmitted(state);
-  return omitted ? new Set([...away,omitted]) : away;
+  const stars = atAllStar(state);
+  return omitted || stars.size ? new Set([...away,...(omitted ? [omitted] : []),...stars]) : away;
 }

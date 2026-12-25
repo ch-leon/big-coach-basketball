@@ -50,6 +50,8 @@ const why = (s: HoopsSnapshot, left: number, behind: number, points: number, atB
 
 /** The big shot on screen at `time`, if there is one: a basket from the floor that would put his side in front in the last minute, or that comes down after the clock has run out. */
 export function bigShot(s: HoopsSnapshot, m: Moments, time: number): BigShot | null {
+  // (Every ball in a shootout is thrown up in the last minute.)
+  if (s.exhibition) return null;
   const b = s.ball;
   if (b.kind === 'shot') {
     if (b.points === 1) return null;

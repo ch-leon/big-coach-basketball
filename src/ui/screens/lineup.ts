@@ -44,7 +44,7 @@ import { startingLegs } from '../../systems/legs';
 import { ROMAN, TRAITS, playerTraitTier } from '../../data/traits';
 import { gearIcon } from '../clubLoop';
 import { ensurePartsStyles, fitnessTone, playerCard, skillIcon, starsEl, statusPill } from '../parts';
-import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
+import { AT_ALL_STAR, atAllStar, clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { LANES } from '../lanes';
 import { nextReservation, reservationText, tripAttr, tripLine, tripShort } from '../playerReservations';
 
@@ -409,7 +409,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     if (!p || !swapping) return;
     const away = lineupAbsences(s);
     if (away.has(p.id)) {
-      const absence = curfewOmitted(s) === p.id ? 'Left out this game' : reservationText(clubReservations(s), p.id);
+      const absence = curfewOmitted(s) === p.id ? 'Left out this game' : atAllStar(s).has(p.id) ? AT_ALL_STAR : reservationText(clubReservations(s), p.id);
       toast(`${p.name} · ${absence ?? 'Away from the club'}`, 'danger');
       return;
     }
@@ -465,7 +465,8 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
     const pct = fitnessPct(p);
     const away = clubReservations(getState()).find(t=>t.away && t.playerId===p.id);
     const omitted = curfewOmitted(getState()) === p.id;
-    const word = omitted ? `left out this game${cover ? `, ${cover.name} covers` : ''}`
+    const star = atAllStar(getState()).has(p.id);
+    const word = star ? `at the All-Star weekend${cover ? `, ${cover.name} covers` : ''}` : omitted ? `left out this game${cover ? `, ${cover.name} covers` : ''}`
       : away ? `away at ${away.title}, back Week ${away.lastWeek + 1}${cover ? `, ${cover.name} covers` : ''}` : injured ? `injured, out ${p.injuredWeeks} weeks` : banned ? `banned ${p.suspendedWeeks} weeks` : `fit ${pct}%`;
     // The traits his match sheet will carry, lent gear included: his card wears their tier's frame (#1584).
     const sheetTraits = traitsWithGear(getState(), p);
@@ -475,7 +476,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
       name: tileName ?? shortName(p.name),
       stars: playerStars(p),
       position: slotPos ? POSITION_SHORT[slotPos] : POSITION_SHORT[p.position],
-      fitness: { tone: omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by tip-off' : word },
+      fitness: { tone: star || omitted || away || injured || banned ? 'alert' : fitnessTone(pct), word: returning ? 'Fit by tip-off' : word },
       captain: spot?.kind === 'starter' && captain === p.id,
       ...(tier ? { tier } : {}),
     });
@@ -641,6 +642,7 @@ export function openLineupScreen(missionEdit?: { runKey: string; from?: MiniMiss
               : starsEl(playerStars(p), { size: 11 })),
           el('span', { class: 'nrl-swap-meta' },
             curfewOmitted(s) === p.id ? statusPill('Left out','alert')
+              : atAllStar(s).has(p.id) ? statusPill('All-Star','alert')
               : isAway && trip ? statusPill(tripShort(trip), 'alert') : injured ? statusPill(`Out ${p.injuredWeeks}w`, 'alert') : banned ? statusPill(`Ban ${p.suspendedWeeks}w`, 'alert')
               : returning ? statusPill('Fit by tip-off', 'pos')
               : fit ? statusPill(fit.tag === 'fits' ? `${POSITION_SHORT[slotPos!]} ✓` : fit.tag === 'plays it' ? `Plays ${POSITION_SHORT[slotPos!]}` : 'Out of pos', fit.tone)
