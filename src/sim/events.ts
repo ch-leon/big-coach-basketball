@@ -81,6 +81,10 @@ export interface TeamSheet {
   bench?: RosterEntry[];
   /** How much the bench plays; Standard when absent. */
   rotation?: import('../match/club/plans').Rotation;
+  /** Each starter's minutes, s, by slot, the man behind him playing the rest; the rotation when absent. */
+  minutes?: number[];
+  /** Who covers each position (bench ids, by slot); best fit when absent. */
+  backups?: (string | null)[];
   /** What the side changes to at each break, the first after the first quarter, and at one it reaches `by` points behind or more. */
   breaks?: readonly (import('../match/club/plans').PlanChange | null)[];
   behind?: import('../match/club/plans').PlanChange & { by: number };

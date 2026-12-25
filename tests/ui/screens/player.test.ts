@@ -1,7 +1,7 @@
 // tests/ui/screens/player.test.ts — the player page (N7, #185).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  fmtTally, lineupSlotText, moraleMatchText, moraleReasons, moraleWord, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
+  fmtTally, lineupSlotText, moraleMatchText, openPlayerPage, playerActions, playerPageModel, positionLabel, riskWord, type PlayerContext,
 } from '../../../src/ui/screens/player';
 import { createNewGame, getState, loadState, setState, type Player } from '../../../src/core/state';
 import { initLeague } from '../../../src/systems/fixtures';
@@ -15,7 +15,8 @@ import { releaseTerms, renewalAsk } from '../../../src/systems/cap';
 import { discoveredFreeAgents } from '../../../src/systems/playerCareer';
 import { commitUndo, currentOffer, undoNow } from '../../../src/systems/undo';
 import { closeModal } from '../../../src/ui/dom';
-import { stubDocument, type StubNode } from '../stubDom';
+import { moodReasons, moraleWord } from '../../../src/ui/mood';
+import { pickRole, stubDocument, type StubNode } from '../stubDom';
 
 describe('free-agent Deal Sign', () => {
   const context = { kind: 'freeAgent' } as const;
@@ -65,6 +66,7 @@ describe('free-agent Deal Sign', () => {
     expect(notify).not.toHaveBeenCalled();
 
     sign(page).click();
+    pickRole();
     const replacementAgent = replacement.freeAgents.find((p) => p.id === agent.id)!;
     expect(getState().money).toBe(replacement.money - signingFee(replacement, replacementAgent));
     expect(getState().squad.some((p) => p.id === agent.id)).toBe(true);
@@ -89,6 +91,7 @@ describe('free-agent Deal Sign', () => {
     const signed = vi.fn();
     bus.on('player:signed', signed);
     fresh.click();
+    pickRole();
     fresh.click();
 
     expect(getState().money).toBe(before.money - signingFee(before, agent));
@@ -104,8 +107,8 @@ describe('free-agent Deal Sign', () => {
 
 describe('words', () => {
   it('morale, risk and position read as words', () => {
-    expect([85, 70, 69, 50, 49, 30, 29, 1].map(moraleWord))
-      .toEqual(['Happy', 'Happy', 'Content', 'Content', 'Unsettled', 'Unsettled', 'Unhappy', 'Unhappy']);
+    expect([85, 70, 69, 50, 49, 30, 29, 15, 14, 1].map(moraleWord))
+      .toEqual(['Happy', 'Happy', 'Content', 'Content', 'Unsettled', 'Unsettled', 'Unhappy', 'Unhappy', 'Filthy', 'Filthy']);
     expect([1, 33, 34, 66, 67, 100].map(riskWord)).toEqual(['low', 'low', 'moderate', 'moderate', 'high', 'high']);
     expect(positionLabel('PG')).toBe('Point guard');
     expect(positionLabel('C')).toBe('Centre');
@@ -246,12 +249,12 @@ describe('playerPageModel', () => {
 
   it('explains low morale: under the market, a contract running down, injured', () => {
     const p = getState().squad[0]!;
-    expect(moraleReasons({ ...p, wage: marketWage(p), contractWeeks: 40, injuredWeeks: 0 })).toEqual([]);
-    const reasons = moraleReasons({ ...p, wage: Math.floor(marketWage(p) * MORALE.LOW_PAY_RATIO) - 1, contractWeeks: MORALE.EXPIRING_WEEKS, injuredWeeks: 2 });
+    expect(moodReasons({ ...p, wage: marketWage(p), contractWeeks: 40, injuredWeeks: 0 })).toEqual([]);
+    const reasons = moodReasons({ ...p, wage: Math.floor(marketWage(p) * MORALE.LOW_PAY_RATIO) - 1, contractWeeks: MORALE.EXPIRING_WEEKS, injuredWeeks: 2 });
     expect(reasons).toHaveLength(3);
-    expect(reasons[0]).toContain('paid under the market');
-    expect(reasons[1]).toBe('contract running down');
-    expect(reasons[2]).toBe('injured');
+    expect(reasons[0]).toContain('Paid under the market');
+    expect(reasons[1]).toBe('Contract running down');
+    expect(reasons[2]).toBe('Injured');
   });
 
   it('offers a free agent for signing at the recruit screen’s fee, or says why not', () => {

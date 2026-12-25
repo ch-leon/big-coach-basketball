@@ -13,9 +13,11 @@ import { createCeilings } from '../systems/potential';
 import { emptyTally, POSITION_GROUPS, POSITIONS, shownStats } from '../data/player';
 import { CLUB_CURRENCIES, FACILITY_CATALOG } from '../data/facility';
 import { TRAIT_IDS } from '../data/traits';
+import { PROMISES, ROLES } from '../data/promises';
 import type { ActiveModifier, SeasonFinance } from './state';
 import type { ImmediateEffect } from '../data/events';
 import { BOARD, GRID_W, GRID_H } from '../config';
+import { validMinutes } from '../match/club/minutes';
 import { BENCH, isDefence, isOffence, isRotation } from '../match/club/plans';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
@@ -74,6 +76,7 @@ export function isPlayer(v: unknown): v is Player {
   if (v.unspentPoints !== undefined && !integer(v.unspentPoints)) return false;
   if (v.suspendedWeeks !== undefined && !integer(v.suspendedWeeks)) return false;
   if (v.bigGame !== undefined && !(record(v.bigGame) && integer(v.bigGame.season, 1) && integer(v.bigGame.week))) return false;
+  if (v.recentMinutes !== undefined && !(Array.isArray(v.recentMinutes) && v.recentMinutes.length <= PROMISES.window && v.recentMinutes.every(n => integer(n, 0, 100)))) return false;
   if (['junior', 'departed'].some(k => v[k] !== undefined && typeof v[k] !== 'boolean')) return false;
   // Rules to come (docs/specs/basketball-club-features.md §4 and §5): the import spots and the growth spurts read these.
   if (v.import !== undefined && v.import !== true) return false;
@@ -98,7 +101,8 @@ export function isPlacedFacility(v: unknown): v is PlacedFacility {
 function isTerm(v: unknown, after?: number): boolean {
   return record(v) && integer(v.salary) && Number.isSafeInteger(v.salary)
     && integer(v.startSeason, after ?? 1) && integer(v.endSeason, v.startSeason as number)
-    && (v.endSeason as number) <= (v.startSeason as number) + 2;
+    && (v.endSeason as number) <= (v.startSeason as number) + 2
+    && (v.promise === undefined || oneOf(v.promise, ROLES));
 }
 function isDeal(v: unknown): boolean {
   if (!isTerm(v)) return false;
@@ -572,6 +576,13 @@ export function validateCurrent(v: Record<string, unknown>, runningCamp?: Runnin
     repair(`lineup.${field}`, 'missing selection', field === 'starters' || field === 'bench' ? 'resolveLineup' : 'clear to null', 'Existing selection rules supply the missing selection from the existing squad or use the default leader.');
   }
   if (!record(l) || !Array.isArray(l.starters) || l.starters.length !== LINEUP_SLOTS.length || !l.starters.every(id => id === null || text(id)) || !strings(l.bench) || l.bench.length > BENCH.size || !isRotation(l.rotation as string) || !tactics(l.tactics) || !(l.captain === null || text(l.captain))) return bad('lineup');
+  // Optional plans: a broken one goes back to the preset or the best fit, never costs the career.
+  for (const [field, ok] of [['minutes', validMinutes(l.minutes)], ['backups', Array.isArray(l.backups) && l.backups.length === LINEUP_SLOTS.length && l.backups.every(id => id === null || text(id))]] as const) {
+    if (l[field] === undefined || ok) continue;
+    const { [field]: _, ...rest } = l;
+    l = rest;
+    repair(`lineup.${field}`, 'unusable plan', 'clear', 'The rotation preset and the best fit on the bench stand in for a plan that cannot be read.');
+  }
   const state = v as unknown as GameState;
   let lineup = l as unknown as Lineup;
   const selected = [...lineup.starters.filter(id => id !== null), ...lineup.bench];

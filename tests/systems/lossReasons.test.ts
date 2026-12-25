@@ -78,6 +78,13 @@ describe('each reason', () => {
     expect(why(s, result({ freeMade: 0, freeTaken: 8 }, { freeMade: 8, freeTaken: 8 }))[0]).toMatchObject({ text: 'You made 0 of 8 free throws, they made 8 of 8', screen: 'lineup' });
   });
 
+  it('legs: the coach\'s own minutes say who was run into the ground, not the preset he left behind', () => {
+    const s = club(), faded = result({}, {}, { periods: { home: [10, 8, 7, 4], away: [8, 10, 10, 12] } });
+    const text = (over: Partial<TeamSheet>): string => why(s, faded, ours(s, over)).map((r) => r.text).join();
+    expect(text({ rotation: 'standard', minutes: [420, 420, 420, 420, 420] })).toContain('ran out of legs');
+    expect(text({ rotation: 'tight', minutes: [270, 270, 270, 270, 270] })).not.toContain('ran out of legs');
+  });
+
   it('legs: a short bench, or their fitness', () => {
     const s = club();
     expect(why(s, result(), ours(s, { bench: ours(s).bench!.slice(0, 2) }))[0]!.text).toBe('Only 2 on the bench to rotate');
