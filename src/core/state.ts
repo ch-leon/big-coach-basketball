@@ -92,6 +92,8 @@ export interface Player {
   departed?: boolean; // left the club (contract expired / released): survives free-agent re-rolls — #40
   career?: StatTally; // folded from match events — #46
   seasonStats?: StatTally & { season: number }; // current season only; stale when season differs
+  /** The All-Star contests he has won (systems/allStar.ts), oldest first. Absent: none. */
+  allStarWins?: import('../data/allStar').AllStarWin[];
   joinedSeason?: number; // first season at the club (drives clubLegend)
 }
 
@@ -532,6 +534,8 @@ export interface GameState {
   potmTally?: PotmTally;
   /** The score between us and each club, and the main rival (#90, systems/rivalry.ts); absent until our first league result. */
   rivalry?: ClubRivalry;
+  /** Our men at the latest All-Star weekend (systems/allStar.ts); absent until the first. */
+  allStar?: import('../data/allStar').AllStarWeekend;
   rngSeed: number; // advanced state of the seeded RNG
 }
 

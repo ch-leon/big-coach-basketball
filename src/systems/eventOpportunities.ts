@@ -6,8 +6,12 @@ import { currentSkillsCamp } from './playerAssignments';
 import { closingMissionOffers } from './missionOffers';
 import { openCupRegistrationOpen } from './openCupEntry';
 import { isOpenCupInstance } from './openCup';
+import { ALL_STAR } from '../config';
+import { STAR_EVENTS } from '../data/allStar';
+import { EVENT_NAMES, ordinal } from '../match/hoops/allstar/words';
+import { allStarCandidates, allStarEntry, allStarWeek } from './allStar';
 
-export type OpportunityId = 'skills-camp' | 'open-cup';
+export type OpportunityId = 'skills-camp' | 'open-cup' | 'all-star';
 export type OpportunityStatus = 'available' | 'locked' | 'registered' | 'declined';
 export interface EventOpportunity {
   id: OpportunityId;
@@ -53,6 +57,15 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
       if (offer.choice === 'decline') add('open-cup', name, 'declined', 'Declined · Optional entry', closesWeek);
       else add('open-cup', name, 'available', 'Closes this week · Free club entry', closesWeek);
     }
+  }
+  if (allStarWeek(state)) {
+    const said = STAR_EVENTS.flatMap(event => {
+      const entry = allStarEntry(state, event);
+      return entry ? [`${EVENT_NAMES[event]}: ${entry.place === undefined ? 'under way' : ordinal(entry.place)}`] : [];
+    });
+    const open = STAR_EVENTS.some(event => allStarCandidates(state, event).length > 0);
+    const status = open ? 'available' : said.length ? 'registered' : 'locked';
+    add('all-star', 'All-Star weekend', status, [...said, ...(open ? ['Closes this week · One man an event'] : said.length ? [] : ['Nobody of yours is in the league’s top eight'])].join(' · '), ALL_STAR.WEEK);
   }
   // Ready entries lead the home summary; otherwise show what can be managed next.
   const priority = (e: EventOpportunity): number => e.status === 'available' ? 0 : e.status === 'registered' ? 1 : 2;

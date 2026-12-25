@@ -70,7 +70,8 @@ import { potentialText } from '../../systems/potential';
 import { renamePlayer } from '../../systems/rename';
 import { nameField, renameButton } from '../rename';
 import { awayPlayerIds, campDisposalProblem } from '../../systems/playerAssignments';
-import { clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
+import { EVENT_NAMES } from '../../match/hoops/allstar/words';
+import { AT_ALL_STAR, atAllStar, clubReservations, curfewOmitted, lineupAbsences } from '../../systems/playerAvailability';
 import { nextReservation, reservationText, tripAttr, tripKind } from '../playerReservations';
 import { ordinal } from '../../utils/ordinal';
 
@@ -240,6 +241,7 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
 export function lineupSlotText(state: GameState, playerId: string): string {
   const away = clubReservations(state).find(t=>t.away && t.playerId===playerId);
   if (away) return `Away at ${away.title}`;
+  if (atAllStar(state).has(playerId)) return AT_ALL_STAR;
   if (curfewOmitted(state) === playerId) return 'Left out this game';
   if (state.miniMissions?.active?.terms.kind === 'missedCurfew' && state.miniMissions.active.terms.people[0].id === playerId
     && state.squad.find(p => p.id === playerId)?.suspendedWeeks) return 'Suspended';
@@ -994,6 +996,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         line('Injury risk', m.injuryRisk),
         ...(m.season ? [line('This season', fmtTally(m.season))] : []),
         ...(m.career ? [line('Career', fmtTally(m.career))] : []),
+        ...(p.allStarWins ?? []).map(w => line('All-Star weekend', `Won the ${EVENT_NAMES[w.event].toLowerCase()} · S${w.season}`, { 'data-all-star-win': w.event })),
         ...(m.tenure ? [el('div', { class: 'nrl-player-line', text: m.tenure })] : []),
         playerHistory(p, state),
       );

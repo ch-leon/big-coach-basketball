@@ -1,3 +1,4 @@
+import { registerAllStarSystem } from './allStarCommit';
 import { registerTrainingSystem } from './training';
 import { registerEconomySystem, registerFinanceSystem } from './economy';
 import { registerFixturesSystem } from './fixtures';
@@ -17,6 +18,7 @@ import { registerUnlockSystem } from './unlocks';
  * unsubscribe so the QA entry point can reset it with the other hooks.
  */
 export function registerGameSystems(): () => void {
+  registerAllStarSystem();
   registerTrainingSystem();
   registerEconomySystem();
   const unregisterFinance = registerFinanceSystem();
