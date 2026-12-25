@@ -10,6 +10,7 @@ import { importListSize } from '../data/imports';
 import { GROWTH_RANGE } from './growth';
 import { HEAVY_LEGS, physioLegs } from './legs';
 import { refreshNewFaces } from './recruitRefresh';
+import { officeCallsLine } from '../match/club/plans';
 
 type Level = 1 | 2 | 3;
 
@@ -32,7 +33,8 @@ export function levelLine(id: FacilityDefId, level: Level): string {
     case 'videoRoom': return SCOUT_REPORT_LINES[level];
     case 'physioCentre': return legsLine(level);
     case 'medicalBay': return `Injured players heal ${level} week${level === 1 ? '' : 's'} faster`;
-    case 'canteen': case 'coachsOffice': return `The squad gains ${SPECIAL_MAGNITUDE.morale * level} morale a week`;
+    case 'coachsOffice': return `The squad gains ${SPECIAL_MAGNITUDE.morale * level} morale a week, and you get ${officeCallsLine(level)} in a match`;
+    case 'canteen': return `The squad gains ${SPECIAL_MAGNITUDE.morale * level} morale a week`;
     case 'academy': return `Free agents are ${Math.round(SPECIAL_MAGNITUDE.recruitQuality * level * POOL_POINTS_PER_BIAS * 10) / 10} better overall, and a junior's height range is ${GROWTH_RANGE[level]} cm`;
     case 'scoutOffice': return `Scouts bring ${refreshNewFaces(level)} new faces and list ${importListSize(level)} imports, and signing fees drop ${Math.round(SCOUT_FEE_DISCOUNT_PER_LEVEL * level * 100)}%`;
     case 'sponsorBoard': return `Holds ${SIGN_SPACES[level]} sponsors' signs, up courtside at home games`;

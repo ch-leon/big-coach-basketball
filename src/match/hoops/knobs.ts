@@ -551,6 +551,20 @@ export const HOOPS = {
     /** Picks up the whole floor. */
     press: { onBall: 0.9, offBall: 0.8, sag: 0.7, zone: 0, drive: 0, help: 0, caught: -45, pass: 0, read: 6, shift: -2, quick: 2.5, cutter: -2.5, inside: 0, size: 0, post: 0, flat: 0, glass: 0, over: 40, under: 10, switch: 10, hedge: 40, reads: 1, reach: 1.8, pickUp: 1, trap: 1, beaten: 12, legs: 2 },
   },
+  /** The coach's calls (§8). Shares and tastes are × the plan's; `trips` is how many possessions a call lasts. */
+  call: {
+    timeout: { lasts: 7, legs: 3, overtime: 1, advanceFrom: 24, advanceTo: 8.5, fromHalf: 5, inFrom: 1.6, ring: 0.9 },
+    inside: { trips: 1, rim: 1.8, short: 1.6, mid: 0.6, three: 0.25, drive: 1.5, post: 3 },
+    three: { trips: 1, rim: 0.7, short: 0.5, mid: 0.5, three: 2, drive: 1, post: 0.3 },
+    pace: { trips: 3, push: 25, boards: 80, early: 1.6, pace: 1.25 },
+    press: { trips: 2 },
+    double: { trips: 3, drive: 40, post: 40, reach: 3 },
+    clear: { trips: 1, drive: 1.5, space: 40, edge: 30, passes: 3, pass: 0.7 },
+    hold: { trips: 1, from: 40, until: 3 },
+    foul: { trips: 1, from: 60 },
+    /** The rival coach: what makes him call. Points, and seconds left. */
+    coach: { run: 8, answer: 5, lastTimeout: 30, reach: 3, foulReach: 8, foulFrom: 20, holdFrom: 18, holdBehind: 2, chase: 8, hot: 9 },
+  },
   /** The zone's five places, m from the baseline and across, by position; it slides across by this share of how far the ball is from the middle. */
   zoneSpots: {
     pg: { depth: 5, across: -1.8 },

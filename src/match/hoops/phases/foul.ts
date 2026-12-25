@@ -3,11 +3,12 @@
 // the defence, on his side's count for the half. A foul away from a shot gives the ball
 // back from the side with at least 7 s on the shot clock, or two free throws once the side
 // is in the penalty.
-import type { Side } from '../court';
+import { called } from '../calls';
+import { otherSide, type Side } from '../court';
 import { dist } from '../../core/vec';
 import { foulsLate } from '../endgame';
 import { HOOPS } from '../knobs';
-import { emit, markOf, onLast, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
+import { emit, markOf, offenceOf, onLast, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import type { FoulKind } from '../snapshot';
 import { startFreeThrows } from './freeThrows';
 import { keepsIt } from './possession';
@@ -54,9 +55,12 @@ export function floorFoul(st: HoopsState, by: HoopsPlayer, on: HoopsPlayer, kind
 export function stopsClock(st: HoopsState, h: HoopsPlayer): boolean {
   const e = HOOPS.endgame;
   if (!foulsLate(st) || st.tick - Math.max(st.caught?.at ?? 0, st.phase.start) < ticks(e.foulAfter)) return false;
-  const d = markOf(st, h);
+  // Told to foul, they go for the worst shooter from the line once a foul sends him there; otherwise it is whoever has it.
+  const told = called(st, otherSide(st.offence), 'foul') && inPenalty(st, otherSide(st.offence));
+  const on = told ? offenceOf(st).reduce((a, b) => (b.sheet.stats.shooting < a.sheet.stats.shooting ? b : a)) : h;
+  const d = markOf(st, on);
   // A man on his last foul leaves it: it would cost them a player as well.
-  if (onLast(d) || dist(d.body.pos, h.body.pos) > e.foulM) return false;
-  floorFoul(st, d, h, 'late');
+  if (onLast(d) || dist(d.body.pos, on.body.pos) > e.foulM) return false;
+  floorFoul(st, d, on, 'late');
   return true;
 }

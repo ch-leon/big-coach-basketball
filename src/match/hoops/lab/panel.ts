@@ -9,6 +9,7 @@ import { HOOPS } from '../knobs';
 import { flagParams, playParams, playShown, type HoopLabController, type HoopLabParams } from './controller';
 import { WatchBar } from '../highlights/bar';
 import type { Watch } from '../highlights/watch';
+import { CallSheet } from '../view/callSheet';
 import type { HoopsLayout } from '../view/layout';
 import { PLAY_IDS, PLAYS, type PlayId } from '../plays/book';
 import { slowMotion } from '../view/moment';
@@ -43,6 +44,7 @@ export class HoopLabPanel {
   private readonly speedBtns: HTMLButtonElement[];
   private readonly hint: HTMLElement;
   private readonly watchBar: WatchBar;
+  private readonly calls: CallSheet | null;
   private scrubbing = false;
   private lastLen = -1;
   private lastTick = -1;
@@ -148,6 +150,14 @@ export class HoopLabPanel {
       hooks.restart(f);
     }, { class: 'hl-btn' });
 
+    this.calls = p.reel || !ctrl.side ? null : new CallSheet({
+      runner: ctrl.runner, side: ctrl.side, plan: () => ctrl.plan(), made: () => ctrl.made(),
+      make: (call) => {
+        ctrl.make(call);
+        hooks.watch.called();
+      },
+    }, 'hl-btn hl-call', true);
+
     // A Flag is a moment of a match; the reel isn't one.
     if (p.reel) flag.disabled = true;
     const reel = button(p.reel ? 'Match' : 'Dunks', () => {
@@ -161,7 +171,7 @@ export class HoopLabPanel {
       { class: 'hl-panel' },
       this.feed,
       (this.watchBar = new WatchBar(hooks.watch)).root,
-      el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns),
+      el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns, ...(this.calls ? [this.calls.button] : [])),
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.slowBtn, this.muteBtn),
       el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away'), plays),
       el('div', { class: 'hl-row hl-line1' }, el('span', { class: 'hl-word', text: 'Seed' }), seed, go, dice, flag),
@@ -182,12 +192,14 @@ export class HoopLabPanel {
     s.fontSize = `${l.panelPx}px`;
     this.root.setAttribute('data-orient', l.orientation);
     this.hint.style.fontSize = `${l.hintPx}px`;
+    this.calls?.place(l);
   }
 
   /** Refresh readouts (every frame). Returns the runner it shows, for the scoreboard beside it. */
   sync(): HoopLabController['runner'] {
     const r = this.ctrl.runner;
     this.watchBar.sync();
+    this.calls?.sync();
     const label = r.playing ? '❚❚' : '▶';
     if (this.playBtn.textContent !== label) this.playBtn.textContent = label;
     for (const b of this.speedBtns) b.toggleAttribute('data-active', Number(b.getAttribute('data-speed')) === r.speed);
@@ -225,6 +237,7 @@ export class HoopLabPanel {
   }
 
   destroy(): void {
+    this.calls?.destroy();
     this.root.remove();
   }
 }
@@ -267,6 +280,8 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .hl-readout { flex: 0 0 auto; min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; color: #c9d1ea; }
 .hl-scrub { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; accent-color: #ffe14d; min-height: 28px; touch-action: pan-x; }
 .hl-scrubrow { flex-wrap: nowrap; }
+.hl-panel .hl-call { flex: 1 1 90px; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0; text-transform: none; }
+.hl-panel .hl-call[hidden] { display: none; }
 .hl-panel[data-orient='landscape'] .hl-btn { min-height: ${SIDE.row}px; min-width: ${SIDE.row}px; padding: 2px 7px; }
 /* 16px or more: iOS Safari zooms the page into any smaller field it focuses. */
 .hl-input { font: inherit; font-size: max(16px, 1em); border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; }

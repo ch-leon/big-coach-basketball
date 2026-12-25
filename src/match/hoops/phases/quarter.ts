@@ -5,6 +5,7 @@
 // quarter in all but its length, until one ends with a side ahead.
 import type { Vec } from '../../core/vec';
 import { ballPlace } from '../ball';
+import { callsAtBreak } from '../calls';
 import { attackDir, otherSide, type Side } from '../court';
 import { tipChance } from '../contests';
 import { lastPeriod, periodName, periodTicks, stopClocks, touchedIn } from '../clock';
@@ -141,6 +142,7 @@ export function stepInterval(st: HoopsState, ballAt: Vec): void {
   if (st.subs.length || st.tick - ph.start < ticks(HOOPS.clock.interval)) return;
   const c = st.clock;
   c.quarter++;
+  callsAtBreak(st, c.quarter);
   c.game = periodTicks(c, c.quarter);
   // The team fouls start again with the second half.
   if (c.quarters % 2 === 0 && c.quarter === c.quarters / 2 + 1) st.teamFouls = { home: 0, away: 0 };

@@ -15,6 +15,7 @@ import { isMatchEngineIdentity, matchEngineIdentity } from '../../src/systems/ma
 import { activePack } from '../../src/content';
 import { HOOPS } from '../../src/match/hoops/knobs';
 import { runMatch } from '../../src/match/club/match';
+import { OFFICE_CALLS, type CallInput } from '../../src/match/club/plans';
 
 let bytes: Map<string, string>;
 let starts: Events['match:started'][];
@@ -102,6 +103,32 @@ it('resumes with the plan changes made even if the stored record has gone', () =
   expect(live.resumeAt).toBe(40);
   expect(live.plans).toEqual(plans);
 });
+
+it('keeps the calls made, in the record and without it, and drops them with an old engine', () => {
+  advanceWeek();
+  const { live, home, away } = starts[0]!;
+  const mine = live.planSide, me = mine === 'home' ? home : away, them = mine === 'home' ? away : home;
+  // No Coach's Office yet: both coaches get the least there is, and only the rival's calls for himself.
+  expect([me.calls, them.calls]).toEqual([OFFICE_CALLS[0], { ...OFFICE_CALLS[0], auto: true }]);
+  const calls: CallInput[] = [{ tick: 900, side: mine, call: 'timeout', plan: { defence: 'zone' } }, { tick: 2000, side: mine, call: 'pace' }];
+  expect(live.onProgress?.(2100, [], 2, calls)).toBe(true);
+  expect(readLiveMatch()!.calls).toEqual(calls);
+  // A write that says nothing of them loses none.
+  expect(live.onProgress?.(2200, [])).toBe(true);
+  expect(readLiveMatch()!.calls).toEqual(calls);
+  expect(isLiveMatchRecord({ ...readLiveMatch()!, calls: [{ tick: 5, side: 'home', call: 'dance' }] })).toBe(false);
+  // The match with them is not the match without, and is the same each time.
+  const opts = { seed: live.seed };
+  expect(runMatch(home, away, { ...opts, calls })).toEqual(runMatch(home, away, { ...opts, calls }));
+  expect(runMatch(home, away, { ...opts, calls }).events).not.toEqual(runMatch(home, away, opts).events);
+  const stored = readLiveMatch()!;
+  bytes.delete(liveMatchKey(1));
+  expect(resumePlayerMatch()).toBe(true);
+  expect(starts[starts.length - 1]!.live.calls).toEqual(calls);
+  bytes.set(liveMatchKey(1), JSON.stringify({ ...stored, engineId: badIds[2] }));
+  expect(resumePlayerMatch()).toBe(true);
+  expect(starts[starts.length - 1]!.live.calls).toBeUndefined();
+}, 60_000);
 
 it.each(badIds)('Save & exit drops incompatible inputs even at tick zero (%s), explains once and writes current metadata on progress', engineId => {
   advanceWeek();
