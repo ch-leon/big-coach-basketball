@@ -241,6 +241,9 @@ async function watchMatch() {
         // Continue goes straight back into it.
         await tap('[data-nrl-continue-1]', { timeout: 30_000 });
         await page.locator('[data-match-panel] [data-waiting]').waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(500);
+        // Mick has said it: the hint does not come back with the match.
+        if (await page.locator('[data-match-hint]').count()) hints++;
       }
       await tap('[data-match-panel] [data-waiting]');
       stops++;

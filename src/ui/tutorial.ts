@@ -137,7 +137,6 @@ export const STEPS: readonly TutorialStep[] = [
     advanceOn: 'player:signed',
     opens: 'recruit',
     tap: 3,
-    revertOn: 'player:unsigned',
   },
 ] as const;
 
@@ -211,7 +210,7 @@ export function nextToDo(index: number, s: Parameters<typeof stepDone>[1]): numb
 /**
  * Whether the Undo that fired `step.revertOn` took the step's work back, so the
  * run returns to it (#370): an undone build only when no paddock stands now (an
- * undone Weights Room leaves tap 1 done); an undone signing always.
+ * undone Weights Room leaves the tap done). Signing is the last tap, so the run has ended by its Undo.
  */
 export function tapUndone(step: TutorialStep, s: Pick<GameState, 'facilities'>): boolean {
   if (step.id === 'build') return !hasPaddock(s);

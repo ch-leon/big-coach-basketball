@@ -143,6 +143,20 @@ it('keeps how he was watching, which the held career does not save (#100)', () =
   expect(starts[starts.length - 1]!.live.watch).toBe('full');
 });
 
+it('keeps that the word on making a call has shown (#101)', () => {
+  advanceWeek();
+  const { live } = starts[0]!;
+  expect(live.onProgress?.(40, [])).toBe(true);
+  expect(readLiveMatch()!.hinted).toBeUndefined();
+  expect(live.onProgress?.(50, [], 1, undefined, 'highlights', true)).toBe(true);
+  // A write that says nothing of it loses nothing.
+  expect(live.onProgress?.(60, [])).toBe(true);
+  expect(readLiveMatch()!.hinted).toBe(true);
+  expect(isLiveMatchRecord({ ...readLiveMatch()!, hinted: 'yes' })).toBe(false);
+  expect(resumePlayerMatch()).toBe(true);
+  expect(starts[starts.length - 1]!.live.hinted).toBe(true);
+});
+
 it.each(badIds)('Save & exit drops incompatible inputs even at tick zero (%s), explains once and writes current metadata on progress', engineId => {
   advanceWeek();
   const before = JSON.stringify(getState());

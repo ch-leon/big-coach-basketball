@@ -113,9 +113,10 @@ describe('STEPS: three guided taps (#370), the match first (#101)', () => {
     expect(byId.get('advance')!.alsoOn).toBe('commercial:demoEnded');
   });
 
-  it('an Undo of the build or the signing brings the run back to that tap', () => {
+  it('an Undo of the build brings the run back to that tap', () => {
     expect(byId.get('build')!.revertOn).toBe('facility:removed');
-    expect(byId.get('recruit')!.revertOn).toBe('player:unsigned');
+    // The run ends as he signs, so there is nothing left to bring back.
+    expect(byId.get('recruit')!.revertOn).toBeUndefined();
     expect(byId.get('place')!.revertOn).toBeUndefined();
     expect(byId.get('advance')!.revertOn).toBeUndefined();
   });
@@ -158,7 +159,6 @@ describe('where a run starts, and when an Undo takes it back', () => {
     expect(tapUndone(build, getState())).toBe(true);
     addFacility('trainingPaddock', 0, 0, 1);
     expect(tapUndone(build, getState())).toBe(false);
-    expect(tapUndone(byId.get('recruit')!, getState())).toBe(true);
   });
 });
 

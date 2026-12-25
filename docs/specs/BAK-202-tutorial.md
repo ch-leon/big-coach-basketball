@@ -136,7 +136,7 @@ a player, Advance Week. Each bubble is one sentence with a "1 of 3" counter.
 A new coach plays before he builds, in basketball words. What changed from #370:
 
 - **No league to choose.** One league is open to a new club, so it goes straight in. The choice still shows
-  when there is more than one (Open all leagues).
+  when there is more than one.
 - **The first match is at home.** `startLeagueCareer` takes `homeOpener`: when the drawn seed opens away it
   takes the next seed that opens at home (`opensAtHome`). The career still follows from its seed.
 - **The welcome shows the Tin Shed** beside Mick's three lines, with one button.
@@ -145,6 +145,8 @@ A new coach plays before he builds, in basketball words. What changed from #370:
 - **What he did unasked is not asked for**: `stepDone` and `nextToDo` replace `firstStepIndex`. A replay
   still shows every tap.
 - **A word on making a call** (`ui/matchHint.ts`): at the first stop of the highlights Mick says what a call
-  does and Make a call is ringed. It is kept in `settings.hintsSeen` as `match-call`, so it shows once.
+  does and Make a call is ringed. It is kept in `settings.hintsSeen` as `match-call`, and as `hinted` in the
+  live match record until the held week is saved, so it shows once.
+- **Undo**: a signing undone does not bring the run back, since signing ends it. The court undone still does.
 - **Closing the game** in the first match picks the run up after it. A run that starts by itself keeps the
   hints already seen; only a replay brings them back.

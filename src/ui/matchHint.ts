@@ -14,21 +14,33 @@ export const CALL_HINT_TEXT = {
   run: (coach: string): string => `They're on a run, ${coach}. Make a call: a timeout stops it.`,
 } as const;
 
+/** Whether Mick has said it in this career. */
+export const callHinted = (): boolean => getState().settings.hintsSeen?.includes(CALL_HINT) ?? false;
+
+export function markCallHinted(): void {
+  const { settings } = getState();
+  if (hintsArmed(settings) && !callHinted()) setState({ settings: markHintSeen(settings, CALL_HINT) });
+}
+
 export class CallHint {
   private card: HTMLElement | null = null;
   private layout: HoopsLayout | null = null;
 
-  /** Once a frame: why the match is waiting for him, or null while it plays. */
-  sync(waiting: 'break' | 'run' | null): void {
-    if (!waiting) return this.hide();
+  /** Once a frame: why the match is waiting for him, or null while it plays. True on the frame it shows. */
+  sync(waiting: 'break' | 'run' | null): boolean {
+    if (!waiting) {
+      this.hide();
+      return false;
+    }
     const { settings } = getState();
-    if (this.card || !hintsArmed(settings) || settings.hintsSeen!.includes(CALL_HINT)) return;
+    if (this.card || !hintsArmed(settings) || callHinted()) return false;
     ensureStyles();
     this.card = mount(el('div', { class: 'nrl-match-hint', attrs: { 'data-match-hint': waiting, role: 'status' } },
       coachLine(CALL_HINT_TEXT[waiting](coachAddress(getState())))));
     document.body.classList.add('nrl-match-hinting');
     if (this.layout) this.place(this.layout);
-    setState({ settings: markHintSeen(settings, CALL_HINT) });
+    markCallHinted();
+    return true;
   }
 
   place(l: HoopsLayout): void {
