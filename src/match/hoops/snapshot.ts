@@ -6,6 +6,7 @@ import type { Contest, PassOutcome } from './contests';
 import type { Side, Zone } from './court';
 import type { PlayId } from './plays/book';
 import type { Position } from './sheets';
+import type { SideCalls } from './calls';
 import type { Plan } from './tactics';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
@@ -57,13 +58,15 @@ export type HoopsEventKind =
   | 'foul-out'
   | 'substitution'
   | 'injury'
+  | 'call'
+  | 'timeout'
   | 'end';
 
 /** Which contest a foul came out of (spec §5.8). Every kind but the charge is on the defence. */
 export type FoulKind = 'shooting' | 'drive' | 'reach' | 'rebound' | 'charge' | 'late' | 'post';
 
-/** Why a man came off (spec §6.3). `rotation` is the plan: a rest, or a starter back from one. */
-export type SubReason = 'hurt' | 'fouled-out' | 'foul-trouble' | 'legs' | 'rotation' | 'blowout';
+/** Why a man came off (spec §6.3). `rotation` is the plan: a rest, or a starter back from one; `coach`, the five he picked in a timeout. */
+export type SubReason = 'hurt' | 'fouled-out' | 'foul-trouble' | 'legs' | 'rotation' | 'blowout' | 'coach';
 
 /** How the ball was lost (spec §4). A `bad-pass` and a `stripped` may also be a steal, which is its own event. */
 export type TurnoverKind = 'stripped' | 'bad-pass' | 'handling' | 'shot-clock' | 'charge';
@@ -97,7 +100,7 @@ export interface HoopsEvent {
   off?: number;
   /** The pass's receiver; the man a foul was on; the shooter who was blocked. */
   to?: number;
-  /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. play: its PlayBeat. quarter-end: `half-time` at half-time. */
+  /** pass: how it failed, if it did. drive: the outcome. turnover: its TurnoverKind. foul: its FoulKind. substitution: its SubReason. play: its PlayBeat. call: which (calls.ts). quarter-end: `half-time` at half-time. */
   detail?: string;
   /** The quarter it happened in, from 1, on the tip-off, the quarters, an injury and the end. */
   quarter?: number;
@@ -185,7 +188,7 @@ export interface HoopsPlayerView {
  * What is going on. While a free-throw shooter lines up it is `free-throw`; from his gather
  * until the ball is down it is `shot`, like any other shot.
  */
-export type PhaseKind = 'free-throw' | 'tip' | 'inbound' | 'bring-up' | 'fast-break' | 'half-court' | 'shot' | 'rebound' | 'loose' | 'interval' | 'over';
+export type PhaseKind = 'free-throw' | 'tip' | 'inbound' | 'bring-up' | 'fast-break' | 'half-court' | 'shot' | 'rebound' | 'loose' | 'interval' | 'timeout' | 'over';
 
 /** What the scoreboard needs of the clocks. */
 export interface ClockView {
@@ -230,6 +233,8 @@ export interface HoopsSnapshot {
   teams: Record<Side, string>;
   /** An All-Star contest, not a match: nobody guards anybody, and the rest watch. `cheer` is the man who has won it, once he has. */
   exhibition?: { cheer: number | null };
+  /** Each side's timeouts and calls, or null for a side that has none. */
+  calls: Record<Side, SideCalls | null>;
 }
 
 /** A deep copy (replayRange holds snapshots after the sim has moved on). */

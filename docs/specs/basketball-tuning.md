@@ -672,6 +672,64 @@ everything, `red.c-20` worse, `red.sgshooting15` better at one stat. A balance s
 adds that starter's own box score to the report. `signing.json` and `oneStat.json` ask what a signing and one
 stat are worth; the answers are in the [players spec](basketball-players.md#4-how-much-one-player-matters).
 
+## Coach calls, `call.` (§8)
+
+| Knob | Value | Effect |
+| --- | --- | --- |
+| `call.timeout.lasts` | 7 | A timeout stops play this long, s, or until the changes are made. |
+| `call.timeout.legs` | 3 | Legs back for each of the ten on the floor. More makes a timeout worth saving for tired men. |
+| `call.timeout.overtime` | 1 | Timeouts more in each overtime. |
+| `call.timeout.advanceFrom` | 24 | With this long or less left in the match, s, the ball is put in up the floor after a timeout … |
+| `call.timeout.advanceTo` | 8.5 | … this far from the baseline, m. |
+| `call.timeout.fromHalf` | 5 | Where a side's huddle is: along from half-way, m (the picture only) … |
+| `call.timeout.inFrom` | 1.6 | … in from the sideline, m … |
+| `call.timeout.ring` | 0.9 | … and how wide, m. |
+| `call.inside.trips` | 1 | Go inside: how many of their trips it lasts. |
+| `call.inside.rim` | 1.8 | Go inside: × the plan's own taste for a shot at the rim. |
+| `call.inside.short` | 1.6 | Go inside: × the plan's own taste for a short shot. |
+| `call.inside.mid` | 0.6 | Go inside: × the plan's own taste for a mid-range shot. |
+| `call.inside.three` | 0.25 | Go inside: × the plan's own taste for a three. |
+| `call.inside.drive` | 1.5 | Go inside: × the plan's own taste for a drive. |
+| `call.inside.post` | 3 | Go inside: × the plan's own taste for a post-up. |
+| `call.three.trips` | 1 | Let it fly: how many of their trips it lasts. |
+| `call.three.rim` | 0.7 | Let it fly: × the plan's own taste for a shot at the rim. |
+| `call.three.short` | 0.5 | Let it fly: × the plan's own taste for a short shot. |
+| `call.three.mid` | 0.5 | Let it fly: × the plan's own taste for a mid-range shot. |
+| `call.three.three` | 2 | Let it fly: × the plan's own taste for a three. |
+| `call.three.drive` | 1 | Let it fly: × the plan's own taste for a drive. |
+| `call.three.post` | 0.3 | Let it fly: × the plan's own taste for a post-up. |
+| `call.pace.trips` | 3 | Push the pace: how many of their trips it lasts. |
+| `call.pace.push` | 25 | … points of % more on going when a break is there … |
+| `call.pace.boards` | 80 | … going off this share of ordinary rebounds, %, or the plan's if that is more … |
+| `call.pace.early` | 1.6 | … × the plan's taste for an early shot … |
+| `call.pace.pace` | 1.25 | … and × its pace up the floor. |
+| `call.press.trips` | 2 | Press now: how many of the other side's trips it lasts. It is the Press of `cover.press`. |
+| `call.double.trips` | 3 | Double him: how many of the other side's trips it lasts. |
+| `call.double.drive` | 40 | While he has the ball, points against his drive … |
+| `call.double.post` | 40 | … and against his post-up … |
+| `call.double.reach` | 3 | … and × the reaching at him. The second man has left somebody open. |
+| `call.clear.trips` | 1 | Clear out: how many of their trips it lasts. |
+| `call.clear.drive` | 1.5 | The man it is for: × his taste for a drive … |
+| `call.clear.space` | 40 | … points of % off the help that comes … |
+| `call.clear.edge` | 30 | … points to his drive, with the floor open … |
+| `call.clear.passes` | 3 | … others give him the ball until the trip has had this many passes … |
+| `call.clear.pass` | 0.7 | … and × his own taste for a pass. |
+| `call.hold.trips` | 1 | Hold for the last shot: this trip. |
+| `call.hold.from` | 40 | It can be called with this long or less in the quarter, s … |
+| `call.hold.until` | 3 | … and they wait until this is left on the lower clock, s. |
+| `call.foul.trips` | 1 | Foul to stop the clock: this trip of theirs. |
+| `call.foul.from` | 60 | It can be called with this long or less left in the match, s, when behind. |
+| `call.coach.run` | 8 | The rival coach takes a timeout after this many points without reply … |
+| `call.coach.answer` | 5 | … and after this many calls a shot: inside, or a three against a Zone. |
+| `call.coach.lastTimeout` | 30 | With this long left, s, and his ball … |
+| `call.coach.reach` | 3 | … he takes one when this far behind or less. |
+| `call.coach.foulReach` | 8 | This far behind or less … |
+| `call.coach.foulFrom` | 20 | … with this long left, s, he fouls. From 60, one match in twenty fewer ends within 5 points. |
+| `call.coach.holdFrom` | 18 | With his ball and this long left in a quarter, s, he holds for the last shot … |
+| `call.coach.holdBehind` | 2 | … unless he is further behind than this in the last quarter. |
+| `call.coach.chase` | 8 | This far behind in the last quarter he pushes the pace, and presses. |
+| `call.coach.hot` | 9 | A man with this many points in the half is doubled, or has the floor cleared for him. |
+
 ## Tactics (§6)
 
 `src/match/hoops/tactics.ts`. A knob's full name is `offence.<plan>.<knob>` or `cover.<plan>.<knob>`.

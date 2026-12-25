@@ -1,11 +1,22 @@
 // src/match/club/plans.ts — how the club game says what a side plays: the bench's size,
 // how much it is used, and the offence and defence it runs. The match owns the lists
 // (hoops/tactics.ts, hoops/sheets.ts); saves and screens read them through here.
+import type { CallAllowance, CallInput } from '../hoops/calls';
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../hoops/tactics';
 import { ROTATIONS, type PlanChange, type Rotation } from '../hoops/sheets';
 
+/** What the coach may do each half by his Coach's Office (none is level 0); the rival's coach gets the same. */
+export const OFFICE_CALLS: readonly CallAllowance[] = [
+  { timeouts: 1, live: 2, each: 2 }, { timeouts: 2, live: 4, each: 2 }, { timeouts: 2, live: 6, each: 2 }, { timeouts: 2, live: 8, each: 2 },
+];
+/** "4 calls and 2 timeouts a half". */
+export const officeCallsLine = (level: number): string => {
+  const { live, timeouts } = OFFICE_CALLS[level]!;
+  return `${live} calls and ${timeouts} timeout${timeouts === 1 ? '' : 's'} a half`;
+};
+
 export { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, ROTATIONS };
-export type { Defence, Offence, PlanChange, Rotation };
+export type { CallAllowance, CallInput, Defence, Offence, PlanChange, Rotation };
 
 /** Five on the floor, five on the bench: one to cover each position. */
 export const BENCH = { size: 5 } as const;

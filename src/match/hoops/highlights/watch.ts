@@ -1,10 +1,12 @@
 // src/match/hoops/highlights/watch.ts — how the match is watched: all of it, its
 // highlights, or just the result. DOM-free. The Runner still plays every tick, in order,
 // from the same seed: between two clips it is run ahead unseen, so the score, the fouls
-// and the legs are right wherever it cuts to, and full time is the same full time.
+// and the legs are right wherever it cuts to, and full time is the same full time. Where there is a
+// coach to make calls the reel stops for him, and a call he makes cuts the rest of it again.
 import type { Runner } from '../../core/engine';
 import type { HoopsSnapshot } from '../snapshot';
-import { clipAt, cutFrom, pickMoments, type Clip } from './moments';
+import type { Side } from '../court';
+import { clipAt, cutFrom, followCall, pickMoments, stopsOf, type Clip, type Stop } from './moments';
 import type { MatchRecord } from './record';
 
 export type WatchMode = 'full' | 'highlights' | 'result';
@@ -13,12 +15,18 @@ export type WatchMode = 'full' | 'highlights' | 'result';
 export interface Watched {
   runner: Runner<HoopsSnapshot>;
   record(): MatchRecord;
+  /** The side whose coach is watching, if he can make calls. */
+  side?: Side | undefined;
 }
 
 export class Watch {
   private _mode: WatchMode = 'full';
   private on: Watched | null = null;
   private clips: Clip[] | null = null;
+  private stops: Stop[] = [];
+  /** The last stop made, or where the reel was picked up: those up to here are behind it. */
+  private stopped = 0;
+  private held: Stop['why'] | null = null;
   private _skipping = false;
 
   /** `onCut` is called as the picture jumps from one clip to another, `onResult` each time only the result is asked for. */
@@ -31,6 +39,11 @@ export class Watch {
 
   get mode(): WatchMode {
     return this._mode;
+  }
+
+  /** Why the reel is waiting for the coach, or null while it runs. */
+  get waiting(): Stop['why'] | null {
+    return this._mode === 'highlights' && this.on && !this.on.runner.playing ? this.held : null;
   }
 
   /** `3 of 12` while a reel is on; empty otherwise. */
@@ -51,6 +64,7 @@ export class Watch {
   open(on: Watched | null): void {
     this.on = on;
     this.clips = null;
+    this.held = null;
     if (!on) return;
     if (on.runner.tick > 0) this._mode = 'full';
     else if (this._mode !== 'full') this.choose(this._mode);
@@ -71,13 +85,26 @@ export class Watch {
       r.play();
     }
     if (mode === 'highlights') {
-      this.clips ??= pickMoments(this.on!.record());
+      if (!this.clips) this.cut();
+      this.stopped = r.tick;
       r.play();
       this.frame();
     }
   }
 
-  /** Once a frame, after it is drawn and heard: past the end of a clip, cut to the next. */
+  /** The coach has made a call: what is left of the match is a new one, so the reel is cut again from here, his call first. */
+  called(): void {
+    if (this._mode === 'highlights' && this.clips && this.on) this.cut(this.on.runner.tick);
+    else this.clips = null;
+  }
+
+  private cut(from?: number): void {
+    const m = this.on!.record();
+    this.clips = pickMoments(m, from === undefined ? [] : [followCall(m, from)]);
+    this.stops = this.on!.side ? stopsOf(m, this.on!.side) : [];
+  }
+
+  /** Once a frame, after it is drawn and heard: past the end of a clip, cut to the next; at a stop, wait for the coach. */
   frame(): void {
     const r = this.on?.runner;
     if (!r?.playing) return;
@@ -90,10 +117,21 @@ export class Watch {
     if (this._mode === 'result') this._mode = 'full';
     if (this._mode !== 'highlights' || !this.clips) return;
     const to = cutFrom(this.clips, r.tick);
-    if (to === null) return;
-    this.runTo(to);
-    r.play();
-    this.onCut();
+    // Wound back: what was behind it is ahead again.
+    this.stopped = Math.min(this.stopped, r.tick);
+    this.held = null;
+    const stop = this.stops.find((s) => s.tick > this.stopped);
+    const cut = to !== null && (!stop || stop.tick > r.tick);
+    const unseen = cut && stop !== undefined && stop.tick < to;
+    if (cut) {
+      this.runTo(unseen ? stop.tick : to);
+      this.onCut();
+    }
+    if (stop && (unseen || stop.tick <= r.tick)) {
+      this.stopped = stop.tick;
+      this.held = stop.why;
+      r.pause();
+    } else if (cut) r.play();
   }
 
   /** Forward to `tick` unseen: no pop-ups, no sound, and no slow motion left over. */

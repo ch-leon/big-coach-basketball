@@ -271,6 +271,7 @@ export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEd
       rotation: sheet.rotation ?? DEFAULT_ROTATION, offence: tactics.offence, defence: tactics.defence,
       ...(validMinutes(sheet.minutes) ? { minutes: minutesPlan(coveredMinutes(sheet.minutes, men.slice(ON_FIELD).map((m) => m.entry))) } : {}),
       ...(sheet.breaks ? { breaks: sheet.breaks } : {}), ...(sheet.behind ? { behind: sheet.behind } : {}),
+      ...(sheet.calls ? { calls: sheet.calls } : {}),
     }, men.map((m) => ({ ...m, side }))];
   };
   const [h, hm] = build(home, 'home');

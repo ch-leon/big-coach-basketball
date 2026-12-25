@@ -27,7 +27,7 @@ export interface Cue {
  * The events the officials blow a whistle for as they happen. A new kind of stoppage goes
  * here (a timeout). A turnover is its own case below: a steal is played on.
  */
-export const WHISTLED: ReadonlySet<string> = new Set(['quarter-start', 'foul']);
+export const WHISTLED: ReadonlySet<string> = new Set(['quarter-start', 'foul', 'timeout']);
 
 /** What decides when a sound is made and how loud. The sounds themselves are in presets.ts. */
 export const SOUND = {
@@ -231,7 +231,7 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** How loud the stands are, 0 to 1, at `time` ticks. */
 export function crowdLevel(s: HoopsSnapshot, m: Moments, time: number): number {
   const c = SOUND.crowd;
-  let level: number = s.phase === 'interval' ? c.interval : c.calm;
+  let level: number = s.phase === 'interval' || s.phase === 'timeout' ? c.interval : c.calm;
   const { quarter, quarters, game } = s.clock;
   if (quarter >= quarters && game < c.last && Math.abs(s.score.home - s.score.away) <= c.margin) level += c.close * (1 - game / c.last);
   if (s.ball.kind === 'shot') level += c.shot;

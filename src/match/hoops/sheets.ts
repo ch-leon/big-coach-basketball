@@ -5,6 +5,7 @@
 import { MOST_PLAYS, PLAY_IDS, STARTER_PLAYS, type PlayId } from './plays/book';
 import { DEFENCES, OFFENCES, type Defence, type Offence } from './tactics';
 import { makeRng, type Rng } from '../../utils/rng';
+import { COACH, LIVE_CALLS, type CallAllowance } from './calls';
 import { HOOPS } from './knobs';
 
 export type Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
@@ -55,6 +56,8 @@ export interface HoopsTeamSheet {
   /** What they run (§6), at the tip. */
   offence: Offence;
   defence: Defence;
+  /** What its coach may call each half (§8). Left out, nothing. */
+  calls?: CallAllowance;
   /** What it changes to at each break in turn, the first after the first quarter. */
   breaks?: readonly (PlanChange | null)[];
   /**
@@ -151,6 +154,8 @@ export interface LabTeamId {
   defence?: Defence;
   /** Its set plays: `red.highscreen.feed`, or `red.plays` for three of them. */
   plays?: PlayId[];
+  /** `coach`: he uses his calls; or one of them, at every chance. */
+  calls?: CallAllowance;
   /** Every man's starting legs. */
   legs?: number;
   /** Every man this many cm taller. */
@@ -179,6 +184,7 @@ export const BUILT: Readonly<Record<Exclude<Offence, 'balanced'> | Exclude<Defen
  * A lab team id may carry its rating (1 to 100), its rotation and its starting legs:
  * `red`, `blue72`, `red.deep`, `blue72.tight.legs40`; and its plans: `red.inside.zone`. To measure what something is worth, every man
  * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press.
+ * `red.coach` uses his timeouts and calls, `red.callpress` makes one call at every chance.
  * `red.down8perimeter-press` turns to that plan at a break it reaches 8 or more points behind.
  * One starter alone: `red.pg20` is 20 better at everything than the man he replaces, `red.c-20` worse, `red.sgshooting15` better at one stat. Default `stat.baseline`, Standard, fresh.
  */
@@ -214,6 +220,9 @@ export function parseTeamId(text: string): LabTeamId {
     const play = PLAY_IDS.find((r) => r === o);
     const more = play ? [play] : o === 'plays' ? STARTER_PLAYS : [];
     if (more.length) out.plays = [...new Set([...(out.plays ?? []), ...more])].slice(0, MOST_PLAYS);
+    if (o === 'coach') out.calls = { ...COACH, auto: true };
+    const one = LIVE_CALLS.find((c) => o === `call${c}`);
+    if (one) out.calls = { timeouts: 0, live: 99, each: 99, auto: one };
     if (legs) out.legs = Math.min(100, Number(legs[1]));
   }
   return out;
@@ -247,7 +256,7 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     if (m?.place !== place) return p;
     return { ...p, stats: { ...p.stats, ...Object.fromEntries(STATS.filter((k) => !m.stat || k === m.stat).map((k) => [k, clampStat(p.stats[k] + m.by)])) } };
   };
-  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.behind ? { behind: t.behind } : {}), ...(t.plays ? { plays: t.plays } : {}) };
+  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.behind ? { behind: t.behind } : {}), ...(t.plays ? { plays: t.plays } : {}), ...(t.calls ? { calls: t.calls } : {}) };
 }
 
 /**

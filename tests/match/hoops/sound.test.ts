@@ -332,7 +332,8 @@ describe('the decision, by itself', () => {
   const due = (...of: Parameters<typeof cues>): string[] => cues(...of).map((c) => c.name);
 
   it('is silent for an event it does not know', () => {
-    expect(due({ kind: 'timeout', detail: 'full', player: 99 })).toEqual([]);
+    expect(due({ kind: 'mascot', detail: 'full', player: 99 })).toEqual([]);
+    expect(due({ kind: 'timeout' })).toEqual(['whistle']);
     expect(due({ kind: 'free-throws' })).toEqual([]);
     expect(due({ kind: 'substitution' })).toEqual([]);
   });

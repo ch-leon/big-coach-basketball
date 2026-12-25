@@ -9,7 +9,7 @@ import type {
 // from src/sim/events.ts (WU-6, ARCHITECTURE §6).
 import type { MatchResult, MatchEvent, TeamSheet } from '../sim/events';
 import type { ClubLoopPayment } from '../systems/clubLoop';
-import type { PlanInput } from '../match/club/plans';
+import type { CallInput, PlanInput } from '../match/club/plans';
 import type { DifficultyEdge } from '../match/club/sheets';
 
 /** How fast a watched match plays. */
@@ -21,15 +21,17 @@ export interface LiveMatchData {
   injuryRate?: number;
   /** Plan changes already made (a resumed match), in tick order, and where it was. */
   plans?: PlanInput[];
+  /** The timeouts and live calls already made. */
+  calls?: CallInput[];
   resumeAt?: number;
   /** The selected speed from this match's progress record. */
   playbackSpeed?: PlaybackSpeed;
   /**
-   * Keep the resume record: on each plan change, every couple of seconds of
+   * Keep the resume record: on each plan change or call, every couple of seconds of
    * match time, on Save & exit, and when the app goes to the background.
    * False when the write did not land (storage full or blocked).
    */
-  onProgress?: (tick: number, plans: readonly PlanInput[], playbackSpeed?: PlaybackSpeed) => boolean;
+  onProgress?: (tick: number, plans: readonly PlanInput[], playbackSpeed?: PlaybackSpeed, calls?: readonly CallInput[]) => boolean;
   /** The player's side: his plan is the one he may change. */
   planSide: 'home' | 'away';
   /** A final or other knockout: the FINAL tag. */
