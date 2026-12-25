@@ -54,6 +54,8 @@ export interface Play {
   line: string;
   /** Who it is for: the places it may go to (0 is the point guard) and what he is picked on. */
   star: { from: readonly number[]; by: 'drive' | 'shooting' | 'post' | 'finish' | 'roll' };
+  /** Whose stats say how well it suits a side, when that is not the man it is for. */
+  suits?: Play['star'];
   spots: Readonly<Record<Role, Spot>>;
   steps: readonly Step[];
 }
@@ -65,6 +67,8 @@ export const PLAYS: Readonly<Record<PlayId, Play>> = {
     family: 'pick and roll',
     line: 'A big man screens up top and rolls to the rim, with a shooter in each corner.',
     star: { from: [3, 4], by: 'roll' },
+    // Most of the time it is the man with the ball who gets the shot.
+    suits: { from: [0], by: 'drive' },
     spots: { ball: { depth: 8.8, across: 0 }, star: { depth: 6.4, across: 2 }, big: { depth: 6.4, across: -5.6 }, wing: { depth: 0.9, across: 6.9 }, spare: { depth: 0.9, across: -6.9 } },
     steps: [
       { name: 'Spread the floor', act: { kind: 'set' } },

@@ -10,7 +10,7 @@ import { save } from '../core/save';
 import { overallRating, POSITIONS, positionWord } from '../data/player';
 import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
-import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, isDefence, isOffence, isRotation, type Rotation, type TeamTactics } from '../match/club/plans';
+import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, isDefence, isOffence, isPlayBook, isRotation, MOST_PLAYS, STARTER_PLAYS, type PlayId, type Rotation, type TeamTactics } from '../match/club/plans';
 import { validMinutes } from '../match/club/minutes';
 
 /** The five places in order. A match sheet uses the same order. */
@@ -119,6 +119,8 @@ export interface Selection {
   rotation: Rotation;
   /** The coach's presets (N11): what the side plays. */
   tactics?: TeamTactics;
+  /** The set plays in his book. */
+  plays?: readonly PlayId[];
   /** The captain he picked (a player id); the sheet takes the default when null or not starting. */
   captain?: string | null;
   /** The starters' minutes when he has set them, and who covers each position (`Lineup`). */
@@ -271,7 +273,7 @@ export function resolveLineup(lineup: Lineup, squad: readonly Player[], away?: L
     clean.every((id, i) => id === (lineup.starters[i] ?? null)) && lineup.starters.length === LINEUP_SLOTS.length && cleanBench.length === lineup.bench.length && cleanBench.every((id, i) => id === lineup.bench[i]) && rotation === lineup.rotation && tactics === lineup.tactics &&
     captain === lineup.captain;
   return {
-    starters, bench, rotation, tactics, captain, fills,
+    starters, bench, rotation, tactics, plays: playBook(lineup), captain, fills,
     ...(validMinutes(lineup.minutes) ? { minutes: lineup.minutes } : {}),
     ...(lineup.backups ? { backups: lineup.backups } : {}),
     lineup: same ? lineup : { ...lineup, starters: clean, bench: cleanBench, rotation, tactics, captain },
@@ -289,6 +291,16 @@ export function validTactics(t: Partial<TeamTactics> | undefined): TeamTactics {
 export function setTactics(lineup: Lineup, pick: Partial<TeamTactics>): Lineup {
   const next = validTactics({ ...lineup.tactics, ...pick });
   return next.offence === lineup.tactics?.offence && next.defence === lineup.tactics?.defence ? lineup : { ...lineup, tactics: next };
+}
+
+/** The set plays he takes into a match: his own book, or the one a club starts with. */
+export const playBook = (lineup: Pick<Lineup, 'plays'>): readonly PlayId[] => (isPlayBook(lineup.plays) ? lineup.plays : STARTER_PLAYS);
+
+/** Put a play in the book, or take it out. A full book stays as it is. */
+export function togglePlay(lineup: Lineup, id: PlayId): Lineup {
+  const book = playBook(lineup);
+  if (book.includes(id)) return { ...lineup, plays: book.filter((p) => p !== id) };
+  return book.length >= MOST_PLAYS ? lineup : { ...lineup, plays: [...book, id] };
 }
 
 /** The coach names his captain; picking the one already chosen goes back to the default. */
@@ -566,5 +578,6 @@ export function autoPickKeepingPlan(squad: readonly Player[], lineup: Lineup, aw
   return {
     ...autoPick(squad, lineup.rotation, validTactics(lineup.tactics), away), captain: lineup.captain ?? null,
     ...(lineup.minutes ? { minutes: lineup.minutes } : {}), ...(lineup.backups ? { backups: lineup.backups } : {}),
+    ...(lineup.plays ? { plays: lineup.plays } : {}),
   };
 }

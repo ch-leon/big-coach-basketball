@@ -7,6 +7,7 @@ import { TICK_S } from '../core/engine';
 import { lastPeriod } from './clock';
 import { otherSide, type Side } from './court';
 import { HOOPS } from './knobs';
+import { PLAY_IDS, type PlayId } from './plays/book';
 import { overall, ROTATIONS, type PlanChange } from './sheets';
 import type { HoopsSnapshot } from './snapshot';
 import { DEFENCES, OFFENCES } from './tactics';
@@ -31,7 +32,7 @@ export interface CallAllowance {
 /** A full board: spec §8's limits. */
 export const COACH: CallAllowance = { timeouts: 2, live: 8, each: 2 };
 
-/** One call as it is made. `man` (of the twenty) for Double him and Clear out; a timeout may bring a change of plan, and who comes back on, by position. */
+/** One call as it is made. `man` (of the twenty) for Double him and Clear out; a timeout may bring a change of plan, who comes back on, by position, and a set play for their next trip. */
 export interface CallInput {
   tick: number;
   side: Side;
@@ -39,6 +40,7 @@ export interface CallInput {
   man?: number;
   plan?: PlanChange;
   five?: readonly number[];
+  play?: PlayId;
 }
 
 export interface ActiveCall {
@@ -119,10 +121,10 @@ export function cannotCall(m: CallLook, side: Side, call: LiveCall | 'timeout', 
 }
 export const cannot = (st: HoopsState, side: Side, call: LiveCall | 'timeout', man?: number): string | null => cannotCall(lookOf(st), side, call, man);
 
-/** Calls as text, for a Flag or an address: `120h.pace,3000h.double.m17,4100h.timeout.pinside-zone-.f0-1-2-8-9`. */
+/** Calls as text, for a Flag or an address: `120h.pace,3000h.double.m17,4100h.timeout.pinside-zone-.f0-1-2-8-9.rfeed`. */
 export const callsText = (calls: readonly CallInput[]): string => calls.map((c) => [
   `${c.tick}${c.side[0]}`, c.call, ...(c.man === undefined ? [] : [`m${c.man}`]),
-  ...(c.plan ? [`p${c.plan.offence ?? ''}-${c.plan.defence ?? ''}-${c.plan.rotation ?? ''}`] : []), ...(c.five ? [`f${c.five.join('-')}`] : []),
+  ...(c.plan ? [`p${c.plan.offence ?? ''}-${c.plan.defence ?? ''}-${c.plan.rotation ?? ''}`] : []), ...(c.five ? [`f${c.five.join('-')}`] : []), ...(c.play ? [`r${c.play}`] : []),
 ].join('.')).join(',');
 
 const pick = <T extends string>(of: readonly T[], x: string | undefined): T | undefined => of.find((o) => o === x);
@@ -138,7 +140,10 @@ export function parseCalls(text: string | null | undefined): CallInput[] {
       const rest = m.slice(1);
       if (/^m\d{1,2}$/.test(m)) out.man = Number(rest);
       else if (/^f\d{1,2}(-\d{1,2}){4}$/.test(m)) out.five = rest.split('-').map(Number);
-      else if (m[0] === 'p') {
+      else if (m[0] === 'r') {
+        const play = pick(PLAY_IDS, rest);
+        if (play) out.play = play;
+      } else if (m[0] === 'p') {
         const [o, d, r] = rest.split('-');
         const plan = { offence: pick(OFFENCES, o), defence: pick(DEFENCES, d), rotation: pick(ROTATIONS, r) };
         out.plan = Object.fromEntries(Object.entries(plan).filter(([, v]) => v)) as PlanChange;

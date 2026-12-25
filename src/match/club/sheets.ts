@@ -11,10 +11,11 @@ import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, traitStats, withGoldStar
 import { moraleStat } from '../../data/morale';
 import { rivalClubStyle } from '../../data/rivalClubs';
 import { BEHIND_BY } from '../hoops/words/styles';
+import { suitsStarters } from '../hoops/plays/run';
 import { coverSeats, isSelectable, LINEUP_SLOTS, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
 import { minutesPlan, type HoopsPlayerSheet, type HoopsTeamSheet } from '../hoops/sheets';
 import { coveredMinutes, validMinutes } from './minutes';
-import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, DEFENCES, OFFENCES, type TeamTactics } from './plans';
+import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, DEFENCES, OFFENCES, PLAY_IDS, STARTER_PLAYS, type PlayId, type TeamTactics } from './plans';
 
 const clampStat = (n: number): number => Math.max(1, Math.min(STAT_MAX, n));
 const STAT_KEYS = ['speed', 'strength', 'stamina', 'handling', 'shooting', 'hoopsIQ'] as const;
@@ -90,6 +91,7 @@ export function teamSheetFromSquad(
     ...(selection?.minutes && picked.length > 0 ? { minutes: selection.minutes } : {}),
     ...(selection?.backups && picked.length > 0 ? { backups: selection.backups } : {}),
     ...(selection?.tactics ? { tactics: selection.tactics } : {}),
+    ...(selection?.plays ? { plays: selection.plays } : {}),
     ...(captain ? { captain } : {}),
   };
 }
@@ -123,13 +125,13 @@ export function rivalTactics(club: { id: string }, roster: readonly RosterEntry[
 }
 
 /**
- * How a rival plays: its club's own offence, defence and rotation, the same all season (#90,
+ * How a rival plays: its club's own offence, defence, rotation and set plays, the same all season (#90,
  * match/hoops/words/styles.ts), and its second plan for a break it reaches well behind. A club that is not one of ours plays what its five suit.
  */
-export function rivalPlan(club: { id: string }, roster: readonly RosterEntry[] = []): Pick<TeamSheet, 'tactics' | 'rotation' | 'behind'> {
+export function rivalPlan(club: { id: string }, roster: readonly RosterEntry[] = []): Pick<TeamSheet, 'tactics' | 'rotation' | 'behind' | 'plays'> {
   const style = rivalClubStyle(club.id);
-  if (!style) return { tactics: rivalTactics(club, roster) };
-  return { tactics: { offence: style.offence, defence: style.defence }, rotation: style.rotation, behind: { ...style.behind, by: BEHIND_BY } };
+  if (!style) return { tactics: rivalTactics(club, roster), plays: STARTER_PLAYS };
+  return { tactics: { offence: style.offence, defence: style.defence }, rotation: style.rotation, plays: style.plays, behind: { ...style.behind, by: BEHIND_BY } };
 }
 
 /** A rival's squad-built sheet with the way it plays. */
@@ -252,6 +254,18 @@ export interface HoopsSides {
   men: (SideMan & { side: 'home' | 'away' })[];
 }
 
+/** How a set play suits a side: it has the man for it, it is ordinary at it, or it is built for something else. */
+export type PlayFit = 'good' | 'fair' | 'bad';
+/** Points of `suitOf` either side of fair. */
+const FITS = 2.5;
+export function playFits(sheet: TeamSheet): Record<PlayId, PlayFit> {
+  const { home } = hoopsSides(sheet, sheet);
+  return Object.fromEntries(PLAY_IDS.map((id) => {
+    const suit = suitsStarters(home, id);
+    return [id, suit >= FITS ? 'good' : suit <= -FITS ? 'bad' : 'fair'];
+  })) as Record<PlayId, PlayFit>;
+}
+
 /** The chance of being hurt for a man of risk 20 who plays the whole match. */
 export const INJURY_CHANCE = 0.022;
 const injuryChance = (entry: RosterEntry, rate: number): number =>
@@ -272,7 +286,7 @@ export function hoopsSides(home: TeamSheet, away: TeamSheet, edge?: DifficultyEd
       ...(validMinutes(sheet.minutes) ? { minutes: minutesPlan(coveredMinutes(sheet.minutes, men.slice(ON_FIELD).map((m) => m.entry))) } : {}),
       ...(sheet.breaks ? { breaks: sheet.breaks } : {}), ...(sheet.behind ? { behind: sheet.behind } : {}),
       ...(sheet.homeEdge ? { homeEdge: sheet.homeEdge } : {}),
-      ...(sheet.calls ? { calls: sheet.calls } : {}),
+      ...(sheet.calls ? { calls: sheet.calls } : {}), ...(sheet.plays?.length ? { plays: sheet.plays } : {}),
     }, men.map((m) => ({ ...m, side }))];
   };
   const [h, hm] = build(home, 'home');

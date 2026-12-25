@@ -140,7 +140,7 @@ export class ClubMatchScene extends HoopsScene {
       saveAndExit: () => this.saveAndExit(),
       mute: () => this.mute(),
     }, {
-      runner: this.runner, side: live.planSide, plan: () => this.tactics(),
+      runner: this.runner, side: live.planSide, plan: () => this.tactics(), plays: () => this.sides[live.planSide].plays ?? [],
       made: () => this.calls.filter((c) => c.tick === this.runner.tick),
       make: (call) => {
         this.calls.push({ ...call, tick: this.runner.tick, side: live.planSide });

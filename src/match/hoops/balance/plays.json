@@ -1,7 +1,7 @@
 {
   "name": "Hoops set plays",
-  "description": "What each set play is worth (spec 7): the home side has it on its sheet, the away side runs none. Compare the home side's win share, shot luck out, with no plays.",
-  "seeds": 2000,
+  "description": "What each set play is worth (spec 7): the home side has it on its sheet, the away side runs none. Compare the home side's win share, shot luck out, with no plays for the same squad.",
+  "seeds": 1200,
   "scenarios": [
     {"name": "no plays", "pairs": {"home": 60, "away": 60}},
     {"name": "Up High", "pairs": {"home": 60, "away": 60}, "with": {"home": "highscreen"}},
@@ -11,12 +11,15 @@
     {"name": "Traffic Jam", "pairs": {"home": 60, "away": 60}, "with": {"home": "stagger"}},
     {"name": "Special Delivery", "pairs": {"home": 60, "away": 60}, "with": {"home": "backdoor"}},
     {"name": "three plays", "pairs": {"home": 60, "away": 60}, "with": {"home": "plays"}},
-    {"name": "inside squad, no plays", "pairs": {"home": 60, "away": 60}, "with": {"home": "forinside"}},
-    {"name": "inside squad, Traffic Jam", "pairs": {"home": 60, "away": 60}, "with": {"home": "forinside.stagger"}},
-    {"name": "inside squad, Feed the Big Fella", "pairs": {"home": 60, "away": 60}, "with": {"home": "forinside.feed"}},
+    {"name": "strong squad, no plays", "pairs": {"home": 60, "away": 60}, "with": {"home": "forinside"}},
+    {"name": "strong squad, Feed the Big Fella", "pairs": {"home": 60, "away": 60}, "with": {"home": "forinside.feed"}},
+    {"name": "strong squad, Traffic Jam", "pairs": {"home": 60, "away": 60}, "with": {"home": "forinside.stagger"}},
     {"name": "shooting squad, no plays", "pairs": {"home": 60, "away": 60}, "with": {"home": "forperimeter"}},
     {"name": "shooting squad, Traffic Jam", "pairs": {"home": 60, "away": 60}, "with": {"home": "forperimeter.stagger"}},
     {"name": "shooting squad, Feed the Big Fella", "pairs": {"home": 60, "away": 60}, "with": {"home": "forperimeter.feed"}},
+    {"name": "quick squad, no plays", "pairs": {"home": 60, "away": 60}, "with": {"home": "forgun"}},
+    {"name": "quick squad, Elbow Room", "pairs": {"home": 60, "away": 60}, "with": {"home": "forgun.clearout"}},
+    {"name": "quick squad, Feed the Big Fella", "pairs": {"home": 60, "away": 60}, "with": {"home": "forgun.feed"}},
     {"name": "both run plays", "pairs": {"home": 60, "away": 60}, "with": {"home": "plays", "away": "plays"}}
   ]
 }

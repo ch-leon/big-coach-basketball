@@ -2,8 +2,8 @@
 // none plays what the five it fields suit (match/club/sheets.ts rivalTactics): the sheet it
 // plays from and the screens say the same, and plans vary across a league.
 import { describe, it, expect } from 'vitest';
-import { DEFENCES, OFFENCES } from '../../src/match/club/plans';
-import { rivalPlan, rivalTactics } from '../../src/match/club/sheets';
+import { DEFENCES, isPlayBook, OFFENCES } from '../../src/match/club/plans';
+import { hoopsSides, rivalPlan, rivalTactics } from '../../src/match/club/sheets';
 import { createNewGame, type PlayerStats, type Position } from '../../src/core/state';
 import { rivalClubStyle } from '../../src/data/rivalClubs';
 import { BEHIND_BY } from '../../src/match/hoops/words/styles';
@@ -47,6 +47,8 @@ describe('rival plans', () => {
       expect(sheet).toMatchObject(rivalPlan(c));
       expect(sheet.behind).toEqual({ ...rivalClubStyle(c.id)!.behind, by: BEHIND_BY });
       expect(rivalStyle(c)).toEqual(sheet.tactics);
+      expect(isPlayBook(sheet.plays) && sheet.plays.length).toBeGreaterThanOrEqual(2);
+      expect(hoopsSides(sheet, sheet).home.plays).toEqual(sheet.plays);
     }
   });
 
