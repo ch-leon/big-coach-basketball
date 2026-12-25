@@ -7,6 +7,7 @@ import { cornerDepth, fromBaseline, zoneOf, type Side } from '../court';
 import { HOOPS } from '../knobs';
 import { percent, shotMarks, zoneLines, type ShotMark } from '../shots';
 import type { CardTab, Room } from './cardTab';
+import { TOUCH_PX } from './layout';
 
 // ── The drawing ──────────────────────────────────────────────────────────────
 
@@ -127,7 +128,7 @@ export const SHOT_CHART_CSS = `
 .sc { font-variant-numeric: tabular-nums; }
 .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; }
 /* 16px: a smaller select makes a phone zoom the page. */
-.sc-who { flex: 1 1 160px; min-width: 0; max-width: 300px; min-height: 40px; padding: 0 8px; border: 1px solid #4a5680; border-radius: 9px; background: #1a2240; color: #fff; font: 600 16px sans-serif; }
+.sc-who { flex: 1 1 160px; min-width: 0; max-width: 300px; min-height: ${TOUCH_PX}px; padding: 0 8px; border: 1px solid #4a5680; border-radius: 9px; background: #1a2240; color: #fff; font: 600 16px sans-serif; }
 .sc-key-row { display: flex; gap: 10px; font-size: 12px; white-space: nowrap; }
 .sc-key-row i { display: inline-block; width: 10px; margin-right: 4px; font: 700 12px/10px sans-serif; color: #ff9d8a; }
 .sc-key-row .sc-k-make { height: 10px; border-radius: 50%; background: #4fd18b; vertical-align: -1px; }

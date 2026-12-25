@@ -283,7 +283,6 @@ function ensureStyles(): void {
 .as-togs { display: flex; gap: 5px; margin: 4px 0; }
 .as-btn { flex: 1; min-height: 44px; padding: 2px 8px; border: 0; border-radius: 8px; background: #26304f; color: #fff; font: inherit; font-weight: 700; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .as-btn[hidden] { display: none; }
-.as-tog { min-height: 40px; }
 .as-tog[aria-pressed="true"] { background: #fff6df; color: #191629; }
 .as-main { background: #ff8540; color: #191629; }
 .as-body .as-main { position: sticky; bottom: 0; width: 100%; }
