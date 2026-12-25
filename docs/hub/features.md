@@ -64,6 +64,9 @@ A career from the rugby league game does not open here.
 - **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
   page and brings 60 more supporters, and the cups you win stand in your home court
   ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
+- **A home crowd that helps.** Your side shoots a touch better at home, and visitors miss a few more free throws. The bigger and fuller the
+  court, the more it helps: a full Arena is worth about 2 more wins in every 100 matches. The same goes for rivals at their place
+  ([#87](https://github.com/ch-leon/big-coach-basketball/issues/87)).
 - **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
   coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
   beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop

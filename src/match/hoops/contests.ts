@@ -26,7 +26,7 @@ export interface ShotSituation {
   /** The nearest defender: how far, how tall, and whether he is set. Null when nobody is near. */
   defender: { dist: number; heightCm: number; set: boolean; tired?: number; careful?: boolean; interior?: number } | null;
   style: ShotStyle;
-  /** Points of make % for the defence's plan (§6.2). */
+  /** Points of make % for the two plans (§6.2) and his home crowd. */
   plan?: number;
   /** The finish of an alley-oop. */
   oop?: boolean;
@@ -112,11 +112,13 @@ export interface FreeThrowSituation {
   iq: number;
   /** The last minute of a game within one score: his Hoops IQ tells. */
   clutch: boolean;
+  /** How much of a full top home court is trying to put him off, 0 to 1. */
+  noise?: number;
 }
 
 export function freeThrowChance(sit: FreeThrowSituation): number {
   const f = HOOPS.free;
-  const p = f.base + f.perShooting * sit.shooting + (sit.clutch ? f.clutchPerIq * (sit.iq - HOOPS.stat.baseline) : 0);
+  const p = f.base + f.perShooting * sit.shooting + (sit.clutch ? f.clutchPerIq * (sit.iq - HOOPS.stat.baseline) : 0) - HOOPS.home.free * (sit.noise ?? 0);
   return pct(Math.max(HOOPS.shot.floor, Math.min(HOOPS.shot.ceiling, p)));
 }
 export const freeThrowContest = (roll: number, sit: FreeThrowSituation): boolean => roll < freeThrowChance(sit);

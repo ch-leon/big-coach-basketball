@@ -1,3 +1,4 @@
+import { homeEdge } from './homeCourt';
 import { coachsOfficeLevel, playerMatchSheet } from './playerMatchSheet';
 import { OFFICE_CALLS } from '../match/club/plans';
 import { leagueFixtureView } from './leagueSeasonView';
@@ -380,6 +381,8 @@ export function registerPlayerMatchSystem(): void {
     const resumed = stale ? null : sameFixture;
     const home = (fixture.homeId === PLAYER_ID ? player : opponent);
     const away = (fixture.awayId === PLAYER_ID ? player : opponent);
+    const edgeAtHome = homeEdge(matchState, fixture);
+    if (edgeAtHome > 0) home.homeEdge = edgeAtHome;
     const missionMatch = freshMatch;
     // The match on screen is the match (BAK-207). The week
     // holds here; the result and the rest of the week come at full time, from

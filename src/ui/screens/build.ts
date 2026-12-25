@@ -63,7 +63,7 @@ const poolLift = (bias: number): number => Math.round(bias * POOL_POINTS_PER_BIA
 /** What each special actually does, matching the systems that read it. */
 const SPECIAL_COPY: Record<FacilityDefId, string> = {
   sponsorBoard: '', // depends on the level and the club's reputation: sponsorCopy
-  grandstand: `Seats ${ECON.CAPACITY.slice(1).map((n) => n.toLocaleString('en-US')).join(' / ')} by level; the Tin Shed holds ${ECON.CAPACITY[0].toLocaleString('en-US')}. One only`,
+  grandstand: `Seats ${ECON.CAPACITY.slice(1).map((n) => n.toLocaleString('en-US')).join(' / ')} by level; the Tin Shed holds ${ECON.CAPACITY[0].toLocaleString('en-US')}. A bigger, fuller court helps your side a little at home. One only`,
   academy: `Better free-agent pool (+${poolLift(SPECIAL_MAGNITUDE.recruitQuality)} overall per level)`,
   scoutOffice: `Better free-agent pool (+${poolLift(SCOUT_BIAS_PER_LEVEL)} overall per level); signing fees ${Math.round(SCOUT_FEE_DISCOUNT_PER_LEVEL * 100)}% cheaper per level`,
   physioCentre: 'Injured players recover 1 week faster',
