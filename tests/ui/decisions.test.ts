@@ -271,15 +271,19 @@ describe('the red PLAY WEEK opens the decisions at once (#1378)', () => {
     expect(proceed).toHaveBeenCalledOnce();
   });
 
-  it('a card with weeks left keeps today’s ask: Advance, answer later', async () => {
+  it('a card with weeks left does not stop the week (#100), and still stops a run of them', async () => {
     const { askBeforeAdvance, playWeekDue } = await import('../../src/ui/decisions');
     expect(plantPending('fanDay')).toBe(true);
     expect(playWeekDue(getState())).toBeNull();
     const proceed = vi.fn();
     askBeforeAdvance(1, proceed);
-    expect(body().querySelector('[data-advance-ask]')).not.toBeNull();
+    expect(proceed).toHaveBeenCalledOnce();
+    expect(dom.dialogOpen()).toBe(false);
+    askBeforeAdvance(1, proceed, new Set(), true);
+    expect(proceed).toHaveBeenCalledOnce();
     expect(body().querySelector('[data-ask-proceed]')!.textContent).toBe('Advance, answer later');
     body().querySelector('[data-ask-proceed]')!.click();
-    expect(proceed).toHaveBeenCalledOnce();
+    expect(proceed).toHaveBeenCalledTimes(2);
   });
+
 });

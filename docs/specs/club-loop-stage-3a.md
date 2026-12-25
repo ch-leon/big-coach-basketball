@@ -132,7 +132,8 @@ for every League slot that settles, in the same change as the weekly pay.
 - **A warning before it lapses.** The existing reminder for closing events
   (`closingEventOpportunities`) covers an offer in its last week: an advance that
   would let it lapse offers a look or an explicit carry-on, and fast-forward stops
-  the same way. Nothing is ever taken for the coach.
+  the same way. Nothing is ever taken for the coach. Since #100 (basketball) Play Week no longer stops for it: the
+  offer is on SEASON's dot and in News while it stands. A run of several weeks still does.
 - **The dice.** The random chance for a week is worked out from the career's seed,
   the season, the week and the mission, and nothing else. It never reads or moves
   the shared dice (`rngSeed`), so no match changes, and a reload gets the same

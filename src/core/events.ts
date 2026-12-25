@@ -26,12 +26,14 @@ export interface LiveMatchData {
   resumeAt?: number;
   /** The selected speed from this match's progress record. */
   playbackSpeed?: PlaybackSpeed;
+  /** How he was watching it, from the same record. */
+  watch?: GameState['settings']['watch'];
   /**
    * Keep the resume record: on each plan change or call, every couple of seconds of
    * match time, on Save & exit, and when the app goes to the background.
    * False when the write did not land (storage full or blocked).
    */
-  onProgress?: (tick: number, plans: readonly PlanInput[], playbackSpeed?: PlaybackSpeed, calls?: readonly CallInput[]) => boolean;
+  onProgress?: (tick: number, plans: readonly PlanInput[], playbackSpeed?: PlaybackSpeed, calls?: readonly CallInput[], watch?: GameState['settings']['watch']) => boolean;
   /** The player's side: his plan is the one he may change. */
   planSide: 'home' | 'away';
   /** A final or other knockout: the FINAL tag. */

@@ -610,7 +610,7 @@ coach fouls only in the last 20 seconds; from a minute out it stretched the scor
 - In the lab you coach the home side. A Flag code and the address carry its calls, so they open on the same match.
 - **In the club** the Coach's Office sets what both coaches get each half (`OFFICE_CALLS`): 2 calls and 1 timeout without one, then 4, 6 and 8 calls
   and 2 timeouts at levels 1 to 3. The rival's coach always calls for himself. Yours never does, so a match skipped or never watched has only the calls you made.
-- The resume record keeps the calls. The club's match has no Highlights yet ([#100](https://github.com/ch-leon/big-coach-basketball/issues/100)).
+- The resume record keeps the calls. A club match opens in Highlights ([#100](https://github.com/ch-leon/big-coach-basketball/issues/100)), and Result only takes two taps there, since the match counts.
 
 ## 9. Fatigue
 

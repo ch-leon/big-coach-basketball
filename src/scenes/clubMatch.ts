@@ -14,6 +14,9 @@ import { clubEvents, clubFactory, clubResult, matchClock, type ClubSim } from '.
 import { matchKits } from '../match/club/kits';
 import type { CallInput, PlanInput, TeamTactics } from '../match/club/plans';
 import { hoopsSides, type HoopsSides } from '../match/club/sheets';
+import { ClubWatch, WATCH_FIRST } from '../match/club/watching';
+import { recordMatch } from '../match/hoops/highlights/record';
+import { Watch, type WatchMode } from '../match/hoops/highlights/watch';
 import type { HoopsSnapshot } from '../match/hoops/snapshot';
 import { scoutReport } from '../match/hoops/insight/scout';
 import { SoundBooth } from '../match/hoops/sound/booth';
@@ -47,6 +50,14 @@ export interface ClubMatchData {
 const SAVE_EVERY_S = 2;
 /** The winners celebrate this long before the full-time card, ms. */
 const FULL_TIME_BEAT_MS = 1600;
+/** Up from black as the highlights jump, ms. */
+const CUT_MS = 180;
+
+/** For the next match too. */
+function keepWatch(watch: WatchMode): void {
+  const { settings } = getState();
+  if ((settings.watch ?? WATCH_FIRST) !== watch) setState({ settings: { ...settings, watch } });
+}
 
 export class ClubMatchScene extends HoopsScene {
   private match!: ClubMatchData;
@@ -58,6 +69,8 @@ export class ClubMatchScene extends HoopsScene {
   private finishedMs: number | null = null;
   private reported = false;
   private skipping = false;
+  private watch!: Watch;
+  private watching!: ClubWatch;
   private parts: { place(l: HoopsLayout): void; destroy(): void }[] = [];
   private board!: Scoreboard;
   private strip!: BannerStrip;
@@ -83,7 +96,15 @@ export class ClubMatchScene extends HoopsScene {
     this.panel = this.scout = null;
     this.parts = [];
     this.sides = hoopsSides(home, away, live.difficultyEdge, live.injuryRate);
-    this.runner = new Runner<HoopsSnapshot>(clubFactory(this.sides, this.plans, this.calls), live.seed);
+    const factory = clubFactory(this.sides, this.plans, this.calls);
+    const runner = (this.runner = new Runner<HoopsSnapshot>(factory, live.seed));
+    this.watch = new Watch(() => this.cameras.main.fadeIn(CUT_MS), () => this.report(true));
+    this.watching = new ClubWatch(this.watch, { runner, record: () => recordMatch(factory, live.seed), side: live.planSide }, live.watch ?? getState().settings.watch ?? WATCH_FIRST, (mode) => {
+      keepWatch(mode);
+      this.saveProgress();
+    });
+    // The page closed on the match since he chose: the career never got it.
+    if (live.watch) keepWatch(live.watch);
     const kits = matchKits(home, away);
     dressSides({ home: kits.home, away: kits.away });
     const colours = boardColours(kits);
@@ -113,10 +134,9 @@ export class ClubMatchScene extends HoopsScene {
     this.runner.onStep = () => this.stepped();
     this.runner.setSpeed(CLUB_SPEEDS.includes(live.playbackSpeed as ClubSpeed) ? live.playbackSpeed! : 1);
     this.panel = new MatchPanel(this.tactics(), {
-      toggle: () => this.runner.toggle(),
+      toggle: () => this.watching.toggle(),
       speed: (s) => { this.runner.setSpeed(s); this.saveProgress(); },
       plan: (t) => this.changePlan(t),
-      skip: () => this.skip(),
       saveAndExit: () => this.saveAndExit(),
       mute: () => this.mute(),
     }, {
@@ -124,9 +144,11 @@ export class ClubMatchScene extends HoopsScene {
       made: () => this.calls.filter((c) => c.tick === this.runner.tick),
       make: (call) => {
         this.calls.push({ ...call, tick: this.runner.tick, side: live.planSide });
+        this.watch.called();
         this.saveProgress();
       },
-    });
+      play: () => this.watching.playOn(),
+    }, this.watching);
     this.parts = [this.board, this.panel, this.ticker];
     if (live.resumeAt) {
       this.skipping = true;
@@ -134,14 +156,14 @@ export class ClubMatchScene extends HoopsScene {
       this.skipping = false;
       const { cur } = this.runner;
       bus.emit('match:resumed', { fixture, events: clubEvents(home, away, this.sides, this.runner.history), t: matchClock(cur), quarter: cur.clock.quarter });
-      this.runner.play();
     } else {
       const mine = live.planSide, theirs = mine === 'home' ? 'away' : 'home';
-      this.scout = new ScoutCard(this.sides[theirs].name, scoutReport(this.sides[mine], this.sides[theirs], facilityLevel(getState(), 'videoRoom')), () => this.runner.play());
+      this.scout = new ScoutCard(this.sides[theirs].name, scoutReport(this.sides[mine], this.sides[theirs], facilityLevel(getState(), 'videoRoom')), () => this.watching.start());
       this.parts.push(this.scout);
     }
     this.savedTick = this.runner.tick;
     super.create();
+    if (live.resumeAt) this.watching.resume();
     setMatchBack(() => this.saveAndExit());
     setFullTimeExit(() => void this.scene.start('Grounds'));
     bus.on('match:save-progress', this.saveProgress);
@@ -163,9 +185,10 @@ export class ClubMatchScene extends HoopsScene {
   /** After every tick, watched or skipped. */
   private stepped(): void {
     const { cur, tick } = this.runner;
-    this.strip.read(cur, !this.skipping);
-    this.words.hear(cur, !this.skipping, this.strip.tallied);
-    if (!this.skipping && (tick - this.savedTick) * TICK_S >= SAVE_EVERY_S) this.saveProgress();
+    const seen = !this.skipping && !this.watch.skipping;
+    this.strip.read(cur, seen);
+    this.words.hear(cur, seen, this.strip.tallied);
+    if (seen && (tick - this.savedTick) * TICK_S >= SAVE_EVERY_S) this.saveProgress();
   }
 
   override update(time: number, delta: number): void {
@@ -175,11 +198,13 @@ export class ClubMatchScene extends HoopsScene {
     this.board.sync(r.cur);
     this.strip.sync(r.cur);
     this.ticker.sync(this.words.calls, r.speed);
+    this.scout?.label(this.watching.go === 'Result' ? 'See the result' : 'Tip off');
     this.scout?.sync(r);
     this.panel?.sync({
-      playing: r.playing, speed: r.speed, muted: getState().settings.muted, tactics: this.tactics(),
+      playing: r.playing, go: this.watching.go, speed: r.speed, muted: getState().settings.muted, tactics: this.tactics(),
       men: r.cur.men.filter((m) => m.side === this.match.live.planSide),
     });
+    this.watch.frame();
     if (!r.finished || this.reported) return;
     this.finishedMs = (this.finishedMs ?? 0) + delta;
     if (this.finishedMs >= FULL_TIME_BEAT_MS) this.report(false);
@@ -195,6 +220,7 @@ export class ClubMatchScene extends HoopsScene {
     const same = this.plans.findIndex((p) => p.side === planSide && p.tick === tick);
     if (same >= 0) this.plans.splice(same, 1);
     this.plans.push({ tick, side: planSide, tactics });
+    this.watch.called();
     this.saveProgress();
   }
 
@@ -202,14 +228,6 @@ export class ClubMatchScene extends HoopsScene {
     const muted = !getState().settings.muted;
     setState({ settings: { ...getState().settings, muted } });
     matchSound().setMuted(muted);
-  }
-
-  private skip(): void {
-    if (this.reported) return;
-    this.skipping = true;
-    if (!this.runner.finished) this.runner.skipUntil(() => false);
-    this.skipping = false;
-    this.report(true);
   }
 
   private report(skipped: boolean): void {
@@ -228,7 +246,7 @@ export class ClubMatchScene extends HoopsScene {
   private readonly saveProgress = (): boolean => {
     if (this.reported) return true;
     this.savedTick = this.runner.tick;
-    return this.match.live.onProgress?.(this.runner.tick, this.plans, this.runner.speed as ClubSpeed, this.calls) ?? false;
+    return this.match.live.onProgress?.(this.runner.tick, this.plans, this.runner.speed as ClubSpeed, this.calls, this.watching.mode) ?? false;
   };
 
   private saveAndExit(): void {

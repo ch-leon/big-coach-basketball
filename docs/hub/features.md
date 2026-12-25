@@ -79,6 +79,9 @@ A career from the rugby league game does not open here.
 - **Matches are easier to play on a phone.** Every button in a match is big enough for a finger, and none hides under the
   home bar. With the phone set to reduce motion, sparks, trails and the jumping crowd stop too. There are fewer
   short hitches when everyone moves at once ([#43](https://github.com/ch-leon/big-coach-basketball/issues/43)).
+- **Matches open in Highlights.** About a minute and a half, stopping for you at the breaks and once a half when they are
+  on a run. Full match and Result only sit beside it, and your choice is kept. Play Week no longer stops for a decision that can
+  wait or a mission offer running out; both are still marked on the dock ([#100](https://github.com/ch-leon/big-coach-basketball/issues/100)).
 - **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
   coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
   beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop

@@ -376,6 +376,9 @@ export function openDecisions(opts: {
  * runs at once. Otherwise a dialog lists them, with what this run of `span`
  * weeks would take by default, and offers Answer now (the decisions popup, then
  * Keep advancing) or going ahead, which takes the defaults that fall due.
+ * PLAY WEEK stops only for what cannot wait (#100): a card this week would default, or a
+ * once-a-season entry closing. A card with weeks left is counted on the button, and a mission
+ * offer about to lapse is on SEASON's dot. A run of weeks still asks about both: he won't see them go by.
  */
 export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlySet<string>, risk?: MiniMissionRisk) => void,
   acknowledged: ReadonlySet<string> = new Set(), bulk = span > 1): void {
@@ -383,7 +386,9 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
   const owns = miniMissionOwner();
   const blocked = demoBlocked();
   const risk = blocked ? undefined : miniMissionRisk(source,bulk);
-  const closing = blocked ? [] : closingEventOpportunities(source,span,acknowledged);
+  const lapsing = blocked ? [] : closingEventOpportunities(source,span,acknowledged);
+  const closing = bulk ? lapsing : lapsing.filter(e => !e.id.startsWith('mission:'));
+  if (closing.length < lapsing.length) acknowledged = new Set([...acknowledged, ...lapsing.filter(e => !closing.includes(e)).map(e => e.key)]);
   const confirmed = () => new Set([...acknowledged, ...closing.map(e => e.key)]);
   const recheck = () => askBeforeAdvance(span,proceed,acknowledged,bulk);
   // A failed settlement owns the previous match until its exact bytes are
@@ -409,7 +414,8 @@ export function askBeforeAdvance(span: number, proceed: (acknowledged: ReadonlyS
     remindClosingEvents(closing, () => askBeforeAdvance(span,proceed,confirmed(),bulk));
     return;
   }
-  const ask = blocked ? null : advanceAsk(source, span);
+  const waiting = blocked ? null : advanceAsk(source, span);
+  const ask = waiting && (bulk || waiting.due > 0) ? waiting : null;
   if (!ask && !risk) {
     proceed(acknowledged);
     return;

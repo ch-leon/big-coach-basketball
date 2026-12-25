@@ -488,6 +488,7 @@ export interface GameState {
   /**
    * liveRivals: rival-v-rival matches on the live sim (N9.2); on unless false.
    * playbackSpeed: a legacy setting used to resume a match saved before its progress record stored speed.
+   * watch: how a club match is watched, as last chosen on its panel; highlights when absent (#100).
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
    * hintsSeen: the screens whose first-visit hint has shown (#370). Absent: no hints (a save
    * from before the three-tap onboarding); `[]`: armed by the onboarding, none seen yet.
@@ -495,7 +496,7 @@ export interface GameState {
    * haptics: the buzz under a tap (ui/haptics.ts); on when absent.
    * (An old save's liveMatch flag is ignored: every match is live since BAK-207 Phase 4.)
    */
-  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; haptics?: boolean;
+  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; watch?: 'full' | 'highlights' | 'result'; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; haptics?: boolean;
     /** SuperCOOKED §7 #1: level points bank on the player page for the coach to spend; off (unset), the training focus spends them as they are earned. */
     spendPointsMyself?: boolean };
   history: SeasonRecord[];

@@ -46,6 +46,8 @@ export interface LiveMatchRecord {
   tick: number;
   /** The watched speed may have changed since the career saved at the start of the week. */
   playbackSpeed?: NonNullable<GameState['settings']['playbackSpeed']>;
+  /** How he was watching it: the career's own setting is not saved while the match holds the week. */
+  watch?: NonNullable<GameState['settings']['watch']>;
   /** The match it was written under: another's inputs are never replayed. */
   engineId?: string;
 }
@@ -93,6 +95,7 @@ export function isLiveMatchRecord(x: unknown): x is LiveMatchRecord {
     && typeof r.awayId === 'string' && r.awayId.length > 0
     && Number.isSafeInteger(r.seed) && tick(r.tick)
     && (r.playbackSpeed === undefined || [1, 2, 4, 8].includes(r.playbackSpeed))
+    && (r.watch === undefined || ['full', 'highlights', 'result'].includes(r.watch))
     && (r.engineId === undefined || isMatchEngineIdentity(r.engineId))
     && Array.isArray(r.plans) && r.plans.every(isPlan)
     && (r.calls === undefined || (Array.isArray(r.calls) && r.calls.every(isCall)));
