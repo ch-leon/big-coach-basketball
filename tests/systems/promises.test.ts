@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
 import { createNewGame, getState, setState, type Player } from '../../src/core/state';
 import { isPlayer } from '../../src/core/saveValidation';
+import { IMPORT_SALARY } from '../../src/data/imports';
 import { PROMISES, promiseMorale, promiseState, roleSalary, type Role } from '../../src/data/promises';
 import { HOOPS } from '../../src/match/hoops/knobs';
 import type { PlayerBox } from '../../src/sim/events';
@@ -66,6 +67,17 @@ describe('the price of a role', () => {
     const dearer = renewalAsk(promised(p, 'starter', [30, 30, 30]), false);
     expect(dearer.salary).toBe(Math.round(plain * PROMISES.brokenAsk / 100) * 100);
     expect(dearer.why).toContain('broken promise');
+  });
+
+  it('an import, a broken promise and a role all count in one price', () => {
+    const p: Player = { ...getState().squad[0]!, age: 27 };
+    const plain = renewalAsk(p, false).salary;
+    const sour: Player = { ...promised(p, 'starter', [30, 30, 30]), import: true };
+    for (const role of ['starter', 'rotation', 'prospect'] as const) {
+      const exact = plain * IMPORT_SALARY * PROMISES.brokenAsk * roleSalary(1e6, 27, role) / 1e6;
+      // Each step rounds to $100.
+      expect(Math.abs(renewalAsk(sour, false, role).salary - exact), role).toBeLessThanOrEqual(200);
+    }
   });
 });
 

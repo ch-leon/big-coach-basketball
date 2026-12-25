@@ -241,6 +241,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Each pre-season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
           `Height can’t be trained, but anyone who arrives aged 17 to ${GROWTH_ARRIVAL_MAX_AGE} may still be growing. His card shows the range he could reach. The range is always true, and a better Academy narrows it. He grows between seasons and is done by ${GROWTH_DONE_AGE}.`,
           `Imports are better and taller than the usual free agents. They sign one season at a time and ask ${percent(IMPORT_SALARY - 1)} more. No squad can hold more than ${IMPORT_SPOTS}, rivals included. Your scouts find one, and one more for each Scout Office level.`,
+          'Recruit says the two things your side is shortest of against the clubs in your league: shooting, size, ball handling, defence at the rim or depth. Each free agent then shows what he adds there, whose minutes he takes in your plan, and any promise that would break. It’s advice: you can still sign anyone.',
           'There is no minimum squad. A new club starts small, and you sign as many players as you want to cover injuries and expiring contracts. If you are short, the match still goes ahead: a man short, or with an empty bench. Nobody is signed for you: injuries and bans do not create replacements.',
         ],
       },
