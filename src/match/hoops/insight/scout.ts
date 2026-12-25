@@ -48,6 +48,8 @@ export interface ScoutReport {
   shooter: HoopsPlayerSheet | null;
   /** What they run at each end; null when the scout does not know. */
   plan: Plan | null;
+  /** What they turn to at a break they reach `by` or more points behind; null when the scout does not know, or they have no other plan. */
+  turns: (Plan & { by: number }) | null;
   /** What a side behind late does (endgame.ts), and our best man at the line for when they foul; null when the scout does not know. */
   behind: { threeFrom: number; foulFrom: number; atLine: HoopsPlayerSheet } | null;
   /** The biggest gap between opposite numbers, either way; null when nobody towers over anybody. */
@@ -98,6 +100,7 @@ export function scoutReport(us: HoopsTeamSheet, them: HoopsTeamSheet, detail: Sc
   return {
     scorer: detail >= 1 ? bestScorer(them) : null, shooter: detail >= 1 ? bestShooter(them) : null,
     plan: detail >= 2 ? { offence: them.offence ?? 'balanced', defence: them.defence ?? 'man' } : null,
+    turns: detail >= 3 && them.behind ? { offence: them.offence, defence: them.defence, ...them.behind } : null,
     behind: detail >= 3 ? { threeFrom, foulFrom, atLine: top(us.players, (p) => p.stats.shooting) } : null,
     height: heightGap(us, them), ...areaEdges(us, them),
   };

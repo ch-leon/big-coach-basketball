@@ -48,7 +48,8 @@ export function scoutLines(r: ScoutReport): ScoutLine[] {
     ...(r.scorer ? [{ label: 'Main man', fact: `${who(r.scorer)}, ${POS[r.scorer.pos]}: Shooting ${r.scorer.stats.shooting}`, so: 'Has the ball most and scores more. Make him work' }] : []),
     ...(r.shooter ? [{ label: 'Stay close to', fact: `${who(r.shooter)}, ${POS[r.shooter.pos]}: Shooting ${r.shooter.stats.shooting}`, so: 'Leave him open and you will hear about it' }] : []),
     ...(r.plan ? [{ label: 'How they play', fact: `${OFFENCE_NAMES[r.plan.offence]} with the ball, ${DEFENCE_NAMES[r.plan.defence]} without it`, so: PLAN_SO[r.plan.offence] }] : []),
-    ...(r.behind ? [{ label: 'When they are behind', fact: `Threes in the last ${r.behind.threeFrom} seconds, fouls in the last ${r.behind.foulFrom}`, so: `Guard the line, and get the ball to ${who(r.behind.atLine)}: your best at the free-throw line` }] : []),
+    ...(r.turns ? [{ label: `Down ${r.turns.by} or more at a break`, fact: `${OFFENCE_NAMES[r.turns.offence]} with the ball, ${DEFENCE_NAMES[r.turns.defence]} without it`, so: 'That is what is coming if you get well ahead' }] : []),
+    ...(r.behind ? [{ label: 'Late, when they are behind', fact: `Threes in the last ${r.behind.threeFrom} seconds, fouls in the last ${r.behind.foulFrom}`, so: `Guard the line, and get the ball to ${who(r.behind.atLine)}: your best at the free-throw line` }] : []),
     r.height ? heightLine(r.height) : { label: 'Height', fact: 'Nobody has much on his opposite number', so: 'No free lunches up there' },
     ...(areas.length ? areas : [{ label: 'The rest', fact: 'Little in it for speed or strength', so: 'Could go either way' }]),
   ];
