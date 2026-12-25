@@ -18,6 +18,8 @@ export interface PersonaConfig {
   /** Salary cap upgrades; never bought when omitted. `first` also holds the price of the next one back from
    * signings and buildings while it is on sale; `spare` buys only from cash above the reserve. */
   capUpgrade?: { policy: 'first' | 'spare'; reserve: number };
+  /** Runs drills on the week's Protein and Electrolytes, as a person would. Never when omitted: a building then trains nobody. */
+  drills?: true;
   staff: { roles: StaffRole[]; fromWeek: number; reserve: number };
   tactics: 'counter-fit' | 'defaults' | 'mismatch';
   /** How banked level points are spent after the week awards them. */
@@ -38,6 +40,8 @@ export interface WeekLog {
   outreach?: string;
   /** A day the rules said could run but the preview or confirm refused (#989): a League run problem. */
   outreachRefused?: string;
+  /** Drill sessions run this week, and the stat points they added. */
+  drills?: { sessions: number; points: number };
   /** The sponsor the week's sit-down was with in a club loop career (#1025). */
   sitDown?: string;
   /** The sponsor that sit-down signed, when it was the last step of its bar (#1025). */

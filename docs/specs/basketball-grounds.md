@@ -49,7 +49,8 @@ notices. Stats still grow only through XP and drills, up to each player's ceilin
 **Levels have to be worth buying.** A drill trains up to 3 players today at every level. It becomes
 3, 4 and 5 by the building's level *(start)*, so level 3 trains a whole five. In the rugby game a
 development-first coach won 2.4 fewer games over five seasons than a balanced one
-([evidence](../status/2026-12-spending-strategies.md)).
+([evidence](../status/2026-12-spending-strategies.md)), measured with coaches who never ran a drill. The
+[basketball check](../status/2026-12-basketball-money.md) has them drill.
 
 **Every Build card says one thing in plain words**, for example "Level 2: the scout report shows how
 they play". If a level has nothing to say, it should not be for sale.

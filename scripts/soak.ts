@@ -22,6 +22,9 @@
 //                                        coaches courting sponsors from a level-1 Sponsor Board (#1025); no coach
 //                                        builds one, so without --buildings none ever signs a sponsor
 //
+//   npm run soak -- --personas strategies --career-mode league --climb --quick-rivals   rival-v-rival games on
+//                                        quick scores, as the game's own setting allows: for scouting a change
+//
 //   npm run soak -- --personas all --career-mode league --climb --seasons 4   each season in the highest
 //                                        league the club has opened, not always its first (#1769)
 //
@@ -56,7 +59,7 @@ import { leaguePersonaMarkdown, runLeaguePersona, type LeaguePersonaResult } fro
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const agency = args.includes('--career-agency');
-if (agency && ['seasons', 'seeds', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
+if (agency && ['seasons', 'seeds', 'first-seed', 'weeks', 'pack', 'personas', 'managed-only', 'difficulties', 'live-rivals', 'shard', 'tune', 'career-mode', 'missions', 'climb', 'buildings'].some(name => args.includes(`--${name}`))) {
   throw new Error('--career-agency uses the complete fixed two-season AU Normal cohort; tuning, sizing, mode, pack, difficulty and shard options cannot be combined with it');
 }
 const opt = (name: string, dflt: number): number => {
@@ -93,7 +96,7 @@ const buildings = buildingsArg?.split(',').map((entry) => {
 if (leaguePersonas && ['baseline', 'write-baseline', 'diary'].some(name => args.includes(`--${name}`))) {
   throw new Error('League persona observations have no Classic baseline or Classic diary');
 }
-for (const name of ['seasons', 'seeds', 'weeks', 'jobs']) {
+for (const name of ['seasons', 'seeds', 'first-seed', 'weeks', 'jobs']) {
   if (args.includes(`--${name}`) && (!Number.isInteger(opt(name, 0)) || opt(name, 0) < 1)) throw new Error(`--${name} must be a positive integer`);
 }
 const pack = str('pack') ?? 'au';
@@ -105,7 +108,12 @@ if (args.includes('--shard') && !shard) throw new Error('--shard requires i/n');
 const difficultyNames = str('difficulties')?.split(',');
 if (difficultyNames?.some(d => !DIFFICULTIES.includes(d as Difficulty))) throw new Error('--difficulties must contain easy,normal,hard');
 const difficulties = difficultyNames as Difficulty[] | undefined;
+// Confirm a tuned number on seeds it was not tuned on: --first-seed 31 --seeds 30 plays 31 to 60.
+const firstSeed = opt('first-seed', 1);
 const liveRivals = args.includes('--live-rivals');
+// The game's "Play out rival matches" setting, off: about four times quicker, for scouting a change.
+const quickRivals = args.includes('--quick-rivals');
+if (quickRivals && (!leaguePersonas || liveRivals)) throw new Error('--quick-rivals requires --career-mode league, without --live-rivals');
 // Match knobs by name (#322): set in this process and passed to every --jobs child, so a
 // candidate value can be soaked before its default moves. Never on in the game.
 const tuneArgs = args.flatMap((a, i) => (a === '--tune' && args[i + 1] ? ['--tune', args[i + 1]!] : []));
@@ -133,10 +141,10 @@ if (childIn) {
 }
 
 // Every run, in the order they print. --live-rivals is for the fresh games; the old saves stay a save check.
-const live = liveRivals ? { liveRivals: true } : {};
+const live = liveRivals ? { liveRivals: true } : quickRivals ? { liveRivals: false } : {};
 const specs: SoakOptions[] = [];
 if (agency) specs.push(...careerAgencyCases());
-else for (let seed = 1; seed <= seeds; seed++) {
+else for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
   if (personaConfigs) {
     for (const config of personaConfigs) for (const difficulty of difficulties ?? config.difficulties) {
       specs.push({ seed: seed * 7919, seasons, mode: 'persona', persona: config.id, difficulty, pack, ...(leaguePersonas ? {careerMode:'league' as const, ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {})} : {}), ...live, ...(str('weeks') ? { weeks: opt('weeks', 1) } : {}) });
@@ -191,7 +199,7 @@ if (leaguePersonas) {
     schema: 1, careerMode: 'league', pack, seasons, seeds,
     ...(missions ? {missions} : {}), ...(climb ? {climb} : {}), ...(buildings ? {buildings} : {}),
     ...(shard ? {shard} : {}), ...(str('weeks') ? {weeks: opt('weeks', 1)} : {}),
-    liveRivals, tuning, match: measuredMatch(), results,
+    liveRivals, ...(quickRivals ? {quickRivals} : {}), tuning, match: measuredMatch(), results,
   }));
   writeFileSync(reportPath, report);
   console.log(report);

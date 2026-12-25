@@ -29,6 +29,9 @@ import { emptyWeekLog, type PersonaConfig, type SigningTally, type SkippedSpend,
 import { clubLoopOn } from '../../systems/clubLoop';
 import { cheapestOutreach } from '../../systems/outreach';
 import { captureOutreachPreview, confirmOutreach } from '../../systems/outreachCommit';
+import { bestSession } from '../drillSession';
+import { drillClub } from '../../systems/drills';
+import { captureDrillPreview, confirmDrill } from '../../systems/drillCommit';
 import type { OutreachDayId } from '../../data/outreach';
 import type { SponsorId } from '../../data/sponsors';
 import { cheapestSitDown } from '../../systems/sponsors';
@@ -159,6 +162,25 @@ export function sitDownWithCheapest(): { sponsor: SponsorId; signed: boolean } |
   if (!captured.ok) return { refused: `${sponsor.id} preview: ${captured.message}` };
   const done = confirmSitDown(captured.preview);
   return done.ok ? { sponsor: sponsor.id, signed: captured.preview.signs !== null } : { refused: `${sponsor.id} confirm: ${done.message}` };
+}
+
+/** The men a coach drills: the five and the first three off the bench. */
+const DRILLED = ON_FIELD + 3;
+
+/** Run drills, the best one first, until none he can afford adds anything to the men who play most. */
+export function runDrills(): { sessions: number; points: number } {
+  const done = { sessions: 0, points: 0 };
+  for (;;) {
+    const s = getState();
+    const men = [...s.squad].sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id)).slice(0, DRILLED);
+    const wanted = bestSession(drillClub(s), ON_FIELD, men);
+    if (!wanted) return done;
+    const captured = captureDrillPreview(wanted.drillId, wanted.players.map(p => p.playerId));
+    const run = captured.ok ? confirmDrill(captured.preview) : captured;
+    if (!run.ok) throw new Error(`drill refused: ${run.message}`);
+    done.sessions++;
+    done.points += run.preview.players.reduce((n, p) => n + p.gain, 0);
+  }
 }
 
 /** Rating points a signing must add to the whole five before he is worth a fee. */
@@ -375,6 +397,8 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       }
       if (!hired) { const why = held ?? { reason: 'nothing left' as const }; skipped('staff', why.reason, why.target, why.price); }
     }
+    // Drills cost Protein and Electrolytes, which nothing below spends.
+    if (config.drills && clubLoopOn(getState())) log.drills = runDrills();
     // Club loop careers: the week's sit-down first (#1025), with the cheapest sponsor one
     // can run with, then the cheapest outreach day that can run (#989) on the Snags left.
     // No dice, so every other decision's rolls are untouched.

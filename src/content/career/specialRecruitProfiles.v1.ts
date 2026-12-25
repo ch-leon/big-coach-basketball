@@ -3,7 +3,7 @@ import type { Player } from '../../core/state';
 import { AROUND_SPREAD, generatePlayer, marketWage, overallRating, POSITIONS, qualityFor, shownStats, starsForOverall } from '../../data/player';
 import { validCatalogueId } from '../../data/playerCareer';
 import { TRAIT_IDS } from '../../data/traits';
-import { salaryDemand } from '../../systems/cap';
+import { playerWorth } from '../../systems/cap';
 import { createCeilings } from '../../systems/potential';
 import { makeRng } from '../../utils/rng';
 import { intakeNamesV1 } from './intakeNames.v1';
@@ -96,7 +96,7 @@ export function selectSpecialRecruitV1(sample: Player, source: SpecialRecruitSou
     if (!names.has(candidate.name) && inRange && overallRating(candidate) === stockRating
       && Math.abs(candidate.stats.hoopsIQ - sample.stats.hoopsIQ) <= iqTolerance
       && Math.abs(potential - ceiling) <= 2 && starsForOverall(potential) === starsForOverall(ceiling)
-      && Math.abs(salaryDemand(candidate) - salaryDemand(sample)) <= 150) return candidate;
+      && Math.abs(playerWorth(candidate) - playerWorth(sample)) <= 150) return candidate;
   }
 
   const iq = Math.round(sample.stats.hoopsIQ * PRECISION) / PRECISION;

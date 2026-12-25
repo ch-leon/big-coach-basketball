@@ -36,12 +36,12 @@ export async function drawLesson() {
   if (!getState().lineup.bench.includes(teacher().id))
     commitLineup(placeAt(getState().lineup,{kind:'bench',index:0},teacher().id));
   commitLineup(placeAt(getState().lineup,{kind:'starter',slot:0},pupil().id));
-  expect(getState().money).toBe(60000);
+  expect(getState().money).toBe(90000);
   playSlot();
   const saved = reload();
   expect(pupil()).toMatchObject({name:'Tane Binnington',xp:75,age:19,level:1});
   expect(teacher().name).toBe('Brayden Fastbrook');
-  expect(saved.money).toBe(62000);
+  expect(saved.money).toBe(92000);
   return saved;
 }
 

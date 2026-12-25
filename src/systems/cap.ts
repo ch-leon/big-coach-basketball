@@ -7,7 +7,7 @@ import type { GameState, Player } from '../core/state';
 import { WEEKS_PER_SEASON } from '../config';
 import { overallRating, shownStats } from '../data/player';
 import {
-  annualCapQuote, annualSalaryQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers,
+  annualCapQuote, annualSalaryQuote, annualWorthQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers,
   releasePayoutQuote, type FinanceLevel, type FinanceTier,
 } from '../data/financeRules';
 import { forgetMinutes, promiseState, PROMISES, roleSalary, type Role } from '../data/promises';
@@ -66,12 +66,23 @@ export function freshCapAccount(tier: FinanceTier): CapAccount {
   };
 }
 
-/** What he asks a season to sign, in `role` when one is promised. */
-export function salaryDemand(player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>, role?: Role): number {
+type Priced = Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>;
+
+function priced(player: Priced): [rating: number, age: number, headroom: number] {
   const rating = overallRating(player);
   const keys = shownStats(player.position);
   const ceiling = keys.reduce((sum, key) => sum + (player.ceilings?.[key] ?? player.stats[key]), 0) / keys.length;
-  return roleSalary(annualSalaryQuote(rating, player.age, Math.max(0, ceiling - rating)), player.age, role);
+  return [rating, player.age, Math.max(0, ceiling - rating)];
+}
+
+/** What he asks a season to sign, in `role` when one is promised. */
+export function salaryDemand(player: Priced, role?: Role): number {
+  return roleSalary(annualSalaryQuote(...priced(player)), player.age, role);
+}
+
+/** What two players are compared on when squads are drawn; not a price anyone pays. */
+export function playerWorth(player: Priced): number {
+  return annualWorthQuote(...priced(player));
 }
 
 /** The least he signs for: a Starter's price. What decides if the cap can hold him at all. */

@@ -113,7 +113,7 @@ function academyProspect(agent: Pick<Player, 'junior' | 'departed' | 'clubHistor
 }
 
 /**
- * Upfront fee to sign a free agent: one year's wage, or a quarter of that for
+ * Upfront fee to sign a free agent: half a year's wage, or a quarter of that for
  * an Academy prospect. A Scout Office takes 10% off the fee per level, and
  * nothing off the salary. Difficulty does not scale it.
  */
@@ -123,9 +123,9 @@ export function signingFee(state: Pick<GameState, 'facilities'>, agent: Player):
 
 /** How the fee was worked out, for the Recruit card. */
 export function signingFeeBasis(state: Pick<GameState, 'facilities'>, agent: Player): string {
-  if (academyProspect(agent)) return "a quarter of one year's wage, Academy prospect";
+  if (academyProspect(agent)) return "a quarter of the usual fee, Academy prospect";
   const level = scoutLevel(state);
-  return level > 0 ? `one year's wage, Scout Office −${level * 10}%` : "one year's wage";
+  return level > 0 ? `half a year's wage, Scout Office −${level * 10}%` : "half a year's wage";
 }
 
 /**

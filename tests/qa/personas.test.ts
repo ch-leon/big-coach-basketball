@@ -78,8 +78,9 @@ describe('AI personas (#534)', () => {
     // left 7817 with two sit-downs again, and basketball's stronger tactics (#91) did the same to 7824;
     // 7831 was the nearest after it that plays the same season (all four, and the supporters unmoved)
     // until a signing counted for more (#92), the clubs got squads of their own (#90) and men were hurt in
-    // the match itself (#93); 7847 is the next.
-    const spec = { seed: 7847, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
+    // the match itself (#93), when 7847 took over. The prices for a squad of 12 (#102) moved that one too;
+    // 7844 is the nearest to it that plays the same season.
+    const spec = { seed: 7844, seasons: 1, weeks: 13, mode: 'persona' as const, persona: 'casual-weekly',
       difficulty: 'normal' as const, pack: 'au' as const, careerMode: 'league' as const,
       buildings: [{ defId: 'sponsorBoard' as const, level: 1 as const }] };
     const loop = await runLeaguePersona(spec);

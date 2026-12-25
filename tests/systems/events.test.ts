@@ -492,7 +492,7 @@ describe('rival player cards (#74)', () => {
     const s = { ...base, league: { ...base.league, clubs: base.league.clubs.map((c) => (c.id === rivalId ? { ...c, squad: [star, ...c.squad!.slice(1)] } : c)) } };
     const offer = rivalStars(s).find((r) => r.player.id === star.id)!;
     expect(offer.fee).toBe(signingFee(s, star));
-    expect(offer.fee).toBeGreaterThan(marketWage(star)); // one year's wage, not four weeks
+    expect(offer.fee).toBeGreaterThan(marketWage(star)); // half a year's wage, not four weeks
     // The Scout Office's discount applies on the card as on the Recruit screen.
     const scouted = { ...s, facilities: [{ id: 'sc', defId: 'scoutOffice' as const, level: 2 as const, x: 0, y: 0 }] };
     const discounted = rivalStars(scouted).find((r) => r.player.id === star.id)!;

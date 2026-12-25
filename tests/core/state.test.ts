@@ -30,7 +30,7 @@ describe('createNewGame', () => {
     expect(s.clubName).toBe('Cavehole Crushers');
     expect(s.squad).toHaveLength(11);
     expect(s.freeAgents).toHaveLength(12);
-    expect(s.money).toBe(60_000);
+    expect(s.money).toBe(90_000);
     expect(s.reputation).toBe(30);
     expect(s.week).toBe(1);
     expect(s.season).toBe(1);

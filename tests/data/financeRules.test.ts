@@ -39,27 +39,27 @@ describe('finance prototype quotes', () => {
     expect(capUpgradePrice('premier', 2)).toBe(360_000);
   });
   it('prices ability strongly and age/potential modestly in fixed annual units', () => {
-    expect(annualSalaryQuote(40, 25)).toBe(14_000);
-    expect(annualSalaryQuote(70, 25)).toBe(32_000);
-    expect(annualSalaryQuote(90, 25)).toBe(78_000);
-    expect(annualSalaryQuote(40, 18, 100)).toBe(15_000);
-    expect(annualSalaryQuote(40, 36)).toBe(13_300);
-    expect(annualSalaryQuote(70, 25, 0, true)).toBe(31_000);
+    expect(annualSalaryQuote(40, 25)).toBe(22_400);
+    expect(annualSalaryQuote(70, 25)).toBe(51_200);
+    expect(annualSalaryQuote(90, 25)).toBe(124_800);
+    expect(annualSalaryQuote(40, 18, 100)).toBe(24_000);
+    expect(annualSalaryQuote(40, 36)).toBe(21_300);
+    expect(annualSalaryQuote(70, 25, 0, true)).toBe(49_600);
   });
   it('keeps a signed salary separate from market demand', () => {
     const salaryAtSigning = annualSalaryQuote(40, 18, 20);
     const newDemand = annualSalaryQuote(70, 21, 20);
-    expect(salaryAtSigning).toBe(14_600); expect(newDemand).toBe(33_300);
-    expect(signingFeeQuote(newDemand, false)).toBe(33_300);
-    expect(releasePayoutQuote(salaryAtSigning, 2)).toBe(7_300);
+    expect(salaryAtSigning).toBe(23_400); expect(newDemand).toBe(53_300);
+    expect(signingFeeQuote(newDemand, false)).toBe(26_650);
+    expect(releasePayoutQuote(salaryAtSigning, 2)).toBe(11_700);
   });
   it('does not make signing then immediately selling a profitable cash loop', () => {
-    expect(saleOfferQuote(32_000)).toBe(19_200);
+    expect(saleOfferQuote(32_000)).toBe(9_600);
     for (const scout of [0, 1, 2, 3] as const)
       expect(signingFeeQuote(32_000, false, scout)).toBeGreaterThan(saleOfferQuote(32_000));
     // Academy graduates can earn a feeder-club return, from the finite annual
     // intake. The Academy discount ends when that player is first signed.
-    expect(signingFeeQuote(32_000, true)).toBe(8_000);
+    expect(signingFeeQuote(32_000, true)).toBe(4_000);
   });
   it('charges release against the remaining promise and handles expiry', () => {
     expect(releasePayoutQuote(40_000, 3)).toBe(30_000);
