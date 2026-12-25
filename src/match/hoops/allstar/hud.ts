@@ -17,8 +17,9 @@ export interface StarName {
   club: string;
 }
 export interface StarHudHooks {
-  dunk(tier: Tier): void;
-  threes(pick: ThreePick): void;
+  /** A choice made. False when it could not be kept: it stays open to him. */
+  dunk(tier: Tier): boolean;
+  threes(pick: ThreePick): boolean;
   skip(): void;
   mute(): void;
   leave(): void;
@@ -164,8 +165,7 @@ export class StarHud {
   private choose(turn: DunkTurn, f: HudFacts): void {
     this.show('body', ['choose', turn], () => {
       const pick = (tier: Tier): void => {
-        for (const b of this.body.querySelectorAll('button')) b.disabled = true;
-        this.hooks.dunk(tier);
+        if (this.hooks.dunk(tier)) for (const b of this.body.querySelectorAll('button')) b.disabled = true;
       };
       this.body.replaceChildren(
         el('h2', { text: turn.go ? 'Missed. One more go, for less.' : `What's ${f.names[turn.man]!.name} got?` }),
@@ -221,12 +221,11 @@ export class StarHud {
         return b;
       };
       const go = button('Start the clock', () => {
-        go.disabled = true;
-        this.hooks.threes(want);
+        go.disabled = this.hooks.threes(want);
       }, { class: 'as-btn as-main' });
       go.setAttribute('data-threes-go', '');
       this.body.replaceChildren(
-        el('h2', { text: 'Where does the money rack go?' }),
+        el('h2', { text: 'Where\'s the money rack?' }),
         el('div', { class: 'as-togs' }, ...RACK_NAMES.map((n, r) => pick(String(r + 1), want.rack === r, { rack: r }, 'data-money-rack', String(r), n))),
         el('p', {}, el('b', { text: `${RACK_NAMES[want.rack]}. ` }), rackWords(seed, ours!, man, want.rack, want.pace)),
         el('div', { class: 'as-togs' }, ...PACES.map((p: Pace) => pick(PACE_NAMES[p], want.pace === p, { pace: p }, 'data-pace', p, PACE_NAMES[p]))),
@@ -297,6 +296,10 @@ function ensureStyles(): void {
 .as-panel[data-orient="landscape"] .as-pick { min-height: 44px; padding: 3px 8px; line-height: 1.15; }
 .as-panel[data-orient="landscape"] .as-pick small { display: none; }
 .as-panel[data-orient="landscape"] .as-picks { gap: 4px; }
+.as-panel[data-orient="landscape"] .as-body { padding-top: 3px; line-height: 1.15; }
+.as-panel[data-orient="landscape"] .as-body h2 { margin-bottom: 0; }
+.as-panel[data-orient="landscape"] .as-body p { margin: 1px 0; }
+.as-panel[data-orient="landscape"] .as-togs { margin: 2px 0; }
 .as-panel[data-orient="landscape"] { gap: 4px; padding-top: 5px; }
 .as-prize { font-weight: 700; }`;
   document.head.appendChild(style);

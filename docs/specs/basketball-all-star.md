@@ -39,8 +39,8 @@ words ("Should land it", "Mick can't watch"), never as a percentage.
 - Level on points: the better single dunk wins, then a coin toss.
 - Rivals pick for themselves: big when they are behind, safer when they are ahead.
 
-**The choice must be a real one.** In an even field one man in four wins. Safe twice wins about 4 in 100; the other plans, made
-blind, win 22 to 30. In round two the score decides it: ahead, safe is right; level or behind, showtime is.
+**The choice must be a real one.** In an even field one man in four wins. Made blind, safe twice wins about 3 in 100,
+one safe round 16 to 20, and solid or showtime in both 22 to 26. In round two the score decides it: ahead, safe is right; level or behind, showtime is.
 
 ## 3. The three-point shootout
 
@@ -64,7 +64,7 @@ No cash, no stat gain, and nothing to bet on. His season figures, the league's a
 ## 5. Watching it
 
 - On the match's own court, in the match's own dunks, with the slow motion, the judges' cards, racks that empty and the crowd.
-- About a minute. **Skip** finishes it at once with the picks he has made; his man picks the rest himself.
+- A minute to a minute and a half. **Skip** finishes it at once with the picks he has made; his man picks the rest himself.
 - **Save and exit** leaves it. Each pick is saved as it is made, so it is picked up at the same place with the same luck.
 - A contest nobody goes back to is finished the same way when the week is played.
 - To watch one without a career: `/#hooplab?star=dunk` or `/#hooplab?star=threes`; `&seed=` picks the night.

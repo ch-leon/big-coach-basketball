@@ -97,10 +97,11 @@ export class AllStarScene extends HoopsScene {
     this.runner.play();
   }
 
-  private picked(picks: StarPicks): void {
-    if (this.result || !this.night.onPick(picks)) return;
+  private picked(picks: StarPicks): boolean {
+    if (this.result || !this.night.onPick(picks)) return false;
     if (picks.event === 'dunk') this.dunks.splice(0, this.dunks.length, ...picks.dunks);
     else this.pick = picks.threes;
+    return true;
   }
 
   private finish(skipped: boolean): void {

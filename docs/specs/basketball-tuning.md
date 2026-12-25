@@ -894,7 +894,7 @@ Measured with `npm run balance -- --plan src/match/hoops/balance/plays.json`; th
 
 In `src/match/hoops/allstar/knobs.ts`, a table of its own: nothing here can move a match
 ([All-Star weekend](basketball-all-star.md)). In an even field one man in four wins. Over 3,000 contests, made blind,
-solid or big dunks in either round win between 22 and 30 in 100, and two safe ones about 4. In
+solid or big dunks in both rounds win 22 to 26 in 100, one safe round 16 to 20, and two safe ones about 3. In
 round two the lead decides it: ahead, the safe one is right; level or behind, the big one.
 Quick suits a slow man in the shootout, steady or slow the others.
 
