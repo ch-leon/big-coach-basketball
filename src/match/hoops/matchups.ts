@@ -75,16 +75,16 @@ const stops = (d: Man, a: Man, on: number): number => guarding(d.sheet, on) + ((
 /**
  * A break or a timeout, for a coach the match plays for: their top scorer of the half so far gets the man who will stop him best,
  * when that is worth more than what is lost on the man that one leaves. He thinks it out again each time, from how he set out,
- * and goes back to that once nobody is hot.
+ * and at a break goes back to that when nobody is hot. A timeout alone never takes a stopper off: early in a half everyone's count is low.
  */
-export function answer(st: HoopsState, side: Side): void {
+export function answer(st: HoopsState, side: Side, at: 'break' | 'timeout'): void {
   if (st.calls[side]?.allow.auto !== true) return;
   const k = HOOPS.matchup;
   const [ours, theirs] = [playingOn(st, side), playingOn(st, otherSide(side))];
   const top = theirs.reduce((best, m, i) => (st.points[m.id]! > st.points[theirs[best]!.id]! ? i : best), 0);
   const first = st.teams[side].matchUps;
   if (st.points[theirs[top]!.id]! < k.hot) {
-    st.matchUps[side] = first ?? null;
+    if (at === 'break') st.matchUps[side] = first ?? null;
     return;
   }
   const guards = first?.guards ?? OWN_MEN;

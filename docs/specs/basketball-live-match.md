@@ -464,7 +464,7 @@ somebody has that man's place in it.
 - On top of that a better defender moved on to a star takes something off his contested shots, whoever gets a hand up, and a worse one adds to them
   (`matchup.bite`). It counts in full on a man about 9 points better on his card than his own five, and in step below that, so there is little to win by moving men between ordinary players. It stops while he has been switched off his man on a screen.
 - A coach may keep *two men on* one of theirs all match. It is half as strong as the live call *Double him*, and somebody is open.
-- The rival's coach answers at each break and timeout: once a man has 5 points in the half, he puts on him whoever stops him best, if that is worth more than what it gives away on the man he leaves. Once nobody is hot his men go back to where they started.
+- The rival's coach answers at each break and timeout: once a man has 5 points in the half, he puts on him whoever stops him best, if that is worth more than what it gives away on the man he leaves. At a break with nobody hot his men go back to where they started; a timeout alone never takes a stopper off.
 
 Measured with `src/match/hoops/balance/matchups.json`, on the code just before the Cup and season stats joined it. Home wins, shot luck out:
 

@@ -78,20 +78,23 @@ describe('who guards whom', () => {
 
   it('has the coach the match plays for put his best stopper on a hot man, once, and does nothing for the other', () => {
     const st = stateOf('red.sf20.coach', 'blue.coach');
-    answer(st, 'home');
+    answer(st, 'home', 'break');
     expect(st.matchUps.home).toBeNull();
     st.points[inSlot(st, 'away', 0).man.id] = HOOPS.matchup.hot;
     for (let k = 0; k < 2; k++) {
-      answer(st, 'home');
+      answer(st, 'home', 'break');
       expect(st.matchUps.home).toEqual({ guards: [2, 1, 0, 3, 4] });
       expect(st.events.filter((e) => e.detail === 'matchup')).toHaveLength(1);
     }
+    // A new half: an early timeout does not shake the stopper off, and a break with nobody hot sends him back.
     st.points.fill(0);
-    answer(st, 'home');
+    answer(st, 'home', 'timeout');
+    expect(st.matchUps.home).toEqual({ guards: [2, 1, 0, 3, 4] });
+    answer(st, 'home', 'break');
     expect(st.matchUps.home).toBeNull();
     const alone = stateOf('red.sf20', 'blue');
     alone.points[inSlot(alone, 'away', 0).man.id] = 20;
-    answer(alone, 'home');
+    answer(alone, 'home', 'break');
     expect(alone.matchUps.home).toBeNull();
   });
 
@@ -101,7 +104,7 @@ describe('who guards whom', () => {
       st.points[inSlot(st, 'away', 0).man.id] = HOOPS.matchup.hot;
       const p = inSlot(st, side, slot);
       st.subs.push({ player: p.id, on: p.man.id + 5, reason: 'rotation', start: 0, at: { x: 0, y: 0 } });
-      answer(st, 'home');
+      answer(st, 'home', 'break');
       return st;
     };
     expect(off('home', 2).matchUps.home?.guards[0]).not.toBe(2);

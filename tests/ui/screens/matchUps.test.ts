@@ -5,7 +5,7 @@ import { createNewGame, getState } from '../../../src/core/state';
 import { bus } from '../../../src/core/events';
 import { initLeague, PLAYER_ID } from '../../../src/systems/fixtures';
 import { nextFixture } from '../../../src/systems/league';
-import { matchKey } from '../../../src/systems/lineup';
+import * as lineupSystem from '../../../src/systems/lineup';
 import { openPlanScreen } from '../../../src/ui/screens/lineup';
 
 beforeEach(() => { bus.clear(); stubDocument(); createNewGame('Plan Test', 600); initLeague(getState()); });
@@ -19,7 +19,7 @@ const pick = (selector: string, value: string): void => {
 };
 const next = (): string => {
   const f = nextFixture(getState().league.fixtures, getState().week, PLAYER_ID)!;
-  return matchKey(getState().season, f);
+  return lineupSystem.matchKey(getState().season, f);
 };
 
 describe('MATCHDAY ▸ Game plan ▸ Who guards whom', () => {
@@ -32,6 +32,16 @@ describe('MATCHDAY ▸ Game plan ▸ Who guards whom', () => {
     expect(at('[data-guards="SF"]').value).toBe('0');
     pick('[data-two-on]', '0');
     expect(getState().lineup.matchUps).toMatchObject({ guards: [2, 1, 0, 3, 4], double: 0 });
+  });
+
+  it('shows what is saved when a change is refused', () => {
+    openPlanScreen();
+    vi.spyOn(lineupSystem, 'commitLineup').mockReturnValue(false);
+    pick('[data-guards="PG"]', '2');
+    pick('[data-two-on]', '0');
+    expect(getState().lineup).not.toHaveProperty('matchUps');
+    expect([at('[data-guards="PG"]').value, at('[data-two-on]').value]).toEqual(['0', '']);
+    vi.restoreAllMocks();
   });
 
   it('putting everyone back leaves nothing behind', () => {
