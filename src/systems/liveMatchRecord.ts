@@ -12,7 +12,8 @@ import { browserStorage, careerNamespace, inCareerNamespace, type StorageLike } 
 import { canWriteSlot } from '../core/storage/writerSession';
 import { liveMatchKey } from '../core/storageKeys';
 import { TICK_S } from '../match/core/engine';
-import { isDefence, isOffence, type PlanInput } from '../match/club/plans';
+import { callsText, parseCalls } from '../match/hoops/calls';
+import { isDefence, isOffence, type CallInput, type PlanInput } from '../match/club/plans';
 import { isMatchEngineIdentity, matchEngineIdentity } from './matchEngineIdentity';
 
 /**
@@ -40,6 +41,8 @@ export interface LiveMatchRecord {
   seed: number;
   /** Plan changes made during the match, in tick order. */
   plans: PlanInput[];
+  /** Timeouts and live calls, in tick order; absent when none was made. */
+  calls?: CallInput[];
   tick: number;
   /** The watched speed may have changed since the career saved at the start of the week. */
   playbackSpeed?: NonNullable<GameState['settings']['playbackSpeed']>;
@@ -67,6 +70,16 @@ const object = (x: unknown): x is Record<string, unknown> => !!x && typeof x ===
 const tick = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 const isPlan = (x: unknown): boolean => object(x) && tick(x.tick) && (x.side === 'home' || x.side === 'away')
   && object(x.tactics) && isOffence(x.tactics.offence) && isDefence(x.tactics.defence);
+/** A call is one when it reads back as itself. */
+const isCall = (x: unknown): boolean => {
+  if (!object(x) || !tick(x.tick)) return false;
+  try {
+    const text = callsText([x as unknown as CallInput]);
+    return callsText(parseCalls(text)) === text;
+  } catch {
+    return false;
+  }
+};
 
 /** Boundary shape, not a promise of compatibility; historical identities may be absent. */
 export function isLiveMatchRecord(x: unknown): x is LiveMatchRecord {
@@ -81,7 +94,8 @@ export function isLiveMatchRecord(x: unknown): x is LiveMatchRecord {
     && Number.isSafeInteger(r.seed) && tick(r.tick)
     && (r.playbackSpeed === undefined || [1, 2, 4, 8].includes(r.playbackSpeed))
     && (r.engineId === undefined || isMatchEngineIdentity(r.engineId))
-    && Array.isArray(r.plans) && r.plans.every(isPlan);
+    && Array.isArray(r.plans) && r.plans.every(isPlan)
+    && (r.calls === undefined || (Array.isArray(r.calls) && r.calls.every(isCall)));
 }
 
 /**

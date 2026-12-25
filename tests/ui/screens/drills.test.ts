@@ -416,7 +416,7 @@ describe('the Guide in the club loop', () => {
     const grounds = JSON.stringify(guidePageForCareer(CLUB_PAGES.find(p => p.id === 'grounds')!, loop).sections);
     expect(grounds).toMatch(/Physio Centre \(\$22,000\): injuries heal a week faster\. .*gives back 3, 6 or 9 of the 9 by its level\. Medical Bay/);
     expect(grounds).toMatch(/Academy \(\$60,000\): more and better juniors each pre-season, and a closer read on how tall they will get\. Scout Office/);
-    expect(grounds).toMatch(/Coach’s Office \(\$30,000\) boosts morale\./);
+    expect(grounds).toMatch(/Coach’s Office \(\$30,000\) boosts morale, and each level gives you more calls to make in a match\./);
     expect(grounds).toMatch(/Canteen \(\$12,000\): morale\. Sponsor Board/);
     expect(grounds).toMatch(/Home Court \(one only;/);
     // Card Week shows the authored XP bonuses, while the club loop describes drills.
