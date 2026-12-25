@@ -27,6 +27,12 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     'Backsides off the bench. {team} ball.',
     '{team} start this one with the ball.',
   ],
+  'plan:behind': [
+    '{team} rip up the plan. {plan}.',
+    'New plan from {team}: {plan}.',
+    '{team} try something: {plan}.',
+    'New clipboard, {team}? {plan}.',
+  ],
   'quarter-start:last': [
     'Last quarter. Leave it all out there.',
     'Last quarter. No saving the legs now.',

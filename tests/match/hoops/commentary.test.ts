@@ -69,7 +69,7 @@ describe('the lines', () => {
   it('fits the ticker with the longest names, and leaves no placeholder', () => {
     const player = 'W'.repeat(NAME_FIT.player);
     const team = 'M'.repeat(NAME_FIT.team);
-    const fill: Fill = { player, on: player, team, other: team, leader: team, trailer: team, hi: '100', lo: '100', margin: 'seventeen', n: 'seventeen' };
+    const fill: Fill = { player, on: player, team, other: team, leader: team, trailer: team, hi: '100', lo: '100', margin: 'seventeen', n: 'seventeen', plan: 'Run and gun, Press' };
     for (const line of ALL) {
       const text = fillLine(line, fill);
       expect(text, line).not.toBeNull();
@@ -87,7 +87,7 @@ describe('the lines', () => {
 
   it('fits a club playing itself, whose second string has the longest name there is', () => {
     for (const line of ALL) {
-      const text = fillLine(line, { player: 'Wesridge', on: 'Briridge', team: 'Bin Chickens B', other: 'Bin Chickens', leader: 'Bin Chickens B', trailer: 'Bin Chickens', hi: '48', lo: '31', margin: 'seventeen', n: 'seventeen' })!;
+      const text = fillLine(line, { player: 'Wesridge', on: 'Briridge', team: 'Bin Chickens B', other: 'Bin Chickens', leader: 'Bin Chickens B', trailer: 'Bin Chickens', hi: '48', lo: '31', margin: 'seventeen', n: 'seventeen', plan: 'Run and gun, Press' })!;
       expect(text.length, text).toBeLessThanOrEqual(TICKER_FIT_CHARS);
     }
   });
@@ -241,6 +241,7 @@ describe('the right moment', () => {
     const level = { home: 20, away: 20, game: 0 };
     expect(told([{ kind: 'quarter-end', side: 'home', quarter: 4 }], { ...level, quarter: 4 })?.key).toBe('overtime:coming');
     expect(told([{ kind: 'quarter-start', side: 'home', quarter: 5 }], { ...level, quarter: 5, game: 60 })?.key).toBe('overtime:start');
+    expect(told([{ kind: 'quarter-start', side: 'home', quarter: 3, change: { side: 'away', offence: 'perimeter', defence: 'press' } }], { ...level, quarter: 3 })?.text).toMatch(/Perimeter, Press/);
     expect(told([{ kind: 'quarter-end', side: 'home', quarter: 5 }], { ...level, quarter: 5 })?.key).toBe('overtime:again');
     expect(told([{ kind: 'end', side: 'home', quarter: 5 }], { ...level, home: 24, quarter: 5, finished: true })?.key).toBe('end:overtime');
     // A kind it has never heard of is passed over.

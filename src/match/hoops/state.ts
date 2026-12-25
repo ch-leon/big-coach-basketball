@@ -148,7 +148,8 @@ export type Phase =
   | { kind: 'rebound'; start: number; winner: number; offensive: boolean; long: boolean; fouled: boolean; blocked?: number }
   | { kind: 'loose'; start: number; winner: number; passer: number }
   | FreeThrows
-  | { kind: 'interval'; start: number }
+  /** `change`: the side that turned to its plan for being behind. */
+  | { kind: 'interval'; start: number; change?: Side }
   | { kind: 'timeout'; start: number; side: Side; at: Vec }
   | { kind: 'over'; start: number };
 

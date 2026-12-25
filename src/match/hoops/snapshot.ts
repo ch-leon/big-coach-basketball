@@ -7,6 +7,7 @@ import type { Side, Zone } from './court';
 import type { PlayId } from './plays/book';
 import type { Position } from './sheets';
 import type { SideCalls } from './calls';
+import type { Plan } from './tactics';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
 export type Job = 'handle' | 'space' | 'cut' | 'run' | 'drive' | 'crash' | 'get-back' | 'guard' | 'help' | 'box-out' | 'chase' | 'inbound' | 'receive' | 'jump' | 'sub' | 'screen' | 'post';
@@ -104,6 +105,8 @@ export interface HoopsEvent {
   quarter?: number;
   /** play: which. */
   play?: PlayId;
+  /** quarter-start: a side, well behind, came out with its other plan, and what it is. */
+  change?: { side: Side } & Plan;
   zone?: Zone;
   /** A shot, and the make or miss it became: where the shooter stood, metres (`court.ts`; not on a free throw). */
   at?: Vec;

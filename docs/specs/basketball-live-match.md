@@ -813,7 +813,8 @@ What the headless runner takes and returns. Stage 1 must produce it; Stage 2 wir
   more if he is injury prone, times the difficulty's rate) and rolls the weeks he misses.
 - **Changes of plan, as built.** A sheet may carry `breaks`, what it changes to at each break in turn, and `behind`, what
   it changes to instead at a break it reaches `by` points down or more. A change names an offence, a defence, a
-  rotation or any of them; what it leaves out stays. The changes are part of the sheet, so a replay is the same match.
+  rotation or any of them; what it leaves out stays. A side that turns to a new `behind` plan is named on the
+  `quarter-start` event, and the commentary says so. The changes are part of the sheet, so a replay is the same match.
 - **The quick score model**, for rival fixtures nobody watches (`CHEAP` in `src/systems/fixtures.ts`): each side scores
   `21.5 + 0.19 × (its strength − the other's)` plus a whole number from 0 to 20. The side ahead before rounding wins a level
   score by 3. Fitted to the match with `npm run quick-fit`, 1,000 matches a gap, the two sides around strength 60:

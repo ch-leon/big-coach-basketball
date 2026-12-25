@@ -10,6 +10,7 @@ import type { RosterEntry, TeamSheet } from '../../sim/events';
 import { GOLD_STAR_STRENGTH, goldStarIndex, rollTraits, traitStats, withGoldStarTrait, type TraitQuality } from '../../data/traits';
 import { moraleStat } from '../../data/morale';
 import { rivalClubStyle } from '../../data/rivalClubs';
+import { BEHIND_BY } from '../hoops/words/styles';
 import { isSelectable, LINEUP_SLOTS, positionFit, statsAt, type LineupAvailability, type Selection } from '../../systems/lineup';
 import type { HoopsPlayerSheet, HoopsTeamSheet } from '../hoops/sheets';
 import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, DEFENCES, OFFENCES, type TeamTactics } from './plans';
@@ -120,11 +121,12 @@ export function rivalTactics(club: { id: string }, roster: readonly RosterEntry[
 
 /**
  * How a rival plays: its club's own offence, defence and rotation, the same all season (#90,
- * match/hoops/words/styles.ts). A club that is not one of ours plays what its five suit.
+ * match/hoops/words/styles.ts), and its second plan for a break it reaches well behind. A club that is not one of ours plays what its five suit.
  */
-export function rivalPlan(club: { id: string }, roster: readonly RosterEntry[] = []): Pick<TeamSheet, 'tactics' | 'rotation'> {
+export function rivalPlan(club: { id: string }, roster: readonly RosterEntry[] = []): Pick<TeamSheet, 'tactics' | 'rotation' | 'behind'> {
   const style = rivalClubStyle(club.id);
-  return style ? { tactics: { offence: style.offence, defence: style.defence }, rotation: style.rotation } : { tactics: rivalTactics(club, roster) };
+  if (!style) return { tactics: rivalTactics(club, roster) };
+  return { tactics: { offence: style.offence, defence: style.defence }, rotation: style.rotation, behind: { ...style.behind, by: BEHIND_BY } };
 }
 
 /** A rival's squad-built sheet with the way it plays. */
