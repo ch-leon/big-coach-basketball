@@ -17,7 +17,7 @@ import { roundLabel } from '../../systems/matchday';
 // in systems/lineup.ts. No Phaser.
 import { RAIL_QUERY, el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
 import { matchdayTabs } from '../dockTabs';
-import { getState, type GameState, type Player, type Position, type RivalClub } from '../../core/state';
+import { getState, type Fixture, type GameState, type Player, type Position, type RivalClub } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars, positionLabel } from '../../data/player';
 import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, MOST_PLAYS, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, PLAY_IDS, PLAYS, guarding, OWN_MEN, putOn, type Defence, type MatchUps, type Offence, type PlayId } from '../../match/club/plans';
@@ -29,7 +29,7 @@ import { hoopsSides, playFits, sideCaptain, type PlayFit } from '../../match/clu
 import { kickoffSheet, rivalSheet } from '../../systems/rivalRound';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
-  matchUpsFor, resolveLineup, sameSpot, setCaptain, setMatchUps, setTactics, togglePlay, playBook, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
+  matchKey, matchUpsFor, resolveLineup, sameSpot, setCaptain, setMatchUps, setTactics, togglePlay, playBook, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
@@ -826,11 +826,11 @@ export function shortName(name: string): string {
 
 const PLAY_FIT: Readonly<Record<PlayFit, string>> = { good: 'Suits your five', fair: 'Will do', bad: 'Not your five' };
 
-/** The Game plan's "Who guards whom" (#112): a pick for each of their five, and one for a second man. It is for the next opponent only. */
-function matchUpPicker(): { el: HTMLElement; show(s: GameState, opp: RivalClub | undefined): void } {
-  let rival = '';
-  const now = (): MatchUps => matchUpsFor(getState().lineup, rival) ?? { guards: OWN_MEN };
-  const set = (m: MatchUps): void => void commitLineup(setMatchUps(getState().lineup, rival, m));
+/** The Game plan's "Who guards whom" (#112): a pick for each of their five, and one for a second man. It is for the next match only. */
+function matchUpPicker(): { el: HTMLElement; show(s: GameState, opp: RivalClub | undefined, fixture: Fixture | undefined): void } {
+  let match = '';
+  const now = (): MatchUps => matchUpsFor(getState().lineup, match) ?? { guards: OWN_MEN };
+  const set = (m: MatchUps): void => void commitLineup(setMatchUps(getState().lineup, match, m));
   const rows = LINEUP_SLOTS.map((pos, on) => {
     const name = el('span', { class: 'nrl-matchup-man' });
     const pick = el('select', { class: 'nrl-matchup-pick', attrs: { 'data-guards': pos } });
@@ -847,11 +847,11 @@ function matchUpPicker(): { el: HTMLElement; show(s: GameState, opp: RivalClub |
   const option = (text: string, value: string): HTMLElement => el('option', { text, attrs: { value } });
   return {
     el: box,
-    show(s, opp) {
+    show(s, opp, fixture) {
       const ours = opp ? kickoffSheet(s) : null;
-      box.hidden = !opp || !ours;
-      if (!opp || !ours) return;
-      rival = opp.id;
+      box.hidden = !opp || !ours || !fixture;
+      if (!opp || !ours || !fixture) return;
+      match = matchKey(s.season, fixture);
       // As the match lines them up, volunteers and all.
       const { men } = hoopsSides(ours, rivalSheet(opp));
       const five = (from: number) => men.slice(from, from + LINEUP_SLOTS.length);
@@ -860,7 +860,7 @@ function matchUpPicker(): { el: HTMLElement; show(s: GameState, opp: RivalClub |
       five(men.length / 2).forEach((m, on) => {
         const { name, pick } = rows[on]!;
         name.textContent = `${POSITION_SHORT[LINEUP_SLOTS[on]!]} ${m.sheet.name}${rate(m)}`;
-        pick.replaceChildren(...five(0).map((d, by) => option(`${POSITION_SHORT[LINEUP_SLOTS[by]!]} ${d.sheet.name} · ${Math.round(guarding(d.sheet, on))}`, String(by))));
+        pick.replaceChildren(...five(0).map((d, by) => option(`${Math.round(guarding(d.sheet, on))} · ${POSITION_SHORT[LINEUP_SLOTS[by]!]} ${d.sheet.name}`, String(by))));
         pick.value = String(guards[on]);
       });
       two.replaceChildren(option('Nobody', ''), ...five(men.length / 2).map((m, on) => option(`${POSITION_SHORT[LINEUP_SLOTS[on]!]} ${m.sheet.name}`, String(on))));
@@ -938,7 +938,7 @@ export function openPlanScreen(): HTMLElement {
     const opp = next ? s.league.clubs.find((c) => c.id === (next.homeId === PLAYER_ID ? next.awayId : next.homeId)) : undefined;
     planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before tip-off';
     oppLine.hidden = !opp;
-    marks.show(s, opp);
+    marks.show(s, opp, next ?? undefined);
     if (opp) {
       const plays = knownStyle(s, opp);
       oppLine.textContent = plays ? `${opp.name} play ${plays}` : `How ${opp.name} play: ${UNKNOWN_STYLE}`;

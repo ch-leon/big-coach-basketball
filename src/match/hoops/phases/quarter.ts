@@ -96,9 +96,9 @@ export function endQuarter(st: HoopsState): void {
     return;
   }
   const change = changePlans(st);
-  for (const side of ['home', 'away'] as const) answer(st, side);
   restAtBreak(st, c.quarters % 2 === 0 && c.quarter === c.quarters / 2);
   callSubs(st, null, { quarter: c.quarter + 1, left: periodTicks(c, c.quarter + 1) });
+  for (const side of ['home', 'away'] as const) answer(st, side);
   const next = opensQuarter(st.tipWinner, c.quarter + 1);
   st.offence = next;
   const { out } = sidelineSpots(next, halfWay());

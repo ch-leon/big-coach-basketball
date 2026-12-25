@@ -63,8 +63,8 @@ function start(st: HoopsState, side: Side, plan?: PlanChange, five?: readonly nu
   }
   if (st.run.side !== side) st.run = { side: null, points: 0 };
   if (plan) changePlan(st, side, plan);
-  for (const s of ['home', 'away'] as const) answer(st, s);
   callSubs(st, null, undefined, five ? side : null);
+  for (const s of ['home', 'away'] as const) answer(st, s);
 }
 
 /** Where a man stands in his huddle: a ring in front of his own bench. */

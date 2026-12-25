@@ -274,15 +274,12 @@ export const offenceOf = (st: HoopsState): HoopsPlayer[] => sideOf(st, st.offenc
 export const defenceOf = (st: HoopsState): HoopsPlayer[] => sideOf(st, otherSide(st.offence));
 /** The man in `side`'s `slot`. */
 export const inSlot = (st: HoopsState, side: Side, slot: number): HoopsPlayer => st.players[(side === 'home' ? 0 : 5) + slot]!;
-/** `slot`, or the other one of two that have switched on a screen. */
-const swapped = (st: HoopsState, slot: number): number => (!st.swap ? slot : slot === st.swap[0] ? st.swap[1] : slot === st.swap[1] ? st.swap[0] : slot);
-/** Whom `p` would be matched with had no coach said anything. */
-export const ownMark = (st: HoopsState, p: HoopsPlayer): HoopsPlayer => inSlot(st, otherSide(p.side), swapped(st, p.slot));
 /** The man `p` is matched with: whoever guards him, or whom he guards. The man in his own place, unless his coach has said otherwise (matchups.ts) or two defenders have switched. */
 export function markOf(st: HoopsState, p: HoopsPlayer): HoopsPlayer {
-  const switched = (slot: number): number => swapped(st, slot);
+  const s = st.swap;
+  const switched = (slot: number): number => (!s ? slot : slot === s[0] ? s[1] : slot === s[1] ? s[0] : slot);
   const guards = st.matchUps[otherSide(st.offence)]?.guards;
-  if (!guards) return ownMark(st, p);
+  if (!guards) return inSlot(st, otherSide(p.side), switched(p.slot));
   return inSlot(st, otherSide(p.side), p.side === st.offence ? switched(guards[p.slot]!) : guards.indexOf(switched(p.slot)));
 }
 /** The offence's attacked hoop. */

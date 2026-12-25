@@ -168,6 +168,9 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
   plays(): readonly PlayId[] {
     return (this.runner.current as HoopsSim).state.teams.home.plays ?? PLAY_IDS;
   }
+  team(): HoopsTeamSheet {
+    return (this.runner.current as HoopsSim).state.teams.home;
+  }
   made(): CallInput[] {
     return this.calls.filter((c) => c.tick === this.tick);
   }

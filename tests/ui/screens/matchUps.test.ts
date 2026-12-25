@@ -4,6 +4,8 @@ import { stubDocument, type StubNode } from '../stubDom';
 import { createNewGame, getState } from '../../../src/core/state';
 import { bus } from '../../../src/core/events';
 import { initLeague, PLAYER_ID } from '../../../src/systems/fixtures';
+import { nextFixture } from '../../../src/systems/league';
+import { matchKey } from '../../../src/systems/lineup';
 import { openPlanScreen } from '../../../src/ui/screens/lineup';
 
 beforeEach(() => { bus.clear(); stubDocument(); createNewGame('Plan Test', 600); initLeague(getState()); });
@@ -15,17 +17,17 @@ const pick = (selector: string, value: string): void => {
   node.value = value;
   for (const fn of (node as unknown as { listeners: Record<string, ((e: unknown) => void)[]> }).listeners.change!) fn({});
 };
-const rival = (): string => {
-  const f = getState().league.fixtures.find((x) => x.round === getState().week && (x.homeId === PLAYER_ID || x.awayId === PLAYER_ID))!;
-  return f.homeId === PLAYER_ID ? f.awayId : f.homeId;
+const next = (): string => {
+  const f = nextFixture(getState().league.fixtures, getState().week, PLAYER_ID)!;
+  return matchKey(getState().season, f);
 };
 
 describe('MATCHDAY ▸ Game plan ▸ Who guards whom', () => {
-  it('starts with every man on his own, and keeps a change for the next opponent', () => {
+  it('starts with every man on his own, and keeps a change for the next match', () => {
     openPlanScreen();
     expect(['PG', 'SG', 'SF', 'PF', 'C'].map((p) => at(`[data-guards="${p}"]`).value)).toEqual(['0', '1', '2', '3', '4']);
     pick('[data-guards="PG"]', '2');
-    expect(getState().lineup.matchUps).toEqual({ rival: rival(), guards: [2, 1, 0, 3, 4] });
+    expect(getState().lineup.matchUps).toEqual({ match: next(), guards: [2, 1, 0, 3, 4] });
     // The man he left has somebody too.
     expect(at('[data-guards="SF"]').value).toBe('0');
     pick('[data-two-on]', '0');

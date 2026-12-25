@@ -501,7 +501,7 @@ describe('the rotation board (basketball #95)', () => {
     expect(board(again, men).cover[0]).toBe(set.backups![0]);
   });
 
-  it('who guards whom is for one opponent, goes when every man has his own again, and lives through Auto pick', () => {
+  it('who guards whom is for one match, goes when every man has his own again, and lives through Auto pick', () => {
     const men = squad(), l = autoPick(men), m = { guards: [2, 1, 0, 3, 4] };
     const set = setMatchUps(l, 'a', m);
     expect(matchUpsFor(set, 'a')).toEqual(m);

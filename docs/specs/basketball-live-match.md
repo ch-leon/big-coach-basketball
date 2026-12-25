@@ -456,15 +456,15 @@ So the right plan is worth about 2 to 3.5 points more to a squad built for it th
 alone is only one to two standard errors from nothing (±1.8); that all six agree is the evidence. (Measured for #91, before #92.)
 
 **Who guards whom, as built** ([#112](https://github.com/ch-leon/big-coach-basketball/issues/112)). A man guards the man in
-his own position until his coach says otherwise: on Matchday ▸ Game plan, for the next opponent only, or in a timeout. It goes
+his own position until his coach says otherwise: on Matchday ▸ Game plan, for the next match only, or in a timeout. It goes
 by position, so it holds when a substitute comes on, and two men who switch on a screen still switch. In a Zone, a man told to take
 somebody has that man's place in it.
 
 - The stopper's own Speed, Hoops IQ, Strength and height count in the contests that were there already: drives, steals, passes, posts.
 - On top of that a better defender moved on to a star takes something off his contested shots, and a worse one adds to them
-  (`matchup.bite`). It grows with how far the star stands out from his own five, so there is nothing to win by moving men between ordinary players.
+  (`matchup.bite`). It counts in full on a man about 9 points better on his card than his own five, and in step below that, so there is little to win by moving men between ordinary players. It stops while he has been switched off his man on a screen.
 - A coach may keep *two men on* one of theirs all match. It is half as strong as the live call *Double him*, and somebody is open.
-- The rival's coach answers at each break and timeout: once a man has 7 points in the half, his best stopper out there goes on him.
+- The rival's coach answers at each break and timeout: once a man has 7 points in the half, he puts on him whoever stops him best, if that is worth more than what it gives away on the man he leaves.
 
 @@MEASURED@@
 

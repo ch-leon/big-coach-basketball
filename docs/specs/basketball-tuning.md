@@ -738,13 +738,15 @@ stat are worth; the answers are in the [players spec](basketball-players.md#4-ho
 
 | Knob | Value | Effect |
 |---|---|---|
-| `matchup.bite` | 0.2 | Points of make % off a contested shot, for each point the man moved on to him defends better than the man he would have had, times each point he is better than his own five on average. Below zero, on to it. Points as played. |
+| `matchup.bite` | 1.1 | Points of make % off a contested shot, for each point the man moved on to him defends better than the man in his own position. Below zero, on to it. Points as played, a third of those on his card. |
+| `matchup.starAt` | 3 | It counts in full on a man this many points better than his own five on average, and in step below that: nothing on an ordinary one. |
 | `matchup.most` | 8 | It is never more than this either way. |
 | `matchup.double.drive` | 20 | Two men on him all match: while he has the ball, points against his drive … |
 | `matchup.double.post` | 20 | … and against his post-up … |
 | `matchup.double.reach` | 1.5 | … and × the reaching at him. Half of what the live call does. |
 | `matchup.hot` | 7 | The rival coach answers a man with this many points in the half, at a break or a timeout … |
-| `matchup.better` | 6 | … when somebody on the floor would stop him by this many points more, height counted. |
+| `matchup.better` | 2 | … when a change is worth this many points, height counted … |
+| `matchup.left` | 0.5 | … less this share of what is lost on the man his new minder leaves. |
 
 ## Tactics (§6)
 

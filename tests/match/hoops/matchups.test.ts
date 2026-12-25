@@ -43,19 +43,30 @@ describe('who guards whom', () => {
     expect(pairs()).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it('takes the shine off a star when a better man is put on him, adds to it for a worse one, and costs an ordinary man nothing', () => {
+  it('takes the shine off a star when a better man is put on him, adds to it for a worse one, and leaves an ordinary man be', () => {
     const st = stateOf('red.sf20', 'blue.pg20');
     const star = inSlot(st, 'away', 0);
     expect(bite(st, star)).toBe(0);
     st.matchUps.home = { guards: putOn(OWN_MEN, 2, 0) };
-    expect(bite(st, star)).toBeGreaterThan(1);
-    expect(bite(st, star)).toBeLessThanOrEqual(HOOPS.matchup.most);
-    // Switched off him, the stopper stops nothing.
-    st.swap = [2, 4];
-    expect(bite(st, star)).toBeLessThan(1);
+    const good = bite(st, star);
+    expect(good).toBeGreaterThan(1);
+    expect(good).toBeLessThanOrEqual(HOOPS.matchup.most);
+    // Below the average of his own five there is nothing to take off him.
+    expect(bite(st, inSlot(st, 'away', 2))).toBeCloseTo(0, 9);
     const weak = stateOf('red.c-20', 'blue.pg20');
     weak.matchUps.home = { guards: putOn(OWN_MEN, 4, 0) };
-    expect(bite(weak, inSlot(weak, 'away', 0))).toBeLessThan(0);
+    expect(bite(weak, inSlot(weak, 'away', 0))).toBeLessThan(-1);
+  });
+
+  it('stops while the man sent has been switched off him, and is the same through a switch he is not in', () => {
+    const st = stateOf('red.sf20', 'blue.pg20');
+    const star = inSlot(st, 'away', 0);
+    st.matchUps.home = { guards: putOn(OWN_MEN, 2, 0) };
+    const good = bite(st, star);
+    for (const [swap, left] of [[[2, 4], 0], [[4, 2], 0], [[0, 4], good], [[1, 3], good]] as const) {
+      st.swap = [...swap] as [number, number];
+      expect(bite(st, star), String(swap)).toBe(left);
+    }
   });
 
   it('keeps a second man on the one he names, softer than the live call', () => {
@@ -65,20 +76,33 @@ describe('who guards whom', () => {
     expect(doubled(st, 'home')).toEqual({ man: inSlot(st, 'away', 3), is: HOOPS.call.double });
   });
 
-  it('has the coach the match plays for answer a hot man with a better stopper, once, and nobody else\'s', () => {
+  it('has the coach the match plays for put his best stopper on a hot man, once, and does nothing for the other', () => {
     const st = stateOf('red.sf20.coach', 'blue.coach');
     answer(st, 'home');
     expect(st.matchUps.home).toBeNull();
     st.points[inSlot(st, 'away', 0).man.id] = HOOPS.matchup.hot;
-    answer(st, 'home');
-    expect(st.matchUps.home).toEqual({ guards: [2, 1, 0, 3, 4] });
-    expect(st.events.filter((e) => e.detail === 'matchup')).toHaveLength(1);
-    answer(st, 'home');
-    expect(st.events.filter((e) => e.detail === 'matchup')).toHaveLength(1);
+    for (let k = 0; k < 2; k++) {
+      answer(st, 'home');
+      expect(st.matchUps.home).toEqual({ guards: [2, 1, 0, 3, 4] });
+      expect(st.events.filter((e) => e.detail === 'matchup')).toHaveLength(1);
+    }
     const alone = stateOf('red.sf20', 'blue');
     alone.points[inSlot(alone, 'away', 0).man.id] = 20;
     answer(alone, 'home');
     expect(alone.matchUps.home).toBeNull();
+  });
+
+  it('thinks of the five who play on: a stopper on his way off is no answer, nor is a hot man who is going', () => {
+    const off = (side: 'home' | 'away', slot: number): HoopsState => {
+      const st = stateOf('red.sf20.coach', 'blue');
+      st.points[inSlot(st, 'away', 0).man.id] = HOOPS.matchup.hot;
+      const p = inSlot(st, side, slot);
+      st.subs.push({ player: p.id, on: p.man.id + 5, reason: 'rotation', start: 0, at: { x: 0, y: 0 } });
+      answer(st, 'home');
+      return st;
+    };
+    expect(off('home', 2).matchUps.home?.guards[0]).not.toBe(2);
+    expect(off('away', 0).matchUps.home).toBeNull();
   });
 
   it('goes in a lab address and in a call', () => {
@@ -102,7 +126,19 @@ describe('who guards whom', () => {
     expect(sim.snapshot().matchUps.home).toBeNull();
   }, 60_000);
 
-  it('plays every seed as before when nobody has chosen, and the same match twice when somebody has', () => {
+  it('has no say in a match where nobody has chosen, whatever its numbers are', () => {
+    const { home, away } = labSides('red', 'blue');
+    const before = [1, 2, 3].map((seed) => runMatch(home, away, { seed }));
+    const was = structuredClone(HOOPS.matchup);
+    try {
+      Object.assign(HOOPS.matchup, { bite: 9, starAt: 0.1, most: 40, hot: 0, better: -9, double: { drive: 90, post: 90, reach: 9 } });
+      expect([1, 2, 3].map((seed) => runMatch(home, away, { seed }))).toEqual(before);
+    } finally {
+      Object.assign(HOOPS.matchup, was);
+    }
+  }, 60_000);
+
+  it('is the same for every man on his own as for saying nothing, and the same match twice when somebody has moved', () => {
     const { home, away } = labSides('red', 'blue');
     for (let seed = 1; seed <= 4; seed++) expect(runMatch({ ...home, matchUps: { guards: OWN_MEN } }, away, { seed })).toEqual(runMatch(home, away, { seed }));
     const s = labSides('red.sf20.sfonpg.zone', 'blue.pg20.motion');

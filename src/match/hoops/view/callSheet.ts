@@ -7,8 +7,8 @@ import type { Runner } from '../../core/engine';
 import { CALL_NAMES, cannotCall, LIVE_CALLS, lookAt, type CallInput, type LiveCall } from '../calls';
 import { otherSide, type Side } from '../court';
 import { PLAYS, type PlayId } from '../plays/book';
-import { chosen, matchUpsText, OWN_MEN, putOn, type MatchUps } from '../matchups';
-import { POSITIONS, type PlanChange } from '../sheets';
+import { chosen, guarding, matchUpsText, OWN_MEN, putOn, type MatchUps } from '../matchups';
+import { POSITIONS, type HoopsTeamSheet, type PlanChange } from '../sheets';
 import type { HoopsSnapshot, ManView } from '../snapshot';
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../tactics';
 import type { HoopsLayout } from './layout';
@@ -87,6 +87,8 @@ export interface CallHost {
   readonly side: Side;
   /** What his side runs now. */
   plan(): { offence: Offence; defence: Defence };
+  /** His ten, as they were picked. */
+  team(): Pick<HoopsTeamSheet, 'players' | 'bench'>;
   /** The set plays he can call for. */
   plays(): readonly PlayId[];
   /** Calls made on this tick. */
@@ -271,11 +273,15 @@ export class CallSheet {
     const { men } = this.host.runner.cur;
     const theirs = fiveChoices(men, otherSide(this.host.side)).now.map((id) => men[id]);
     const ours = draft.five.map((id) => men[id]);
+    const team = this.host.team();
+    const ten = [...team.players, ...team.bench];
+    // How well each defends that position, as on the Game plan.
+    const rate = (o: ManView | undefined, on: number): string => (o ? `${Math.round(guarding(ten[o.id % ten.length]!, on))} · ` : '');
     const called = (m: ManView | undefined): string => m?.name || `Number ${m?.num ?? ''}`;
     let m = draft.matchUps;
     const option = (text: string, value: string): HTMLElement => el('option', { text, attrs: { value } });
     const picks = POSITIONS.map((pos, on) => {
-      const p = el('select', { attrs: { 'data-guards': pos } }, ...ours.map((o, by) => option(`${POSITIONS[by]} ${called(o)}`, String(by))));
+      const p = el('select', { attrs: { 'data-guards': pos } }, ...ours.map((o, by) => option(`${rate(o, on)}${POSITIONS[by]} ${called(o)}`, String(by))));
       p.addEventListener('change', () => {
         m = { ...m, guards: putOn(m.guards, Number(p.value), on) };
         show();
@@ -288,7 +294,7 @@ export class CallSheet {
     show();
     two.value = m.double === undefined ? '' : String(m.double);
     const row = (text: string, p: HTMLElement): HTMLElement => el('label', { class: 'cs-man cs-guards' }, el('span', { text }), p);
-    this.fill('Who guards whom', 'Theirs on the left, and your man for each', [...picks.map((p, on) => row(`${POSITIONS[on]} ${called(theirs[on])}`, p)), row('Two men on', two)],
+    this.fill('Who guards whom', 'Theirs on the left, and your man for each, with how well he defends that position', [...picks.map((p, on) => row(`${POSITIONS[on]} ${called(theirs[on])}`, p)), row('Two men on', two)],
       [button('Done', () => this.timeout({ ...draft, matchUps: m }), { class: 'cs-btn cs-wide cs-go' })]);
   }
 

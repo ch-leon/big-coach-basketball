@@ -100,9 +100,9 @@ describe('explicit repairs and outcomes', () => {
   });
   it('keeps who guards whom, and clears one that cannot be read', () => {
     const s = fresh();
-    s.lineup = { ...s.lineup, matchUps: { guards: [2, 1, 0, 3, 4], double: 0, rival: 'rival-a' } };
+    s.lineup = { ...s.lineup, matchUps: { guards: [2, 1, 0, 3, 4], double: 0, match: 'm' } };
     expect(migrateState(s)).toMatchObject({ ok: true, repairs: [], state: { lineup: { matchUps: s.lineup.matchUps } } });
-    for (const matchUps of [{ guards: [2, 2, 0, 3, 4], rival: 'rival-a' }, { guards: [2, 1, 0, 3, 4] }, 'none']) {
+    for (const matchUps of [{ guards: [2, 2, 0, 3, 4], match: 'm' }, { guards: [2, 1, 0, 3, 4] }, 'none']) {
       expect(migrateState({ ...s, lineup: { ...s.lineup, matchUps } })).toMatchObject({ ok: true, outcome: 'repaired', repairs: [{ field: 'lineup.matchUps' }] });
     }
   });

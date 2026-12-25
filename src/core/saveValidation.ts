@@ -586,7 +586,7 @@ export function validateCurrent(v: Record<string, unknown>, runningCamp?: Runnin
   }
   if (!record(l) || !Array.isArray(l.starters) || l.starters.length !== LINEUP_SLOTS.length || !l.starters.every(id => id === null || text(id)) || !strings(l.bench) || l.bench.length > BENCH.size || !isRotation(l.rotation as string) || !tactics(l.tactics) || !(l.captain === null || text(l.captain))) return bad('lineup');
   // Optional plans: a broken one goes back to the preset or the best fit, never costs the career.
-  for (const [field, ok] of [['minutes', validMinutes(l.minutes)], ['backups', Array.isArray(l.backups) && l.backups.length === LINEUP_SLOTS.length && l.backups.every(id => id === null || text(id))], ['plays', isPlayBook(l.plays)], ['matchUps', validMatchUps(l.matchUps) && text((l.matchUps as { rival?: unknown }).rival)]] as const) {
+  for (const [field, ok] of [['minutes', validMinutes(l.minutes)], ['backups', Array.isArray(l.backups) && l.backups.length === LINEUP_SLOTS.length && l.backups.every(id => id === null || text(id))], ['plays', isPlayBook(l.plays)], ['matchUps', validMatchUps(l.matchUps) && text((l.matchUps as { match?: unknown }).match)]] as const) {
     if (l[field] === undefined || ok) continue;
     const { [field]: _, ...rest } = l;
     l = rest;

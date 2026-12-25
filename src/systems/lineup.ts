@@ -4,7 +4,7 @@
 // ×0.8. The saved lineup is the coach's intent; `resolveLineup` turns it into the side that
 // actually runs out on the day, filling a place whose man is unavailable or has left the club.
 // Calculations are pure and dice-free; commitLineup owns the coach edits' store write and save.
-import { getState, setState, type GameState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
+import { getState, setState, type Fixture, type GameState, type Lineup, type Player, type PlayerStats, type Position } from '../core/state';
 import { bus } from '../core/events';
 import { save } from '../core/save';
 import { overallRating, POSITIONS, positionWord } from '../data/player';
@@ -303,19 +303,22 @@ export function togglePlay(lineup: Lineup, id: PlayId): Lineup {
   return book.length >= MOST_PLAYS ? lineup : { ...lineup, plays: [...book, id] };
 }
 
-/** Who he has guarding whom against `rival`; undefined when every man has his own. */
-export function matchUpsFor(lineup: Lineup, rival: string): MatchUps | undefined {
+/** One fixture, told apart from every other of the career: the return match with the same club is another. */
+export const matchKey = (season: number, f: Pick<Fixture, 'id' | 'round' | 'homeId' | 'awayId'>): string => `${season}:${f.id ?? f.round}:${f.homeId}:${f.awayId}`;
+
+/** Who he has guarding whom in `match`; undefined when every man has his own. */
+export function matchUpsFor(lineup: Lineup, match: string): MatchUps | undefined {
   const kept = chosen(lineup.matchUps);
-  if (!kept || lineup.matchUps!.rival !== rival) return undefined;
+  if (!kept || lineup.matchUps!.match !== match) return undefined;
   return { guards: kept.guards, ...(kept.double === undefined ? {} : { double: kept.double }) };
 }
 
-/** The coach says who guards whom against `rival`, in place of what he had said for anyone else. */
-export function setMatchUps(lineup: Lineup, rival: string, matchUps: MatchUps): Lineup {
+/** The coach says who guards whom in `match`, in place of what he had said for any other. */
+export function setMatchUps(lineup: Lineup, match: string, matchUps: MatchUps): Lineup {
   const { matchUps: was, ...rest } = lineup;
   const next = chosen(matchUps);
   if (!next) return was ? rest : lineup;
-  return { ...rest, matchUps: { ...next, rival } };
+  return { ...rest, matchUps: { ...next, match } };
 }
 
 /** The coach names his captain; picking the one already chosen goes back to the default. */
