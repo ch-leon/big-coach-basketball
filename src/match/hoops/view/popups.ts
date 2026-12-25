@@ -18,6 +18,7 @@ export function popupFor(e: HoopsEvent, players: readonly HoopsPlayerView[], dun
   if (e.player === undefined) return null;
   const p = players[e.player];
   if (!p) return null;
+  if (e.call !== undefined) return e.call ? { text: e.call, player: p.id, big: e.kind === 'make' || e.flop === true } : null;
   const who = `#${p.num} ${p.name}`;
   switch (e.kind) {
     case 'shot':

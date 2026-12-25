@@ -1494,7 +1494,7 @@ ${REDUCED_MOTION}
    as tall as it. Its menu drops under it, over any sheet; the tap area reaches 44px past the drawn button. */
 .nrl-gear { position: fixed; top: calc(8px + var(--nrl-safe-t)); right: calc(12px + var(--nrl-safe-r)); z-index: 57; pointer-events: auto; }
 .nrl-gear[hidden], .nrl-gear-menu[hidden] { display: none; }
-body.nrl-match-active .nrl-gear { display: none; }
+body.nrl-match-active .nrl-gear, body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-btn.nrl-gear-btn {
   position: relative; width: 40px; min-width: 40px; min-height: 32px; height: 32px; padding: 0; border-radius: 10px;
   background: rgba(5, 7, 13, .97); box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip);

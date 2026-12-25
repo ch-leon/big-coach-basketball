@@ -890,6 +890,67 @@ Measured with `npm run balance -- --plan src/match/hoops/balance/plays.json`; th
 | `cut.hold` | 0.5 | Added in M2. |
 | `cut.wait` | 1.5 | Added in M2. |
 
+## The All-Star weekend (`ALLSTAR`)
+
+In `src/match/hoops/allstar/knobs.ts`, a table of its own: nothing here can move a match
+([All-Star weekend](basketball-all-star.md)). In an even field one man in four wins. Over 3,000 contests, made blind,
+solid or big dunks in either round win between 22 and 30 in 100, and two safe ones about 4. In
+round two the lead decides it: ahead, the safe one is right; level or behind, the big one.
+Quick suits a slow man in the shootout, steady or slow the others.
+
+| Knob | Value | What moving it does |
+|---|---|---|
+| `field.men` | 4 | Men in each contest. |
+| `dunk.rounds` | 2 | Dunks each man has, a second go after a miss aside. |
+| `dunk.strength` | 0.5 | How much of his dunking is Strength; the rest is Speed. |
+| `dunk.par` | 70 | A man of this dunking has the chances and scores below as written. |
+| `dunk.chanceSlope` | 0.002 | Each point of dunking over par adds this to the chance. |
+| `dunk.scoreSlope` | 0.06 | Each point of dunking over par adds this to the score. |
+| `dunk.easy.chance` | 0.95 | The safe dunk goes down this often. |
+| `dunk.easy.score` | 41 | What the judges give it, out of 50. |
+| `dunk.mid.chance` | 0.76 | The solid one. |
+| `dunk.mid.score` | 44 | Its score. Up, nobody goes safe or big. |
+| `dunk.hard.chance` | 0.46 | The showtime one. |
+| `dunk.hard.score` | 47 | Its score. Up, going big every time wins. |
+| `dunk.surest` | 0.98 | No dunk is surer than this. |
+| `dunk.longest` | 0.2 | No dunk is less likely than this. |
+| `dunk.again` | 6 | Points off a second go after a miss. |
+| `dunk.repeat` | 5 | Points off a dunk he has already landed tonight. |
+| `dunk.missed` | 20 | What two misses in a row score. |
+| `dunk.judge` | 0.9 | How far one judge strays from the rest. |
+| `dunk.secondHard` | 64 | Dunking he needs for a second big dunk on his list. |
+| `dunk.thirdHard` | 76 | And for a third. |
+| `dunk.rivalHard` | 0.35 | How often a rival goes big when nothing presses him. |
+| `dunk.rivalChase` | 3 | Points behind at which a rival goes big in round two. |
+| `threes.racks` | 5 | Racks round the arc. |
+| `threes.balls` | 5 | Balls on each. |
+| `threes.clock` | 60 | Seconds. A ball still in his hands at the end does not count. |
+| `threes.par` | 70 | A man of this Shooting has the chance below. |
+| `threes.chance` | 0.52 | The chance of each ball for him. |
+| `threes.slope` | 0.0045 | What each point of Shooting over par adds. |
+| `threes.surest` | 0.92 | No ball is surer than this. |
+| `threes.longest` | 0.15 | No ball is less likely than this. |
+| `threes.cold` | 0.1 | Off his chance on the first rack. |
+| `threes.warm` | 0.035 | Added on every rack after it. |
+| `threes.favourite` | 0.1 | Added at his favourite spot. |
+| `threes.tired` | 0.14 | Off the last two racks for a man of no Stamina, none at 100. |
+| `threes.quick.ball` | 0.52 | Seconds to take a ball and let it go, shooting quick. |
+| `threes.quick.chance` | -0.035 | What quick does to his chance. Nearer 0, quick is right for everybody. |
+| `threes.steady.ball` | 0.68 | Seconds a ball, steady. |
+| `threes.steady.chance` | 0 | Steady is his normal shot. |
+| `threes.slow.ball` | 0.84 | Seconds a ball, slow. |
+| `threes.slow.chance` | 0.04 | What slow adds to his chance. |
+| `threes.fumble` | 0.1 | A ball takes up to this many seconds longer. |
+| `threes.flight` | 1.15 | Seconds a shot is in the air. |
+| `threes.bounce` | 0.2 | Seconds before the next ball is there to take. |
+| `threes.walk` | 3.6 | Seconds between racks for a man of no Speed. |
+| `threes.walkSlope` | 0.02 | What each point of Speed saves. |
+| `threes.money` | 2 | What a money ball is worth. |
+| `threes.plain` | 1 | What any other is worth. |
+
+The club's side of it is `ALL_STAR` in `src/config.ts`: week 16, the league's top 8, reputation of 3, 1, 0
+and 0 for first to fourth (30 supporters a point), and morale of 8, 4, 2 and 2.
+
 ## The view (not knobs)
 
 The lab's framing and sizes are presentation, in `src/match/hoops/view/layout.ts`, tested

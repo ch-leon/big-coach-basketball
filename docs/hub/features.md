@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 What is in the basketball game today. The rugby league game's list, up to the point the
 two games parted, is in [nrl-sim](https://github.com/ch-leon/nrl-sim/blob/main/docs/hub/features.md).
@@ -25,6 +25,8 @@ What comes next is on the [roadmap](roadmap.md).
 - **Recruiting, contracts, the salary cap, staff, the board and club finances.** Salaries are set so a squad
   of 12 presses against the cap. Signing a free agent costs half a year's wage up front. A new career on
   Normal opens with $90,000.
+- **The All-Star weekend**, week 16: send a man in the league's top eight to the dunk contest or the three-point
+  shootout and coach him through it.
 - **Cup and pre-season trial games** beside the league. No draws anywhere: tied games go to overtime.
 
 ## Match day
@@ -52,6 +54,10 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **The All-Star weekend.** In week 16 a man in the league's top eight may go to the dunk contest or the
+  three-point shootout. You pick every dunk from three, or where the money rack goes and how fast he shoots, with
+  the odds in words. Win for supporters, morale and a line on his record. He misses a Cup game that week
+  ([#110](https://github.com/ch-leon/big-coach-basketball/issues/110)).
 - **Minutes for each man, in the match.** A team sheet can say how long each man plays, and over many matches he
   averages within half a minute of it. Tired legs, foul trouble, injuries and blowouts still come first. The board where you
   set it comes next ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).

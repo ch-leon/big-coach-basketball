@@ -24,6 +24,7 @@ import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear'
 import { BUSH_BUS_MAX_AGE, lunchOfferSponsor, MISSION_IDS, MISSION_LAST_AWAY_WEEK, MISSION_OFFER_REASONS, MISSION_REWARD_KINDS, MISSIONS, missionReservationId, type MissionId } from '../data/missions';
 import { LUNCH_SPONSOR_IDS, SPONSOR_IDS, SPONSOR_QUEST_IDS, sponsorQuestFull, SPONSORS } from '../data/sponsors';
 import { clubReservations } from '../systems/playerAvailability';
+import { validAllStar, validAllStarWins } from '../data/allStar';
 import type { RunningCamp } from '../data/playerAssignments';
 import { assignmentOwnerProblem } from '../systems/assignmentEvidence';
 import { competitionInstanceId, validateCompetitions } from '../data/competition';
@@ -81,6 +82,7 @@ export function isPlayer(v: unknown): v is Player {
   if (v.joinedSeason !== undefined && !integer(v.joinedSeason, 1)) return false;
   if (v.career !== undefined && !tally(v.career)) return false;
   if (v.seasonStats !== undefined && (!tally(v.seasonStats) || !record(v.seasonStats) || !integer(v.seasonStats.season, 1))) return false;
+  if (v.allStarWins !== undefined && !validAllStarWins(v.allStarWins)) return false;
   if (!Array.isArray(v.traits)) return false;
   return v.traits.every(t => record(t) && typeof t.id === 'string' && knownTrait(t.id) && integer(t.level, 1, 3)) && unique(v.traits.map(t => (t as Record<string, unknown>).id));
 }
@@ -476,6 +478,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   }
   if (clubs.size && !clubs.has('player')) return fail('player club reference');
   if (v.rivalry !== undefined && !validRivalry(v.rivalry, clubs, v.season as number)) return fail('rivalry');
+  if (v.allStar !== undefined && !validAllStar(v.allStar, v.season as number)) return fail('All-Star weekend');
   if (v.competitions !== undefined) {
     const problem = validateCompetitions(v.competitions, { pack: 'au', season: v.season as number, week: v.week as number, clubIds: [...clubs], clubId: v.clubId as string, ...(runningCamp ? {runningCamp} : {}) });
     if (problem) return fail(problem);

@@ -7,6 +7,7 @@ import { BootScene } from './scenes/BootScene';
 import { GroundsScene } from './scenes/GroundsScene';
 import { matchSimulationPending } from './systems/matchJobs';
 import { warmInitialGroundsArt } from './art/grounds/initialArt';
+import { allStarNight, ClubAllStarScene } from './scenes/allStar';
 import { ClubMatchScene } from './scenes/clubMatch';
 import { bus } from './core/events';
 import { getState, loadState, stateInstallation, type GameState } from './core/state';
@@ -114,7 +115,7 @@ const config: Phaser.Types.Core.GameConfig = {
   // their cameras on the 'resize' event. #627: at the screen's pixel density
   // (world/density.ts), so zooms are whole device px, not whole CSS px.
   scale: densityScaleConfig(),
-  scene: [BootScene, GroundsScene, ClubMatchScene],
+  scene: [BootScene, GroundsScene, ClubMatchScene, ClubAllStarScene],
 };
 
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
@@ -324,7 +325,7 @@ async function boot(): Promise<void> {
       .catch((err: unknown) => console.error('hoops-sim: the iPhone widgets did not load', err));
   }
   trackDensity(g);
-  setMatchSceneProbe(() => g.scene.isActive('Match')); // Developer settings waits for the match (#519)
+  setMatchSceneProbe(() => g.scene.isActive('Match') || g.scene.isActive('AllStar')); // Developer settings waits for the match (#519)
   // `?e2e` lets the browser check read the game (scripts/e2e-club.mjs). Nothing else reads
   // these. Never in a release build (VITE_RELEASE).
   if (e2eHooksOn(location.search)) {
@@ -373,6 +374,16 @@ async function boot(): Promise<void> {
     closeModal();
     g.scene.stop('Grounds');
     g.scene.start('Match', { home, away, fixture, live });
+  });
+
+  // Grounds → an All-Star contest, and back when he leaves it (systems/allStar.ts). No week is held.
+  bus.on('allStar:started', ({ event }) => {
+    const night = allStarNight(event);
+    if (!night) return;
+    closeScreen();
+    closeModal();
+    g.scene.stop('Grounds');
+    g.scene.start('AllStar', night);
   });
 
   initPlacementBar(); // build/move instructions + Cancel (#78)

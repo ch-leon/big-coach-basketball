@@ -219,6 +219,14 @@ function benchOrder(bench: readonly RosterEntry[]): (RosterEntry | undefined)[] 
   return seats;
 }
 
+/** A steady shirt number for a man: from his id, the next one free if it is in `taken`, which it joins. */
+export function shirtNumber(id: string, taken: Set<number>): number {
+  let num = hashString(`shirt:${id}`) % 55 + 1;
+  while (taken.has(num)) num = num % 55 + 1;
+  taken.add(num);
+  return num;
+}
+
 /** The ten of a side, starters then bench, each in position order; `taken` holds the shirt numbers already worn. */
 function sideMen(sheet: TeamSheet, edge: number, taken: Set<number>): SideMan[] {
   const starters = LINEUP_SLOTS.map((pos) => sheet.roster?.find((r) => r.position === pos));
@@ -229,10 +237,7 @@ function sideMen(sheet: TeamSheet, edge: number, taken: Set<number>): SideMan[] 
   let extra = 0;
   return [...starters, ...seats].map((entry, place): SideMan => {
     const pos = LINEUP_SLOTS[place % ON_FIELD]!;
-    // A steady number for each man: from his id, the next one free if it is taken.
-    let num = hashString(`shirt:${entry?.id ?? entry?.name ?? `${sheet.clubId}:${place}`}`) % 55 + 1;
-    while (taken.has(num)) num = num % 55 + 1;
-    taken.add(num);
+    const num = shirtNumber(entry?.id ?? entry?.name ?? `${sheet.clubId}:${place}`, taken);
     const starter = place < ON_FIELD;
     if (!entry) {
       const name = VOLUNTEERS[extra++ % VOLUNTEERS.length]!;
