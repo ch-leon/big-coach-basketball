@@ -437,6 +437,35 @@ is decided from the state alone: no roll. Times are game clock.
 | `subs.reach` | 0.8 | He is there within this, m. |
 | `subs.by` | 6 | If he is held up, the change is made after this long, s. |
 
+### The rotation board's forecast (club side, #95)
+
+These sit in [`src/match/club/minutes.ts`](../../src/match/club/minutes.ts). They change what the Minutes screen says and what "Do it
+for me" picks, never what the match does. Measure `burn` again when a legs knob moves; `tests/match/club/minutes.test.ts` fails if it drifts.
+
+| Number | Value | Effect |
+|---|---|---|
+| `MINUTES.preset` | 390, 360, 270 | What a starter plays on Tight, Standard and Deep, s, from the measured shares above. |
+| `MINUTES.burn` | 0.20; Run and gun 0.23; Press 0.28 | Legs a man of 60 Stamina loses a second on the floor, to the coach's own minutes. Were 0.18, 0.19 and 0.22, measured before the match could play to a plan (#94). |
+| `MINUTES.burn.preset` | 0.85 | × on Tight, Standard and Deep, which rest a man when his legs ask. |
+| `MINUTES.burn.stamina` | 0.5 | The power his Stamina's drain counts at: a tired man runs less. Was 0.6. Over 13 plans and presets, 24 matches each, a starter's forecast is about 4 legs out, and at most 8. |
+| `MINUTES.auto` | 330 + 6 a point, 240 to 420 | "Do it for me": a starter's minutes, s, by how much better he is than his backup … |
+| `MINUTES.auto.legs` | 60, less 0.4 a point, down to 46 | … cut until he is likely to finish on this. |
+
+### Promised minutes (club side, #96)
+
+In [`src/data/promises.ts`](../../src/data/promises.ts). `npm run qa:promises` plays seasons and says how often an ordinary club keeps
+them; run it again when a rotation knob moves. The measured shares are in
+[club features §3](basketball-club-features.md#3-promised-minutes-and-moods).
+
+| Number | Value | Effect |
+|---|---|---|
+| `PROMISES.share` | Starter 55, Rotation 20, Prospect 0 | The least share of the match promised, %. Higher is harder to keep. |
+| `PROMISES.margin` | 3 | The board warns when a plan is less than this many points of share over a promise. A Starter asked for 4:30 (56%) misses his 55% in 38 to 54% of his five-match averages; at 5:00 he keeps it. |
+| `PROMISES.salary` | 0.92, 1, 1.05 | The salary he asks, times this. A Prospect of 21 or less pays no more. |
+| `PROMISES.window`, `least` | 5, 3 | League matches he is judged over, and how many before he is judged at all. |
+| `PROMISES.kept`, `broken` | +1, −3 | Morale a week. −3 on its own settles 15 points down. |
+| `PROMISES.brokenAsk` | 1.15 | A renewal ask while the promise is broken, times this. |
+
 ## Legs and gas (§9)
 
 Both run from 0 to 100. Legs are for the match, gas for a sprint. "Tired" below is how far legs
@@ -642,6 +671,64 @@ A lab side can have one starter better or worse than the man he replaces: `red.p
 everything, `red.c-20` worse, `red.sgshooting15` better at one stat. A balance scenario with `"man": "PG"`
 adds that starter's own box score to the report. `signing.json` and `oneStat.json` ask what a signing and one
 stat are worth; the answers are in the [players spec](basketball-players.md#4-how-much-one-player-matters).
+
+## Coach calls, `call.` (§8)
+
+| Knob | Value | Effect |
+| --- | --- | --- |
+| `call.timeout.lasts` | 7 | A timeout stops play this long, s, or until the changes are made. |
+| `call.timeout.legs` | 3 | Legs back for each of the ten on the floor. More makes a timeout worth saving for tired men. |
+| `call.timeout.overtime` | 1 | Timeouts more in each overtime. |
+| `call.timeout.advanceFrom` | 24 | With this long or less left in the match, s, the ball is put in up the floor after a timeout … |
+| `call.timeout.advanceTo` | 8.5 | … this far from the baseline, m. |
+| `call.timeout.fromHalf` | 5 | Where a side's huddle is: along from half-way, m (the picture only) … |
+| `call.timeout.inFrom` | 1.6 | … in from the sideline, m … |
+| `call.timeout.ring` | 0.9 | … and how wide, m. |
+| `call.inside.trips` | 1 | Go inside: how many of their trips it lasts. |
+| `call.inside.rim` | 1.8 | Go inside: × the plan's own taste for a shot at the rim. |
+| `call.inside.short` | 1.6 | Go inside: × the plan's own taste for a short shot. |
+| `call.inside.mid` | 0.6 | Go inside: × the plan's own taste for a mid-range shot. |
+| `call.inside.three` | 0.25 | Go inside: × the plan's own taste for a three. |
+| `call.inside.drive` | 1.5 | Go inside: × the plan's own taste for a drive. |
+| `call.inside.post` | 3 | Go inside: × the plan's own taste for a post-up. |
+| `call.three.trips` | 1 | Let it fly: how many of their trips it lasts. |
+| `call.three.rim` | 0.7 | Let it fly: × the plan's own taste for a shot at the rim. |
+| `call.three.short` | 0.5 | Let it fly: × the plan's own taste for a short shot. |
+| `call.three.mid` | 0.5 | Let it fly: × the plan's own taste for a mid-range shot. |
+| `call.three.three` | 2 | Let it fly: × the plan's own taste for a three. |
+| `call.three.drive` | 1 | Let it fly: × the plan's own taste for a drive. |
+| `call.three.post` | 0.3 | Let it fly: × the plan's own taste for a post-up. |
+| `call.pace.trips` | 3 | Push the pace: how many of their trips it lasts. |
+| `call.pace.push` | 25 | … points of % more on going when a break is there … |
+| `call.pace.boards` | 80 | … going off this share of ordinary rebounds, %, or the plan's if that is more … |
+| `call.pace.early` | 1.6 | … × the plan's taste for an early shot … |
+| `call.pace.pace` | 1.25 | … and × its pace up the floor. |
+| `call.press.trips` | 2 | Press now: how many of the other side's trips it lasts. It is the Press of `cover.press`. |
+| `call.double.trips` | 3 | Double him: how many of the other side's trips it lasts. |
+| `call.double.drive` | 40 | While he has the ball, points against his drive … |
+| `call.double.post` | 40 | … and against his post-up … |
+| `call.double.reach` | 3 | … and × the reaching at him. The second man has left somebody open. |
+| `call.clear.trips` | 1 | Clear out: how many of their trips it lasts. |
+| `call.clear.drive` | 1.5 | The man it is for: × his taste for a drive … |
+| `call.clear.space` | 40 | … points of % off the help that comes … |
+| `call.clear.edge` | 30 | … points to his drive, with the floor open … |
+| `call.clear.passes` | 3 | … others give him the ball until the trip has had this many passes … |
+| `call.clear.pass` | 0.7 | … and × his own taste for a pass. |
+| `call.hold.trips` | 1 | Hold for the last shot: this trip. |
+| `call.hold.from` | 40 | It can be called with this long or less in the quarter, s … |
+| `call.hold.until` | 3 | … and they wait until this is left on the lower clock, s. |
+| `call.foul.trips` | 1 | Foul to stop the clock: this trip of theirs. |
+| `call.foul.from` | 60 | It can be called with this long or less left in the match, s, when behind. |
+| `call.coach.run` | 8 | The rival coach takes a timeout after this many points without reply … |
+| `call.coach.answer` | 5 | … and after this many calls a shot: inside, or a three against a Zone. |
+| `call.coach.lastTimeout` | 30 | With this long left, s, and his ball … |
+| `call.coach.reach` | 3 | … he takes one when this far behind or less. |
+| `call.coach.foulReach` | 8 | This far behind or less … |
+| `call.coach.foulFrom` | 20 | … with this long left, s, he fouls. From 60, one match in twenty fewer ends within 5 points. |
+| `call.coach.holdFrom` | 18 | With his ball and this long left in a quarter, s, he holds for the last shot … |
+| `call.coach.holdBehind` | 2 | … unless he is further behind than this in the last quarter. |
+| `call.coach.chase` | 8 | This far behind in the last quarter he pushes the pace, and presses. |
+| `call.coach.hot` | 9 | A man with this many points in the half is doubled, or has the floor cleared for him. |
 
 ## Tactics (§6)
 

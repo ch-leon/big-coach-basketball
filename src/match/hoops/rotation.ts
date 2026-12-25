@@ -6,6 +6,7 @@
 // there and runs on; play waits for them.
 import { TICK_S } from '../core/engine';
 import { dist, type Vec } from '../core/vec';
+import { callsWithout } from './calls';
 import type { Side } from './court';
 import { HOOPS } from './knobs';
 import { send } from './positions';
@@ -120,6 +121,8 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
       continue;
     }
     if (m.legs < r.off && change(p, pickFor(p.slot, able.filter((b) => b.legs >= m.legs + r.fresher)), 'legs')) continue;
+    // The five he sent on in a timeout are his for the quarter.
+    if (st.picked[side] === w.quarter) continue;
     if (minutes) {
       const due = dueAt(st.men.filter((x) => x.side === side), p.slot, m, minutes, w);
       if (due !== m && able.includes(due) && due.legs >= r.off + r.fresher && (isStarter(due) || room()) && change(p, due, 'rotation')) planned++;
@@ -136,11 +139,38 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
   return out;
 }
 
-/** A whistle: both sides send for their changes. */
-export function callSubs(st: HoopsState, keep: number | null = null, w: When = { quarter: st.clock.quarter, left: st.clock.game }): void {
+/** A whistle: both sides send for their changes (all `but` one, whose coach has picked). */
+export function callSubs(st: HoopsState, keep: number | null = null, w: When = { quarter: st.clock.quarter, left: st.clock.game }, but: Side | null = null): void {
   for (const side of ['home', 'away'] as const) {
+    if (side === but) continue;
     wanted(st, side, w, keep).forEach((c, k) => st.subs.push({ player: c.p.id, on: c.on.id, reason: c.reason, start: st.tick, at: tableSpot(side, k) }));
   }
+}
+
+/**
+ * The five their coach picked in a timeout, by position (ids of the twenty). Men already out there change places
+ * where they stand, and the rest come on. A pick who cannot play, or is picked twice, leaves the place to the man in
+ * it, or to the best man left. They are his five for the rest of the quarter.
+ */
+export function sendOn(st: HoopsState, side: Side, five: readonly number[]): void {
+  const on = sideOf(st, side);
+  const used = new Set<Man>();
+  const use = (m: Man | undefined): Man | null => {
+    if (!m || m.side !== side || done(m) || used.has(m)) return null;
+    used.add(m);
+    return m;
+  };
+  const picked = on.map((p) => use(st.men[five[p.slot] ?? -1]));
+  const kept = on.map((p, i) => picked[i] ?? use(p.man));
+  const left = (): Man[] => st.men.filter((m) => m.side === side && !done(m) && !used.has(m));
+  // With nobody left who can play, a man who has plays on.
+  const want = on.map((p, i) => kept[i] ?? use(pickFor(p.slot, left())) ?? on.map((q) => q.man).find((m) => !used.has(m) && used.add(m))!);
+  // Those who stay go to their new places, and those going off take what is left.
+  const was = on.map((p) => ({ man: p.man, body: p.body }));
+  const going = was.filter((x) => !used.has(x.man));
+  on.forEach((p, i) => Object.assign(p, was.find((x) => x.man === want[i]) ?? going.shift()!));
+  on.filter((p, i) => p.man !== want[i]).forEach((p, k) => st.subs.push({ player: p.id, on: want[on.indexOf(p)]!.id, reason: 'coach', start: st.tick, at: tableSpot(side, k) }));
+  st.picked[side] = st.clock.quarter;
 }
 
 /** Where a side's `k`th change is made: beside the scorer's table, on its own bench's side. */
@@ -166,9 +196,10 @@ export function stepSubs(st: HoopsState): void {
     on.since = 0;
     p.man = on;
     p.flatUntil = 0;
+    callsWithout(st, off.id);
     emit(st, 'substitution', p.side, `${st.teams[p.side].name}: #${on.sheet.num} ${on.sheet.name} on for #${off.sheet.num} ${off.sheet.name}${SUB_WORDS[c.reason]}`, { player: p.id, off: off.id, detail: c.reason });
     return false;
   });
 }
 
-const SUB_WORDS: Readonly<Record<SubReason, string>> = { hurt: ' (hurt)', 'fouled-out': ' (fouled out)', 'foul-trouble': ' (foul trouble)', legs: ' (tired legs)', rotation: '', blowout: '' };
+const SUB_WORDS: Readonly<Record<SubReason, string>> = { hurt: ' (hurt)', 'fouled-out': ' (fouled out)', 'foul-trouble': ' (foul trouble)', legs: ' (tired legs)', rotation: '', blowout: '', coach: '' };

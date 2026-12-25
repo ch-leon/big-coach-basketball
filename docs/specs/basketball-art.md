@@ -246,7 +246,7 @@ player's head, clear of the ring (`popupClearOf`), and stay inside the court win
 Every button and field in the lab, on the scout and full-time cards and on the club's match panel is at least 44 px each way
 (`TOUCH_PX`), the lab's play, step, restart and speed buttons on one row at 390 px upright; text fields are 16 px so Safari doesn't zoom into them;
 the canvas takes no scroll or zoom gestures and the page doesn't rubber-band. At 844 × 390 the
-panel shows everything that plays the match without scrolling (`sidePanelHeight`); the seed, the Flag codes and the
+panel shows everything that plays the match without scrolling (`sidePanelHeight`); the sides, the seed, the Flag codes and the
 reel are a scroll below. Panels end above the home bar, so a row scrolled past is never under it.
 
 Three new pictures of players are painted in a frame (`PAINT` in `frames.ts`): when all ten change at once, some keep

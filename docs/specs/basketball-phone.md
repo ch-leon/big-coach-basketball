@@ -8,7 +8,7 @@ Issues [#43](https://github.com/ch-leon/big-coach-basketball/issues/43) (how a m
 | | The bar | Checked by |
 | --- | --- | --- |
 | Smooth | On a processor slowed 6 times, 99 frames in 100 of a whole match have the game's work done inside 16.7 ms, and none takes over 100 ms | `scripts/phone-lab.mjs` |
-| Fingers | Every button and field is at least 44 px each way | `scripts/phone-lab.mjs` (the lab and its cards) |
+| Fingers | Every button and field is at least 44 px each way | `scripts/phone-lab.mjs` (the lab, its cards and the coach's calls) |
 | Clear | None is drawn under the notch or the home bar, at 390 × 844 and 844 × 390 with an iPhone's insets, 375 × 667 and 667 × 375 | the same |
 | Less motion | With the device's setting on: no slow motion, lean, shake, flash, spark, dust or trail, no jumping crowd, no rising pop-ups | by hand, with `--calm` |
 | Same match | 20 seeds, every plan and the set plays among them: every event, every tick and the last snapshot are the same to the bit in Node, Chromium and WebKit | `npm run same-match`, `fork-same-match.yml` |

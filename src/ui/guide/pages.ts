@@ -33,6 +33,7 @@ import { fmtSupporters, signedSupporters, supporterChangeText, supporterDelta, s
 import { REP_BASELINE, REP_DECAY, REP_FINALS_WIN, REP_GRAND_FINAL_LOSS } from '../../systems/league';
 import { LOWER_LEAGUE_TITLE_REP_BONUS, PREMIERSHIP_REP_BONUS } from '../../systems/fixtures';
 import { REFRESH_NEW_FACES, REFRESH_PRICE_STEP } from '../../systems/recruitRefresh';
+import { PROMISES } from '../../data/promises';
 import { MISSION_OFFER_RULES, MISSIONS } from '../../data/missions';
 import { FINANCE_TIERS, GRANDSTAND_PURCHASE_PRICES, matchCashQuote, STAFF_APPOINTMENT_PRICES } from '../../data/financeRules';
 
@@ -73,7 +74,7 @@ export function sponsorBullet(club: GameState | (Pick<GameState, 'reputation' | 
 
 /** The Grounds page's Coach's Office line (N9.6). In the club loop (#965, `loop`) buildings train nothing, so it says morale alone. */
 export function coachsOfficeBullet(loop = false): string {
-  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'}.`;
+  return `The Coach’s Office (${price('coachsOffice')}) boosts ${loop ? 'morale' : 'XP and morale'}, and each level gives you more calls to make in a match.`;
 }
 
 export interface GuideSection {
@@ -206,10 +207,18 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         text: 'Wins lift it (+4), losses drop it (−4), and it drifts back toward 50. A player paid under the market for his rating, or with 8 weeks or fewer on his deal, loses a point a week; a Canteen or Coach’s Office adds one. In a match a happy player handles the ball better and thinks quicker, and a cranky one gets caught ball-watching. His speed and strength never change.',
       },
       {
+        heading: 'Promises',
+        bullets: [
+          `Sign or renew a man as a Starter (${PROMISES.share.starter}% of the match or more, and he asks 8% less), Rotation (${PROMISES.share.rotation}% or more) or a Prospect (no promise, and 5% dearer unless he is ${PROMISES.youngAge} or younger).`,
+          `He is judged on his last ${PROMISES.window} league matches, once ${PROMISES.least} are in. Matches he was hurt, banned or away for don’t count, and one he fouls out of counts as kept. Keep your word and he gains a point of morale a week. Break it and he loses 3, and asks 15% more to renew.`,
+          'Matchday ▸ Minutes shows what each man was promised, and asks before a change that breaks it.',
+        ],
+      },
+      {
         heading: 'Contracts',
         bullets: [
           'A new signing covers the rest of this season and needs both the cash for the fee and room under the salary cap. You are warned at 8, 4 and 1 weeks, unless a renewal is already queued. When the deal ends he is unsigned unless you have renewed. Renewing queues one new season after this deal, and a second renewal in the same season does nothing. The board does not lend.',
-          'The renewal ask follows his ability now, with a small change for age and potential. It does not move because he is unhappy, and the club’s supporter count does not inflate it. A signed salary stays fixed until that deal ends.',
+          'The renewal ask follows his ability now, with a small change for age and potential. A broken promise makes it dearer. Being unhappy alone does not, and the club’s supporter count does not inflate it. A signed salary stays fixed until that deal ends.',
           'Sell previews a real buying club, its fee and the existing contract before you confirm. The buyer must have cash, squad space and salary-cap room. With no eligible buyer, nothing moves. Release costs the payout shown and is refused when cash is short. Neither action is blocked by squad size.',
         ],
       },
@@ -240,7 +249,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'lineup',
     sections: [
       {
-        text: 'Your side plays a plan: an offence, a defence and a rotation, picked on Matchday ▸ Game plan. You can change the offence and the defence at any time in a match.',
+        text: 'Your side plays a plan: an offence and a defence, picked on Matchday ▸ Game plan, and minutes for each player, set on Matchday ▸ Minutes. You can change the offence and the defence at any time in a match.',
       },
       {
         heading: 'Offence',
@@ -251,7 +260,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
         bullets: DEFENCES.map((p) => `${DEFENCE_NAMES[p]}: ${DEFENCE_BLURB[p]}`),
       },
       {
-        heading: 'Rotation',
+        heading: 'Minutes',
+        text: 'Each position has a starter and a backup sharing the match. Slide the bar to split it, tap a preset, or let “Do it for me” pick the side and the minutes. Legs is what a player is likely to have left at full time. Your side plays to it, give or take: tired legs, foul trouble and a blowout still bring players off early, and a starter begins and finishes the match. So even the whole match comes to about seven minutes, and the least to about two. Run and gun and Press tire players faster, so a long stint comes up about a minute short.',
         bullets: ROTATIONS.map((r) => `${ROTATION_NAMES[r]}: ${ROTATION_BLURB[r]}`),
       },
       {

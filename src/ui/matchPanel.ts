@@ -2,6 +2,7 @@
 // has on the floor and how their legs are, and the ways out. Thin: the scene owns the match.
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type TeamTactics } from '../match/club/plans';
 import type { ManView } from '../match/hoops/snapshot';
+import { CallSheet, type CallHost } from '../match/hoops/view/callSheet';
 import type { HoopsLayout } from '../match/hoops/view/layout';
 import { slowMotion } from '../match/hoops/view/moment';
 import { button, el, mount } from './dom';
@@ -39,12 +40,14 @@ export class MatchPanel {
   private readonly offence: HTMLButtonElement[];
   private readonly defence: HTMLButtonElement[];
   private readonly five: HTMLElement;
+  private readonly calls: CallSheet;
   private armed: ReturnType<typeof setTimeout> | undefined;
   private last = '';
   private tactics: TeamTactics;
 
-  constructor(first: TeamTactics, hooks: MatchPanelHooks) {
+  constructor(first: TeamTactics, hooks: MatchPanelHooks, coach: CallHost) {
     ensureStyles();
+    this.calls = new CallSheet(coach, 'nrl-mp-btn nrl-mp-wide');
     this.tactics = first;
     this.play = button('▶', () => hooks.toggle(), { class: 'nrl-mp-btn' });
     this.muteBtn = button('', () => hooks.mute(), { class: 'nrl-mp-btn' });
@@ -82,6 +85,7 @@ export class MatchPanel {
       el('div', { class: 'nrl-mp-group', attrs: { role: 'group', 'aria-label': label } }, el('span', { class: 'nrl-mp-label', text: label }), el('div', { class: 'nrl-mp-row' }, ...row));
     this.root = el('div', { class: 'nrl-mp', attrs: { 'data-match-panel': '' } },
       el('div', { class: 'nrl-mp-row' }, this.play, ...this.speeds, slow, this.muteBtn),
+      el('div', { class: 'nrl-mp-row' }, this.calls.button),
       group('Offence', this.offence), group('Defence', this.defence),
       el('div', { class: 'nrl-mp-group' }, el('span', { class: 'nrl-mp-label', text: 'On the floor' }), this.five),
       el('div', { class: 'nrl-mp-row nrl-mp-foot' }, skip, exit));
@@ -101,9 +105,11 @@ export class MatchPanel {
     s.width = `${l.panel.w}px`;
     s.height = `${l.panel.h}px`;
     s.fontSize = `${l.panelPx}px`;
+    this.calls.place(l);
   }
 
   sync(v: MatchPanelView): void {
+    this.calls.sync();
     const floor = v.men.filter((m) => m.place !== null).sort((a, b) => a.place! - b.place!)
       .map((m) => ({ name: m.name, pos: m.pos, fouls: m.fouls, trouble: m.trouble, legs: Math.round(m.legs / 5) * 5 }));
     const key = JSON.stringify([v.playing, v.speed, v.muted, v.tactics, floor]);
@@ -130,6 +136,7 @@ export class MatchPanel {
 
   destroy(): void {
     clearTimeout(this.armed);
+    this.calls.destroy();
     this.root.remove();
   }
 }

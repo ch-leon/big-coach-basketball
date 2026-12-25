@@ -58,7 +58,7 @@ async function open(browser, phone) {
 }
 
 /** Every button and field on screen, scrolled to, that is too small, out of the clear part of the screen or under something. */
-const badButtons = (page, phone) => page.evaluate(([p, touch]) => [...document.querySelectorAll('button, input, select')].filter((n) => n.getClientRects().length).flatMap((n) => {
+const badButtons = (page, phone, inside = 'body') => page.evaluate(([p, touch, root]) => [...document.querySelector(root).querySelectorAll('button, input, select')].filter((n) => n.getClientRects().length).flatMap((n) => {
   n.scrollIntoView({ block: 'nearest' });
   const r = n.getBoundingClientRect();
   const over = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -68,7 +68,7 @@ const badButtons = (page, phone) => page.evaluate(([p, touch]) => [...document.q
     ...(over && !n.contains(over) ? [`under ${over.className}`] : []),
   ];
   return wrong.length ? [`${n.getAttribute('aria-label') ?? (n.textContent || n.title || n.placeholder)}: ${wrong.join(', ')}`] : [];
-}), [phone, TOUCH]);
+}), [phone, TOUCH, inside]);
 
 /** Milliseconds a frame spent in each function and in all it called, the most first. */
 function costs({ nodes, samples, timeDeltas }, frames) {
@@ -92,6 +92,17 @@ try {
   for (const phone of PHONES) {
     const { context, page } = await open(browser, phone);
     const wrong = await badButtons(page, phone);
+    // The coach's calls, then the timeout card.
+    await page.getByRole('button', { name: 'Skip', exact: true }).tap();
+    await page.locator('[data-calls]').tap();
+    wrong.push(...(await badButtons(page, phone, '.cs-card')));
+    const stop = page.locator('[data-call="timeout"]');
+    if (await stop.isEnabled()) {
+      await stop.tap();
+      wrong.push(...(await badButtons(page, phone, '.cs-card')));
+      await page.locator('.cs-foot button').first().tap();
+    }
+    await page.locator('.cs-foot button').first().tap();
     await page.getByText('Result only').tap();
     await page.locator('.hs-card').waitFor();
     wrong.push(...(await badButtons(page, phone)));

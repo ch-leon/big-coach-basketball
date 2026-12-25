@@ -236,7 +236,7 @@ export const OFFICE_ID = 'office';
 export const TAB_HOLDS: Readonly<Record<'squad' | 'training' | 'lineup' | 'events', readonly string[]>> = {
   squad: ['recruit'],
   training: ['drills', 'kitbag'],
-  lineup: ['plan'],
+  lineup: ['minutes', 'plan'],
   events: ['missions', 'fixtures', 'ladder', 'history'],
 };
 

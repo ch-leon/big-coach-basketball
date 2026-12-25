@@ -10,6 +10,7 @@ import { flagParams, playParams, playShown, type HoopLabController, type HoopLab
 import { WatchBar } from '../highlights/bar';
 import type { Watch } from '../highlights/watch';
 import { TOUCH_PX, type HoopsLayout } from '../view/layout';
+import { CallSheet } from '../view/callSheet';
 import { PLAY_IDS, PLAYS, type PlayId } from '../plays/book';
 import { slowMotion } from '../view/moment';
 import { parseTeamId } from '../sheets';
@@ -29,8 +30,8 @@ const FEED_LINES = 4;
 /** The panel beside the court, CSS px: two lines of the feed, a line of buttons, and what is between and round them. */
 const SIDE = { feed: 36, row: TOUCH_PX, gap: 5, pad: 8, wrap: 5 } as const;
 
-/** How much of the panel beside the court its first `rows` rows of controls take: the plays and speeds take two lines, the rest one. */
-export const sidePanelHeight = (rows: number): number => SIDE.feed + rows * SIDE.row + SIDE.row + SIDE.wrap + rows * SIDE.gap + SIDE.pad;
+/** How much of the panel beside the court its first `rows` rows of controls take: the play buttons, the speeds and the coach's calls take three lines, the rest one. */
+export const sidePanelHeight = (rows: number): number => SIDE.feed + rows * SIDE.row + 2 * (SIDE.row + SIDE.wrap) + rows * SIDE.gap + SIDE.pad;
 
 export class HoopLabPanel {
   private readonly root: HTMLElement;
@@ -43,6 +44,7 @@ export class HoopLabPanel {
   private readonly speedBtns: HTMLButtonElement[];
   private readonly hint: HTMLElement;
   private readonly watchBar: WatchBar;
+  private readonly calls: CallSheet | null;
   private scrubbing = false;
   private lastLen = -1;
   private lastTick = -1;
@@ -148,6 +150,14 @@ export class HoopLabPanel {
       hooks.restart(f);
     }, { class: 'hl-btn' });
 
+    this.calls = p.reel || !ctrl.side ? null : new CallSheet({
+      runner: ctrl.runner, side: ctrl.side, plan: () => ctrl.plan(), made: () => ctrl.made(),
+      make: (call) => {
+        ctrl.make(call);
+        hooks.watch.called();
+      },
+    }, 'hl-btn hl-call', true);
+
     // A Flag is a moment of a match; the reel isn't one.
     if (p.reel) flag.disabled = true;
     const reel = button(p.reel ? 'Match' : 'Dunks', () => {
@@ -161,7 +171,7 @@ export class HoopLabPanel {
       { class: 'hl-panel' },
       this.feed,
       (this.watchBar = new WatchBar(hooks.watch)).root,
-      el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns),
+      el('div', { class: 'hl-row hl-plays' }, this.playBtn, step, again, ...this.speedBtns, ...(this.calls ? [this.calls.button] : [])),
       el('div', { class: 'hl-row hl-scrubrow' }, this.scrub, this.readout, this.slowBtn, this.muteBtn),
       el('div', { class: 'hl-row hl-teams' }, team('home'), el('span', { text: 'v' }), team('away'), plays),
       el('div', { class: 'hl-row hl-line1' }, el('span', { class: 'hl-word', text: 'Seed' }), seed, go, dice, flag),
@@ -182,12 +192,14 @@ export class HoopLabPanel {
     s.fontSize = `${l.panelPx}px`;
     this.root.setAttribute('data-orient', l.orientation);
     this.hint.style.fontSize = `${l.hintPx}px`;
+    this.calls?.place(l);
   }
 
   /** Refresh readouts (every frame). Returns the runner it shows, for the scoreboard beside it. */
   sync(): HoopLabController['runner'] {
     const r = this.ctrl.runner;
     this.watchBar.sync();
+    this.calls?.sync();
     const label = r.playing ? '❚❚' : '▶';
     if (this.playBtn.textContent !== label) this.playBtn.textContent = label;
     for (const b of this.speedBtns) b.toggleAttribute('data-active', Number(b.getAttribute('data-speed')) === r.speed);
@@ -225,6 +237,7 @@ export class HoopLabPanel {
   }
 
   destroy(): void {
+    this.calls?.destroy();
     this.root.remove();
   }
 }
@@ -271,6 +284,8 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 /* Eight across a phone upright. */
 .hl-panel[data-orient='portrait'] .hl-plays { gap: 2px; }
 .hl-panel[data-orient='landscape'] .hl-btn { padding: 2px 7px; }
+.hl-panel .hl-call { flex: 1 1 90px; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0; text-transform: none; }
+.hl-panel .hl-call[hidden] { display: none; }
 /* 16px or more: iOS Safari zooms the page into any smaller field it focuses. */
 .hl-input { font: inherit; font-size: max(16px, 1em); border: 1px solid #2c3a66; border-radius: 6px; background: #1b264a; color: #fff; padding: 4px 6px; min-width: 0; min-height: ${TOUCH_PX}px; box-sizing: border-box; }
 .hl-seed { width: 6em; }
@@ -278,7 +293,7 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .hl-teams { flex-wrap: nowrap; }
 .hl-team { flex: 1 1 0; text-overflow: ellipsis; }
 .hl-hint { color: #8a96b8; }
-/* Beside the court: everything that plays the match is on it at once (sidePanelHeight); the seed, the codes and the reel are a scroll below. */
+/* Beside the court: everything that plays the match is on it at once (sidePanelHeight); the sides, the seed, the codes and the reel are a scroll below. */
 .hl-panel[data-orient='landscape'] { gap: ${SIDE.gap}px; }
 .hl-panel[data-orient='landscape'] .hl-feed { min-height: 0; height: ${SIDE.feed}px; overflow: hidden; }
 .hl-panel[data-orient='landscape'] .hl-line:nth-child(n + 3) { display: none; }
