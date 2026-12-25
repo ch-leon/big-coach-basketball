@@ -73,7 +73,7 @@ describe('homeEdge', () => {
 
   it('grows with the court and the crowd, and is never more than all of it', () => {
     setState({ reputation: 90 });
-    const at = (level: 1 | 2 | 3): number => { stand(level); return homeEdge(getState(), home()) / matchVenue(getState(), home()).fill; };
+    const at = (level: 1 | 2 | 3): number => { stand(level); return homeEdge(getState(), home()) / (0.5 + matchVenue(getState(), home()).fill / 2); };
     expect([at(1), at(2), at(3)].map((v) => Math.round(v * 100) / 100)).toEqual([0.5, 0.75, 1]);
     const full = homeEdge(getState(), home());
     expect(full).toBeLessThanOrEqual(1);
@@ -83,10 +83,23 @@ describe('homeEdge', () => {
     expect(homeEdge(getState(), home())).toBeLessThanOrEqual(0.25);
   });
 
+  it('a bigger court is worth more with the same supporters, few or many', () => {
+    for (const reputation of [10, 40, 90]) {
+      setState({ reputation, facilities: [] });
+      let was = homeEdge(getState(), home());
+      for (const level of [1, 2, 3] as const) {
+        stand(level);
+        const now = homeEdge(getState(), home());
+        expect(now, `level ${level} at ${reputation}`).toBeGreaterThan(was + 0.08);
+        was = now;
+      }
+    }
+  });
+
   it('is the hosts\' when you are away, and nobody\'s at a neutral venue', () => {
     const away: Fixture = { id: 'f', competitionId: 'c', round: 4, homeId: 'rival-scorpions', awayId: getState().clubId };
     const { level, fill } = matchVenue(getState(), away);
-    expect(homeEdge(getState(), away)).toBeCloseTo([0.25, 0.5, 0.75, 1][level]! * fill, 9);
+    expect(homeEdge(getState(), away)).toBeCloseTo([0.25, 0.5, 0.75, 1][level]! * (0.5 + fill / 2), 9);
     const state = { ...getState(), competitions: { instances: [{ id: 'c', fixtures: [{ id: 'f', neutral: true }] }] } } as unknown as ReturnType<typeof getState>;
     expect(homeEdge(state, away)).toBe(0);
   });

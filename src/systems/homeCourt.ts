@@ -39,11 +39,14 @@ export const COURT_EDGE: Readonly<Record<Venue['level'], number>> = { 0: 0.25, 1
 
 const isNeutral = (state: GameState, fixture: Fixture): boolean => state.competitions?.instances.find(i => i.id === fixture.competitionId)?.fixtures.find(f => f.id === fixture.id)?.neutral === true;
 
-/** The hosts' home edge, 0 to 1: their court's level and how full it is. Nothing at a neutral venue. */
+/** The part of a court's edge that is the building; the rest comes with the crowd. A bigger court is emptier with the same supporters, and has to be worth having. */
+const BUILDING = 0.5;
+
+/** The hosts' home edge, 0 to 1: their court's level and how full it is. Nothing at a neutral venue, or with the gates shut. */
 export function homeEdge(state: GameState, fixture: Fixture): number {
   if (isNeutral(state, fixture)) return 0;
   const { level, fill } = matchVenue(state, fixture);
-  return COURT_EDGE[level] * fill;
+  return fill > 0 ? COURT_EDGE[level] * (BUILDING + (1 - BUILDING) * fill) : 0;
 }
 
 /** The court and the crowd for a fixture the player's club is in. */
