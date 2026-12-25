@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { createNewGame, getState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { createNewGame, getState, setState, SAVE_VERSION, type GameState, type RivalClub } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, TICK_ORDER, weekHeld } from '../../src/core/time';
 import { __setStorage, __unlockSaves, importSave, installImportedSave, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
@@ -99,6 +99,9 @@ describe('isolated fresh regional setup', () => {
   });
 });
 
+/** A club but for what a season of results adds to it: its cash, and its men's stats. */
+const unpaid = ({ cash: _cash, ...club }: RivalClub) => ({ ...club, ...(club.squad ? { squad: club.squad.map(({ career: _career, seasonStats: _stats, ...man }) => man) } : {}) });
+
 describe('existing-hook league and finals staging', () => {
   it.each([2, 4, 8])('runs an authored alternate field/calendar with a top%i finals series', finalsSize => {
     const size = Math.max(6, finalsSize);
@@ -129,7 +132,7 @@ describe('existing-hook league and finals staging', () => {
   });
 
   it.each([true, false])('completes all three sporting seasons with playerWins=%s and pauses without movement', wins => {
-    const s = setup(); const world = JSON.stringify(s.competitions!.world); const people = JSON.stringify(s.league.clubs.map(({ cash: _cash, ...club }) => club)); const squad = JSON.stringify(s.squad);
+    const s = setup(); const world = JSON.stringify(s.competitions!.world); const people = JSON.stringify(s.league.clubs.map(unpaid)); const squad = JSON.stringify(s.squad);
     fixtureHooks(wins); let ticks = 0; registerTickHook('count', 2, () => { ticks++; });
     advanceWeeks(23);
     expect(getState().week).toBe(24);
@@ -152,7 +155,7 @@ describe('existing-hook league and finals staging', () => {
     expect(getState().competitions!.instances.every(i => i.status === 'completed')).toBe(true);
     expect(getState().competitions!.instances.flatMap(i => i.fixtures).filter(f => f.stageId === 'finals')).toHaveLength(9);
     expect(JSON.stringify(getState().competitions!.world)).toBe(world);
-    expect(JSON.stringify(getState().league.clubs.map(({ cash: _cash, ...club }) => club))).toBe(people);
+    expect(JSON.stringify(getState().league.clubs.map(unpaid))).toBe(people);
     for (const club of getState().league.clubs.filter(c => c.id !== s.clubId)) expect(club.cash).toBe(s.league.clubs.find(c => c.id === club.id)!.cash! + received(getState(), club.id));
     expect(getState().money).toBe(s.money + received()); expect(JSON.stringify(getState().squad)).toBe(squad);
     expect(migrateState(JSON.parse(JSON.stringify(getState())))).toMatchObject({ ok: true, state: getState() });

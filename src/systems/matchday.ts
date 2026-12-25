@@ -233,6 +233,10 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     if (gear.bootDeal || gear.whiteBoots) recordLeagueMatchGear(fixture, gear);
     settled = grantMatchGear(applied, sim.players.filter(p => p.teamId === PLAYER_ID));
   }
+  // The other club's men have a season on record too (#181).
+  const theirSheet = ownSheet === home ? away : home;
+  settled = { ...settled, league: { ...settled.league, clubs: settled.league.clubs.map(c => c.id !== theirSheet.clubId || !c.squad ? c
+    : { ...c, squad: applyMatchStats(c.squad, sim.players, theirSheet, before.season) }) } };
   const squad = afterMatchLegs(applyMatchStats(before.squad, sim.players, ownSheet, before.season), sim, PLAYER_ID, before);
   const seriesDecider = isChampionsSeries(context?.instance) && fixture.round === 3;
   commitMatchState(settled, {

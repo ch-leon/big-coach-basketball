@@ -13,7 +13,7 @@ makes better choices. None of this changes a match: the same seed plays the same
 - A player's page shows it on the Record tab: games, minutes, points, rebounds, assists, steals and blocks a game, and the
   percentages of his shots, threes and free throws. Rivals' pages have it too.
 - A save from before this keeps its totals, and shows no minutes or percentages until he plays again.
-- It adds about 13 KB to a 580 KB save, and the awards about 2 KB a season.
+- It adds about 13 KB to a 580 KB save after one season (up to 50 KB of 890 KB after three with rival matches not played out), and the awards about 2 KB a season.
 
 ## 2. Matches nobody watches (#180)
 
@@ -42,7 +42,7 @@ the club's best man if he is lower. A man needs half the games of whoever has pl
 ## 4. Awards night (#182)
 
 After the grand final and before the season review, six awards are read out one at a time, the smallest first, each with the
-winner's face, club and numbers. The night can be skipped, and the season review opens it again. Winners stay on the season's
+winner's face, club and numbers. The night can be skipped, by its button or Back, and the season review opens it again. Winners stay on the season's
 record. Nobody votes: the numbers decide (`src/systems/awards.ts`), among the men who qualify as leaders do.
 
 | Award | Goes to the highest |
@@ -51,7 +51,7 @@ record. Nobody votes: the numbers decide (`src/systems/awards.ts`), among the me
 | Best junior | season's worth, under 21 |
 | Best off the bench | season's worth, among those on the bench at tip-off more often than not |
 | Best defender | steals × 2 + blocks × 2 + rebounds ÷ 2, a game |
-| Player of the season | season's worth |
+| Best player | season's worth |
 | The best five | season's worth at each position |
 
 Season's worth is points + rebounds + assists + 2 × steals + 2 × blocks, a game: the match's own game score, less its

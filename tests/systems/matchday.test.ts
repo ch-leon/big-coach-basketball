@@ -102,6 +102,21 @@ describe('player matchday result toast', () => {
     c.stop();
   });
 
+  it('puts the match on both clubs\' season records, once (#181)', () => {
+    const c = collect(); advanceWeek();
+    const { fixture, sim } = c.started[0]!;
+    bus.emit('match:finished', { fixture, result: sim });
+    bus.emit('match:finished', { fixture, result: sim });
+    const theirs = fixture.homeId === PLAYER_ID ? fixture.awayId : fixture.homeId;
+    const squads = { [PLAYER_ID]: getState().squad, [theirs]: getState().league.clubs.find(club => club.id === theirs)!.squad! };
+    for (const [id, squad] of Object.entries(squads)) {
+      const boxes = sim.players.filter(b => b.teamId === id && b.playerId && b.seconds > 0);
+      expect(boxes.length).toBeGreaterThan(4);
+      for (const b of boxes) expect(squad.find(p => p.id === b.playerId)!.seasonStats).toMatchObject({ games: 1, points: b.points, rebounds: b.rebounds });
+    }
+    c.stop();
+  });
+
   it('reconciles accepted cash without applying sporting stats again on redelivery', () => {
     const c = collect(); advanceWeek();
     const { fixture, sim } = c.started[0]!;

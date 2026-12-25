@@ -5,6 +5,7 @@ import { createNewGame, getState, setState, type SeasonStats } from '../../../sr
 import { bus } from '../../../src/core/events';
 import { initLeague } from '../../../src/systems/fixtures';
 import { seasonAwards } from '../../../src/systems/awards';
+import { closeTopMost } from '../../../src/ui/back';
 import { closeModal } from '../../../src/ui/dom';
 import { openAwardsNight } from '../../../src/ui/screens/awardsNight';
 import { openLeadersScreen } from '../../../src/ui/screens/leaders';
@@ -63,11 +64,12 @@ describe('the season on screen', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  it('can be skipped', () => {
+  it.each(['Skip', 'Back'])('%s goes on to the review', (way) => {
     const s = getState();
     const done = vi.fn();
     const night = openAwardsNight({ season: 1, awards: seasonAwards(s, s.league.clubs.map((c) => c.id))! } as Parameters<typeof openAwardsNight>[0], done) as unknown as StubNode;
-    night.querySelector('[data-awards-skip]')!.click();
+    if (way === 'Skip') night.querySelector('[data-awards-skip]')!.click();
+    else expect(closeTopMost()).toBe(true);
     expect(done).toHaveBeenCalledTimes(1);
   });
 });

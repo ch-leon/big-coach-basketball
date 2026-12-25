@@ -6,19 +6,20 @@ import { portraitDataUrl } from '../../art/portrait';
 import { kitFromColors, kitFromDesign, type Kit } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { AWARD_IDS, JUNIOR_UNDER, type AwardId, type AwardWinner, type SeasonAwards } from '../../systems/awards';
+import { setBackLayer } from '../back';
 import { button, closeModal, el, openModal } from '../dom';
 import { positionLabel } from './player';
 import './awardsNight.css';
 
 export const AWARD_NAMES: Readonly<Record<AwardId, string>> = {
-  improved: 'Most improved', junior: 'Best junior', bench: 'Best off the bench', defender: 'Best defender', best: 'Player of the season',
+  improved: 'Most improved', junior: 'Best junior', bench: 'Best off the bench', defender: 'Best defender', best: 'Best player',
 };
 
 /** What each one is for, in a line. */
 const AWARD_BLURB: Readonly<Record<AwardId, string>> = {
   improved: 'The biggest jump in points a game.',
   junior: `The best season by anyone under ${JUNIOR_UNDER}.`,
-  bench: 'Never starts, still ruins your night.',
+  bench: 'Comes off the bench and ruins your night.',
   defender: 'Steals, blocks and boards. Nobody enjoyed it.',
   best: 'The best all-round season in the league.',
 };
@@ -115,6 +116,8 @@ export function openAwardsNight(entry: SeasonRecord, onDone: () => void): HTMLEl
     stage,
     el('div', { class: 'nrl-awards-foot' }, skip, next));
   openModal(card, { class: 'nrl-awards-modal', cut: true, dismissible: false });
+  // Back skips to the review, as Skip does: closing the night alone would lose the review.
+  setBackLayer(card, leave);
   next.focus({ preventScroll: true });
   return card;
 }
