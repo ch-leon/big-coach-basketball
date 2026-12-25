@@ -85,7 +85,7 @@ Five areas, each one number you can check on the player pages:
 | Shooting | The starters' average Shooting, the centre left out: his page does not show it |
 | Size | The five starters' average height, cm |
 | Ball handling | The two guards' average Handling |
-| Defence at the rim | The power forward's and centre's average inside defence, as the match works it out |
+| Defence at the rim | The power forward's and centre's average of Strength and Hoops IQ |
 | Depth | The five bench men's average rating, an empty seat counting as 0 |
 
 The same five numbers are worked out for every club in your division, from the side each would field. The strip at

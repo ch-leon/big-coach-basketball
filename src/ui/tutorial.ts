@@ -928,6 +928,9 @@ export const TUTORIAL_CSS = `
 .nrl-tutorial:not(:has(.nrl-tutorial-cutout)) { background: rgba(5, 7, 13, 0.6); }
 /* #337 U1: never over a match, live or at full time. */
 body.nrl-match-active .nrl-tutorial, .nrl-tutorial[hidden] { display: none; }
+/* A dialog the step did not ask for (the Concrete Classic, the closing reminder) has the screen to itself:
+   its background is inert, and a bubble over it would hide the buttons that take the tap. */
+#ui-root:not(:has(${ROLE_PICKER}, ${FREE_AGENT_PAGE})) > .nrl-tutorial[inert] { visibility: hidden; }
 .nrl-tutorial-bubble {
   pointer-events: auto;
   position: fixed;

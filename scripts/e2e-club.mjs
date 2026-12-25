@@ -277,6 +277,17 @@ async function buildAndSign() {
     const next = await reachable(leave);
     if (next) await touch(next);
   }
+  // Off the path first: Week 2 has the Concrete Classic, whose buttons sit where the opening's bubble does.
+  await tap('[data-hud="advance"]');
+  await tap('[data-review-events]');
+  await tap('[data-open-opportunity="classic"]');
+  await page.locator('[data-classic-home]').waitFor();
+  const bubble = () => page.locator('.nrl-tutorial-bubble').first();
+  await bubble().waitFor({ state: 'hidden' }).catch(() => { throw new Error('the opening is drawn over the Concrete Classic'); });
+  await page.screenshot({ path: join(OUT, 'classic.png') });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-classic-home]').waitFor({ state: 'detached' });
+  await bubble().waitFor({ state: 'visible' });
   await followTheRing('the end', () => read(() => window.__nrlState().settings.tutorialDone));
   const after = await read(() => { const s = window.__nrlState(); return { places: s.facilities.length, squad: s.squad.length }; });
   if (after.places !== before.places + 1 || after.squad !== before.squad + 1) throw new Error(`the opening ended with ${JSON.stringify(after)}, from ${JSON.stringify(before)}`);

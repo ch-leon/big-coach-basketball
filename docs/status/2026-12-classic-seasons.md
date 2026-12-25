@@ -21,7 +21,7 @@ The number after ± is the 95% interval of the difference from staying home.
   clubs that stayed home were a little unlucky: on 300 fresh careers the gaps were -0.08 and +0.10.
 - **Bench men win less than half their games** (1.30 of 3) for a new Local club, whose bench is thin. A four worth sending gets
   better as the squad does.
-- It was measured before the home crowd (#87), imports (#105) and growing juniors (#106) were in the game.
+- It was measured before the home crowd (#87), imports (#105), growing juniors (#106) and set plays (#123) were in the game.
 - The lineup was never picked again, so extra XP could not win a bench man a starting place.
 - It covers one season from the opening squad. What five seasons of going adds up to was not measured.
 
