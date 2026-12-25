@@ -28,6 +28,8 @@ export interface ShotSituation {
   style: ShotStyle;
   /** Points of make % for the two plans (§6.2) and his home crowd. */
   plan?: number;
+  /** Points of make % the man their coach put on him takes off a contested one (matchups.ts). */
+  bite?: number;
   /** The finish of an alley-oop. */
   oop?: boolean;
   /** Late in the clock: under `shot.lateUnder` left, or forced by the possession cap. */
@@ -52,6 +54,7 @@ export function shotChance(sit: ShotSituation): number {
   const c = contestOf(sit.defender);
   if (c !== 'open' && sit.defender) {
     p -= (c === 'tight' ? s.tightPenalty : s.nearPenalty) * (1 - pct(HOOPS.tired.contest) * (sit.defender.tired ?? 0));
+    p -= sit.bite ?? 0;
     // Height applies on top of a contest: the defender's edge in stat points, at the shooter's rate.
     p -= s.perSkill * ((sit.defender.heightCm - sit.heightCm) / 5) * HOOPS.height.pointsPer5cm;
     if (inside(sit.zone)) p -= HOOPS.block.interior * ((sit.defender.interior ?? HOOPS.stat.baseline) - HOOPS.stat.baseline);

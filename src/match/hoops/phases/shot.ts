@@ -12,6 +12,7 @@ import { contestOf, scoreChance, shotContest, type ShotSituation, type ShotStyle
 import { interiorNow, tiredness } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { playOn } from '../plays/where';
+import { bite } from '../matchups';
 import { boxOutSpot, send, setShape, spotOf, toward } from '../positions';
 import { finishRating } from '../sheets';
 import { attack, cover } from '../tactics';
@@ -90,6 +91,7 @@ export function shotSituationFor(st: HoopsState, p: HoopsPlayer, at: Vec, style:
     style,
     ...(oop ? { oop } : {}),
     plan,
+    ...(near ? { bite: bite(st, p) } : {}),
     late,
     tired: tiredness(p.man.legs),
   };

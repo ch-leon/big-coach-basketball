@@ -1,0 +1,13 @@
+{
+  "name": "Hoops matchups",
+  "description": "What choosing who guards whom is worth (basketball-live-match.md 6.2). The visitors' point guard is a star; the hosts' small forward is their best stopper, and their centre the worst man for it. Read the row Home wins, shot luck out, against 'every man his own': the stopper must be worth at least 2 points, and the wrong man a loss.",
+  "seeds": 1000,
+  "scenarios": [
+    { "name": "every man his own", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sf20", "away": "pg20" } },
+    { "name": "the stopper on the star", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sf20.sfonpg", "away": "pg20" } },
+    { "name": "the centre on the star", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sf20.conpg", "away": "pg20" } },
+    { "name": "two on the star", "pairs": { "home": 60, "away": 60 }, "with": { "home": "sf20.twoonpg", "away": "pg20" } },
+    { "name": "even sides, two on their point guard", "pairs": { "home": 60, "away": 60 }, "with": { "home": "twoonpg" } },
+    { "name": "even sides", "pairs": { "home": 60, "away": 60 } }
+  ]
+}

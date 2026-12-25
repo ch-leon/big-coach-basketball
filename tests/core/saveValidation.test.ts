@@ -98,6 +98,15 @@ describe('explicit repairs and outcomes', () => {
     expect(migrateState(s)).toEqual(result);
     expect(JSON.stringify(s)).toBe(original);
   });
+  it('keeps who guards whom, and clears one that cannot be read', () => {
+    const s = fresh();
+    s.lineup = { ...s.lineup, matchUps: { guards: [2, 1, 0, 3, 4], double: 0, rival: 'rival-a' } };
+    expect(migrateState(s)).toMatchObject({ ok: true, repairs: [], state: { lineup: { matchUps: s.lineup.matchUps } } });
+    for (const matchUps of [{ guards: [2, 2, 0, 3, 4], rival: 'rival-a' }, { guards: [2, 1, 0, 3, 4] }, 'none']) {
+      expect(migrateState({ ...s, lineup: { ...s.lineup, matchUps } })).toMatchObject({ ok: true, outcome: 'repaired', repairs: [{ field: 'lineup.matchUps' }] });
+    }
+  });
+
   it('keeps a coach\'s minutes, backups and set plays, and clears a plan that cannot be read', () => {
     const s = fresh();
     s.lineup = { ...s.lineup, minutes: [390, 360, 330, 300, 270], backups: [s.lineup.bench[1]!, null, null, null, null], plays: ['feed', 'pop'] };

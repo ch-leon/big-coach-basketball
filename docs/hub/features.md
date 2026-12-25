@@ -90,6 +90,9 @@ A career from the rugby league game does not open here.
   coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
   beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop
   for you at each break and once a half when they are on a run, then show what your call did ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)).
+- **Who guards whom.** Put your best defender on their star, on the Game plan or in a timeout, and he scores less. The man your
+  stopper leaves gets an easier night. You can keep two men on one of theirs, and the rival's coach moves his stopper on to
+  your hot man ([#112](https://github.com/ch-leon/big-coach-basketball/issues/112)).
 - **Promised minutes and moods.** You sign or renew a man as a Starter, a Rotation man or a Prospect. A bigger role
   costs less and wants more of the match. Keep the promise or his mood drops, and he asks more next time.
   Minutes warns you before you break one

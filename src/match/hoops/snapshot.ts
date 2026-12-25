@@ -7,6 +7,7 @@ import type { Side, Zone } from './court';
 import type { PlayId } from './plays/book';
 import type { Position } from './sheets';
 import type { SideCalls } from './calls';
+import type { MatchUps } from './matchups';
 import type { Plan } from './tactics';
 
 /** What a player is doing this tick (spec §4: every attacker has a job). */
@@ -233,6 +234,8 @@ export interface HoopsSnapshot {
   teams: Record<Side, string>;
   /** An All-Star contest, not a match: nobody guards anybody, and the rest watch. `cheer` is the man who has won it, once he has. */
   exhibition?: { cheer: number | null };
+  /** Who each side's coach has put on whom, or null when every man has his own. */
+  matchUps: Record<Side, MatchUps | null>;
   /** Each side's timeouts and calls, or null for a side that has none. */
   calls: Record<Side, SideCalls | null>;
 }

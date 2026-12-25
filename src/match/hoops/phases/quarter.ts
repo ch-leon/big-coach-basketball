@@ -12,9 +12,11 @@ import { lastPeriod, periodName, periodTicks, stopClocks, touchedIn } from '../c
 import { restAtBreak } from '../fatigue';
 import { sinCos } from '../exact';
 import { HOOPS } from '../knobs';
+import { answer } from '../matchups';
 import { send, setShape } from '../positions';
 import { callSubs, leaving } from '../rotation';
 import { reboundingRating } from '../sheets';
+import { changePlan } from '../tactics';
 import { emit, inSlot, nearest, scoreLine, sideOf, tag, ticks, type HoopsPlayer, type HoopsState } from '../state';
 import { startBringUp } from './bringUp';
 import { sidelineInbound, sidelineSpots } from './inbound';
@@ -94,6 +96,7 @@ export function endQuarter(st: HoopsState): void {
     return;
   }
   const change = changePlans(st);
+  for (const side of ['home', 'away'] as const) answer(st, side);
   restAtBreak(st, c.quarters % 2 === 0 && c.quarter === c.quarters / 2);
   callSubs(st, null, { quarter: c.quarter + 1, left: periodTicks(c, c.quarter + 1) });
   const next = opensQuarter(st.tipWinner, c.quarter + 1);
@@ -112,11 +115,7 @@ function changePlans(st: HoopsState): Side | null {
     const to = behind && down >= behind.by ? behind : breaks?.[st.clock.quarter - 1];
     if (!to) continue;
     const was = st.plan[side];
-    st.plan[side] = { offence: to.offence ?? st.plan[side].offence, defence: to.defence ?? st.plan[side].defence };
-    if (to.rotation) {
-      st.rotation[side] = to.rotation;
-      st.minutes[side] = null;
-    }
+    changePlan(st, side, to);
     const { offence, defence } = st.plan[side];
     if (to === behind && (offence !== was.offence || defence !== was.defence)) turned = side;
   }

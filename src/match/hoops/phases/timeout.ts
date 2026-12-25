@@ -10,7 +10,9 @@ import { HOOPS } from '../knobs';
 import { send } from '../positions';
 import { askForPlay, bestPlay } from '../plays/run';
 import { callSubs, sendOn } from '../rotation';
+import { answer } from '../matchups';
 import type { PlanChange } from '../sheets';
+import { changePlan } from '../tactics';
 import { emit, holder, nearest, sideOf, ticks, type HoopsState } from '../state';
 import { sidelineInbound, sidelineSpots } from './inbound';
 
@@ -60,13 +62,8 @@ function start(st: HoopsState, side: Side, plan?: PlanChange, five?: readonly nu
     p.man.gas = 100;
   }
   if (st.run.side !== side) st.run = { side: null, points: 0 };
-  if (plan) {
-    st.plan[side] = { offence: plan.offence ?? st.plan[side].offence, defence: plan.defence ?? st.plan[side].defence };
-    if (plan.rotation) {
-      st.rotation[side] = plan.rotation;
-      st.minutes[side] = null;
-    }
-  }
+  if (plan) changePlan(st, side, plan);
+  for (const s of ['home', 'away'] as const) answer(st, s);
   callSubs(st, null, undefined, five ? side : null);
 }
 

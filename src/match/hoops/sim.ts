@@ -51,6 +51,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       clock: makeClocks(),
       swap: null,
       plan: { home: { offence: home.offence, defence: home.defence }, away: { offence: away.offence, defence: away.defence } },
+      matchUps: { home: home.matchUps ?? null, away: away.matchUps ?? null },
       rotation: { home: home.rotation, away: away.rotation },
       play: null,
       asked: { home: null, away: null },
@@ -210,6 +211,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       teamFouls: { ...st.teamFouls },
       penalty: { home: inPenalty(st, 'home'), away: inPenalty(st, 'away') },
       teams: { home: st.teams.home.name, away: st.teams.away.name },
+      matchUps: structuredClone(st.matchUps),
       calls: structuredClone(st.calls),
     };
   }

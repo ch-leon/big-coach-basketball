@@ -10,7 +10,7 @@ import { save } from '../core/save';
 import { overallRating, POSITIONS, positionWord } from '../data/player';
 import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
-import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, isDefence, isOffence, isPlayBook, isRotation, MOST_PLAYS, STARTER_PLAYS, type PlayId, type Rotation, type TeamTactics } from '../match/club/plans';
+import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, isDefence, isOffence, isPlayBook, isRotation, chosen, MOST_PLAYS, STARTER_PLAYS, type MatchUps, type PlayId, type Rotation, type TeamTactics } from '../match/club/plans';
 import { validMinutes } from '../match/club/minutes';
 
 /** The five places in order. A match sheet uses the same order. */
@@ -303,6 +303,21 @@ export function togglePlay(lineup: Lineup, id: PlayId): Lineup {
   return book.length >= MOST_PLAYS ? lineup : { ...lineup, plays: [...book, id] };
 }
 
+/** Who he has guarding whom against `rival`; undefined when every man has his own. */
+export function matchUpsFor(lineup: Lineup, rival: string): MatchUps | undefined {
+  const kept = chosen(lineup.matchUps);
+  if (!kept || lineup.matchUps!.rival !== rival) return undefined;
+  return { guards: kept.guards, ...(kept.double === undefined ? {} : { double: kept.double }) };
+}
+
+/** The coach says who guards whom against `rival`, in place of what he had said for anyone else. */
+export function setMatchUps(lineup: Lineup, rival: string, matchUps: MatchUps): Lineup {
+  const { matchUps: was, ...rest } = lineup;
+  const next = chosen(matchUps);
+  if (!next) return was ? rest : lineup;
+  return { ...rest, matchUps: { ...next, rival } };
+}
+
 /** The coach names his captain; picking the one already chosen goes back to the default. */
 export function setCaptain(lineup: Lineup, id: string, away?: LineupAvailability): Lineup {
   if (lineup.captain !== id && away?.has(id)) return lineup;
@@ -579,5 +594,6 @@ export function autoPickKeepingPlan(squad: readonly Player[], lineup: Lineup, aw
     ...autoPick(squad, lineup.rotation, validTactics(lineup.tactics), away), captain: lineup.captain ?? null,
     ...(lineup.minutes ? { minutes: lineup.minutes } : {}), ...(lineup.backups ? { backups: lineup.backups } : {}),
     ...(lineup.plays ? { plays: lineup.plays } : {}),
+    ...(lineup.matchUps ? { matchUps: lineup.matchUps } : {}),
   };
 }
