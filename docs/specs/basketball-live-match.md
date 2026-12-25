@@ -466,7 +466,18 @@ somebody has that man's place in it.
 - A coach may keep *two men on* one of theirs all match. It is half as strong as the live call *Double him*, and somebody is open.
 - The rival's coach answers at each break and timeout: once a man has 5 points in the half, he puts on him whoever stops him best, if that is worth more than what it gives away on the man he leaves. Once nobody is hot his men go back to where they started.
 
-@@MEASURED@@
+Measured with `src/match/hoops/balance/matchups.json`, on the code just before the Cup and season stats joined it. Home wins, shot luck out:
+
+| The hosts' choice | Their point guard is | Every man his own | With the choice | Worth |
+|---|---|---|---|---|
+| Best stopper on him (a small forward 20 better than the man he replaced) | a star, 20 better | 48.3 | 51.6 | +3.3 ± 0.6 |
+| Two men on him all match | a star, 20 better | 48.3 | 50.2 | +1.9 ± 0.7 |
+| A weak centre on him (20 worse) | a star, 20 better | 37.3 | 33.3 | -4.0 ± 0.8 |
+| Best stopper on him (10 better) | a good player, 10 better | 48.6 | 49.2 | +0.6 ± 0.6 |
+
+So it is a choice for the night a real star comes to town. Between ordinary players, as in most of a new career, it is too small to tell
+from luck. With both coaches making calls, set plays and answers, the hosts win 49.4 ± 0.6, 48.5% of matches are close and 6.2% go to overtime.
+In 360 matches between the clubs of new careers the rival's coach moved somebody in 143, about four in ten.
 
 With no choice made by either coach every seed plays as it did.
 
