@@ -27,11 +27,11 @@ salary is the only new price.
 | His ask | 15% over a local of the same ability, when he signs and each time he renews |
 | His deal | One season |
 | Where he comes from | An import list of his own beside the 12 other free agents, in League careers |
-| On your list | 1, 2, 3 or 4 imports with a Scout Office at level 0, 1, 2 or 3 |
+| On your list | 1, 2, 3 or 4 imports with a Scout Office at level 0, 1, 2 or 3. One who has played for you stays listed on top of that, as any former player does |
 | In the pool | 6 unsigned ones worth listing, topped up as each season starts |
 | How good | Aimed 8 points over the free agents, or 4 over the rating your division is built around, whichever is higher |
 | Age and height | 22 to 30, in the top half of his position's heights |
-| Rivals | Open with none, one or two. With both spots full, a rival may swap its weaker import for a better one |
+| Rivals | Open with none, one or two of their own men who fit the age and height. They sign more between seasons. With both spots full, a rival buying your import lets its weaker one go |
 | Your opening squad | None |
 
 **Every route in respects the limit**, each with a test: your signing, a transfer to you, the unsettled rival star
@@ -43,7 +43,7 @@ salary is the only new price.
 - An **Import** mark on his card, list row and player page, with "one season" on his deal.
 - Recruit's button at 2/2: **IMPORTS FULL · Vane and Okafor**. His page says both import spots are taken, and by whom.
 - Squad's summary line shows the count and the names. A rival's squad page shows theirs.
-- The card for a rival's unsettled star says when he is an import and what the count becomes.
+- Recruit's sale bar and the card for a rival's unsettled star say which spot he takes and who has the other.
 - The Scout Office's level line says how many imports it finds.
 
 **Tone.** A man with a suitcase and an opinion about the coffee. No country named; no jokes about nationality or accents.

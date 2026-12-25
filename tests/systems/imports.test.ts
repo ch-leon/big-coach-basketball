@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
 import { exportSave, importSave } from '../../src/core/save';
 import { getState, loadState, type GameState, type Player } from '../../src/core/state';
-import { importsIn, IMPORT_AGES, IMPORT_POOL, IMPORT_SPOTS } from '../../src/data/imports';
+import { importsIn, IMPORT_AGES, IMPORT_POOL, IMPORT_SPOTS, importHeights } from '../../src/data/imports';
 import { overallRating, POSITIONS } from '../../src/data/player';
 import { heightBand } from '../../src/match/hoops/sheets';
 import { renewalAsk, salaryDemand } from '../../src/systems/cap';
@@ -162,7 +162,10 @@ describe('every way into a squad', () => {
       for (const c of s.league.clubs) {
         const men = importsIn(c.squad ?? []);
         counts.add(men.length);
-        for (const p of men) expect(p.deal).toMatchObject({ startSeason: 1, endSeason: 1 });
+        for (const p of men) {
+          expect(p.deal).toMatchObject({ startSeason: 1, endSeason: 1 });
+          expect(p.age >= IMPORT_AGES[0] && p.age <= IMPORT_AGES[1] && p.heightCm >= importHeights(p.position)[0]).toBe(true);
+        }
       }
     }
     expect([...counts].sort()).toEqual([0, 1, 2]);

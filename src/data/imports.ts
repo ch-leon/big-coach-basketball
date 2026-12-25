@@ -44,8 +44,15 @@ export function importCountShort(squad: readonly Pick<Player, 'import' | 'name'>
   return `Imports ${men.length}/${IMPORT_SPOTS}${men.length ? ` (${men.map((p) => p.name.split(' ').pop()).join(', ')})` : ''}`;
 }
 
-/** An import comes in the sizes a town does not produce: the top half of his position's heights. */
-export function importHeight(rng: Rng, position: Position): number {
-  const [low, high] = heightBand(position);
-  return rng.int(Math.ceil((low + high) / 2), high);
+/** What taking one more import means: "Import spot 2 of 2, beside Vane". */
+export function importSpotText(squad: readonly Pick<Player, 'import' | 'name'>[]): string {
+  const men = importsIn(squad);
+  return `Import spot ${men.length + 1} of ${IMPORT_SPOTS}${men.length ? `, beside ${men.map((p) => p.name).join(' and ')}` : ''}`;
 }
+
+/** An import comes in the sizes a town does not produce: the top half of his position's heights. */
+export function importHeights(position: Position): [number, number] {
+  const [low, high] = heightBand(position);
+  return [Math.ceil((low + high) / 2), high];
+}
+export const importHeight = (rng: Rng, position: Position): number => rng.int(...importHeights(position));

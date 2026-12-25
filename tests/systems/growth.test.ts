@@ -5,6 +5,8 @@ import type { GameState, Player } from '../../src/core/state';
 import { agePlayer, agePlayerPopulation } from '../../src/systems/aging';
 import { growAtRollover, growthRange, GROWTH_BANDS, GROWTH_RANGE, heightText, withGrowth } from '../../src/systems/growth';
 import { applyAnnualYouth } from '../../src/systems/youth';
+import { rolloverRivals } from '../../src/systems/rivals';
+import { makeRng } from '../../src/utils/rng';
 import { leagueSlotState } from '../helpers/leagueSlot';
 
 let opening: GameState;
@@ -103,4 +105,14 @@ describe('what the coach is told', () => {
     expect(growAtRollover(p, 2)).toBe(p);
     expect(growAtRollover(p, 3).heightCm).toBe(183);
   });
+});
+
+it("a rival's junior grows in his season too", () => {
+  const club = structuredClone(opening.league.clubs.find(c => c.squad && c.id !== opening.clubId)!);
+  const p = club.squad![0]!;
+  Object.assign(p, { age: 18, growth: { fromCm: p.heightCm, finalCm: p.heightCm + 3, nextSeason: 2 } });
+  const after = rolloverRivals([club], makeRng(1), 'player', 2);
+  const him = [...after.clubs[0]!.squad!, ...after.freeAgents].find(q => q.id === p.id)!;
+  expect(him.age).toBe(19);
+  expect(him.heightCm).toBe(p.heightCm + 3);
 });

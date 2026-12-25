@@ -17,11 +17,13 @@ import { ensurePartsStyles, starsEl } from '../parts';
 import {
   scoutFeeDiscount, signingFee, signingFeeBasis, weeksToPoolRefresh,
 } from '../../systems/freeagency';
-import { commitment, publishedCap, salaryDemand } from '../../systems/cap';
+import { commitment, leastSalaryDemand, publishedCap, salaryDemand } from '../../systems/cap';
+import type { Role } from '../../data/promises';
+import { openRolePicker } from '../rolePicker';
 import { signWithUndo } from '../../systems/undo';
 import { heightText } from '../../systems/growth';
 import { academyLevel } from '../../systems/youth';
-import { importCountText, importRoom, importsFullText, importsIn, IMPORT_SPOTS } from '../../data/imports';
+import { importCountText, importRoom, importSpotText, importsFullText, importsIn, IMPORT_SPOTS } from '../../data/imports';
 import { SQUAD_CAP } from '../../config';
 import { openPlayerPage } from './player';
 import { squadTabs } from './squad';
@@ -299,8 +301,8 @@ const RECRUIT_GROUPS: readonly { id: RecruitGroup; label: string }[] = [
 /** Cards unless the coach picked List on this device (§7). */
 const recruitLayoutPref = layoutPref<CardsList>(RECRUIT_VIEW_KEY, ['cards', 'list'], 'cards');
 
-function signRecruit(id: string): boolean {
-  const res = signWithUndo(id); // "Signed …" with a 5-second Undo (#370)
+function signRecruit(id: string, role: Role): boolean {
+  const res = signWithUndo(id, role); // "Signed …" with a 5-second Undo (#370)
   if (!res.ok) bus.emit('ui:notify', { text: signFailureText(res.reason, res.message), kind: 'info' });
   return res.ok;
 }
@@ -606,8 +608,8 @@ export function openRecruitScreen(): void {
     signingMotion = null;
   }
 
-  /** Sign on the tap. The state redraw holds the gap for the visual sequence (§6). */
-  const signFromBar = (id: string, card: HTMLElement, sign: HTMLButtonElement): void => {
+  /** Sign once his role is picked. The state redraw holds the gap for the visual sequence (§6). */
+  const signFromBar = (id: string, card: HTMLElement, sign: HTMLButtonElement, role: Role): void => {
     if (sign.disabled || !sign.isConnected || selectedCard !== card || !card.isConnected || installation !== stateInstallation()) return;
     const canAnimate = cardMotionAvailable();
     const reduced = !canAnimate || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -633,7 +635,7 @@ export function openRecruitScreen(): void {
     const motion: SigningMotion | null = snapshot || press ? { id, hold } : null;
     signingMotion = motion;
     sign.disabled = true;
-    if (!signRecruit(id)) {
+    if (!signRecruit(id, role)) {
       if (signingMotion === motion) signingMotion = previous;
       else previous?.stop?.();
       sign.disabled = false;
@@ -791,7 +793,7 @@ export function openRecruitScreen(): void {
       : `No ${label} in the pool.` }));
     for (const { p: agent, fee, ovr, fit } of agents) {
       const salary = salaryDemand(agent);
-      const capShort = committed + salary - cap;
+      const capShort = committed + leastSalaryDemand(agent) - cap;
       const cashShort = fee - s.money;
       const imports = importRoom(s.squad, agent) ? null : importsIn(s.squad).map((p) => p.name.split(' ').pop()).join(' and ');
       const refusal = recruitRefusal({ full, imports, capShort, cashShort, income });
@@ -833,7 +835,10 @@ export function openRecruitScreen(): void {
           selectedId = agent.id;
           card.setAttribute('data-selected', '');
           card.setAttribute('aria-pressed', 'true');
-          const sign = button(refusal?.long ?? 'Sign ▸', () => signFromBar(agent.id, card, sign), { class: 'nrl-btn-primary nrl-recruit-sign' });
+          const sign = button(refusal?.long ?? 'Sign ▸', () => {
+            if (sign.disabled || !sign.isConnected || selectedCard !== card || renderedInstallation !== stateInstallation()) return;
+            openRolePicker(agent.id, (role) => signFromBar(agent.id, card, sign, role));
+          }, { class: 'nrl-btn-primary nrl-recruit-sign' });
           sign.disabled = refusal !== null;
           sign.title = actionTitle;
           const amount = (title: string, attr: string, value: string, under: string | null): HTMLElement =>
@@ -845,10 +850,11 @@ export function openRecruitScreen(): void {
           signInfo.replaceChildren(
             el('div', { class: 'nrl-recruit-signbar-deal', attrs: { 'aria-live': 'polite' } },
               el('div', { class: 'nrl-recruit-signbar-name', text: [agent.name, positionWord(agent.position), headline ? traitLabel(headline) : null].filter(Boolean).join(' · ') }),
-              el('div', { class: 'nrl-recruit-signbar-fit', text: fitBarText(fit), attrs: { 'data-fit': fit.kind, 'data-signbar-fit': '' } })),
+              el('div', { class: 'nrl-recruit-signbar-fit', text: fitBarText(fit), attrs: { 'data-fit': fit.kind, 'data-signbar-fit': '' } }),
+              ...(agent.import && !imports ? [el('div', { class: 'nrl-recruit-amount-under', text: importSpotText(s.squad), attrs: { 'data-signbar-import': '' } })] : [])),
             amount('Fee · from cash', 'data-signbar-fee', fmtMoney(fee), discount),
             amount('Wage · on the cap', 'data-signbar-wage', fmtMoney(salary),
-              roomAfter >= 0 ? `cap room after ${fmtMoney(roomAfter)}` : `${fmtMoney(-roomAfter)} over the cap`),
+              roomAfter >= 0 ? `cap room after ${fmtMoney(roomAfter)}` : refusal ? `${fmtMoney(-roomAfter)} over the cap` : 'fits if you promise a start'),
           );
           signBar.replaceChildren(
             signInfo,
@@ -881,7 +887,7 @@ export function openRecruitScreen(): void {
       }
       const action = button(refusal?.short ?? 'SIGN', () => {
         if (action.disabled || !action.isConnected || renderedInstallation !== stateInstallation()) return;
-        signRecruit(agent.id);
+        openRolePicker(agent.id, (role) => signRecruit(agent.id, role));
       }, { class: `nrl-row-action${refusal ? '' : ' nrl-btn-outline'}` });
       action.addEventListener('click', (e) => e.stopPropagation());
       action.disabled = refusal !== null;

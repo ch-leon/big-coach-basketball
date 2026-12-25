@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StubNode, stubDocument } from './stubDom';
+import { pickRole, StubNode, stubDocument } from './stubDom';
 import { createNewGame, getState, loadState, setState, type Player, type Position } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { RECRUIT_VIEW_KEY } from '../../src/core/storageKeys';
@@ -282,6 +282,7 @@ describe('the sign bar', () => {
     expect(cardBar().querySelector('.nrl-btn-outline')!.textContent).toBe('Player page');
     expect(cardSign().textContent).toBe('Sign ▸');
     cardSign().click();
+    pickRole();
     expect(getState().money).toBe(before.money - fee);
     expect(getState().squad.some((p) => p.id === pick)).toBe(true);
     expect(cardBar().hidden).toBe(true);
@@ -354,6 +355,7 @@ describe('signing with Cards motion available', () => {
     cards()[0]!.click();
     const sign = cardSign();
     sign.click();
+    pickRole();
     expect(getState().money).toBe(before.money - fee);
     expect(getState().squad.map((p) => p.id)).toContain(id);
     expect(cardIds()).not.toContain(id);
@@ -380,6 +382,7 @@ describe('signing with Cards motion available', () => {
     bus.on('ui:notify', notify);
     try {
       sign.click();
+      pickRole();
       expect(getState().squad).toBe(before.squad);
       expect(currentOffer()).toBeNull();
       expect(takeCardMotion).not.toHaveBeenCalled();
@@ -397,6 +400,7 @@ describe('signing with Cards motion available', () => {
     const id = cardIds()[0]!;
     cards()[0]!.click();
     cardSign().click();
+    pickRole();
     const signal = vi.mocked(takeCardMotion).mock.calls[0]?.[3]?.signal;
     expect(screen().querySelector('.nrl-recruit-gap')).not.toBeNull();
     expect(document.body.querySelector('.nrl-card-motion-layer')).not.toBeNull();
@@ -422,9 +426,11 @@ describe('signing with Cards motion available', () => {
     const first = cardIds()[0]!;
     cards()[0]!.click();
     cardSign().click();
+    pickRole();
     const second = cardIds()[0]!;
     cards()[0]!.click();
     cardSign().click();
+    pickRole();
     expect(getState().squad.map((p) => p.id)).toEqual(expect.arrayContaining([first, second]));
     expect(getState().squad).toHaveLength(before.squad.length + 2);
     expect(takeCardMotion).toHaveBeenCalledTimes(2);
@@ -443,6 +449,7 @@ describe('signing with Cards motion available', () => {
     const id = cardIds()[0]!;
     cards()[0]!.click();
     cardSign().click();
+    pickRole();
     const signal = vi.mocked(takeCardMotion).mock.calls[0]?.[3]?.signal;
     slot.close?.();
     slot.close = null;
@@ -482,6 +489,7 @@ describe('signing with Cards motion available', () => {
     cards()[0]!.click();
     const sign = cardSign();
     sign.click();
+    pickRole();
     const signal = vi.mocked(takeCardMotion).mock.calls[0]?.[3]?.signal;
     expect(getState().squad.map((p) => p.id)).toContain(id);
     const replacement = { ...before, clubName: 'Replacement' };
@@ -554,6 +562,7 @@ describe('List', () => {
     const p = s.freeAgents.find((x) => x.id === id)!;
     const notify = vi.fn(); const off = bus.on('ui:notify', notify);
     action(rows().find((r) => r.attrs['data-row-player'] === id)!).click();
+    pickRole();
     expect(getState().money).toBe(s.money - signingFee(s, p));
     expect(rowIds()).not.toContain(id);
     expect(notify.mock.calls.some(([e]) => e.action?.label === 'Undo')).toBe(true);
@@ -590,6 +599,7 @@ describe('List', () => {
     expect(notify).not.toHaveBeenCalled();
 
     rowAction().click();
+    pickRole();
     expect(getState().money).toBe(replacement.money - signingFee(replacement, player));
     expect(getState().squad.map((p) => p.id)).toContain(id);
     expect(currentOffer()?.kind).toBe('sign');
@@ -650,6 +660,8 @@ describe('import spots (docs/specs/basketball-recruiting.md §2)', () => {
     expect(card.querySelector('[data-import]')!.textContent).toBe('Import');
     expect(card.words()).toContain('one season');
     expect(card.attrs['data-state']).not.toBe('refused');
+    card.click();
+    expect(cardBar().querySelector('[data-signbar-import]')!.textContent).toBe(`Import spot 2 of 2, beside ${first!.name}`);
   });
 
   it('refuses a third by name on the card, the list and the button, and still lets a local sign', async () => {

@@ -37,6 +37,7 @@ import type { OutreachDayId } from '../../data/outreach';
 import type { SponsorId } from '../../data/sponsors';
 import { cheapestSitDown } from '../../systems/sponsors';
 import { captureSitDownPreview, confirmSitDown } from '../../systems/sponsorCommit';
+import type { Role } from '../../data/promises';
 import { fmtMoney } from '../../utils/money';
 
 /** The plan that suits a five, judged by eye off its average stats: outside for shooters, inside for
@@ -56,6 +57,8 @@ export interface SoakOperations {
   weeklyNet(s: GameState): number;
   /** Structural League has no Classic fixture array. Supply the real calendar reader. */
   nextMatch?(s: GameState, homeOnly?: boolean): Fixture | undefined;
+  /** The role a signing or a renewal is promised. Omitted, nothing is said. */
+  role?(s: GameState, p: Player): Role;
 }
 /** Transparent utility estimate for visible card effects; no future deck or RNG peeking. */
 export function effectValue(e: EventEffect): number {
@@ -293,7 +296,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       for (const p of [...getState().squad].sort(byRating).slice(0, ON_FIELD)) {
         const s = getState();
         const view = contractActionView(s, p);
-        if (view.contractWeeks <= 4 && !view.deal?.renewal) renewEarly(s, p.id);
+        if (view.contractWeeks <= 4 && !view.deal?.renewal) renewEarly(s, p.id, ops.role?.(s, p));
       }
     }
     let held: Omit<SkippedSpend, 'kind'> | null = null;
@@ -324,7 +327,8 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
         break;
       }
       const before = s.money;
-      if (!signPlayer(s, p.id).ok) { held = { reason: 'refused', target: p.name }; break; }
+      const role = ops.role?.(s, p);
+      if (!signPlayer(s, p.id, role ? { role } : {}).ok) { held = { reason: 'refused', target: p.name }; break; }
       const fee = before - getState().money;
       out.count++; out.fees += fee; out.overall += overallRating(p);
       log.signings.push(`${p.name} ${Math.round(overallRating(p))} ${fmtMoney(fee)}`);

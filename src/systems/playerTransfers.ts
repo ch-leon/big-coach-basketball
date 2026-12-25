@@ -14,6 +14,7 @@ import { importRoom, importsFullText } from '../data/imports';
 import { overallRating } from '../data/player';
 import { saleOfferQuote } from '../data/financeRules';
 import { commitment, publishedCap, reconcileProtection, releaseTerms, salaryDemand, type CapAccount, contractActionView } from './cap';
+import { forgetPromise } from '../data/promises';
 import { bookPlayerMovement, closeClubSpell, openClubSpell, ownerOf } from './playerCareer';
 import { makeRoom, withDerivedStrength } from './rivals';
 import type { SignResult } from './freeagency';
@@ -140,7 +141,7 @@ export function transferBetweenClubs(state: GameState, sellerId: string, buyerId
   const seller = club(state, sellerId)!; const p = seller.squad.find(x => x.id === playerId)!;
   const offer = offerFor(state, sellerId, buyerId, p, fee);
   const clock = careerActionClock(state);
-  let moved = openClubSpell(closeClubSpell(contractActionView(state, p), clock, 'transfer'), buyerId, clock, 'transfer', fee);
+  let moved = openClubSpell(closeClubSpell(forgetPromise(contractActionView(state, p)), clock, 'transfer'), buyerId, clock, 'transfer', fee);
   if (buyerId === state.clubId) moved = { ...moved, joinedSeason: clock.season };
   const leaving = seller.squad.filter(x => x.id !== playerId);
   const room = roomFor(state, buyerId, p)!;

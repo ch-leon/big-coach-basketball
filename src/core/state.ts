@@ -77,6 +77,8 @@ export interface Player {
   suspendedWeeks?: number;
   /** The week he last played most of a match (systems/legs.ts). Absent: fresh. */
   bigGame?: { season: number; week: number };
+  /** His share, %, of his last league matches he was available for, newest last (systems/promises.ts). */
+  recentMinutes?: number[];
   traits: import('../data/traits').TraitInstance[];
   wage: number; // per week, legacy display. The signed commitment is `deal`.
   contractWeeks: number; // remaining
@@ -317,6 +319,10 @@ export interface Lineup {
   tactics: TeamTactics;
   /** The captain the coach picked (a player id); null, or a man not starting, = the default (club/sheets.ts). */
   captain: string | null;
+  /** Each starter's minutes, s of match clock, in LINEUP_SLOTS order; his backup plays the rest. Absent = the rotation preset. */
+  minutes?: number[];
+  /** Who the coach has covering each position (bench ids, LINEUP_SLOTS order); null or absent = the best fit on the bench. */
+  backups?: (string | null)[];
 }
 
 /**

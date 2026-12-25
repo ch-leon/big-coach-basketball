@@ -300,7 +300,7 @@ export interface SegItem<T extends string> {
 export interface Segmented<T extends string> {
   el: HTMLElement;
   buttons: Map<T, HTMLButtonElement>;
-  set(id: T): void;
+  set(id: T | null): void;
 }
 
 /**
