@@ -14,6 +14,7 @@ import { BOARD, CONTRACTS, MORALE, difficultyMultipliers } from '../config';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE, REP_MAX } from './league';
 import type { SignResult } from './freeagency';
+import { forgetMinutes, ROLE_NAMES, type Role } from '../data/promises';
 import { hasStaff, WELFARE_RENEWAL_CUT } from './staff';
 import { confirmPlayerSale, type SaleOffer } from './playerTransfers';
 
@@ -114,9 +115,9 @@ export function renewsOnLoan(_state: GameState, _p: Player): boolean {
 /**
  * Why a renewal cannot be queued, or null when it can. A renewal is a new
  * promise: only in the last season of the current deal, and only when that
- * season's cap can hold the new salary.
+ * season's cap can hold the new salary, in `role` when one is promised.
  */
-export function renewalRefusal(state: GameState, p: Player): { reason: string; message: string } | null {
+export function renewalRefusal(state: GameState, p: Player, role?: Role): { reason: string; message: string } | null {
   p = contractActionView(state, p);
   const clock = careerActionClock(state);
   if (p.deal?.renewal) {
@@ -131,7 +132,7 @@ export function renewalRefusal(state: GameState, p: Player): { reason: string; m
       message: `A renewal can be queued in season ${p.deal.endSeason}, the last season of his deal.`,
     };
   }
-  const ask = renewalAsk(p, hasStaff(state, 'welfare'));
+  const ask = renewalAsk(p, hasStaff(state, 'welfare'), role);
   const start = p.deal && p.deal.endSeason >= clock.season ? p.deal.endSeason + 1 : clock.season;
   const used = commitment(state.squad, start) - activeSalary(p, start);
   const cap = publishedCap(state.capAccount);
@@ -148,24 +149,26 @@ export function renewalRefusal(state: GameState, p: Player): { reason: string; m
 /**
  * Queue one new season at his ability now. It starts the season after the
  * current promise, costs no cash, and does not change this deal's salary or
- * the weeks left on it. A second call in the same season changes nothing.
+ * the weeks left on it. `role` is what he is promised for it. A second call in the same season changes nothing.
  * Reasons: 'not-found', 'already-renewed', 'not-final-season', 'over-cap'.
  */
-export function renewEarly(state: GameState, playerId: string): SignResult {
+export function renewEarly(state: GameState, playerId: string, role?: Role): SignResult {
   if (awaitingCampReplay(getState())) return {ok:false,reason:'match-active',message:'Resume the saved match before changing contracts.'};
   const p = state.squad.find((x) => x.id === playerId);
   if (!p) return { ok: false, reason: 'not-found', message: 'Player not found.' };
-  const blocked = renewalRefusal(state, p);
+  const blocked = renewalRefusal(state, p, role);
   if (blocked) return { ok: false, reason: blocked.reason, message: blocked.message };
-  const ask = renewalAsk(p, hasStaff(state, 'welfare'));
   const view = contractActionView(state, p);
-  const deal = renewedAgreement(view.deal, careerActionClock(state).season, ask.salary);
+  const ask = renewalAsk(view, hasStaff(state, 'welfare'), role);
+  const deal = renewedAgreement(view.deal, careerActionClock(state).season, ask.salary, role);
   const start = deal.renewal?.startSeason ?? deal.startSeason;
   const changed = p.deal !== undefined && ask.salary !== p.deal.salary;
   const clock = careerActionClock(state);
-  const squad = state.squad.map((x) => x.id === playerId ? normaliseContractForAction({ ...view, deal }, clock) : x);
+  // Between seasons the old deal is over: the new one starts now, with a clean record.
+  const renewed = deal.renewal ? view : forgetMinutes(view);
+  const squad = state.squad.map((x) => x.id === playerId ? normaliseContractForAction({ ...renewed, deal }, clock) : x);
   setState({ squad, ...(clock.structural ? { capAccount: reconcileProtection(squad, state.capAccount, clock.season) } : {}) });
-  const text = `Renewal queued for ${p.name} from season ${start} at ${fmtMoney(ask.salary)} a season. No fee.${changed ? ` ${ask.why}.` : ''}`;
+  const text = `Renewal queued for ${p.name} from season ${start}${role ? ` as a ${ROLE_NAMES[role]}` : ''} at ${fmtMoney(ask.salary)} a season. No fee.${changed ? ` ${ask.why}.` : ''}`;
   bus.emit('ui:notify', { text, kind: 'success' });
   return { ok: true };
 }

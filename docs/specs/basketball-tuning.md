@@ -437,6 +437,35 @@ is decided from the state alone: no roll. Times are game clock.
 | `subs.reach` | 0.8 | He is there within this, m. |
 | `subs.by` | 6 | If he is held up, the change is made after this long, s. |
 
+### The rotation board's forecast (club side, #95)
+
+These sit in [`src/match/club/minutes.ts`](../../src/match/club/minutes.ts). They change what the Minutes screen says and what "Do it
+for me" picks, never what the match does. Measure `burn` again when a legs knob moves; `tests/match/club/minutes.test.ts` fails if it drifts.
+
+| Number | Value | Effect |
+|---|---|---|
+| `MINUTES.preset` | 390, 360, 270 | What a starter plays on Tight, Standard and Deep, s, from the measured shares above. |
+| `MINUTES.burn` | 0.20; Run and gun 0.23; Press 0.28 | Legs a man of 60 Stamina loses a second on the floor, to the coach's own minutes. Were 0.18, 0.19 and 0.22, measured before the match could play to a plan (#94). |
+| `MINUTES.burn.preset` | 0.85 | × on Tight, Standard and Deep, which rest a man when his legs ask. |
+| `MINUTES.burn.stamina` | 0.5 | The power his Stamina's drain counts at: a tired man runs less. Was 0.6. Over 13 plans and presets, 24 matches each, a starter's forecast is about 4 legs out, and at most 8. |
+| `MINUTES.auto` | 330 + 6 a point, 240 to 420 | "Do it for me": a starter's minutes, s, by how much better he is than his backup … |
+| `MINUTES.auto.legs` | 60, less 0.4 a point, down to 46 | … cut until he is likely to finish on this. |
+
+### Promised minutes (club side, #96)
+
+In [`src/data/promises.ts`](../../src/data/promises.ts). `npm run qa:promises` plays seasons and says how often an ordinary club keeps
+them; run it again when a rotation knob moves. The measured shares are in
+[club features §3](basketball-club-features.md#3-promised-minutes-and-moods).
+
+| Number | Value | Effect |
+|---|---|---|
+| `PROMISES.share` | Starter 55, Rotation 20, Prospect 0 | The least share of the match promised, %. Higher is harder to keep. |
+| `PROMISES.margin` | 3 | The board warns when a plan is less than this many points of share over a promise. A Starter asked for 4:30 (56%) misses his 55% in 38 to 54% of his five-match averages; at 5:00 he keeps it. |
+| `PROMISES.salary` | 0.92, 1, 1.05 | The salary he asks, times this. A Prospect of 21 or less pays no more. |
+| `PROMISES.window`, `least` | 5, 3 | League matches he is judged over, and how many before he is judged at all. |
+| `PROMISES.kept`, `broken` | +1, −3 | Morale a week. −3 on its own settles 15 points down. |
+| `PROMISES.brokenAsk` | 1.15 | A renewal ask while the promise is broken, times this. |
+
 ## Legs and gas (§9)
 
 Both run from 0 to 100. Legs are for the match, gas for a sprint. "Tired" below is how far legs
