@@ -738,7 +738,7 @@ stat are worth; the answers are in the [players spec](basketball-players.md#4-ho
 
 | Knob | Value | Effect |
 |---|---|---|
-| `matchup.bite` | 0.16 | Points of make % off a contested shot, for each point the man moved on to him defends better than the man he would have had, times each point he is better than his own five on average. Below zero, on to it. Points as played. |
+| `matchup.bite` | 0.2 | Points of make % off a contested shot, for each point the man moved on to him defends better than the man he would have had, times each point he is better than his own five on average. Below zero, on to it. Points as played. |
 | `matchup.most` | 8 | It is never more than this either way. |
 | `matchup.double.drive` | 20 | Two men on him all match: while he has the ball, points against his drive … |
 | `matchup.double.post` | 20 | … and against his post-up … |
