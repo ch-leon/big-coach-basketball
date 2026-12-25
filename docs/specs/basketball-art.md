@@ -100,6 +100,14 @@ gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in i
   as he runs on for another man, and at the scorer's table, where men the sim has waiting on one
   spot are drawn a body apart. A jump lifts him
   off his shadow, which shrinks.
+- **Ball screens and Up High** ([#212](https://github.com/ch-leon/big-coach-basketball/issues/212), 26 December 2026).
+  The snapshot names the handler, screener and their current defenders from `markOf`. The big shortens his step
+  inside 2.5 m of the defender and tucks his elbows. His feet still step while travelling above 0.4 m/s.
+  He turns to the hoop and offers a hand for the first 0.35 s if his job becomes a cut. The handler shields
+  a held ball or keeps his dribble. For up to 0.65 s from the decision, a defender reaches round to fight over,
+  sinks low going under, turns to his new man on a switch or lifts both hands when he steps out to help.
+  A pass, a broken play or a change of possession cuts the sequence short. No extra time or contact is added.
+  Five fresh viewers still need to try the silent replay before extending this to other plays.
 - **Hand to hand.** The sim flies the ball from chest height to chest height. In the picture
   a pass is drawn in first, then leaves the passer's fingers and ends in the catcher's
   hands, arriving on the sim's tick. Where its path is cut (tipped, off the rim, a man

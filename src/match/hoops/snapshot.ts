@@ -2,7 +2,7 @@
 // its events. It satisfies the engine's EngineSnapshot (an `events` list), so the shared
 // Runner, replayTo, replayRange and RunControl drive it as they drive rugby league.
 import type { Vec } from '../core/vec';
-import type { Contest, PassOutcome } from './contests';
+import type { Contest, PassOutcome, ScreenChoice } from './contests';
 import type { Side, Zone } from './court';
 import type { PlayId } from './plays/book';
 import type { Position } from './sheets';
@@ -225,6 +225,8 @@ export interface HoopsSnapshot {
   possession: number;
   /** The set play being run, or null. */
   play: PlayView | null;
+  /** The ball screen in this set. Both marks are current, including a switch from its decision tick. */
+  screen?: { by: number; user: number; start: number; choice: ScreenChoice | null; onBall: number; onBig: number; speed: number };
   phase: PhaseKind;
   finished: boolean;
   /** Defensive fouls by each side this half, and whether its next one gives the other side free throws. */
