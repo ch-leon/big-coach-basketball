@@ -88,9 +88,6 @@ A career from the rugby league game does not open here.
   three-point shootout. You pick every dunk from three, or where the money rack goes and how fast he shoots, with
   the odds in words. Win for supporters, morale and a line on his record. He misses a Cup game that week
   ([#110](https://github.com/ch-leon/big-coach-basketball/issues/110)).
-- **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
-  [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
-  matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **Tired men, a real bench and slow motion.** Tired players stand with their hands on their knees and trudge
   back. The bench is the five who are really off the court, and they walk on and off when you change them.
   A shot for the lead in the last minute, or on the buzzer, plays in slow motion with the camera close; the 🎬

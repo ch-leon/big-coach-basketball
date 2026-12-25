@@ -535,7 +535,7 @@ sideline inbound once the ball has come up. They were tried in the lab first, an
 - **When it breaks down** the five play on with what is left on the shot clock.
 
 **Balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
-out, ±1.1 a row, so ±1.6 on a difference (`src/match/hoops/balance/plays.json`, 25 December 2026, with the home crowd in).
+out, ±1.1 a row, so ±1.6 on a difference (`src/match/hoops/balance/plays.json`, 25 December 2026, no home crowd on either side).
 
 | Squad | Play | Wins | Against the same squad with none |
 |---|---|---|---|
@@ -558,8 +558,7 @@ out, ±1.1 a row, so ±1.6 on a difference (`src/match/hoops/balance/plays.json`
 - **It pays to pick for your squad.** The play that suits a squad beat the one that does not by 2 to 6 points in all three pairs. Only the
   strong men's pair and the quick handlers' are clear of luck on their own; that a wrong play costs you anything is not.
 - **Each play makes a good shot.** Points a trip, 500 matches a play: 1.12 to 1.24 when it is run, about 1.05 on that side's other trips.
-- **Three plays** gave 2.4 points in a run before the home crowd came in, and 4.7 in this one, so call it about 3 to 4.
-  Every club has a book, so this is not an edge over the league.
+- **Three plays** together are worth 4.7 points against a side with none. An earlier run, before the last change to the numbers, gave 2.4. Every club has a book, so this is not an edge over the league.
 - **Alley-oops** are 2.25 a match when both sides run Special Delivery, over the band of 1 to 2 in [§12](#12-balance-targets).
   Over the whole league, where only some clubs run it, they are 1.84.
 

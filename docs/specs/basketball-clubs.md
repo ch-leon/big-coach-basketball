@@ -88,7 +88,7 @@ on the next-match card, and one for beating us or losing to us, in the match rep
 **No style runs away with it.** The aim is that no style wins more than 53% of its league's matches at
 equal ratings. `src/match/hoops/balance/club-leagues.json` plays every league match between two rivals, 240
 times each (`npm run balance -- --plan src/match/hoops/balance/club-leagues.json`). Measured on
-25 December 2026 with the set plays (#123) and the home crowd (#87) in, second plans on. The two highest in that run were
+25 December 2026 with the set plays (#123) in, second plans on and no home crowd. The two highest in that run were
 played more, 1,140 a pairing for the Blowflies (54.1% in the first run) and 540 for the Gumboots (52.9%). They come out at 52.9% ±0.5
 and 51.5% ±0.7 over everything, so the Blowflies sit right at the limit: look at them first after an engine change. Nobody else
 was over 52.6% ±1.0. The lowest are the Longnecks, 46.7%, the Barrels and the Mirages, 46.9%. By offence: Motion 51.6%, Perimeter 51.1%,
