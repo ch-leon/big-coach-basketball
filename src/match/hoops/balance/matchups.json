@@ -1,6 +1,6 @@
 {
   "name": "Hoops matchups",
-  "description": "What choosing who guards whom is worth (basketball-live-match.md 6.2). The visitors' point guard is a star. The hosts' small forward is their best stopper, or their centre the worst man for it. Read the row Home wins, shot luck out, against the same squads with every man on his own: the stopper must be worth at least 2 points, and the wrong man a loss. Two men on an ordinary point guard should be worth nothing.",
+  "description": "What choosing who guards whom is worth (basketball-live-match.md 6.2). The visitors' point guard is a star. The hosts' small forward is their best stopper, or their centre the worst man for it. Read the row Home wins, shot luck out, against the same squads with every man on his own: the stopper must be worth at least 2 points, and the wrong man a loss. The club size pair is the same with a smaller star and stopper. Two men on an ordinary point guard should be worth nothing.",
   "seeds": 4000,
   "scenarios": [
     {"name": "a stopper, every man his own", "pairs": {"home": 60, "away": 60}, "with": {"home": "sf20", "away": "pg20"}},
@@ -8,6 +8,8 @@
     {"name": "two on the star", "pairs": {"home": 60, "away": 60}, "with": {"home": "sf20.twoonpg", "away": "pg20"}},
     {"name": "a weak centre, every man his own", "pairs": {"home": 60, "away": 60}, "with": {"home": "c-20", "away": "pg20"}},
     {"name": "the weak centre on the star", "pairs": {"home": 60, "away": 60}, "with": {"home": "c-20.conpg", "away": "pg20"}},
+    {"name": "club size: every man his own", "pairs": {"home": 60, "away": 60}, "with": {"home": "sf10", "away": "pg10"}},
+    {"name": "club size: the stopper on the star", "pairs": {"home": 60, "away": 60}, "with": {"home": "sf10.sfonpg", "away": "pg10"}},
     {"name": "even sides, two on their point guard", "pairs": {"home": 60, "away": 60}, "with": {"home": "twoonpg"}},
     {"name": "even sides", "pairs": {"home": 60, "away": 60}, "with": {}}
   ]

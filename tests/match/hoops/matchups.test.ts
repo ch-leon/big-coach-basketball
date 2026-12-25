@@ -86,6 +86,9 @@ describe('who guards whom', () => {
       expect(st.matchUps.home).toEqual({ guards: [2, 1, 0, 3, 4] });
       expect(st.events.filter((e) => e.detail === 'matchup')).toHaveLength(1);
     }
+    st.points.fill(0);
+    answer(st, 'home');
+    expect(st.matchUps.home).toBeNull();
     const alone = stateOf('red.sf20', 'blue');
     alone.points[inSlot(alone, 'away', 0).man.id] = 20;
     answer(alone, 'home');

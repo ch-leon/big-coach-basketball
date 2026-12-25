@@ -74,15 +74,19 @@ const stops = (d: Man, a: Man, on: number): number => guarding(d.sheet, on) + ((
 
 /**
  * A break or a timeout, for a coach the match plays for: their top scorer of the half so far gets the man who will stop him best,
- * when that is worth more than what is lost on the man that one leaves. He thinks it out again each time, from how he set out.
+ * when that is worth more than what is lost on the man that one leaves. He thinks it out again each time, from how he set out,
+ * and goes back to that once nobody is hot.
  */
 export function answer(st: HoopsState, side: Side): void {
   if (st.calls[side]?.allow.auto !== true) return;
   const k = HOOPS.matchup;
   const [ours, theirs] = [playingOn(st, side), playingOn(st, otherSide(side))];
   const top = theirs.reduce((best, m, i) => (st.points[m.id]! > st.points[theirs[best]!.id]! ? i : best), 0);
-  if (st.points[theirs[top]!.id]! < k.hot) return;
   const first = st.teams[side].matchUps;
+  if (st.points[theirs[top]!.id]! < k.hot) {
+    st.matchUps[side] = first ?? null;
+    return;
+  }
   const guards = first?.guards ?? OWN_MEN;
   const now = guards[top]!;
   /** What `by` going on to him gains, less a share of what `now` gives away on the man `by` had. */

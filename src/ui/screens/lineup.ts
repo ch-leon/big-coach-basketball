@@ -830,7 +830,9 @@ const PLAY_FIT: Readonly<Record<PlayFit, string>> = { good: 'Suits your five', f
 function matchUpPicker(): { el: HTMLElement; show(s: GameState, opp: RivalClub | undefined, fixture: Fixture | undefined): void } {
   let match = '';
   const now = (): MatchUps => matchUpsFor(getState().lineup, match) ?? { guards: OWN_MEN };
-  const set = (m: MatchUps): void => void commitLineup(setMatchUps(getState().lineup, match, m));
+  let again = (): void => {};
+  /** A choice that was refused goes back to what is saved. */
+  const set = (m: MatchUps): void => { if (!commitLineup(setMatchUps(getState().lineup, match, m))) again(); };
   const rows = LINEUP_SLOTS.map((pos, on) => {
     const name = el('span', { class: 'nrl-matchup-man' });
     const pick = el('select', { class: 'nrl-matchup-pick', attrs: { 'data-guards': pos } });
@@ -848,6 +850,7 @@ function matchUpPicker(): { el: HTMLElement; show(s: GameState, opp: RivalClub |
   return {
     el: box,
     show(s, opp, fixture) {
+      again = () => this.show(getState(), opp, fixture);
       const ours = opp ? kickoffSheet(s) : null;
       box.hidden = !opp || !ours || !fixture;
       if (!opp || !ours || !fixture) return;

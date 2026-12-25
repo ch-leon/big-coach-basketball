@@ -572,7 +572,7 @@ export const HOOPS = {
    * points `better`, `left` being the share of what is lost on the other man that he counts. `bite`: points of make % off a contested shot for each
    * point the man put on him defends better than his own, up to `most`; in full on a man `starAt` points above his five, and in step below that. `double`: a second man on one of theirs all match, as `call.double` does it but softer.
    */
-  matchup: { bite: 1.1, starAt: 3, most: 8, hot: 7, better: 2, left: 0.5, double: { drive: 20, post: 20, reach: 1.5 } },
+  matchup: { bite: 1.3, starAt: 3, most: 10, hot: 5, better: 1, left: 0.5, double: { drive: 20, post: 20, reach: 1.5 } },
   /** The zone's five places, m from the baseline and across, by position; it slides across by this share of how far the ball is from the middle. */
   zoneSpots: {
     pg: { depth: 5, across: -1.8 },
