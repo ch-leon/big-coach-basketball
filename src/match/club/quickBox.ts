@@ -7,6 +7,7 @@
 import type { PlayerBox, TeamSheet } from '../../sim/events';
 import { makeRng, type Rng } from '../../utils/rng';
 import { LINEUP_SLOTS } from '../../systems/lineup';
+import { exp } from '../hoops/exact';
 import { HOOPS } from '../hoops/knobs';
 import { gameScore } from '../hoops/totals';
 import { OFFENCES, ROTATIONS } from './plans';
@@ -45,7 +46,7 @@ const dot = (a: readonly number[], b: readonly number[]): number => a.reduce((s,
 
 /** A roll around `rate`: how many times it happened (Knuth's Poisson; the rates are small). */
 function roll(rng: Rng, rate: number): number {
-  const floor = Math.exp(-rate);
+  const floor = exp(-rate);
   let n = 0;
   for (let p = rng.next(); p > floor && n < 60; p *= rng.next()) n++;
   return n;
@@ -88,7 +89,7 @@ export function quickBox(home: TeamSheet, away: TeamSheet, score: { homeScore: n
     const seconds = men.map((_, i) => Math.round(whole * (i < LINEUP_SLOTS.length ? first[i]! : 1 - first[i - LINEUP_SLOTS.length]!)));
     const rates = men.map((m, i): Counts => {
       const x = features(m, sheet.offence ?? 'balanced', others);
-      return Object.fromEntries(COUNTS.map((c) => [c, Math.exp(dot(fit.rates[c], x)) * seconds[i]! / 60])) as Counts;
+      return Object.fromEntries(COUNTS.map((c) => [c, exp(dot(fit.rates[c], x)) * seconds[i]! / 60])) as Counts;
     });
     const counts = sideCounts(rates, side === 'home' ? score.homeScore : score.awayScore, rng);
     return men.map((m, i): PlayerBox => {
