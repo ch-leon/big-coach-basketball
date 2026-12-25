@@ -88,11 +88,14 @@ on the next-match card, and one for beating us or losing to us, in the match rep
 **No style runs away with it.** The aim is that no style wins more than 53% of its league's matches at
 equal ratings. `src/match/hoops/balance/club-leagues.json` plays every league match between two rivals, 240
 times each (`npm run balance -- --plan src/match/hoops/balance/club-leagues.json`). Measured on the engine as of
-#92: the two highest in that run, the Twangers and the Big Prawns, were played another 720 times a pairing, and
-come out at 52.3% ±0.5 and 52.2% ±0.5 over everything. Nobody else was over 52.3% ±0.9. The lowest are the
-Burrowers, 45.1% ±1.0. Shares are with the luck of the shot taken out, and squads as good as each other. One run
-alone moves a club by a point or two (the Twangers read 53.6% in it), so play a club more before changing it.
+#93, second plans on. The two highest in that run, the Twangers (53.6%) and the Wharfies (53.2%), were played another
+600 times a pairing, and come out at 51.4% and 51.1% (±0.5) over everything. Nobody else was over 52.0% ±0.9. The lowest
+are the Sinkholes, 45.7%, and the Burrowers, 46.0%. Shares are with the luck of the shot taken out, and squads as good as each other. One
+run alone moves a club by a point or two, so play a club more before changing it.
 An engine change moves these too: run the plan again after one.
+
+**The second plan is a change to read, not a rescue.** Each club against itself without one, 5,520 matches: turning at 8 or more
+down is worth 0.3 wins in 100, at 12 nothing, at 4 about 1.2. Eight was kept because a side four down has not lost its way yet.
 
 What the runs showed about plans, for whoever changes one: a deep bench is worth most to the fast plans.
 Before #92, Run and gun with a Press and a deep bench won 57%, Motion with a Press and a deep bench 58%, so those clubs
