@@ -1,12 +1,24 @@
 // A pre-grounds introduction, only called by the fresh-game path. SuperCOOKED 61 (the season
-// review's layout): a banner (the bank as the big number, the title, the club) with Skip intro
-// and the one primary, Carry on, then the coach's three lines as rows.
+// review's layout): a banner (the bank as the big number, the title, the club) with
+// the one primary, Carry on, then the home court and the coach's three lines beside it.
 import { getState, setState } from '../core/state';
 import { generateObjectives } from '../systems/board';
 import { coachLine } from './coachVoice';
+import { homeCourtArt } from '../art/grounds/homeCourt';
+import { opaqueBounds } from '../art/match/players';
+import { PixelBuffer } from '../art/pixel';
+import { pictureCanvas, pixelCanvas } from './cards/picture';
 import { button, el, mount } from './dom';
 import { fmtMoney } from '../utils/money';
 import { EXPANSION_COPY, expansionIntroLines, expansionIntroMood } from './expansionCopy';
+
+/** The whole building without the empty ground round it. */
+function cropped(art: PixelBuffer): PixelBuffer {
+  const { x0, y0, x1, y1 } = opaqueBounds(art)!;
+  const out = new PixelBuffer(x1 - x0 + 1, y1 - y0 + 1);
+  out.blit(art, -x0, -y0);
+  return out;
+}
 
 export const EXPANSION_INTRO_HINT = 'expansion-intro';
 
@@ -26,8 +38,9 @@ export function showExpansionIntro(): Promise<void> {
     const work = button('Carry on ▸', finish, { class: 'nrl-btn-primary' });
     work.setAttribute('data-expansion-work', '');
     work.title = EXPANSION_COPY.work;
-    const skip = button(EXPANSION_COPY.skip, finish);
-    skip.setAttribute('data-expansion-skip', '');
+    // His home court, as he will find it: the Tin Shed (#101).
+    const shed = pictureCanvas({ slot: 'home-court', version: 'whole-0', paint: () => pixelCanvas(cropped(homeCourtArt(0))) });
+    shed.classList.add('nrl-expansion-shed');
     const goals = state.objectives.length ? state.objectives : generateObjectives(state);
     const card = el('div', { class: 'nrl-expansion', attrs: { 'data-expansion-intro': '', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nrl-expansion-title' } },
       el('section', { class: 'nrl-expansion-card' },
@@ -37,8 +50,9 @@ export function showExpansionIntro(): Promise<void> {
             el('span', { class: 'nrl-expansion-tag', text: 'IN THE BANK' }),
             el('h1', { text: EXPANSION_COPY.title, attrs: { id: 'nrl-expansion-title' } }),
             el('span', { class: 'nrl-expansion-club nrl-name-wrap', text: state.clubName })),
-          el('div', { class: 'nrl-expansion-actions' }, skip, work)),
-        el('div', { class: 'nrl-expansion-lines' }, ...expansionIntroLines(state, goals).map((text, i) => coachLine(text, expansionIntroMood(i))))));
+          el('div', { class: 'nrl-expansion-actions' }, work)),
+        el('div', { class: 'nrl-expansion-body' }, shed,
+          el('div', { class: 'nrl-expansion-lines' }, ...expansionIntroLines(state, goals).map((text, i) => coachLine(text, expansionIntroMood(i)))))));
     mount(card);
     work.focus();
   });
@@ -59,6 +73,10 @@ function ensureStyles(): void {
 .nrl-expansion-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .nrl-expansion-actions .nrl-btn { min-height: 44px; padding: 0 14px; }
 .nrl-expansion-actions .nrl-btn-primary { min-height: 48px; padding: 0 20px; font-size: 1rem; }
+/* The Tin Shed beside what Mick says about it. */
+.nrl-expansion-body { min-height: 0; display: flex; gap: 14px; align-items: center; }
+.nrl-expansion-shed { flex: 0 1 34%; min-width: 0; max-width: 260px; height: auto; border-radius: 12px; background: var(--nrl-panel); image-rendering: pixelated; }
+.nrl-expansion-body > .nrl-expansion-lines { flex: 1 1 0; max-height: 100%; }
 /* The coach's three lines, one to a row, ruled like the review's. */
 .nrl-expansion-lines { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
 .nrl-expansion-lines > .nrl-coach-line { padding: 8px 0; border-top: 1px solid var(--nrl-button); }

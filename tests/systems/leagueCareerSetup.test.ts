@@ -5,7 +5,7 @@ import { activePack } from '../../src/content';
 import { __setStorage, deleteSlot, exportOriginalSave, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { createNewGame, getState, setState, SAVE_VERSION } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
-import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
+import { opensAtHome, prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
 
 function storage() {
@@ -134,4 +134,19 @@ it('rejects a change to the installed source while preparing an empty destinatio
   expect(getState().clubName).toBe('Changed club');
   expect(activePack().id).toBe('au');
   expect(bytes.has(slotKey(1))).toBe(false);
+});
+
+it('opens a new coach at home, and leaves a chosen seed alone (#101)', async () => {
+  storage();
+  let away = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const drawn = await prepareLeagueCareer({ ...options, seed });
+    if (!opensAtHome(drawn)) away++;
+    const started = await startLeagueCareer({ ...options, seed, homeOpener: true }, { slot: 1, expectedOriginal: localStorage.getItem(slotKey(1)) });
+    if (!started.ok) throw new Error(started.message);
+    expect(opensAtHome(started.state)).toBe(true);
+    expect(leagueCareerStateProblem(started.state)).toBeNull();
+    if (opensAtHome(drawn)) expect(started.state.competitions).toEqual(drawn.competitions);
+  }
+  expect(away).toBeGreaterThan(0);
 });

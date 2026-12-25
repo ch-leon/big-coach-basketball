@@ -11,6 +11,9 @@ What comes next is on the [roadmap](roadmap.md).
 - **A League career, start to finish.** Three leagues of eight clubs: Local, Championship and
   Premier. New clubs start in Local. A finals title opens the next league. Seasons, finals, the
   off-season and the next season all run, with saves that carry over.
+- **An opening that starts with a match.** Name the club, see the Tin Shed, tap Play Week and coach a short
+  first match at home. Mick says what a call is at the first stop, once. Then two more guided taps: build an
+  Outdoor Court and sign a player ([#101](https://github.com/ch-leon/big-coach-basketball/issues/101)).
 - **Squads of 10 to 12.** Point guard, shooting guard, small forward, power forward and centre. Every
   player has a height and six stats: Speed, Strength, Stamina, Handling, Shooting and Hoops IQ.
 - **Facilities** on the club grounds, with an Outdoor Court, Weights Room, Film Room and more, three

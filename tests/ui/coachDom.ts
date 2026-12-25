@@ -8,6 +8,7 @@ export function coachDocument(): StubNode {
     Object.assign(n, {
       classList: {
         add: (...names: string[]) => { n.className += ` ${names.join(' ')}`; },
+        remove: (...names: string[]) => { n.className = n.className.split(' ').filter((c) => !names.includes(c)).join(' '); },
         contains: (name: string) => n.className.split(' ').includes(name),
         toggle: () => {},
       },

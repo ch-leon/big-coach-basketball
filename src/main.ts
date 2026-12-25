@@ -58,6 +58,8 @@ import { openMinutesScreen } from './ui/screens/minutes';
 import { openRecruitScreen } from './ui/screens/recruit';
 import { leagueChoiceRequired } from './systems/leagueSeasonView';
 import { firstClubBackdrop, onFirstGroundsFrame } from './ui/firstClubBackdrop';
+import { previewLeagueEntry } from './systems/leagueEntry';
+import { confirmLeagueEntry } from './systems/leagueEntryCommit';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
 import { openLeadersScreen } from './ui/screens/leaders';
@@ -77,7 +79,6 @@ import { captureInstallPrompt, initPwa } from './fx/pwa';
 import { initLandscapeGuard, sleepLoopIfPortrait } from './ui/orientation';
 import { densityScaleConfig, trackDensity } from './world/density';
 import { initFirstVisitHints, setTutorialScreens, startTutorial, whenTutorialDone } from './ui/tutorial';
-import { afterGuidance } from './ui/whatsNew';
 import { commitUndo, initUndo } from './systems/undo';
 import { closeLoading, lazyOpener, screenDeps } from './ui/lazyScreen';
 import { clearLiveMatch, readLiveMatch } from './systems/liveMatchRecord';
@@ -255,7 +256,7 @@ async function boot(): Promise<void> {
         }
       } else {
         const { startLeagueCareer } = await import('./systems/leagueCareerSetup');
-        const result = await startLeagueCareer({ ...choice, clubName, seed }, choice.destination);
+        const result = await startLeagueCareer({ ...choice, clubName, seed, homeOpener: true }, choice.destination);
         if (!result.ok) failure = result.message;
       }
     } catch {
@@ -549,7 +550,8 @@ async function boot(): Promise<void> {
     const recover = showAssignmentRecovery(reloadApp);
     // Resuming skips league guidance, so arm the release notes for after this match.
     if (getState().competitions?.leagueCareer) {
-      const off = bus.on('match:finished', () => { off(); afterGuidance(); });
+      // The guided taps too, if he closed the game on his first match: they wait for the club.
+      const off = bus.on('match:finished', () => { off(); startTutorial(); });
     }
     const resume = (): void => void setTimeout(recover ?? advanceWeek, 0);
     if (g.isBooted) resume();
@@ -563,6 +565,13 @@ async function boot(): Promise<void> {
   function onChooseLeague(invitationLeagueId?: string): HTMLElement {
     const state = getState();
     if (state.sacked || weekHeld() || playerMatchPending() || !leagueChoiceRequired(state)) return uiRoot;
+    // A new club can only enter the one league, so there is nothing to ask (#101).
+    const progress = state.competitions?.leagueCareer;
+    const only = progress?.phase === 'initial-choice' && progress.access.length === 1 ? previewLeagueEntry(state, progress.access[0]!.leagueId) : null;
+    if (only?.ok && only.preview.eligible && confirmLeagueEntry(only.preview).ok) {
+      void startLeagueGuidance();
+      return uiRoot;
+    }
     // The chooser and its contracts warning both cover the animated grounds.
     return openLeagueSelection({
       invitationLeagueId,

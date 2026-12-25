@@ -10,7 +10,8 @@ import {
   ANCHOR_RETRY_MS,
   sentenceCount,
   whenTutorialDone,
-  firstStepIndex,
+  nextToDo,
+  stepDone,
   nextStepIndex,
   tapUndone,
   hintsArmed,
@@ -45,19 +46,19 @@ const KNOWN_EVENTS: readonly (keyof Events)[] = [
 
 const byId = new Map<string, TutorialStep>(STEPS.map((s) => [s.id, s]));
 
-describe('STEPS: three guided taps (#370)', () => {
+describe('STEPS: three guided taps (#370), the match first (#101)', () => {
   beforeEach(() => { createNewGame('Test Club', 1); });
 
   it('addresses the current coach in the first bubble, including an unnamed next game', () => {
     createNewGame('Test Club', 1, { coachName: 'Sam Hale' });
-    expect(STEPS[0]!.text).toBe(`Sam Hale, tap Build to put up an ${FACILITY_CATALOG.trainingPaddock.name}.`);
+    expect(STEPS[0]!.text).toBe('Sam Hale, tap Play Week for your first match.');
     createNewGame('Test Club', 1);
-    expect(STEPS[0]!.text).toBe(`Coach, tap Build to put up an ${FACILITY_CATALOG.trainingPaddock.name}.`);
+    expect(STEPS[0]!.text).toBe('Coach, tap Play Week for your first match.');
   });
 
-  it('is build, place, recruit and advance, grouped into three taps', () => {
-    expect(STEPS.map((s) => s.id)).toEqual(['build', 'place', 'recruit', 'advance']);
-    expect(STEPS.map((s) => s.tap)).toEqual([1, 1, 2, 3]);
+  it('is the match, build, place and recruit, grouped into three taps', () => {
+    expect(STEPS.map((s) => s.id)).toEqual(['advance', 'build', 'place', 'recruit']);
+    expect(STEPS.map((s) => s.tap)).toEqual([1, 2, 2, 3]);
     expect(TAP_COUNT).toBe(3);
   });
 
@@ -74,7 +75,7 @@ describe('STEPS: three guided taps (#370)', () => {
 
   it('names the paddock as the catalog does, and says what each tap does', () => {
     // CLUB's tiles first (#1377): Build, before the paddock's card on the Build screen.
-    expect(byId.get('build')!.text).toBe(`Coach, tap Build to put up an ${FACILITY_CATALOG.trainingPaddock.name}.`);
+    expect(byId.get('build')!.text).toBe(`Now give them somewhere to train: tap Build for an ${FACILITY_CATALOG.trainingPaddock.name}.`);
     expect(byId.get('place')!.text).toBe('Pick a green spot, then Build here.');
     expect(byId.get('recruit')!.text).toBe('Sign a player you can afford, and leave enough for the bills.');
     expect(byId.get('advance')!.text).toMatch(/Play Week/);
@@ -112,9 +113,10 @@ describe('STEPS: three guided taps (#370)', () => {
     expect(byId.get('advance')!.alsoOn).toBe('commercial:demoEnded');
   });
 
-  it('an Undo of tap 1 or tap 2 brings the run back to that tap', () => {
+  it('an Undo of the build brings the run back to that tap', () => {
     expect(byId.get('build')!.revertOn).toBe('facility:removed');
-    expect(byId.get('recruit')!.revertOn).toBe('player:unsigned');
+    // The run ends as he signs, so there is nothing left to bring back.
+    expect(byId.get('recruit')!.revertOn).toBeUndefined();
     expect(byId.get('place')!.revertOn).toBeUndefined();
     expect(byId.get('advance')!.revertOn).toBeUndefined();
   });
@@ -138,19 +140,25 @@ describe('where a run starts, and when an Undo takes it back', () => {
     createNewGame('Test Club', 1);
   });
 
-  it('a new game starts at tap 1; with a paddock already up, at tap 2', () => {
-    expect(getState().facilities.some((f) => f.defId === 'trainingPaddock')).toBe(false);
-    expect(firstStepIndex(getState())).toBe(0);
+  it('starts at the match, and asks only for what is still to do', () => {
+    const at = (from = 0): string | undefined => STEPS[nextToDo(from, getState())]?.id;
+    expect(at()).toBe('advance');
+    setState({ week: 2 });
+    expect(at()).toBe('build');
+    // He built one by himself before he was asked.
     addFacility('trainingPaddock', 0, 0, 1);
-    expect(STEPS[firstStepIndex(getState())]!.id).toBe('recruit');
+    expect(at()).toBe('recruit');
+    const [first, ...rest] = getState().squad;
+    expect(stepDone(byId.get('recruit')!, getState())).toBe(false);
+    setState({ squad: [{ ...first!, clubHistory: { ...first!.clubHistory!, spells: [{ clubId: 'player', arrival: 'signing', from: { season: 1, week: 1 } }] } } as typeof first & object, ...rest] });
+    expect(nextToDo(0, getState())).toBe(STEPS.length);
   });
 
-  it('an undone paddock reverts tap 1; an undone Weights Room with a paddock up does not', () => {
+  it('an undone paddock reverts the build; an undone Weights Room with a paddock up does not', () => {
     const build = byId.get('build')!;
     expect(tapUndone(build, getState())).toBe(true);
     addFacility('trainingPaddock', 0, 0, 1);
     expect(tapUndone(build, getState())).toBe(false);
-    expect(tapUndone(byId.get('recruit')!, getState())).toBe(true);
   });
 });
 
@@ -257,16 +265,16 @@ describe('startTutorial gating (node / DOM-less)', () => {
 
 describe('nextStepIndex (#370)', () => {
   const at = (id: string): number => STEPS.findIndex((s) => s.id === id);
-  it('the paddock placed while the build step still waits for its bar finishes tap 1', () => {
+  it('the paddock placed while the build step still waits for its bar finishes the tap', () => {
     expect(STEPS[nextStepIndex(at('build'), 'facility:placed')]!.id).toBe('recruit');
   });
   it('the bar showing (the until poll) moves on to the place step only', () => {
     expect(STEPS[nextStepIndex(at('build'), null)]!.id).toBe('place');
     expect(STEPS[nextStepIndex(at('place'), 'facility:placed')]!.id).toBe('recruit');
   });
-  it('never skips into another tap, and the advance ends the run', () => {
-    expect(STEPS[nextStepIndex(at('recruit'), 'player:signed')]!.id).toBe('advance');
-    expect(nextStepIndex(at('advance'), 'week:advanced')).toBe(STEPS.length);
+  it('never skips into another tap, and the signing ends the run', () => {
+    expect(STEPS[nextStepIndex(at('advance'), 'week:advanced')]!.id).toBe('build');
+    expect(nextStepIndex(at('recruit'), 'player:signed')).toBe(STEPS.length);
   });
 });
 
@@ -353,7 +361,7 @@ it('bubbles and first-visit hints contain the shared coach block (#476)', async 
     startTutorial();
     expect(root.querySelectorAll('[data-coach-line]')).toHaveLength(1);
     expect(root.textContent).toContain(COACH_NAME);
-    expect(root.querySelectorAll('[data-step="build"]')).toHaveLength(1);
+    expect(root.querySelectorAll('[data-step="advance"]')).toHaveLength(1);
     endTutorial();
     const screen = document.createElement('div');
     screen.querySelector = () => null;
@@ -383,6 +391,22 @@ it('a run that ends saves tutorialDone straight away, so a killed app does not r
     endTutorial();
     expect(saved.states).toHaveLength(n);
   } finally { endTutorial(); vi.unstubAllGlobals(); }
+});
+
+it('comes back when he leaves a picked up first match before it has looked once (#101)', async () => {
+  const { coachDocument } = await import('./coachDom');
+  createNewGame('Test Club', 1);
+  const root = coachDocument();
+  vi.useFakeTimers();
+  try {
+    document.body.classList.add('nrl-match-active');
+    setState({ week: 2 });
+    startTutorial();
+    expect(root.querySelectorAll('[data-step]')).toHaveLength(0);
+    document.body.classList.remove('nrl-match-active');
+    vi.advanceTimersByTime(ANCHOR_RETRY_MS);
+    expect(root.querySelectorAll('[data-step="build"]')).toHaveLength(1);
+  } finally { endTutorial(); vi.useRealTimers(); vi.unstubAllGlobals(); }
 });
 
 // #611: the ring is measured as the step's sheet mounts, 12px low while the sheet rises;
