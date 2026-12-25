@@ -5,7 +5,7 @@
 // handed to the scene, never to the match. Pure.
 import { drawText } from '../../../../art/match/font';
 import type { Canvas3D } from '../../../../art/match/iso3d';
-import { buildKit } from '../../../../art/match/kit';
+import { buildKit, luminance } from '../../../../art/match/kit';
 import { drawLivePlayer } from '../../../../art/match/livePlayer';
 import { mix, noise2, shade } from '../../../../art/pixel';
 import { appearanceFor, CENTRE, FOOT } from '../../../../art/prototype/player';
@@ -66,6 +66,28 @@ function wallText(cv: Canvas3D, text: string, x: number, wall: number, z: number
 /** A flat panel on the far sideline's wall. */
 const panel = (cv: Canvas3D, x: number, w: number, wall: number, z0: number, z1: number, c: number, f?: (u: number, v: number) => number): void => cv.face(at(x, wall), at(x + w, wall), z0, z1, c, f);
 
+/** The old timber sign is the one piece the committee keeps through every rebuild. */
+export function shedSign(cv: Canvas3D, level: HallLevel, wall: number): void {
+  const x = [10, -1.1, 7.8, 10][level]!;
+  const top = [46, 40, 43, 60][level]!;
+  panel(cv, x, 7.5, wall, top - 14, top, 0x593929);
+  panel(cv, x + 0.16, 7.18, wall, top - 12, top - 1, 0xf3dfae,
+    (u, v) => Math.floor(v) === top - 11 || (u < 0.04 || u > 0.96) && Math.floor(v) === top - 6 ? 0xb09166 : 0xf3dfae);
+  wallText(cv, 'HOME OF HARD KNOCKS', x + 0.6, wall, top - 4, 0x9d3f2c);
+}
+
+/** Belt-driven fans, stopped behind wire guards. */
+function extractor(cv: Canvas3D, x: number, wall: number): void {
+  panel(cv, x, 2, wall, 20, 44, INK, (u, v) => {
+    const dx = (u - 0.5) * 24;
+    const dy = v - 32;
+    const r = Math.hypot(dx, dy);
+    if (r > 11) return r > 14 ? 0x543928 : 0x916849;
+    if (r < 2 || r > 9 || Math.abs(dx) < 0.6 || Math.abs(dy) < 0.6) return 0xb0b9b0;
+    return Math.sin(4 * Math.atan2(dy, dx) + r / 6) > 0 ? 0x64777b : 0x303943;
+  });
+}
+
 /** The far sideline's wall and the far baseline's, up to the roof and its beams. */
 export function farWalls(cv: Canvas3D, level: 0 | 1 | 2, { x1, y1, wall }: Place): void {
   const eave = EAVE[level];
@@ -100,15 +122,12 @@ export function farWalls(cv: Canvas3D, level: 0 | 1 | 2, { x1, y1, wall }: Place
   cv.face(at(wall, y1), at(wall, wall), 0, SKY, 0, skin(y1 - wall, 0.84));
 
   if (level === 0) {
-    // Gaps of daylight, the sign, a fan that has never worked and the one good light.
+    // Gaps of daylight and a row of old extractors.
     for (const [x, w] of [[1.2, 2.2], [23.5, 2.2]] as const) {
       panel(cv, x, w, wall, 36, 45, 0x4a4f55);
       panel(cv, x + 0.15, w - 0.3, wall, 37, 44, 0xcfe6e4, (_u, v) => (Math.floor(v) % 3 === 0 ? 0x5b6a6e : 0xcfe6e4));
     }
-    panel(cv, 9.4, 9.2, wall, 33, 46, 0x6b4a35);
-    panel(cv, 9.6, 8.8, wall, 34, 45, 0xe9dcb8);
-    wallText(cv, 'HOME OF', 10.3, wall, 43, 0x9d3f2c);
-    wallText(cv, 'HARD KNOCKS', 13.1, wall, 43, 0x9d3f2c);
+    for (const x of [4, 19, 27]) extractor(cv, x, wall);
     panel(cv, 6, 1.4, wall, 0, 28, 0x4c3a30);
     panel(cv, 6.1, 1.2, wall, 0, 27, 0x5f7f74);
   } else if (level === 1) {
@@ -116,6 +135,14 @@ export function farWalls(cv: Canvas3D, level: 0 | 1 | 2, { x1, y1, wall }: Place
       if (x > 9 && x < 17) continue;
       panel(cv, x, 2.6, wall, 41, 59, 0xf5efdd);
       panel(cv, x + 0.12, 2.36, wall, 42, 58, 0x8fc0d0, (u, v) => (Math.floor(u * 28) % 9 === 0 || Math.floor(v) === 50 ? 0xf5efdd : (u * 28 + v) % 12 < 3 ? 0xd7eef0 : 0x8fc0d0));
+    }
+    // School colours on swallowtail pennants between the banks of windows.
+    for (const x of [7.3, 18.7, 25.9]) {
+      const hem = (u: number) => 28 + 10 * (0.5 - Math.abs(u - 0.5));
+      cv.poly([at(x, wall, 57), at(x + 2, wall, 57), at(x + 2, wall, 28),
+        at(x + 1, wall, 33), at(x, wall, 28)], 0x235749);
+      panel(cv, x, 2, wall, 33, 57, 0x235749, (u, v) =>
+        v > 54 || v < hem(u) + 4 || Math.abs(u - 0.5) * 22 + Math.abs(v - 45) < 6 ? 0xffcb56 : 0x235749);
     }
     // The scoreboard, on loan from the bowls club.
     panel(cv, 10.2, 7.4, wall, 34, 62, 0x3a2a22);
@@ -138,7 +165,7 @@ export function farWalls(cv: Canvas3D, level: 0 | 1 | 2, { x1, y1, wall }: Place
 }
 
 /** What stands against the walls once the floor is down: chairs, benches, the canteen and its queue. */
-export function sidings(cv: Canvas3D, level: 0 | 1 | 2, { x1, wall }: Place): void {
+export function sidings(cv: Canvas3D, level: 0 | 1 | 2, { x1, wall }: Place, queue: number): void {
   const y0 = -3.1;
   if (level === 0) {
     // Folding chairs, no two rows of them the same.
@@ -152,17 +179,26 @@ export function sidings(cv: Canvas3D, level: 0 | 1 | 2, { x1, wall }: Place): vo
     return;
   }
   if (level === 1) {
-    // Two long gym benches, the back one a step up.
+    // Tiered bleachers with folding steel supports under the timber.
     for (const k of [1, 0]) {
       const y = y0 - 1.6 * (k + 0.62);
       const z = SEAT_Z + k * 5;
       for (let x = y; x < x1 - 1; x += 5.4) {
         const [a, b] = [x * TILES_PER_M, Math.min(x + 5, x1 - 0.5) * TILES_PER_M];
         cv.box(a, (y - 0.35) * TILES_PER_M, b, (y + 0.35) * TILES_PER_M, z - 2, z, 0xe0ad6a, 0xb98044, 0x8f6032);
+        const gy = (y + 0.35) * TILES_PER_M;
+        cv.line({ gx: a, gy, z: 0 }, { gx: b, gy, z: z - 2 }, 0x57616a);
+        cv.line({ gx: b, gy, z: 0 }, { gx: a, gy, z: z - 2 }, 0x57616a);
         for (const g of [a + 0.15, b - 0.2]) cv.box(g, (y - 0.25) * TILES_PER_M, g + 0.08, (y + 0.3) * TILES_PER_M, 0, z - 2, 0x8f6032, 0x7a5230, 0x5f3f25);
       }
     }
     return;
+  }
+  // A pair of coloured bays runs behind the crowd, clear of the counter.
+  for (const [start, end, side] of [[0, 16, 'home'], [16, 23, 'away']] as const) {
+    const colour = KIT_BASE[side].jersey;
+    panel(cv, start, end - start, wall, 30, 42, colour);
+    wallText(cv, side === 'home' ? 'HOME END' : 'VISITORS', start + 1, wall, 39, luminance(colour) > 150 ? INK : CHALK);
   }
   // The canteen hatch in the wall, its counter, and the queue that misses the second quarter.
   const x = x1 * HALLS[2]!.standTo + 1;
@@ -172,7 +208,7 @@ export function sidings(cv: Canvas3D, level: 0 | 1 | 2, { x1, wall }: Place): vo
   wallText(cv, 'CANTEEN', x + 0.8, wall, 38, CHALK);
   cv.box(x * TILES_PER_M, wall * TILES_PER_M, (x + 5.2) * TILES_PER_M, (wall + 0.9) * TILES_PER_M, 0, 14, 0xe6dcc4, 0x4f8a8a, 0x35625f);
   const fans = [KIT_BASE.home, KIT_BASE.away, { jersey: 0x6f7f8f, trim: CHALK }, KIT_BASE.home, { jersey: 0xb9a06a, trim: INK }];
-  fans.forEach((k, i) => {
+  fans.slice(0, queue).forEach((k, i) => {
     const p = cv.at((x + 0.9 + i * 0.75) * TILES_PER_M, (wall + 1.9 + i * 0.62) * TILES_PER_M);
     const who = drawLivePlayer(appearanceFor(`hoops-canteen-${i}`), buildKit(k.jersey, k.trim, 'plain'), i % 2 ? 'handsOnHips' : 'armsFolded', 0, 'back', false);
     cv.buf.blit(who, Math.round(p.x) - CENTRE, Math.round(p.y) - FOOT);
@@ -193,6 +229,9 @@ export function nearFloor(cv: Canvas3D, level: 0 | 1 | 2, { x1, y1, wall }: Plac
   if (level < 2) cv.poly([at(wall, wall), at(0, wall), at(0, y1), at(wall, y1)], c, speck);
 }
 
+/** Only the five queue places affect the cached painting. Gate figures and seated fans stay separate. */
+export const queueSize = ({ level, fill }: Venue): number => level === 2 ? Math.round(Math.min(1, Math.max(0, fill)) * 5) : 0;
+
 const LINE = 0.1;
 /** The Tin Shed's and the School Gym's floor, `wood` being the arena's at the same spot: worn boards with no emblem; the gym's has the key painted and somebody else's sport marked on it. */
 export function bareFloor(level: 0 | 1, x: number, y: number, i: number, j: number, wood: number, key: number): number {
@@ -205,8 +244,15 @@ export function bareFloor(level: 0 | 1, x: number, y: number, i: number, j: numb
   if (!inX || !inY) return mix(c, level === 0 ? 0x57524c : 0x4a7a62, level === 0 ? 0.45 : 0.72);
   const chalk = level === 0 && noise2(i, j, 53) > 0.8 ? mix(CHALK, c, 0.6) : CHALK;
   if (Math.abs(x) < LINE || Math.abs(x - length) < LINE || Math.abs(y) < LINE || Math.abs(y - width) < LINE || Math.abs(x - length / 2) < 0.075) return chalk;
-  if (level === 0) return c;
   const depth = Math.min(x, length - x);
+  if (level === 0) {
+    // Short heel marks near the two keys. The line painter runs over them.
+    if (depth < freeThrowLine + 1 && Math.abs(y - width / 2) < keyWidth * 0.7 &&
+        noise2(Math.floor(i / 6), Math.floor((j + i * 0.5) / 2), 18) > 0.965) return mix(c, 0x443728, 0.32);
+    return c;
+  }
+  // Soft bands of reflected daylight on the gym varnish.
+  if ((x + y * 0.35) % 3.6 < 1.2) c = mix(c, 0xfff7db, 0.13);
   if (depth < freeThrowLine && Math.abs(y - width / 2) < keyWidth / 2) return mix(key, c, 0.25);
   if (Math.hypot(x - length / 2, y - width / 2) < centreCircle) return mix(key, c, 0.4);
   // Two badminton courts, in blue, that everyone has learned to ignore.

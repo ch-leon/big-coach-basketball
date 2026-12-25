@@ -23,6 +23,46 @@ describe('the four home courts', () => {
     expect(HOUSE.level).toBe(3);
   });
 
+  it('distinguishes each level in the sideline visible at half court, even without a crowd', () => {
+    const at = courtToWorld(HOOPS.court.length * 0.7, -1);
+    const colours = arts.map(({ map, buf }) => buf.get(Math.floor(at.x - map.x), Math.floor(at.y - map.y)).color);
+    expect(new Set(colours).size).toBe(4);
+  });
+
+  it('removes the canteen queue at a closed gate without repainting the court or signs', () => {
+    const empty = paintArena({ level: 2, fill: 0 });
+    const full = paintArena({ level: 2, fill: 1 });
+    const { map, buf } = empty;
+    const canteen = courtToWorld(HOOPS.court.length, 0);
+    let changed = 0;
+    for (let i = 0; i < buf.data.length; i += 4) {
+      if (buf.data[i] === full.buf.data[i] && buf.data[i + 1] === full.buf.data[i + 1] && buf.data[i + 2] === full.buf.data[i + 2]) continue;
+      const x = (i / 4) % buf.w + map.x;
+      const y = Math.floor(i / 4 / buf.w) + map.y;
+      expect(x).toBeGreaterThan(canteen.x);
+      expect(y).toBeLessThan(canteen.y);
+      changed++;
+    }
+    expect(changed).toBeGreaterThan(100);
+    expect(same(paintArena({ level: 2, fill: 0 }).buf.data, buf.data)).toBe(true);
+  });
+
+  it('keeps the original sign intact when the hall changes or sponsors buy the boards', () => {
+    const letterPixels = (data: Uint8ClampedArray): number => {
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] === 0x9d && data[i + 1] === 0x3f && data[i + 2] === 0x2c) count++;
+      }
+      return count;
+    };
+    const shed = letterPixels(arts[0]!.buf.data);
+    expect(shed).toBeGreaterThan(100);
+    for (const level of LEVELS) {
+      const { buf } = paintArena({ level, fill: 1, signs: Object.values(COURTSIDE_SIGNS).slice(0, 8), cups: 3 });
+      expect(letterPixels(buf.data)).toEqual(shed);
+    }
+  });
+
   it('have room for every far sign whole', () => {
     expect(FAR_SIGNS * SIGN_PX).toBeLessThanOrEqual(farStrip());
     for (const text of Object.values(COURTSIDE_SIGNS)) expect(textWidth(text), text).toBeLessThan(SIGN_PX - 4);

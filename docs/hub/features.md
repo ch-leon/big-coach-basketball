@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 What is in the basketball game today. The rugby league game's list, up to the point the
 two games parted, is in [nrl-sim](https://github.com/ch-leon/nrl-sim/blob/main/docs/hub/features.md).
@@ -68,6 +68,9 @@ A career from the rugby league game does not open here.
 - **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
   page and brings 60 more supporters, and the cups you win stand in your home court
   ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
+- **Four courts you can recognise from the sideline.** Look for scuffed timber, gym window light,
+  teal chevrons or the Arena’s gold inlay. The old Shed sign follows the club all the way up
+  ([#228](https://github.com/ch-leon/big-coach-basketball/issues/228)).
 - **A home crowd that helps.** Your side shoots a touch better at home, and visitors miss a few more free throws. The bigger and fuller the
   court, the more it helps: a full Arena is worth about 2 more wins in every 100 matches. The same goes for rivals at their place
   ([#87](https://github.com/ch-leon/big-coach-basketball/issues/87)).

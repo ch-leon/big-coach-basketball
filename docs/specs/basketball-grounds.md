@@ -32,6 +32,23 @@ grounds, and the club's home matches are played in it.
   margin (`balance/homeEdge.json`). At a neutral venue, or with the gates shut, there is none. Matches between two rivals that nobody watches have none either.
 - The Stamina drill, The Stairwell of Regret, moves here from the Team Gym: they run the stands.
 
+### How the coach recognises the hall during play
+
+26 December 2026 · Implemented in the venue art pass for [#228](https://github.com/ch-leon/big-coach-basketball/issues/228).
+The far wall can be outside the camera on a phone. The court edge identifies the level even then.
+
+| Hall | At playing zoom | Further back |
+|---|---|---|
+| Tin Shed | Scuffed keys on bare timber | Old extractor fans behind wire guards |
+| School Gym | Green border and window light on the boards | School pennants and folding supports under the bleachers |
+| Leisure Centre | Teal chevrons and lighter maple | Home and visitor bays. The canteen queue has up to five places and disappears at a closed gate |
+| The Arena | Navy surround with gold inlay and dotted LED edges on the boards | The original timber sign above the back row. Space for future championship banners stays clear |
+
+The hand-painted HOME OF HARD KNOCKS sign moves with the club through all four halls.
+All these details are painted into the cached arena texture. Queue size is part of the texture key.
+The queue is decoration based on the gate fraction. It adds no paid attendance, seat capacity or home advantage.
+Lighting and reduced motion still use the existing hall lights.
+
 ## 2. The other eleven
 
 One currency or drill each, as in the [club loop](club-loop-stage-1.md), plus one effect the coach
