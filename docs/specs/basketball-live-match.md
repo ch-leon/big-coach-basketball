@@ -534,30 +534,34 @@ sideline inbound once the ball has come up. They were tried in the lab first, an
   made its chance. The commentary says when it worked and when it did not.
 - **When it breaks down** the five play on with what is left on the shot clock.
 
-**First balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
-out, ±1.1 a row, so ±1.6 on a difference. The aim is 1 to 3 points for a good play, and a loss for one that does not suit the squad.
+**Balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
+out, ±1.1 a row, so ±1.6 on a difference (`src/match/hoops/balance/plays.json`, 25 December 2026, with the home crowd in).
 
 | Squad | Play | Wins | Against the same squad with none |
 |---|---|---|---|
-| Ordinary (50.2% with none) | Up High | 50.1% | -0.1 |
-| | Pop Shop | 53.4% | +3.2 |
-| | Elbow Room | 49.7% | -0.5 |
-| | Feed the Big Fella | 52.3% | +2.1 |
-| | Traffic Jam | 53.6% | +3.4 |
-| | Special Delivery | 52.6% | +2.4 |
-| | Up High, Feed the Big Fella and Special Delivery | 52.7% | +2.5 |
-| Quick handlers (44.7% with none) | Elbow Room | 46.5% | +1.8 |
-| Shooters (52.4% with none) | Traffic Jam | 52.8% | +0.4 |
-| | Feed the Big Fella | 50.1% | -2.3 |
-| Strong men (51.0% with none) | Traffic Jam | 52.9% | +1.9 |
-| | Feed the Big Fella | 51.2% | +0.2 |
+| Ordinary (51.4% with none) | Up High | 51.2% | -0.2 |
+| | Pop Shop | 51.4% | 0.0 |
+| | Elbow Room | 51.5% | 0.0 |
+| | Feed the Big Fella | 52.0% | +0.6 |
+| | Traffic Jam | 52.2% | +0.8 |
+| | Special Delivery | 51.2% | -0.2 |
+| | Up High, Feed the Big Fella and Special Delivery | 56.2% | +4.7 |
+| | The same three, on both sides | 50.4% | -1.1 |
+| Quick handlers (47.6% with none) | Elbow Room | 50.2% | +2.6 |
+| | Feed the Big Fella | 46.6% | -1.0 |
+| Shooters (51.8% with none) | Traffic Jam | 53.9% | +2.1 |
+| | Feed the Big Fella | 52.0% | +0.2 |
+| Strong men (50.0% with none) | Feed the Big Fella | 55.0% | +5.0 |
+| | Traffic Jam | 48.7% | -1.3 |
 
-Four of the six are about the right size. Up High and Elbow Room are worth nothing to an ordinary squad yet, and the last
-five rows do not show clearly that a play suits the squad built for it. Those five, and the ordinary squad's Feed the Big Fella,
-Traffic Jam and Special Delivery, were played before defenders could reach for the ball during a play, which is a small change.
-With both sides running plays there were 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets).
-So the plays need a longer
-run, and tuning, before any club has them.
+- **One play is a small thing** for an ordinary squad: none of the six rows is clear of luck. A side with only one runs it about 3 times a match.
+- **It pays to pick for your squad.** The play that suits a squad beat the one that does not by 2 to 6 points in all three pairs. Only the
+  strong men's pair and the quick handlers' are clear of luck on their own; that a wrong play costs you anything is not.
+- **Each play makes a good shot.** Points a trip, 500 matches a play: 1.12 to 1.24 when it is run, about 1.05 on that side's other trips.
+- **Three plays** gave 2.4 points in a run before the home crowd came in, and 4.7 in this one, so call it about 3 to 4.
+  Every club has a book, so this is not an edge over the league.
+- **Alley-oops** are 2.25 a match when both sides run Special Delivery, over the band of 1 to 2 in [§12](#12-balance-targets).
+  Over the whole league, where only some clubs run it, they are 1.84.
 
 ## 8. Coach calls
 
