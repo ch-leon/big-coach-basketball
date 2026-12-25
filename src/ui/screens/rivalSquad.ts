@@ -8,6 +8,7 @@ import { LINEUP_SLOTS, POSITION_SHORT, autoPick, isFieldable, resolveLineup } fr
 // for the club's name and its two kit colours. The rows and the colour options
 // come from pure view-models that are unit-tested without the DOM. No Phaser.
 import type { RivalClub } from '../../core/state';
+import { importCountShort, importsIn } from '../../data/imports';
 import { overallRating, playerStars, ratingText } from '../../data/player';
 import { playerTraitTier, traitLabel, traitTierLabel, type TraitInstance } from '../../data/traits';
 import { button, el, ensureStyles, hintScroll, openModal, segmented } from '../dom';
@@ -27,7 +28,7 @@ import { portraitDataUrl } from '../../art/portrait';
 import { ensurePartsStyles, fitnessTone, playerCard } from '../parts';
 import { BENCH } from '../../match/club/plans';
 import type { Player } from '../../core/state';
-import { ensurePlayerTableStyles, posShort, traitBadge } from '../playerTable';
+import { ensurePlayerTableStyles, importChip, posShort, traitBadge } from '../playerTable';
 
 export interface RivalSquadRow {
   id: string;
@@ -138,6 +139,7 @@ const RIVAL_CSS = `
   .nrl-rival-view > .nrl-btn { min-width: 44px; padding: 0 8px; font-size: 1rem; }
   .nrl-rival-head h2 { flex-basis: 8rem; font-size: 1rem; }
 }
+.nrl-rival-name + .nrl-chip { margin-left: 6px; }
 .nrl-rival-squad > .nrl-lineup-body { flex: 1 1 auto; }
 /* Read-only: a card is only a way to his page, with no ring or dimming from a swap. */
 .nrl-rival-squad .nrl-pcard[data-out] { opacity: 0.7; }
@@ -250,6 +252,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
       }
       const name = el('td', {}, el('span', { class: 'nrl-rival-name nrl-row-name', text: r.name }));
+      if (player) name.append(...importChip(player));
       if (r.injuredWeeks > 0) name.append(el('span', { class: 'nrl-row-note', text: `out ${r.injuredWeeks} wk` }));
       tr.append(
         name,
@@ -292,7 +295,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
       });
       c.setAttribute('data-player-open', p.id);
       if (injured || banned) c.setAttribute('data-out', '');
-      c.title = `${p.name} · ${positionLabel(p.position)}${injured ? ` · out ${p.injuredWeeks} wk` : banned ? ` · banned ${p.suspendedWeeks} wk` : ''}`;
+      c.title = `${p.name} · ${positionLabel(p.position)}${p.import ? ' · import' : ''}${injured ? ` · out ${p.injuredWeeks} wk` : banned ? ` · banned ${p.suspendedWeeks} wk` : ''}`;
       return c;
     };
     const empty = (code: string): HTMLElement => {
@@ -362,6 +365,7 @@ export function openRivalSquad(opened: RivalClub): HTMLElement {
           draft
             ? line('Rename the club and pick its kit. Results already played keep the old name.', {})
             : line(plays ? `They play ${plays}` : 'Style not known yet', { 'data-style': plays ?? 'unknown', ...(plays ? {} : { title: `How they play: ${UNKNOWN_STYLE}` }) }),
+          ...(draft || !importsIn(club.squad ?? []).length ? [] : [line(importCountShort(club.squad ?? []), { 'data-imports': '' })]),
           ...(draft ? [] : scout.map((l) => line(`${l.label}: ${l.fact}. ${l.so}.`, { 'data-scout': '' }))),
         ),
         ...(draft ? [] : [views.el, edit]),

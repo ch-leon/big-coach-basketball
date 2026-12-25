@@ -5,6 +5,7 @@ import { careerActionClock, type CareerActionClock } from '../core/season';
 import { closeClubSpell } from './playerCareer';
 import type { GameState, Player } from '../core/state';
 import { WEEKS_PER_SEASON } from '../config';
+import { IMPORT_SALARY } from '../data/imports';
 import { overallRating, shownStats } from '../data/player';
 import {
   annualCapQuote, annualSalaryQuote, annualWorthQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers,
@@ -63,7 +64,11 @@ export function freshCapAccount(tier: FinanceTier): CapAccount {
   };
 }
 
-type Priced = Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>;
+type Priced = Pick<Player, 'stats' | 'position' | 'age' | 'ceilings' | 'import'>;
+
+/** An import asks 15% more for the same ability (data/imports.ts). */
+const importSalary = (player: Pick<Player, 'import'>, salary: number): number =>
+  player.import ? Math.round((salary * IMPORT_SALARY) / 100) * 100 : salary;
 
 function priced(player: Priced): [rating: number, age: number, headroom: number] {
   const rating = overallRating(player);
@@ -73,7 +78,7 @@ function priced(player: Priced): [rating: number, age: number, headroom: number]
 }
 
 export function salaryDemand(player: Priced): number {
-  return annualSalaryQuote(...priced(player));
+  return importSalary(player, annualSalaryQuote(...priced(player)));
 }
 
 /** What two players are compared on when squads are drawn; not a price anyone pays. */
@@ -83,15 +88,16 @@ export function playerWorth(player: Priced): number {
 
 /** A new agreement, priced on ability now. Age and potential only nudge it. Welfare trims 3%. */
 export function renewalAsk(
-  player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>,
+  player: Priced,
   welfare: boolean,
 ): { salary: number; why: string } {
   const rating = overallRating(player);
   const keys = shownStats(player.position);
   const ceiling = keys.reduce((sum, key) => sum + (player.ceilings?.[key] ?? player.stats[key]), 0) / keys.length;
   const headroom = Math.max(0, ceiling - rating);
-  const salary = annualSalaryQuote(rating, player.age, headroom, welfare);
+  const salary = importSalary(player, annualSalaryQuote(rating, player.age, headroom, welfare));
   const why = [`ability ${Math.round(rating)}`];
+  if (player.import) why.push('an import, so 15% dearer');
   if (player.age <= 21) why.push('young, so a little dearer');
   else if (player.age >= 34) why.push('34 or older, so cheaper');
   else if (player.age >= 30) why.push('30 or older, so a little cheaper');

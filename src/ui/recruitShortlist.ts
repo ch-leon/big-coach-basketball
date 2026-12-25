@@ -4,6 +4,7 @@ import { discoveredFreeAgents } from '../systems/playerCareer';
 // better, and who the club can sign now. No pool changes, state writes or dice.
 import type { GameState, Player, Position } from '../core/state';
 import { SQUAD_CAP } from '../config';
+import { importRoom } from '../data/imports';
 import { overallRating, playerStars, positionLabel } from '../data/player';
 import { signingFee } from '../systems/freeagency';
 import { capRoomFor, salaryDemand } from '../systems/cap';
@@ -12,9 +13,9 @@ import { LINEUP_SLOTS, POSITION_SHORT, playerFit, effectiveRating, resolveLineup
 import { lineupAbsences } from '../systems/playerAvailability';
 import { ordinal } from '../utils/ordinal';
 
-/** Cash for the fee and room under this season's cap, with a squad place free. */
+/** Cash for the fee and room under this season's cap, with a squad place free, and an import spot if he needs one. */
 export function recruitAffordable(state: GameState, p: Player): boolean {
-  return state.squad.length < SQUAD_CAP
+  return state.squad.length < SQUAD_CAP && importRoom(state.squad, p)
     && signingFee(state, p) <= state.money
     && capRoomFor(state.squad, state.capAccount, careerActionClock(state).season, salaryDemand(p));
 }

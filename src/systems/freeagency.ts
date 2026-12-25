@@ -17,6 +17,7 @@ import { registerTickHook, TICK_ORDER, type TickContext } from '../core/time';
 import { SPECIAL_MAGNITUDE } from '../data/facility';
 import { LEAGUE, SQUAD_CAP, WEEKS_PER_SEASON } from '../config';
 import { capRoomFor, commitment, publishedCap, releaseTerms, salaryDemand, signForRestOfSeason, reconcileProtection } from './cap';
+import { importRoom, importsFullText } from '../data/imports';
 import { fmtMoney } from '../utils/money';
 import { REP_BASELINE } from './league';
 import { placeSigning, type SigningPlacement } from './lineup';
@@ -133,7 +134,7 @@ export function signingFeeBasis(state: Pick<GameState, 'facilities'>, agent: Pla
  * covers the rest of this season at the annual salary. Nothing mutates on
  * failure.
  *
- * Reasons: 'not-found', 'squad-full', 'over-cap', 'insufficient-funds'.
+ * Reasons: 'not-found', 'squad-full', 'import-spots', 'over-cap', 'insufficient-funds'.
  * On success emits 'player:signed' and a 'ui:notify' success, unless
  * `opts.toast` is false (the Recruit screen and the player page show the Undo
  * toast instead, #370). With `opts.intoLineup` (the coach's own tap, #416) a
@@ -161,6 +162,8 @@ export function prepareSigning(s: GameState, playerId: string, intoLineup = fals
   const agent = s.freeAgents.find((p) => p.id === playerId);
   if (!agent) return { ok: false as const, reason: 'not-found', message: 'That player is no longer available.' };
   if (s.squad.length >= SQUAD_CAP) return { ok: false as const, reason: 'squad-full', message: 'The squad is full.' };
+
+  if (!importRoom(s.squad, agent)) return { ok: false as const, reason: 'import-spots', message: importsFullText(s.squad) };
 
   const fee = signingFee(s, agent);
   const salary = salaryDemand(agent);

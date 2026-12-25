@@ -629,3 +629,46 @@ it('an empty discovery list does not promise player births on refresh', () => {
   expect(screen().querySelector('.nrl-screen-empty')!.textContent).toBe('No free agents available. Discovery refreshes in 4 weeks.');
   expect(screen().textContent).not.toMatch(/new players|players arrive/i);
 });
+
+describe('import spots (docs/specs/basketball-recruiting.md §2)', () => {
+  const hold = (n: number): Player[] => {
+    const s = getState();
+    setState({ money: 5e6, squad: s.squad.map((p, i) => ({ ...p, deal: { ...p.deal!, salary: 1000 }, ...(i < n ? { import: true as const } : {}) })) });
+    return getState().squad.slice(0, n);
+  };
+  const gauge = () => screen().querySelector('[data-recruit-imports]')!;
+
+  it('counts the spots and names who holds them, marks an import and his one season, and signs him', async () => {
+    await installLeagueCareer();
+    const [first] = hold(1);
+    openRecruitScreen();
+    which('all').click();
+    expect(gauge().words()).toContain('1/2');
+    expect(gauge().attrs['aria-label']).toBe(`Imports 1 of 2: ${first!.name}.`);
+    const him = recruitPools(getState()).all.find((p) => p.import)!;
+    const card = cards().find((c) => c.attrs['data-recruit-card'] === him.id)!;
+    expect(card.querySelector('[data-import]')!.textContent).toBe('Import');
+    expect(card.words()).toContain('one season');
+    expect(card.attrs['data-state']).not.toBe('refused');
+  });
+
+  it('refuses a third by name on the card, the list and the button, and still lets a local sign', async () => {
+    await installLeagueCareer();
+    const names = hold(2).map((p) => p.name);
+    openRecruitScreen();
+    which('all').click();
+    const pools = recruitPools(getState());
+    const him = pools.all.find((p) => p.import)!;
+    expect(pools.canSign.some((p) => p.import)).toBe(false);
+    expect(pools.canSign.length).toBeGreaterThan(0);
+    const why = `IMPORTS FULL · ${names.map((n) => n.split(' ').pop()).join(' and ')}`;
+    const card = cards().find((c) => c.attrs['data-recruit-card'] === him.id)!;
+    expect(card.querySelector('.nrl-cardpart-reason')!.textContent).toBe(why);
+    card.click();
+    expect(cardSign().textContent).toBe(why);
+    expect(cardSign().attrs['title'] ?? (cardSign() as unknown as { title: string }).title).toBe(`Both import spots are taken: ${names.join(' and ')}.`);
+    layout('list').click();
+    const row = rows().find((r) => r.attrs['data-row-player'] === him.id)!;
+    expect(action(row).textContent).toBe('IMPORTS FULL');
+  });
+});

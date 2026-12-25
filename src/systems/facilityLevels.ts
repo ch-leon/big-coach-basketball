@@ -6,6 +6,8 @@ import { DRILL_PLACES } from '../data/drills';
 import { SPECIAL_MAGNITUDE, type FacilityDefId } from '../data/facility';
 import { SIGN_SPACES } from '../data/sponsors';
 import { POOL_POINTS_PER_BIAS, SCOUT_FEE_DISCOUNT_PER_LEVEL } from './freeagency';
+import { importListSize } from '../data/imports';
+import { GROWTH_RANGE } from './growth';
 import { HEAVY_LEGS, physioLegs } from './legs';
 import { refreshNewFaces } from './recruitRefresh';
 
@@ -31,8 +33,8 @@ export function levelLine(id: FacilityDefId, level: Level): string {
     case 'physioCentre': return legsLine(level);
     case 'medicalBay': return `Injured players heal ${level} week${level === 1 ? '' : 's'} faster`;
     case 'canteen': case 'coachsOffice': return `The squad gains ${SPECIAL_MAGNITUDE.morale * level} morale a week`;
-    case 'academy': return `Free agents are ${Math.round(SPECIAL_MAGNITUDE.recruitQuality * level * POOL_POINTS_PER_BIAS * 10) / 10} better overall`;
-    case 'scoutOffice': return `The scouts bring ${refreshNewFaces(level)} new faces and signing fees drop ${Math.round(SCOUT_FEE_DISCOUNT_PER_LEVEL * level * 100)}%`;
+    case 'academy': return `Free agents are ${Math.round(SPECIAL_MAGNITUDE.recruitQuality * level * POOL_POINTS_PER_BIAS * 10) / 10} better overall, and a junior's height range is ${GROWTH_RANGE[level]} cm`;
+    case 'scoutOffice': return `Scouts bring ${refreshNewFaces(level)} new faces and list ${importListSize(level)} imports, and signing fees drop ${Math.round(SCOUT_FEE_DISCOUNT_PER_LEVEL * level * 100)}%`;
     case 'sponsorBoard': return `Holds ${SIGN_SPACES[level]} sponsors' signs, up courtside at home games`;
     case 'grandstand': return `Seats ${ECON.CAPACITY[level]!.toLocaleString('en-US')}, and its drill takes up to ${places} players`;
   }

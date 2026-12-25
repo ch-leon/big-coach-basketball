@@ -20,6 +20,9 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 // for any player: yours, a free agent or a rival's. No Phaser.
 
 import { bus } from '../../core/events';
+import { importRoom, importsFullText } from '../../data/imports';
+import { heightText } from '../../systems/growth';
+import { academyLevel } from '../../systems/youth';
 import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { marketWage, overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
@@ -95,7 +98,10 @@ export interface PlayerPageModel {
   name: string;
   position: string;
   age: number;
-  heightCm: number;
+  /** "188 cm", with the range he could reach while he is still growing. */
+  height: string;
+  /** He takes one of a squad's import spots (data/imports.ts). */
+  import: boolean;
   overall: number;
   /** "Your squad", "Free agent" or the rival's name. */
   where: string;
@@ -187,13 +193,15 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
     const salary = salaryDemand(p);
     const full = state.squad.length >= SQUAD_CAP;
     const broke = state.money < fee;
+    const imports = !importRoom(state.squad, p);
     const overCap = !capRoomFor(state.squad, state.capAccount, clock.season, salary);
     return [{
       id: 'sign',
       label: `Sign · ${fmtMoney(fee)}`,
       detail: `${signingFeeBasis(state, p)} · ${fmtMoney(salary)} a season on the cap`,
-      enabled: !full && !broke && !overCap,
+      enabled: !full && !imports && !broke && !overCap,
       ...(full ? { why: `Squad full (${SQUAD_CAP})` }
+        : imports ? { why: importsFullText(state.squad) }
         : broke ? { why: `Not enough cash. The signing fee is ${fmtMoney(fee)}.` }
         : overCap ? { why: `Not enough cap room. He costs ${fmtMoney(salary)} a season.` }
         : {}),
@@ -315,7 +323,8 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     name: p.name,
     position: positionLabel(p.position),
     age: p.age,
-    heightCm: p.heightCm,
+    import: p.import === true,
+    height: heightText(p, academyLevel(state.facilities)),
     overall: overallRating(p),
     where: ctx.kind === 'squad' ? (awayPlayerIds(state).has(p.id) ? 'Your squad' : `Your squad · ${lineupSlotText(state, p.id)}`) : ctx.kind === 'freeAgent' ? (p.junior ? 'Academy prospect' : 'Free agent') : ctx.club.name,
     assignment,
@@ -755,7 +764,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       class: 'nrl-player-portrait',
       attrs: { src: portraitDataUrl(p, kit), alt: '', width: String(PORTRAIT_W), height: String(PORTRAIT_H) },
     });
-    const meta = [m.position, `${m.heightCm} cm`, `age ${m.age}`, ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
+    const meta = [m.position, m.height, `age ${m.age}`, ...(m.import ? ['Import'] : []), ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
     const rename = renaming === null
       ? null
       : nameField({

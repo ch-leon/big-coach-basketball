@@ -65,6 +65,10 @@ function fact(part: CardFact): HTMLElement {
   return el('span', { class: 'nrl-cardpart-pill', text: part.text, attrs: { 'data-tone': part.tone ?? 'plain' } });
 }
 
+/** His height as the face prints it, or '' when the card gives none. */
+const heightOf = (player: NonNullable<CardView['player']>): string =>
+  player.heightText ?? (player.heightCm === undefined ? '' : `${player.heightCm} cm`);
+
 function pips(level: NonNullable<CardView['level']>, next: string | undefined): HTMLElement {
   return el('span', {
     class: 'nrl-cardpart-pips',
@@ -93,7 +97,7 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
   const playerDescription = player && rating !== undefined
     ? [player.cardName && view.title, starsLabel(rating), `Overall rating ${overall}`,
         player.age === undefined ? undefined : `Age ${player.age}`,
-        player.heightCm === undefined ? undefined : `${player.heightCm} cm`].filter(Boolean).join(', ')
+        heightOf(player)].filter(Boolean).join(', ')
     : undefined;
   const description = unknown ? undefined : [reason, state === 'kept' && 'Kept', playerDescription, view.description]
     .filter(Boolean).join('. ');
@@ -162,7 +166,7 @@ function buildCard(view: CardView, size: 'face' | 'mini', options: CardOptions):
     if (player && rating !== undefined) body.append(el('span', { class: 'nrl-cardpart-facts' },
       starsEl(rating, { size: 10 }), el('span', { text: `Overall ${overall}` }),
       ...(player.age === undefined ? [] : [el('span', { text: `Age ${player.age}` })]),
-      ...(player.heightCm === undefined ? [] : [el('span', { text: `${player.heightCm} cm` })])));
+      ...(heightOf(player) ? [el('span', { text: heightOf(player) })] : [])));
     for (const row of view.facts ?? []) body.append(el('span', { class: 'nrl-cardpart-facts' }, ...row.map(fact)));
     if (view.effect) body.append(el('span', { class: 'nrl-cardpart-effect', text: view.effect }));
     if (view.hint) body.append(el('span', { class: 'nrl-cardpart-hint', text: view.hint }));

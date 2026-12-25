@@ -1,6 +1,6 @@
 # Basketball recruiting: imports, juniors and needs
 
-**Status: approved plan, being built.** Issues [#105](https://github.com/ch-leon/big-coach-basketball/issues/105),
+**Status: imports (§2) and growing juniors (§3) are built; recruit by need (§4) is next.** Issues [#105](https://github.com/ch-leon/big-coach-basketball/issues/105),
 [#106](https://github.com/ch-leon/big-coach-basketball/issues/106) and
 [#107](https://github.com/ch-leon/big-coach-basketball/issues/107), milestone 2 of the
 [build order](https://github.com/ch-leon/big-coach-basketball/issues/129). The ideas come from
@@ -29,7 +29,7 @@ salary is the only new price.
 | Where he comes from | An import list of his own beside the 12 other free agents, in League careers |
 | On your list | 1, 2, 3 or 4 imports with a Scout Office at level 0, 1, 2 or 3 |
 | In the pool | 6 unsigned ones worth listing, topped up as each season starts |
-| How good | Aimed 8 points over the free agents, or 4 over the average rival in your division, whichever is higher |
+| How good | Aimed 8 points over the free agents, or 4 over the rating your division is built around, whichever is higher |
 | Age and height | 22 to 30, in the top half of his position's heights |
 | Rivals | Open with none, one or two. With both spots full, a rival may swap its weaker import for a better one |
 | Your opening squad | None |
@@ -41,7 +41,7 @@ salary is the only new price.
 
 - Recruit: an **Imports 1/2** gauge beside Squad. Its label names the men holding the spots.
 - An **Import** mark on his card, list row and player page, with "one season" on his deal.
-- Recruit's button at 2/2: **IMPORT SPOTS FULL**, with both names. His page says the same.
+- Recruit's button at 2/2: **IMPORTS FULL · Vane and Okafor**. His page says both import spots are taken, and by whom.
 - Squad's summary line shows the count and the names. A rival's squad page shows theirs.
 - The card for a rival's unsettled star says when he is an import and what the count becomes.
 - The Scout Office's level line says how many imports it finds.

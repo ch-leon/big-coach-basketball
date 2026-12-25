@@ -41,11 +41,11 @@ it.each(['AU', 'GB'])('prepares and installs the complete regional opening gate 
   expect(leagueCareerStateProblem(candidate)).toBeNull();
   expect(candidate.competitions!.instances).toHaveLength(27);
   expect(candidate.league.clubs).toHaveLength(24);
-  expect(candidate.freeAgents).toHaveLength(12);
-  expect(candidate.playerPopulation.shortlistIds).toEqual(candidate.freeAgents.map(p => p.id));
+  expect(candidate.freeAgents).toHaveLength(18);
+  expect(candidate.playerPopulation.shortlistIds).toEqual(candidate.freeAgents.slice(0, 12).map(p => p.id));
   const people = [...candidate.squad,...candidate.league.clubs.flatMap(c => c.squad ?? []),...candidate.freeAgents];
-  // 12-player rivals, 10-player Big Three (#840), the player's 10 and 12 free agents.
-  expect(new Set(people.map(p => p.id)).size).toBe(292);
+  // 12-player rivals, 10-player Big Three (#840), the player's 10, 12 free agents and 6 unsigned imports.
+  expect(new Set(people.map(p => p.id)).size).toBe(298);
   expect(candidate.league.clubs.find(c => c.id === candidate.clubId)?.colors).toEqual(options.colors);
   expect(candidate).toMatchObject({ coachName:'Coach',groundName:'The Park' });
   expect(await startLeagueCareer(request)).toEqual({ok:true,state:candidate});

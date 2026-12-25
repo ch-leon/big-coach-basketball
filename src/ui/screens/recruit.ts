@@ -19,6 +19,9 @@ import {
 } from '../../systems/freeagency';
 import { commitment, publishedCap, salaryDemand } from '../../systems/cap';
 import { signWithUndo } from '../../systems/undo';
+import { heightText } from '../../systems/growth';
+import { academyLevel } from '../../systems/youth';
+import { importCountText, importRoom, importsFullText, importsIn, IMPORT_SPOTS } from '../../data/imports';
 import { SQUAD_CAP } from '../../config';
 import { openPlayerPage } from './player';
 import { squadTabs } from './squad';
@@ -35,7 +38,7 @@ import { currencyAmount, ensureLoopStyles } from '../clubLoop';
 import { ensureDrillStyles } from './drills';
 import { cardFace, ensureCardPartStyles, type CardPrice } from '../cards';
 import { popMenu, type PopItem } from '../anchoredMenu';
-import { ensurePlayerTableStyles, fitChips, gridHead, posShort, tableRow, traitChips } from '../playerTable';
+import { ensurePlayerTableStyles, fitChips, gridHead, posShort, tableRow, traitChips, importChip } from '../playerTable';
 
 const STYLE_ID = 'nrl-recruit-styles';
 
@@ -306,13 +309,14 @@ export { growsToText } from '../recruitShortlist';
 
 /**
  * Why a man can't be signed, and how far off he is (§4): "SQUAD FULL", "OVER CAP · $500 short
- * of room", "NEED $3.8k · about 2 weeks away" (just "NEED $3.8k" when the weekly income can't
+ * of room", "IMPORTS FULL · Vane and Okafor", "NEED $3.8k · about 2 weeks away" (just "NEED $3.8k" when the weekly income can't
  * say). `short` is the refusal alone, for the List's SIGN button. Null when he can be signed. Pure.
  */
-export function recruitRefusal(opts: { full: boolean; capShort: number; cashShort: number; income: number }):
+export function recruitRefusal(opts: { full: boolean; imports?: string | null; capShort: number; cashShort: number; income: number }):
   { short: string; long: string } | null {
   const amount = (n: number): string => fmtMoneyShort(n, { roundUp: true, places: 1 });
   if (opts.full) return { short: 'SQUAD FULL', long: 'SQUAD FULL' };
+  if (opts.imports) return { short: 'IMPORTS FULL', long: `IMPORTS FULL · ${opts.imports}` };
   if (opts.capShort > 0) return { short: 'OVER CAP', long: `OVER CAP · ${amount(opts.capShort)} short of room` };
   if (opts.cashShort <= 0) return null;
   const need = `NEED ${amount(opts.cashShort)}`;
@@ -414,7 +418,7 @@ function headerGauge(label: string, attr: string): { el: HTMLElement; set(value:
 }
 
 /** A signing on its way into the Squad tab (§6): the gap the card leaves, and the counts as they were. */
-interface SigningHold { index: number; width: number; height: number; counts: Record<RecruitView, number>; squad: number }
+interface SigningHold { index: number; width: number; height: number; counts: Record<RecruitView, number>; squad: number; imports: number }
 interface SigningMotion { id: string; hold: SigningHold | null; stop?: () => void }
 
 /**
@@ -492,6 +496,7 @@ export function openRecruitScreen(): void {
   };
   const capGauge = headerGauge('Cap room', 'data-recruit-cap');
   const squadGauge = headerGauge('Squad', 'data-recruit-squad');
+  const importGauge = headerGauge('Imports', 'data-recruit-imports');
   // When the pool changes, muted, after the switch (§1).
   const discovery = el('span', { class: 'nrl-recruit-discovery', attrs: { 'data-recruit-discovery': '' } });
   const sort = popMenu<RecruitSort>({
@@ -623,7 +628,7 @@ export function openRecruitScreen(): void {
     const previous = signingMotion;
     const hold: SigningHold | null = snapshot ? {
       index: Array.from(list.querySelectorAll('[data-recruit-card]')).indexOf(card),
-      width: snapshot.box.width, height: snapshot.box.height, counts: shownCounts, squad: getState().squad.length,
+      width: snapshot.box.width, height: snapshot.box.height, counts: shownCounts, squad: getState().squad.length, imports: importsIn(getState().squad).length,
     } : null;
     const motion: SigningMotion | null = snapshot || press ? { id, hold } : null;
     signingMotion = motion;
@@ -765,6 +770,8 @@ export function openRecruitScreen(): void {
       `Cap room ${fmtMoney(roomNow)} this season: the cap is ${fmtMoney(cap)} and ${fmtMoney(committed)} is committed.`, roomNow < cap / 4);
     const squadNow = live ? live.squad : s.squad.length;
     squadGauge.set(`${squadNow}/${SQUAD_CAP}`, squadNow / SQUAD_CAP, `Squad ${squadNow} of ${SQUAD_CAP}.`, false);
+    const importsNow = live ? live.imports : importsIn(s.squad).length;
+    importGauge.set(`${importsNow}/${IMPORT_SPOTS}`, importsNow / IMPORT_SPOTS, importCountText(s.squad), false);
     if (pool.length === 0) {
       selectedId = null;
       list.appendChild(el('div', { class: 'nrl-screen-empty', text: `No free agents available. ${discoveryDetail}` }));
@@ -786,17 +793,20 @@ export function openRecruitScreen(): void {
       const salary = salaryDemand(agent);
       const capShort = committed + salary - cap;
       const cashShort = fee - s.money;
-      const refusal = recruitRefusal({ full, capShort, cashShort, income });
+      const imports = importRoom(s.squad, agent) ? null : importsIn(s.squad).map((p) => p.name.split(' ').pop()).join(' and ');
+      const refusal = recruitRefusal({ full, imports, capShort, cashShort, income });
       const usualFee = signingFee({ facilities: [] }, agent);
       const discount = fee < usualFee ? `Scout Office −${Math.round(scoutFeeDiscount(s) * 100)}%` : null;
       const basis = signingFeeBasis(s, agent);
       const actionTitle = full
         ? `Squad full (${SQUAD_CAP}): release a player first`
+        : imports ? importsFullText(s.squad)
         : capShort > 0
           ? `Not enough cap room. He costs ${fmtMoney(salary)} a season, ${fmtMoney(capShort)} more than the room.`
           : cashShort > 0
             ? `The ${fmtMoney(fee)} fee is ${fmtMoney(cashShort)} more than the bank`
             : `Signing fee ${fmtMoney(fee)} (${basis}), then ${fmtMoney(salary)} a season on the cap`;
+      const height = heightText(agent, academyLevel(s.facilities));
       const openAgent = (): void => { openPlayerPage(agent, { kind: 'freeAgent' }); };
       // Keep discovery and Academy badges with the facts, and highlight the pick in the header.
       const badges: HTMLElement[] = [];
@@ -804,6 +814,7 @@ export function openRecruitScreen(): void {
       if (finder) badges.push(el('span', { class: 'nrl-chip nrl-chip-found', text: `Found by ${finder.split(' ').pop()}`,
         attrs: { 'data-recruit-found': finder, title: `Found on the Bush Bus by ${finder}. On the list until next season's.` } }));
       if (fresh.has(agent.id)) badges.push(el('span', { class: 'nrl-chip nrl-chip-new', text: 'New', attrs: { 'data-recruit-new': '', title: 'Just in from the scouts' } }));
+      badges.push(...importChip(agent));
       if (agent.id === pools.pickId) badges.push(el('span', {
         class: 'nrl-chip', text: "Coach's pick",
         attrs: { 'data-coach-pick': '', title: 'The biggest lift to your starting side you can sign today.' },
@@ -848,8 +859,8 @@ export function openRecruitScreen(): void {
         };
         const card = cardFace({
           family: 'Squad', type: 'Player', title: agent.name,
-          player: { overall: ovr, position: posShort(agent.position), age: agent.age, heightCm: agent.heightCm, portraitSrc: portrait },
-          facts: [[`Wage ${fmtMoneyShort(salary, { places: 1 })}/season`]],
+          player: { overall: ovr, position: posShort(agent.position), age: agent.age, heightText: height, portraitSrc: portrait },
+          facts: [[`Wage ${fmtMoneyShort(salary, { places: 1 })}/season`, ...(agent.import ? ['one season'] : [])]],
           promise: 'Fee', price,
           ...(refusal ? { availability: { kind: 'refused', reason: refusal.long } } : {}),
           description: [positionLabel(agent.position), ...badges.map((badge) => badge.textContent), fit.text,
@@ -879,7 +890,7 @@ export function openRecruitScreen(): void {
       // The fit line is the second line (§7), then his age and the chips (which fold into "+n"
       // for the room the line has, fitChips); how far out of reach he is goes under it.
       const line = el('span', { class: 'nrl-row-who nrl-recruit-line' }, fitLine(),
-        el('span', { text: `· Age ${agent.age}`, attrs: { 'data-age': '' } }), el('span', { text: `· ${agent.heightCm} cm` }), ...chips);
+        el('span', { text: `· Age ${agent.age}`, attrs: { 'data-age': '' } }), el('span', { text: `· ${height}` }), ...chips);
       const who = el('span', { class: 'nrl-recruit-who' },
         el('span', { class: finder ? 'nrl-recruit-name nrl-recruit-name-found' : 'nrl-recruit-name' }, el('span', { class: 'nrl-row-name', text: agent.name }), ...badges), line);
       if (refusal && refusal.long !== refusal.short) {
@@ -923,7 +934,7 @@ export function openRecruitScreen(): void {
   // Two short rows (§1): what and where, then which players and the tools.
   const head = el('div', { class: 'nrl-recruit-head' },
     el('div', { class: 'nrl-recruit-row' }, tabs, groups.el,
-      el('div', { class: 'nrl-recruit-gauges' }, capGauge.el, squadGauge.el)),
+      el('div', { class: 'nrl-recruit-gauges' }, capGauge.el, squadGauge.el, importGauge.el)),
     el('div', { class: 'nrl-recruit-row' }, views.el, discovery,
       el('div', { class: 'nrl-recruit-tools' }, layoutSwitch.el, sort.button, scouts)));
   const columns = gridHead(['', 'Player', 'Pos', 'Rating', 'Fee', 'Cap / season', '']);
@@ -965,6 +976,7 @@ function signFailureText(reason?: string, message?: string): string {
   switch (reason) {
     case 'squad-full': return 'Squad is full — release a player first.';
     case 'insufficient-funds': return 'Not enough cash for the signing fee.';
+    case 'import-spots': return 'Both import spots are taken.';
     case 'over-cap': return 'Not enough salary-cap room.';
     case 'not-found': return 'That free agent is no longer available.';
     default: return 'Could not sign player.';

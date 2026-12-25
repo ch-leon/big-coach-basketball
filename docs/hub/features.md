@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 What is in the basketball game today. The rugby league game's list, up to the point the
 two games parted, is in [nrl-sim](https://github.com/ch-leon/nrl-sim/blob/main/docs/hub/features.md).
@@ -52,6 +52,15 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Two import spots.** Your scouts now list imports: better and taller than the usual free agents, 15% dearer, and
+  signed one season at a time. No squad can hold more than two, rivals included. Recruit, Squad and a rival's
+  page show the count and who has the spots, and a better Scout Office lists more of them. A career already
+  going gets them when its next season starts
+  ([#105](https://github.com/ch-leon/big-coach-basketball/issues/105)).
+- **Juniors who might grow.** About half of the men who arrive aged 17 to 19 have height still to come, up to 10 cm.
+  The card shows a range that is always true, and a better Academy narrows it. They grow between
+  seasons and are done by 21. Men already in a career keep their height; new juniors can grow
+  ([#106](https://github.com/ch-leon/big-coach-basketball/issues/106)).
 - **Minutes for each man, in the match.** A team sheet can say how long each man plays, and over many matches he
   averages within half a minute of it. Tired legs, foul trouble, injuries and blowouts still come first. The board where you
   set it comes next ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).

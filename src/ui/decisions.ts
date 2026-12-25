@@ -24,6 +24,7 @@ import { chooseEvent, deckWaitsForLeagueChoice, describeChoice, eventAvailable, 
 import { elapsedInterval } from '../core/season';
 import { hasStaff } from '../systems/staff';
 import { contractActionView } from '../systems/cap';
+import { importRoom, importsIn, IMPORT_SPOTS } from '../data/imports';
 import { fmtMoney } from '../utils/money';
 import { recruitFit } from './recruitShortlist';
 import { el, button, openModal, closeModal, activeScreen, dialogOpen } from './dom';
@@ -101,7 +102,8 @@ export function decisionViews(state: GameState): DecisionView[] {
     const discovery = invitation?.kind === 'unhappyTalk' && invitation.eventId === ev.id;
     const deal = rival && contractActionView(state, rival).deal;
     const fit = rival ? recruitFit(state, rival).text : undefined;
-    const contract = deal ? [fit, `${fmtMoney(deal.salary)}/season through S${deal.endSeason}`,
+    const spot = rival?.import && importRoom(state.squad, rival) && `Import: takes spot ${importsIn(state.squad).length + 1} of ${IMPORT_SPOTS}`;
+    const contract = deal ? [fit, spot, `${fmtMoney(deal.salary)}/season through S${deal.endSeason}`,
       deal.renewal && `Renewal ${fmtMoney(deal.renewal.salary)}/season S${deal.renewal.startSeason}–${deal.renewal.endSeason}`]
       .filter(Boolean).join(' · ') : undefined;
     const match = stormMatch(state, ev);

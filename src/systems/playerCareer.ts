@@ -1,6 +1,8 @@
 import { validCatalogueId } from '../data/playerCareer';
 import { validAppearanceKey } from '../data/playerAppearance';
-import { emptyTally, generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
+import { importHeight, importListSize, IMPORT_ABOVE_DIVISION, IMPORT_ABOVE_POOL, IMPORT_AGES, IMPORT_POOL } from '../data/imports';
+import { withGrowth } from './growth';
+import { overallRating, emptyTally, generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
 import { poolTarget } from './freeagency';
@@ -34,8 +36,12 @@ export function initialPlayerPopulation(state: Pick<GameState, 'season' | 'squad
 
 /** A date-local stream: discovery never consumes the match or progression RNG. */
 function marketSeed(state: Pick<GameState, 'season' | 'week' | 'clubId'>): number {
+  return hashText(`market:${state.clubId}:${state.season}:${state.week}`);
+}
+
+function hashText(text: string): number {
   let hash = 2166136261;
-  for (const char of `market:${state.clubId}:${state.season}:${state.week}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return hash >>> 0;
 }
 
@@ -54,13 +60,41 @@ function pinned(state: GameState, p: Player): boolean {
     || missionFinds(state).has(p.id);
 }
 
+/** The rating the coach's division is built around, which holds still all season. 0 before there is one. */
+function divisionRating(state: GameState): number {
+  const { world, instances } = state.competitions ?? {};
+  return world?.divisions.find(d => instances?.some(i => i.id === d.instanceId && i.entrantIds.includes(state.clubId)))?.ratingMean ?? 0;
+}
+
+/** What an import is made around: above the free agents and above the average side in the division, so he is worth a spot. */
+export function importTarget(state: GameState): number {
+  return Math.round(Math.max(poolTarget(state) + IMPORT_ABOVE_POOL, divisionRating(state) + IMPORT_ABOVE_DIVISION));
+}
+
+/** Good enough for the division the club is in now: a promoted club's scouts look past last year's imports. */
+const importWorthListing = (state: GameState): ((p: Player) => boolean) => {
+  const least = divisionRating(state) + IMPORT_ABOVE_DIVISION - IMPORT_ABOVE_POOL;
+  return p => overallRating(p) >= least;
+};
+
+/** The unsigned imports on the list (data/imports.ts): as many as the Scout Office finds, in a season's own order, the men up to the division first. */
+function listedImports(state: GameState): Set<string> {
+  const worth = importWorthListing(state);
+  const order = (p: Player): number => hashText(`imports:${state.season}:${p.id}`);
+  const level = Math.max(0, ...state.facilities.filter(f => f.defId === 'scoutOffice').map(f => f.level));
+  return new Set(state.freeAgents.filter(p => p.import && !pinned(state, p))
+    .sort((a, b) => Number(worth(b)) - Number(worth(a)) || order(a) - order(b) || a.id.localeCompare(b.id))
+    .slice(0, importListSize(level)).map(p => p.id));
+}
+
 export function discoveredFreeAgents(state: GameState): Player[] {
   const ids = new Set(state.playerPopulation.shortlistIds);
-  return state.freeAgents.filter(p => ids.has(p.id) || pinned(state, p));
+  const imports = listedImports(state);
+  return state.freeAgents.filter(p => (p.import ? imports.has(p.id) : ids.has(p.id)) || pinned(state, p));
 }
 
 export function refreshMarketShortlist(state: GameState): GameState {
-  const ordinary = state.freeAgents.filter(p => !pinned(state, p)).map(p => p.id).sort();
+  const ordinary = state.freeAgents.filter(p => !pinned(state, p) && !p.import).map(p => p.id).sort();
   const shortlistIds = makeRng(marketSeed(state)).shuffle(ordinary).slice(0, MARKET_SHORTLIST_SIZE);
   return { ...state, playerPopulation: { ...state.playerPopulation, shortlistIds } };
 }
@@ -71,7 +105,7 @@ export function refreshMarketShortlist(state: GameState): GameState {
  */
 export function shortlistWithNewFaces(state: GameState, newIds: readonly string[], rng: Rng): string[] {
   const fresh = new Set(newIds);
-  const ordinary = state.freeAgents.filter(p => !pinned(state, p) && !fresh.has(p.id)).map(p => p.id).sort();
+  const ordinary = state.freeAgents.filter(p => !pinned(state, p) && !p.import && !fresh.has(p.id)).map(p => p.id).sort();
   return [...newIds, ...rng.shuffle(ordinary)].slice(0, Math.max(MARKET_SHORTLIST_SIZE, newIds.length));
 }
 
@@ -149,16 +183,34 @@ export function archiveRetirees(state: GameState, players: readonly Player[], da
   return { ...state, playerPopulation: { ...state.playerPopulation, retired, shortlistIds: state.playerPopulation.shortlistIds.filter(id => !ids.has(id)) } };
 }
 
+/** Enough new imports to leave the scouts IMPORT_POOL worth listing, from a stream of their own. League careers only. */
+function importSamples(state: GameState): IntakeSample[] {
+  if (!state.competitions?.leagueCareer) return [];
+  const known = state.freeAgents.filter(p => p.import && !pinned(state, p)).filter(importWorthListing(state)).length;
+  const rng = makeRng(hashText(`import-intake:${state.competitions.leagueCareer.scheduleSeed}:${state.season}`));
+  const target = importTarget(state);
+  return Array.from({ length: Math.max(0, IMPORT_POOL - known) }, () => {
+    const player = generatePlayerAround(rng, target, { age: rng.int(...IMPORT_AGES) });
+    return { player: { ...player, import: true, heightCm: importHeight(rng, player.position) }, cohort: { kind: 'import', quality: qualityFor(target) } };
+  });
+}
+
+/** A new career's first imports. Null when they could not be admitted. */
+export function withOpeningImports(state: GameState): GameState | null {
+  const batch = admitRecruitIntake(state, importSamples(state));
+  return batch && { ...state, freeAgents: [...state.freeAgents, ...batch.players], playerPopulation: batch.playerPopulation };
+}
+
 /** Annual births are separate from discovery; the lifecycle owner calls this once. */
 export function intakeUnsignedMarket(state: GameState): GameState {
   if (state.playerPopulation.lastMarketIntakeSeason >= state.season) return state;
   // Discovery pinning does not create a population deficit: alumni are ordinary unsigned people.
-  const deficit = Math.max(0, MARKET_SHORTLIST_SIZE - state.freeAgents.filter(p => !p.junior).length);
+  const deficit = Math.max(0, MARKET_SHORTLIST_SIZE - state.freeAgents.filter(p => !p.junior && !p.import).length);
   const rng = makeRng(marketSeed({ ...state, week: 1 }) ^ 0x572a11);
   const target = poolTarget(state);
-  const batch = admitRecruitIntake(state, Array.from({ length: deficit }, () => sampleMarketIntake(rng, target)));
+  const batch = admitRecruitIntake(state, [...Array.from({ length: deficit }, () => sampleMarketIntake(rng, target)), ...importSamples(state)]);
   if (!batch) return state;
-  return { ...state, freeAgents: deficit ? [...state.freeAgents, ...batch.players] : state.freeAgents,
+  return { ...state, freeAgents: batch.players.length ? [...state.freeAgents, ...batch.players] : state.freeAgents,
     playerPopulation: { ...batch.playerPopulation, lastMarketIntakeSeason: state.season } };
 }
 
@@ -291,7 +343,7 @@ export function admitGeneratedPeople(state: GameState, generated: readonly Playe
     while (nextPlayerOrdinal < MAX_PLAYER_ORDINAL && ids.has(`career-person:${nextPlayerOrdinal}`)) nextPlayerOrdinal++;
     if (nextPlayerOrdinal >= MAX_PLAYER_ORDINAL) return null;
     const id = `career-person:${nextPlayerOrdinal++}`; ids.add(id);
-    players.push(installPlayerHistory({ ...player, id }, owner, state, arrival));
+    players.push(installPlayerHistory(withGrowth({ ...player, id }, state.competitions?.leagueCareer?.scheduleSeed ?? 0, state.season), owner, state, arrival));
   }
   const catalogue = admitted.size === (saved?.admittedIds.length ?? 0) ? saved
     : { ...saved, intakeVersion: INTAKE_CATALOGUE_VERSION, admittedIds: [...admitted] } satisfies CatalogueAdmissions;

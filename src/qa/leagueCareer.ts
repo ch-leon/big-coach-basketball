@@ -8,6 +8,7 @@ import { getState, loadState, type GameState, type Player } from '../core/state'
 import { careerNamespace, setCareerNamespace } from '../core/storage/local';
 import { slotKey } from '../core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld } from '../core/time';
+import { IMPORT_POOL } from '../data/imports';
 import { signingFeeQuote } from '../data/financeRules';
 import { isChampionsSeries } from '../data/championsSeries';
 import { canonicalLeagueJson } from '../data/leagueCareer';
@@ -293,7 +294,7 @@ async function exerciseLeagueCareer(options: LeagueQAOptions, control?: { target
         `${birth.player.id} has no genuine minimum-roster vacancy`);
       assert(retired.length === annual.retirements, 'retirement receipt differs from archived people');
       assert(surviving.length + retired.length === oldPeople.size, 'people disappeared during annual work');
-      assert(annual.marketBirths <= 12 && annual.academyBirths <= 18 && rivalEmergency.length <= (next.league.clubs.length - 1) * SQUAD_MIN, 'annual population growth exceeds bounded market/academy/vacancy intake');
+      assert(annual.marketBirths <= 12 + IMPORT_POOL && annual.academyBirths <= 18 && rivalEmergency.length <= (next.league.clubs.length - 1) * SQUAD_MIN, 'annual population growth exceeds bounded market/academy/vacancy intake');
       const history = closed.history.find(h => h.season === year)!;
       assert(Number.isInteger(history.wins) && Number.isInteger(history.draws) && Number.isInteger(history.losses), 'completed history lacks its actual record');
       assert(history.wins! + history.draws! + history.losses! === history.league!.regularRounds, 'completed record disagrees with saved regular rounds');

@@ -1,5 +1,6 @@
 import { careerActionClock } from '../core/season';
 import { getState } from '../core/state';
+import { importsIn, IMPORT_SPOTS } from '../data/imports';
 import { activeSalary, contractActionView } from '../systems/cap';
 import { confirmPlayerSale, quotePlayerSale, type SaleOffer } from '../systems/playerTransfers';
 import { fmtMoney } from '../utils/money';
@@ -38,6 +39,7 @@ export function saleConfirmation(playerId: string, actions: { onCancel(): void; 
       summary.append(el('p', { class: 'nrl-sale-contract', attrs: { 'data-sale-contract': '' },
         text: `Deal unchanged: ${fmtMoney(p.deal!.salary)}/season to S${p.deal!.endSeason}${renewal}.` }));
       details.append(el('p', { text: `Your cap freed: ${fmtMoney(activeSalary(p, clock.season))} ${clock.structural ? `S${clock.season}` : 'this season'}; ${fmtMoney(activeSalary(p, clock.season + 1))} ${clock.structural ? `S${clock.season + 1}` : 'next season'}.` }));
+      if (p.import) details.append(el('p', { attrs: { 'data-sale-imports': '' }, text: `Frees an import spot: ${importsIn(state.squad).length - 1} of ${IMPORT_SPOTS} taken after the sale.` }));
       details.append(el('p', { text: `Buyer cap after transfer: ${buyerCommitments.map(row => `S${row.season} ${fmtMoney(row.used)} / ${fmtMoney(row.cap)}`).join(' · ')}. All covered seasons fit.` }));
       const confirm = button('Confirm sale', () => {
         if (finished || token !== generation) return;
