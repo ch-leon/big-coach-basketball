@@ -202,6 +202,9 @@ async function watchMatch() {
   await tap('[data-tip-off]');
   await tap('[data-match-panel] [aria-label^="Speed"] >> nth=-1');
   await page.screenshot({ path: join(OUT, 'match.png') });
+  // A call in the middle of a clip: the reel is picked again and the match goes on.
+  await tap('[data-calls]');
+  await tap('[data-call="three"]:not([disabled])');
   const full = page.locator('[data-back-to-club]');
   let stops = 0;
   for (const end = Date.now() + MATCH_MS; !(await full.count()); await page.waitForTimeout(250)) {
@@ -209,11 +212,13 @@ async function watchMatch() {
     // The highlights stop for the coach at the breaks and on a run: he plays on.
     const on = await reachable([['play on', '[data-match-panel] [data-waiting]']]);
     if (on) {
-      // The first time he leaves instead: the match comes back at the same stop.
+      // The first time he closes the game instead: the match comes back at the same stop.
       if (!stops) {
         await tap('[data-match-exit]');
         await page.locator('[data-match-panel]').waitFor({ state: 'detached' });
-        await tap('[data-hud="advance"]');
+        await page.goto(BASE, { waitUntil: 'load' });
+        // Continue goes straight back into it.
+        await tap('[data-nrl-continue-1]', { timeout: 30_000 });
         await page.locator('[data-match-panel] [data-waiting]').waitFor({ timeout: 30_000 });
       }
       await tap('[data-match-panel] [data-waiting]');

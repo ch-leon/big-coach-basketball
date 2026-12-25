@@ -17,7 +17,7 @@ import type { CallInput, PlanInput, TeamTactics } from '../match/club/plans';
 import { hoopsSides, type HoopsSides } from '../match/club/sheets';
 import { ClubWatch, WATCH_FIRST } from '../match/club/watching';
 import { recordMatch } from '../match/hoops/highlights/record';
-import { Watch } from '../match/hoops/highlights/watch';
+import { Watch, type WatchMode } from '../match/hoops/highlights/watch';
 import type { HoopsSnapshot } from '../match/hoops/snapshot';
 import { scoutReport } from '../match/hoops/insight/scout';
 import { SoundBooth } from '../match/hoops/sound/booth';
@@ -67,6 +67,12 @@ function matchSound(): SoundPlayer {
   return sound;
 }
 
+/** For the next match too. */
+function keepWatch(watch: WatchMode): void {
+  const { settings } = getState();
+  if ((settings.watch ?? WATCH_FIRST) !== watch) setState({ settings: { ...settings, watch } });
+}
+
 export class ClubMatchScene extends HoopsScene {
   private match!: ClubMatchData;
   private sides!: HoopsSides;
@@ -107,10 +113,12 @@ export class ClubMatchScene extends HoopsScene {
     const factory = clubFactory(this.sides, this.plans, this.calls);
     const runner = (this.runner = new Runner<HoopsSnapshot>(factory, live.seed));
     this.watch = new Watch(() => this.cameras.main.fadeIn(CUT_MS), () => this.report(true));
-    this.watching = new ClubWatch(this.watch, { runner, record: () => recordMatch(factory, live.seed), side: live.planSide }, getState().settings.watch ?? WATCH_FIRST, (mode) => {
-      const { settings } = getState();
-      if ((settings.watch ?? WATCH_FIRST) !== mode) setState({ settings: { ...settings, watch: mode } });
+    this.watching = new ClubWatch(this.watch, { runner, record: () => recordMatch(factory, live.seed), side: live.planSide }, live.watch ?? getState().settings.watch ?? WATCH_FIRST, (mode) => {
+      keepWatch(mode);
+      this.saveProgress();
     });
+    // The page closed on the match since he chose: the career never got it.
+    if (live.watch) keepWatch(live.watch);
     const kits = matchKits(home, away);
     dressSides({ home: kits.home, away: kits.away });
     const colours = boardColours(kits);
@@ -252,7 +260,7 @@ export class ClubMatchScene extends HoopsScene {
   private readonly saveProgress = (): boolean => {
     if (this.reported) return true;
     this.savedTick = this.runner.tick;
-    return this.match.live.onProgress?.(this.runner.tick, this.plans, this.runner.speed as ClubSpeed, this.calls) ?? false;
+    return this.match.live.onProgress?.(this.runner.tick, this.plans, this.runner.speed as ClubSpeed, this.calls, this.watching.mode) ?? false;
   };
 
   private saveAndExit(): void {

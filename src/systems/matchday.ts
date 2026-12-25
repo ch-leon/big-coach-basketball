@@ -113,6 +113,7 @@ export function resumePlayerMatch(): boolean {
       else delete live.resumeAt;
       if (rec.playbackSpeed !== undefined) live.playbackSpeed = rec.playbackSpeed;
       else delete live.playbackSpeed;
+      if (rec.watch !== undefined) live.watch = rec.watch;
     }
   }
   emitMatchStarted(parked);
@@ -378,6 +379,7 @@ export function registerPlayerMatchSystem(): void {
         plans: resumed ? [...resumed.plans] : [], tick: resumed?.tick ?? 0,
         ...(resumed?.calls?.length ? { calls: [...resumed.calls] } : {}),
         ...(resumed?.playbackSpeed !== undefined ? { playbackSpeed: resumed.playbackSpeed } : {}),
+        ...(resumed?.watch !== undefined ? { watch: resumed.watch } : {}),
         engineId: matchEngineIdentity(),
       };
       if (fixture.id) { record.fixtureId = fixture.id; record.competitionId = fixture.competitionId!; record.slot = fixture.slot!; }
@@ -411,20 +413,23 @@ export function registerPlayerMatchSystem(): void {
         ...(record.calls ? { calls: record.calls } : {}),
         ...(record.tick > 0 ? { resumeAt: record.tick } : {}),
         ...(record.playbackSpeed !== undefined ? { playbackSpeed: record.playbackSpeed } : {}),
+        ...(record.watch !== undefined ? { watch: record.watch } : {}),
         planSide: fixture.homeId === PLAYER_ID ? ('home' as const) : ('away' as const),
       };
       // Keep the tick and the plan changes on the parked match too, so Resume still has it if the
       // stored record is later missing or unreadable.
-      live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed, calls = live.calls) => {
+      live.onProgress = (tick, plans, playbackSpeed = live.playbackSpeed, calls = live.calls, watch = live.watch) => {
         if (!writer.current() || !release.current()) return false;
         const progress: LiveMatchRecord = { ...record, plans: [...plans], tick, ...(calls?.length ? { calls: [...calls] } : {}) };
         if (playbackSpeed !== undefined) progress.playbackSpeed = playbackSpeed;
+        if (watch !== undefined) progress.watch = watch;
         const wrote = writer.write(progress);
         if (wrote) {
           live.plans = progress.plans;
           if (progress.calls) live.calls = progress.calls;
           if (tick > 0) live.resumeAt = tick;
           if (playbackSpeed !== undefined) live.playbackSpeed = playbackSpeed;
+          if (watch !== undefined) live.watch = watch;
         }
         return wrote;
       };

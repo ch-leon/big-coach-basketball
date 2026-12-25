@@ -3,7 +3,7 @@
 import { expect, it } from 'vitest';
 import { Runner } from '../../../src/match/core/engine';
 import { ClubWatch } from '../../../src/match/club/watching';
-import type { CallInput } from '../../../src/match/hoops/calls';
+import { LIVE_CALLS, type CallInput } from '../../../src/match/hoops/calls';
 import { recordMatch } from '../../../src/match/hoops/highlights/record';
 import { Watch, type WatchMode } from '../../../src/match/hoops/highlights/watch';
 import { hoopsFactory } from '../../../src/match/hoops/sim';
@@ -17,8 +17,9 @@ function match(want: WatchMode, at = 0) {
   const runner = new Runner(factory, SEED);
   const results: number[] = [];
   const kept: WatchMode[] = [];
+  const record = () => recordMatch(factory, SEED);
   const watch = new Watch(undefined, () => results.push(runner.tick));
-  const club = new ClubWatch(watch, { runner, record: () => recordMatch(factory, SEED), side: 'home' }, want, (m) => kept.push(m));
+  const club = new ClubWatch(watch, { runner, record, side: 'home' }, want, (m) => kept.push(m));
   if (at) runner.seek(at);
   const frame = (): void => { runner.update(50); watch.frame(); };
   const toStop = (): number => {
@@ -26,7 +27,7 @@ function match(want: WatchMode, at = 0) {
     expect(club.waiting).not.toBeNull();
     return runner.tick;
   };
-  return { runner, watch, club, results, kept, calls, frame, toStop };
+  return { runner, watch, club, results, kept, calls, record, frame, toStop };
 }
 
 it('a choice before the tip is kept, and starts nothing', () => {
@@ -67,6 +68,29 @@ it('picked up at a stop, it is at that stop; past it, it is not', () => {
   const later = match('highlights', tick + 100);
   later.club.resume();
   expect([later.club.waiting, later.runner.playing]).toEqual([null, true]);
+});
+
+it('every call can be made in the middle of a clip, and the match picked up after it', () => {
+  for (const call of [{ call: 'timeout' }, ...LIVE_CALLS.map((c) => ({ call: c, ...(c === 'double' ? { man: 10 } : c === 'clear' ? { man: 0 } : {}) }))] as const) {
+    const m = match('highlights');
+    m.club.start();
+    for (let i = 0; i < 60; i++) m.frame();
+    m.calls.push({ ...call, tick: m.runner.tick, side: 'home' } as CallInput);
+    m.watch.called();
+    const { tick } = m.runner;
+    m.frame();
+    m.frame();
+    expect([call.call, m.runner.tick > tick]).toEqual([call.call, true]);
+    m.toStop();
+    // The record names every tick its events do.
+    const { events, marks } = m.record();
+    const named = new Set(marks.map((k) => k.tick));
+    expect(events.filter((e) => !named.has(e.tick))).toEqual([]);
+    expect(marks.map((k) => k.tick)).toEqual([...named].sort((a, b) => a - b));
+    m.runner.seek(tick + 20);
+    m.club.resume();
+    expect(m.watch.mode).toBe('highlights');
+  }
 });
 
 it('over is over: picked up at full time or chosen again, it never goes back to the tip', () => {

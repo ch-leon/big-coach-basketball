@@ -7,7 +7,7 @@ import type { Watch, Watched, WatchMode } from '../hoops/highlights/watch';
 /** How a match opens until the coach picks another way. */
 export const WATCH_FIRST: WatchMode = 'highlights';
 /** Left within this of a stop, he comes back to it, ticks: a fast frame runs a little past one. */
-const STOP_AGAIN = Math.round(1 / TICK_S);
+const STOP_AGAIN = Math.round(2 / TICK_S);
 
 export class ClubWatch {
   /** `chosen` hears each choice, to keep it. */
