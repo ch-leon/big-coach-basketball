@@ -7,7 +7,7 @@
 //
 //   node scripts/e2e-club.mjs                    (builds the game and serves it)
 //   node scripts/e2e-club.mjs --dist dist        (serves a build you have; not a release build)
-//   node scripts/e2e-club.mjs --quick            (leaves out the watched match, over a minute)
+//   node scripts/e2e-club.mjs --quick            (leaves out the watched match)
 //   E2E_URL=http://localhost:5173/ node scripts/e2e-club.mjs   (a server you started)
 //
 // It finds its way by data attributes, never by wording, layout or a club's name, and by a
@@ -39,7 +39,7 @@ const LOCAL_CHROMIUM = '/opt/pw-browsers/chromium';
 const TRIES = 6;
 /** Nothing new on screen and no week played for this long is a stuck game, ms. */
 const STUCK_MS = 30_000;
-/** A watched match at the top speed takes a bit over a minute. */
+/** The highlights at the top speed take under a minute. */
 const MATCH_MS = 5 * 60_000;
 const SEASON_MS = 10 * 60_000;
 /** A page that answers nothing for this long has frozen. Playwright's own reads wait for ever. */
@@ -66,7 +66,7 @@ const ON_SCREEN = [
   ['choose a league from the review', '[data-review-choose-league]'],
   ['accept the invitation up', '[data-nrl-league-invitation] .nrl-btn-primary'],
   ['take the league', '[data-nrl-league-confirm]:not([aria-disabled="true"])'],
-  ['skip the match', '[data-match-skip]'],
+  ['skip the match', '[data-match-panel] [data-watch="result"]'],
   ['back to the club', '[data-back-to-club]'],
   ['on from the shield', '[data-minor-premiership] > button'],
   ['close the dialog', '.nrl-modal .nrl-screen-x, .nrl-modal [data-back]'],
@@ -187,7 +187,7 @@ async function newClub() {
 
 async function watchMatch() {
   // The same table, less the skip: this one is watched.
-  const rows = ON_SCREEN.filter(([, selector]) => selector !== '[data-match-skip]');
+  const rows = ON_SCREEN.filter(([name]) => name !== 'skip the match');
   const until = Date.now() + 60_000;
   while (!(await page.locator('[data-match-panel]').count())) {
     noErrors();
@@ -197,15 +197,21 @@ async function watchMatch() {
     await page.waitForTimeout(300);
   }
   await page.locator('#game-root canvas').waitFor();
-  // The scouting card's own button starts the match; the last speed is the fastest.
-  await tap('.ht-card .hl-btn');
-  await tap('[data-match-panel] .nrl-mp-row:first-child [aria-label^="Speed"] >> nth=-1');
+  // It opens in Highlights (#100). The scouting card's own button starts it; the last speed is the fastest.
+  if (await page.locator('[data-watch="highlights"]').getAttribute('aria-pressed') !== 'true') throw new Error('the match did not open in Highlights');
+  await tap('[data-tip-off]');
+  await tap('[data-match-panel] [aria-label^="Speed"] >> nth=-1');
   await page.screenshot({ path: join(OUT, 'match.png') });
   const full = page.locator('[data-back-to-club]');
-  for (const end = Date.now() + MATCH_MS; !(await full.count()); await page.waitForTimeout(500)) {
+  let stops = 0;
+  for (const end = Date.now() + MATCH_MS; !(await full.count()); await page.waitForTimeout(250)) {
     noErrors();
+    // The highlights stop for the coach at the breaks and on a run: he plays on.
+    const on = await reachable([['play on', '[data-match-panel] [data-waiting]']]);
+    if (on) { await touch(on); stops++; }
     if (Date.now() > end) throw new Error('the match did not reach full time');
   }
+  if (stops < 3) throw new Error(`the highlights stopped ${stops} times, not at every break`);
   await tap('[data-report]');
   await page.locator('[data-box-score]').waitFor();
   // The box score adds up: each side's points are its score.
@@ -218,7 +224,7 @@ async function watchMatch() {
     };
   });
   if (box.players < 5 || box.scores.length !== 2 || !box.scores.includes(box.points)) throw new Error(`the box score does not match the result: ${JSON.stringify(box)}`);
-  return `full time ${box.scores.join('–')}, ${box.players} players in the box score`;
+  return `full time ${box.scores.join('–')}, ${box.players} players in the box score, ${stops} stops`;
 }
 
 async function play() {
@@ -236,6 +242,9 @@ async function play() {
       if (!QUICK) await stage('watched match', watchMatch);
       await stage('end of the season', async () => {
         const at = await playUntil('the end of the season', (s) => s.season > 1 || s.phase === 'next-season-choice', SEASON_MS);
+        // Every match since was skipped, so that is how the next one is offered.
+        const watch = await read(() => window.__nrlState().settings.watch);
+        if (watch !== 'result') throw new Error(`the way of watching was not remembered: ${watch}`);
         return `week ${at.week}`;
       });
       await stage('next season', async () => {

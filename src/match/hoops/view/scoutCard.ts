@@ -59,6 +59,7 @@ const STYLE_ID = 'hoops-scout-styles';
 
 export class ScoutCard {
   private readonly root = el('div', { class: 'ht-card', attrs: { role: 'dialog', 'aria-label': 'Scout report' } });
+  private readonly go: HTMLButtonElement;
   private closed = false;
 
   /** `match` is false for the dunk reel, which has no tip to wait for. */
@@ -66,15 +67,22 @@ export class ScoutCard {
     ensureStyles();
     this.closed = !match;
     this.root.hidden = true;
+    this.go = button('Tip off', tipOff, { class: 'hl-btn' });
+    this.go.setAttribute('data-tip-off', '');
     this.root.append(
       el('div', { class: 'ht-title', text: `Scout report: ${them}` }),
       ...scoutLines(report).map((l) => el('div', { class: 'ht-line' }, el('span', { class: 'ht-label', text: l.label }), el('b', { text: l.fact }), el('span', { class: 'ht-so', text: l.so }))),
-      el('div', { class: 'ht-buttons' }, button('Tip off', tipOff, { class: 'hl-btn' }), button('Skip', () => {
+      el('div', { class: 'ht-buttons' }, this.go, button('Skip', () => {
         this.closed = true;
         this.root.hidden = true;
       }, { class: 'hl-btn' })),
     );
     mount(this.root);
+  }
+
+  /** What its button says it does. */
+  label(go: string): void {
+    this.go.textContent = go;
   }
 
   /** Over the court window, never past its edges. */
