@@ -28,7 +28,7 @@ export function trainingSegs(loop: boolean): readonly SegItem<TrainingSeg>[] {
 export const MATCHDAY_SEGS: readonly SegItem<MatchdaySeg>[] = [
   { id: 'lineup', label: 'Lineup', title: 'The five and the bench' },
   { id: 'minutes', label: 'Minutes', title: 'Who plays, and for how long' },
-  { id: 'plan', label: 'Game plan', title: 'Offence and defence' },
+  { id: 'plan', label: 'Game plan', title: 'Offence, defence and set plays' },
 ];
 
 export const SEASON_SEGS: readonly SegItem<SeasonSeg>[] = [

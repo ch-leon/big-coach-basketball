@@ -96,6 +96,30 @@ describe('a timeout', () => {
     expect(st.calls.home!.timeouts).toBe(1);
   });
 
+  it('can call a set play, which his side runs the next time it comes to a set, in its book or not', () => {
+    for (const seed of [1, 2, 3]) {
+      const sim = new HoopsSim(withCalls(), BLUE, seed);
+      until(sim, (s) => s.state.phase.kind === 'half-court' && s.state.offence === 'home');
+      expect(makeCall(sim.state, { side: 'home', call: 'timeout', play: 'stagger' })).toBe(true);
+      until(sim, (s) => s.state.phase.kind === 'timeout');
+      expect(sim.state.asked.home).toBe('stagger');
+      until(sim, (s) => s.state.events.some((e) => e.kind === 'play'));
+      expect(sim.state.events.find((e) => e.kind === 'play')).toMatchObject({ side: 'home', play: 'stagger', detail: 'start' });
+      expect(sim.state.asked.home).toBeNull();
+    }
+  });
+
+  it('of a coach the match plays for calls the play that suits his five, and he has none to call without a book', () => {
+    for (const [plays, want] of [[['stagger', 'feed'], 'feed'], [undefined, null]] as const) {
+      const { home } = labSides('red.forinside', 'blue');
+      const sim = new HoopsSim({ ...home, calls: { ...COACH, auto: true }, ...(plays ? { plays } : {}) }, BLUE, 4);
+      until(sim, (s) => inHand(s, 'home'));
+      expect(makeCall(sim.state, { side: 'home', call: 'timeout' })).toBe(true);
+      until(sim, (s) => s.state.phase.kind === 'timeout');
+      expect(sim.state.asked.home).toBe(want);
+    }
+  }, 60_000);
+
   /** The five on the floor by position after a timeout with these picks. */
   const after = (side: 'home' | 'away', five: number[], set: (sim: HoopsSim) => void = () => {}): { sim: HoopsSim; five: number[] } => {
     const sim = new HoopsSim(withCalls(), { ...BLUE, calls: COACH }, 4);
@@ -348,7 +372,7 @@ describe('the coach\'s card', () => {
   });
 
   it('writes calls as text and reads them back, and drops what makes no sense', () => {
-    const calls: CallInput[] = [{ tick: 120, side: 'home', call: 'pace' }, { tick: 3000, side: 'away', call: 'double', man: 7 }, { tick: 4100, side: 'home', call: 'timeout', plan: { offence: 'inside', defence: 'zone' }, five: [0, 1, 2, 8, 9] }];
+    const calls: CallInput[] = [{ tick: 120, side: 'home', call: 'pace' }, { tick: 3000, side: 'away', call: 'double', man: 7 }, { tick: 4100, side: 'home', call: 'timeout', plan: { offence: 'inside', defence: 'zone' }, five: [0, 1, 2, 8, 9], play: 'feed' }];
     expect(parseCalls(callsText(calls))).toEqual(calls);
     expect(parseCalls('12h.nonsense,x.pace,5h.pace.m1000,-4h.pace,')).toEqual([{ tick: 5, side: 'home', call: 'pace' }]);
     expect(parseCalls(null)).toEqual([]);

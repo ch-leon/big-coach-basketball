@@ -3,6 +3,7 @@
 // (hoops/tactics.ts, hoops/sheets.ts); saves and screens read them through here.
 import type { CallAllowance, CallInput } from '../hoops/calls';
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../hoops/tactics';
+import { MOST_PLAYS, PLAY_IDS, PLAYS, STARTER_PLAYS, type PlayId } from '../hoops/plays/book';
 import { ROTATIONS, type PlanChange, type Rotation } from '../hoops/sheets';
 
 /** What the coach may do each half by his Coach's Office (none is level 0); the rival's coach gets the same. */
@@ -15,8 +16,8 @@ export const officeCallsLine = (level: number): string => {
   return `${live} calls and ${timeouts} timeout${timeouts === 1 ? '' : 's'} a half`;
 };
 
-export { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, ROTATIONS };
-export type { CallAllowance, CallInput, Defence, Offence, PlanChange, Rotation };
+export { DEFENCES, DEFENCE_NAMES, MOST_PLAYS, OFFENCES, OFFENCE_NAMES, PLAY_IDS, PLAYS, ROTATIONS, STARTER_PLAYS };
+export type { CallAllowance, CallInput, Defence, Offence, PlanChange, PlayId, Rotation };
 
 /** Five on the floor, five on the bench: one to cover each position. */
 export const BENCH = { size: 5 } as const;
@@ -33,6 +34,10 @@ export interface TeamTactics {
 export const DEFAULT_TACTICS: TeamTactics = { offence: 'balanced', defence: 'man' };
 export const isOffence = (s: unknown): s is Offence => OFFENCES.includes(s as Offence);
 export const isDefence = (s: unknown): s is Defence => DEFENCES.includes(s as Defence);
+
+/** A set-play book: real plays, each once, no more than a match allows. */
+export const isPlayBook = (x: unknown): x is PlayId[] =>
+  Array.isArray(x) && x.length <= MOST_PLAYS && new Set(x).size === x.length && x.every((id) => PLAY_IDS.includes(id as PlayId));
 
 /** "Perimeter · Zone": how a side plays, in two words. */
 export const tacticsLabel = (t: TeamTactics): string => `${OFFENCE_NAMES[t.offence]} · ${DEFENCE_NAMES[t.defence]}`;

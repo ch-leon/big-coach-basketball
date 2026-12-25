@@ -74,6 +74,9 @@ A career from the rugby league game does not open here.
   agent shows what he adds there, whose minutes he takes, any promise signing him would break, and
   whether he suits the plan you play
   ([#107](https://github.com/ch-leon/big-coach-basketball/issues/107)).
+- **Set plays for every club.** Take up to three of the six into a match on Matchday ▸ Game plan, where each says whether it suits
+  your five. Call a timeout and you can pick the one to run next. Every rival has plays of its own
+  ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
   page and brings 60 more supporters, and the cups you win stand in your home court
   ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
@@ -126,9 +129,6 @@ A career from the rugby league game does not open here.
   Leaders tab: the league's best in points, rebounds, assists, steals and blocks, the rival clubs' men beside yours.
   After the grand final, awards night names six winners, one at a time, with the numbers that won it
   ([#111](https://github.com/ch-leon/big-coach-basketball/issues/111)).
-- **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
-  [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its
-  matches yet ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **Tired men, a real bench and slow motion.** Tired players stand with their hands on their knees and trudge
   back. The bench is the five who are really off the court, and they walk on and off when you change them.
   A shot for the lead in the last minute, or on the buzzer, plays in slow motion with the camera close; the 🎬

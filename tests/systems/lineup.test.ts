@@ -5,14 +5,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   FIT, LINEUP_SLOTS, POSITION_SHORT, autoPick, autoPickKeepingPlan, coverSeats, describeFills, effectiveRating, lineupAverage, lineupChanges, occupant, placeAt, placeSigning, positionFit,
-  resolveLineup, setCaptain, setRotation, signingNote, spotOf, statsAt, swapOnBoard, swapSpots,
+  playBook, resolveLineup, setCaptain, setRotation, signingNote, togglePlay, spotOf, statsAt, swapOnBoard, swapSpots,
 } from '../../src/systems/lineup';
 import { POSITIONS, generatePlayerAround, overallRating } from '../../src/data/player';
 import { createNewGame } from '../../src/core/state';
 import { hoopsSides, teamSheetFromSquad } from '../../src/match/club/sheets';
 import { runMatch } from '../../src/match/club/match';
 import { makeRng } from '../../src/utils/rng';
-import { BENCH } from '../../src/match/club/plans';
+import { BENCH, STARTER_PLAYS } from '../../src/match/club/plans';
 import type { Lineup, Player, Position } from '../../src/core/state';
 
 /** Fifteen men, three a position: a starter rated exactly `first`, a depth man at `depth` and a reserve ten below him; ids by position and rating. */
@@ -367,6 +367,26 @@ describe('the sheet the sim gets', () => {
     const b = runMatch(teamSheetFromSquad(s, 'me', 'Me', ['#111', '#eee'], resolveLineup(l, s)), other, { seed: 9 });
     expect(b).toEqual(a);
   }, 120_000);
+});
+
+describe('the set plays (#123)', () => {
+  it('a club starts with three, and the coach swaps them, three at most', () => {
+    const men = squad(), l = autoPick(men);
+    expect(playBook(l)).toEqual(STARTER_PLAYS);
+    expect(togglePlay(l, 'stagger')).toBe(l);
+    const two = togglePlay(l, 'feed');
+    expect(playBook(two)).toEqual(['highscreen', 'backdoor']);
+    const book = togglePlay(two, 'stagger');
+    expect(playBook(book)).toEqual(['highscreen', 'backdoor', 'stagger']);
+    expect(autoPickKeepingPlan(men, book).plays).toEqual(book.plays);
+    expect(resolveLineup(book, men).plays).toEqual(book.plays);
+    // And the match runs them.
+    const sheet = teamSheetFromSquad(men, 'me', 'Me', ['#111', '#eee'], resolveLineup(book, men));
+    expect(hoopsSides(sheet, sheet).home.plays).toEqual(book.plays);
+    const none = book.plays!.reduce((x, id) => togglePlay(x, id), book);
+    expect(playBook(none)).toEqual([]);
+    expect(resolveLineup(none, men).plays).toEqual([]);
+  });
 });
 
 describe('a new signing (#416)', () => {

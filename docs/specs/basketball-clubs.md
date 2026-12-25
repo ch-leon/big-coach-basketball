@@ -59,38 +59,40 @@ style all season, whoever is fit. At a break it reaches 8 or more points
 down (`BEHIND_BY`) it turns to the plan in the last column and keeps it for the rest of the match. Each coach has a line before the match,
 on the next-match card, and one for beating us or losing to us, in the match report.
 
-| Club | Coach | Offence | Defence | Rotation | When behind |
-| --- | --- | --- | --- | --- | --- |
-| Bin Chickens | Trish Skipworth | Run and gun | Press | Tight | Perimeter, Press |
-| Big Prawns | Darryl Cutlet | Perimeter | Man | Standard | Perimeter, Press |
-| Road Trains | Big Noel Hitchens | Inside | Man | Deep | Inside, Press |
-| Burrowers | Vera Opalski | Balanced | Zone | Standard | Perimeter, Zone |
-| Twangers | Slim Dusterman | Motion | Man | Standard | Perimeter, Man |
-| Blowholes | Marg Spurling | Perimeter | Zone | Standard | Run and gun, Press |
-| Bluebottles | Sunny Driftwell | Motion | Zone | Standard | Perimeter, Press |
-| Pickaxes | Reg Quartermain | Inside | Man | Deep | Inside, Press |
-| Longnecks | Beryl Ceiling | Inside | Zone | Deep | Inside, Man |
-| Pips | Nola Seedsman | Run and gun | Press | Tight | Perimeter, Press |
-| Wharfies | Kev Bollard | Balanced | Man | Deep | Inside, Man |
-| Blowflies | Shazza Buzzwell | Perimeter | Press | Standard | Run and gun, Press |
-| Mozzies | Dot Repellent | Balanced | Man | Standard | Run and gun, Press |
-| Oysters | Merv Shucksmith | Perimeter | Zone | Standard | Balanced, Zone |
-| Cassowaries | Fern Helmsley | Run and gun | Man | Standard | Run and gun, Press |
-| Yabbies | Clawdia Dampier | Motion | Press | Tight | Run and gun, Press |
-| Paddlers | Cap Steerforth | Inside | Press | Standard | Perimeter, Press |
-| Barrels | Barney Coopersmith | Inside | Press | Standard | Balanced, Press |
-| Peanuts | Joyce Shellgrove | Motion | Man | Tight | Perimeter, Press |
-| Gumboots | Wal Puddleford | Perimeter | Man | Standard | Perimeter, Press |
-| Sinkholes | Glenys Hollowood | Balanced | Zone | Standard | Motion, Press |
-| Doughnuts | Gaz Burnley | Motion | Zone | Standard | Run and gun, Man |
-| Mirages | Dusty Farrow | Perimeter | Press | Tight | Run and gun, Press |
+| Club | Coach | Offence | Defence | Rotation | When behind | Set plays |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bin Chickens | Trish Skipworth | Run and gun | Press | Tight | Perimeter, Press | Elbow Room, Special Delivery, Up High |
+| Big Prawns | Darryl Cutlet | Perimeter | Man | Standard | Perimeter, Press | Traffic Jam, Pop Shop, Special Delivery |
+| Road Trains | Big Noel Hitchens | Inside | Man | Deep | Inside, Press | Feed the Big Fella, Up High |
+| Burrowers | Vera Opalski | Balanced | Zone | Standard | Perimeter, Zone | Feed the Big Fella, Up High, Traffic Jam |
+| Twangers | Slim Dusterman | Motion | Man | Standard | Perimeter, Man | Up High, Elbow Room, Special Delivery |
+| Blowholes | Marg Spurling | Perimeter | Zone | Standard | Run and gun, Press | Pop Shop, Traffic Jam, Up High |
+| Bluebottles | Sunny Driftwell | Motion | Zone | Standard | Perimeter, Press | Elbow Room, Up High, Traffic Jam |
+| Pickaxes | Reg Quartermain | Inside | Man | Deep | Inside, Press | Feed the Big Fella, Up High |
+| Longnecks | Beryl Ceiling | Inside | Zone | Deep | Inside, Man | Feed the Big Fella, Special Delivery |
+| Pips | Nola Seedsman | Run and gun | Press | Tight | Perimeter, Press | Elbow Room, Pop Shop, Up High |
+| Wharfies | Kev Bollard | Balanced | Man | Deep | Inside, Man | Feed the Big Fella, Traffic Jam, Special Delivery |
+| Blowflies | Shazza Buzzwell | Perimeter | Press | Standard | Run and gun, Press | Traffic Jam, Pop Shop, Elbow Room |
+| Mozzies | Dot Repellent | Balanced | Man | Standard | Run and gun, Press | Traffic Jam, Elbow Room, Special Delivery |
+| Oysters | Merv Shucksmith | Perimeter | Zone | Standard | Balanced, Zone | Pop Shop, Traffic Jam |
+| Cassowaries | Fern Helmsley | Run and gun | Man | Standard | Run and gun, Press | Special Delivery, Elbow Room |
+| Yabbies | Clawdia Dampier | Motion | Press | Tight | Run and gun, Press | Up High, Elbow Room |
+| Paddlers | Cap Steerforth | Inside | Press | Standard | Perimeter, Press | Feed the Big Fella, Special Delivery, Elbow Room |
+| Barrels | Barney Coopersmith | Inside | Press | Standard | Balanced, Press | Feed the Big Fella, Elbow Room |
+| Peanuts | Joyce Shellgrove | Motion | Man | Tight | Perimeter, Press | Special Delivery, Up High, Elbow Room |
+| Gumboots | Wal Puddleford | Perimeter | Man | Standard | Perimeter, Press | Traffic Jam, Pop Shop |
+| Sinkholes | Glenys Hollowood | Balanced | Zone | Standard | Motion, Press | Pop Shop, Feed the Big Fella, Elbow Room |
+| Doughnuts | Gaz Burnley | Motion | Zone | Standard | Run and gun, Man | Traffic Jam, Elbow Room, Pop Shop |
+| Mirages | Dusty Farrow | Perimeter | Press | Tight | Run and gun, Press | Traffic Jam, Special Delivery |
 
 **No style runs away with it.** The aim is that no style wins more than 53% of its league's matches at
 equal ratings. `src/match/hoops/balance/club-leagues.json` plays every league match between two rivals, 240
-times each (`npm run balance -- --plan src/match/hoops/balance/club-leagues.json`). Measured on the engine as of
-#93, second plans on. The two highest in that run, the Twangers (53.6%) and the Wharfies (53.2%), were played another
-600 times a pairing, and come out at 51.4% and 51.1% (±0.5) over everything. Nobody else was over 52.0% ±0.9. The lowest
-are the Sinkholes, 45.7%, and the Burrowers, 46.0%. Shares are with the luck of the shot taken out, and squads as good as each other. One
+times each (`npm run balance -- --plan src/match/hoops/balance/club-leagues.json`). Measured on
+25 December 2026 with the set plays (#123) in, second plans on and no home crowd. The two highest in that run were
+played more, 1,140 a pairing for the Blowflies (54.1% in the first run) and 540 for the Gumboots (52.9%). They come out at 52.9% ±0.5
+and 51.5% ±0.7 over everything, so the Blowflies sit right at the limit: look at them first after an engine change. Nobody else
+was over 52.6% ±1.0. The lowest are the Longnecks, 46.7%, the Barrels and the Mirages, 46.9%. By offence: Motion 51.6%, Perimeter 51.1%,
+Run and gun 49.6%, Balanced 48.6%, Inside 48.4%. Shares are with the luck of the shot taken out, and squads as good as each other. One
 run alone moves a club by a point or two, so play a club more before changing it.
 An engine change moves these too: run the plan again after one.
 

@@ -504,12 +504,16 @@ A play starts from one of four places: a half-court set, out of a timeout, a sid
 inbound, a baseline inbound. Each is a short script of named steps with roles. It is
 shown on court, and it visibly works or breaks down.
 
-**Built first (24 December 2026, [#123](https://github.com/ch-leon/big-coach-basketball/issues/123)), and tried in
-the lab only.** Six plays run from a half-court set, and from a sideline inbound once the ball has come up. No
-club has any yet, and a side without plays plays exactly the match it did. Still to come: plays for your
-club and its rivals, calling one from a timeout ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)),
-buying them from the attack coach ([#116](https://github.com/ch-leon/big-coach-basketball/issues/116)), and a
-baseline inbound under the hoop you attack, which the match does not have.
+**Built** ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)): six plays, run from a half-court set, and from a
+sideline inbound once the ball has come up. They were tried in the lab first, and from 25 December 2026 clubs run them.
+
+- **Your club** takes up to three into a match, picked on Matchday ▸ Game plan. It knows all six. A club that has not picked
+  takes Up High, Feed the Big Fella and Special Delivery.
+- **Each rival** has two or three of its own, the same all season, to go with how it plays (`words/styles.ts`).
+- **From a timeout** the coach may pick one for his side's next trip that comes to a set. A coach the match plays for picks
+  the one in his book that suits the five he has out there best.
+- **Still to come:** plays bought from the attack coach
+  ([#116](https://github.com/ch-leon/big-coach-basketball/issues/116)), and a baseline inbound under the hoop you attack, which the match does not have.
 
 | Play | Family | What happens | It breaks down when |
 |---|---|---|---|
@@ -521,6 +525,9 @@ baseline inbound under the hoop you attack, which the match does not have.
 | **Special Delivery** | Off the ball | A back screen, and a lob thrown up at the rim | His man is not caught on the screen |
 
 - **Who.** The play picks its own man: the best at what it asks for among the places it may go to.
+- **Does it suit you.** A play works more often for a side that has the man for it, and less for one built for something else: the best
+  at what it asks for, against how good the five are on average (`play.suit`). Up High goes by the point guard's drive. The Game plan
+  says so on each play: *Suits your five*, *Will do* or *Not your five*.
 - **How often.** A side with three plays calls one on 35% of the trips that come to a set (65% off a sideline inbound), a third
   as often for each play. None is started late in the clock, or by a side holding the ball or chasing the game.
 - **The defence learns.** Each time it has seen a play that match, the play works a little less.
@@ -528,30 +535,33 @@ baseline inbound under the hoop you attack, which the match does not have.
   made its chance. The commentary says when it worked and when it did not.
 - **When it breaks down** the five play on with what is left on the shot clock.
 
-**First balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
-out, ±1.1 a row, so ±1.6 on a difference. The aim is 1 to 3 points for a good play, and a loss for one that does not suit the squad.
+**Balance.** Share of games won by the side with the play in its book, 60 v 60, 1,200 matches a row, shot luck
+out, ±1.1 a row, so ±1.6 on a difference (`src/match/hoops/balance/plays.json`, 25 December 2026, no home crowd on either side).
 
 | Squad | Play | Wins | Against the same squad with none |
 |---|---|---|---|
-| Ordinary (50.2% with none) | Up High | 50.1% | -0.1 |
-| | Pop Shop | 53.4% | +3.2 |
-| | Elbow Room | 49.7% | -0.5 |
-| | Feed the Big Fella | 52.3% | +2.1 |
-| | Traffic Jam | 53.6% | +3.4 |
-| | Special Delivery | 52.6% | +2.4 |
-| | Up High, Feed the Big Fella and Special Delivery | 52.7% | +2.5 |
-| Quick handlers (44.7% with none) | Elbow Room | 46.5% | +1.8 |
-| Shooters (52.4% with none) | Traffic Jam | 52.8% | +0.4 |
-| | Feed the Big Fella | 50.1% | -2.3 |
-| Strong men (51.0% with none) | Traffic Jam | 52.9% | +1.9 |
-| | Feed the Big Fella | 51.2% | +0.2 |
+| Ordinary (51.4% with none) | Up High | 51.2% | -0.2 |
+| | Pop Shop | 51.4% | 0.0 |
+| | Elbow Room | 51.5% | 0.0 |
+| | Feed the Big Fella | 52.0% | +0.6 |
+| | Traffic Jam | 52.2% | +0.8 |
+| | Special Delivery | 51.2% | -0.2 |
+| | Up High, Feed the Big Fella and Special Delivery | 56.2% | +4.7 |
+| | The same three, on both sides | 50.4% | -1.1 |
+| Quick handlers (47.6% with none) | Elbow Room | 50.2% | +2.6 |
+| | Feed the Big Fella | 46.6% | -1.0 |
+| Shooters (51.8% with none) | Traffic Jam | 53.9% | +2.1 |
+| | Feed the Big Fella | 52.0% | +0.2 |
+| Strong men (50.0% with none) | Feed the Big Fella | 55.0% | +5.0 |
+| | Traffic Jam | 48.7% | -1.3 |
 
-Four of the six are about the right size. Up High and Elbow Room are worth nothing to an ordinary squad yet, and the last
-five rows do not show clearly that a play suits the squad built for it. Those five, and the ordinary squad's Feed the Big Fella,
-Traffic Jam and Special Delivery, were played before defenders could reach for the ball during a play, which is a small change.
-With both sides running plays there were 2.4 alley-oops a match, over the band of 1 to 2 in [§12](#12-balance-targets).
-So the plays need a longer
-run, and tuning, before any club has them.
+- **One play is a small thing** for an ordinary squad: none of the six rows is clear of luck. A side with only one runs it about 3 times a match.
+- **It pays to pick for your squad.** The play that suits a squad beat the one that does not by 2 to 6 points in all three pairs. Only the
+  strong men's pair and the quick handlers' are clear of luck on their own; that a wrong play costs you anything is not.
+- **Each play makes a good shot.** Points a trip, 500 matches a play: 1.12 to 1.24 when it is run, about 1.05 on that side's other trips.
+- **Three plays** together are worth 4.7 points against a side with none. An earlier run, before the last change to the numbers, gave 2.4. Every club has a book, so this is not an edge over the league.
+- **Alley-oops** are 2.25 a match when both sides run Special Delivery, over the band of 1 to 2 in [§12](#12-balance-targets).
+  Over the whole league, where only some clubs run it, they are 1.84.
 
 ## 8. Coach calls
 

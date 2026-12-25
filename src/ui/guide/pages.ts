@@ -8,7 +8,7 @@
 
 import { GEAR, gearDef } from '../../data/gear';
 import { gearSourceText } from '../gearCopy';
-import { DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, ROTATIONS, ROTATION_BLURB, ROTATION_NAMES } from '../../match/club/plans';
+import { DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, MOST_PLAYS, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, PLAY_IDS, PLAYS, ROTATIONS, ROTATION_BLURB, ROTATION_NAMES } from '../../match/club/plans';
 import { getState, type GameState } from '../../core/state';
 import { fmtMoney } from '../../utils/money';
 import { BOARD, DIFFICULTY, ECON, GROUNDS, LEAGUE, PRIZE, PROGRESSION, SQUAD_CAP } from '../../config';
@@ -254,7 +254,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
     screen: 'lineup',
     sections: [
       {
-        text: 'Your side plays a plan: an offence and a defence, picked on Matchday ▸ Game plan, and minutes for each player, set on Matchday ▸ Minutes. You can change the offence and the defence at any time in a match.',
+        text: 'Your side plays a plan: an offence, a defence and up to three set plays, picked on Matchday ▸ Game plan, and minutes for each player, set on Matchday ▸ Minutes. You can change the offence and the defence at any time in a match.',
       },
       {
         heading: 'Offence',
@@ -263,6 +263,11 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Defence',
         bullets: DEFENCES.map((p) => `${DEFENCE_NAMES[p]}: ${DEFENCE_BLURB[p]}`),
+      },
+      {
+        heading: 'Set plays',
+        text: `Your side runs one of its plays on some trips up the court, and it works or it breaks down. Take up to ${MOST_PLAYS}. Each button says how a play suits your five: a play that wants a shooter is no use to a side without one. The other side reads a play better each time it sees it. Call a timeout and you can pick the one to run next. Rivals have plays of their own.`,
+        bullets: PLAY_IDS.map((id) => `${PLAYS[id].name}: ${PLAYS[id].line}`),
       },
       {
         heading: 'Minutes',

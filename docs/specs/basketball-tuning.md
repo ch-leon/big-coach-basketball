@@ -870,7 +870,8 @@ where and in what order) are data in `src/match/hoops/plays/book.ts`.
 | `play.arrive` | 1 | On his spot within this, m |
 | `play.setBy` | 1.4 | Lined up or not, the play goes after this, s |
 | `play.stepBy` | 2 | A step that has come to nothing after this is over, s |
-| `play.screened` | 36 | An off-ball screen leaves the runner's man behind, %. Up: Traffic Jam and Special Delivery work more |
+| `play.screened` | 32 | An off-ball screen leaves the runner's man behind, %. Up: Traffic Jam and Special Delivery work more |
+| `play.again` | 9 | … less this for the second screen on the way, which his man is expecting (Traffic Jam) |
 | `play.perPoint` | 0.5 | … per point of the runner's Speed and Hoops IQ over his man's Perimeter defence |
 | `play.lag` | 1.1 | A man left behind stands this long, s |
 | `play.offAt` | 1.5 | The runner is off the screen this near the screener, m |
@@ -878,10 +879,15 @@ where and in what order) are data in `src/match/hoops/plays/book.ts`.
 | `play.popped` | 55 | Pop Shop: the big man's defender loses him, % |
 | `play.sealed` | 70 | Feed the Big Fella: he seals his man, % |
 | `play.perEdge` | 2 | … per point of his post edge |
-| `play.sealEdge` | 12 | A sealed post-up, points of edge |
-| `play.alone` | 36 | Elbow Room: points to the drive |
-| `play.drawn` | 22 | Up High and Pop Shop: points to the drive off the screen, on top of `screen.overDrive` |
-| `play.spread` | 30 | With a play on, points of % off help coming to a drive |
+| `play.sealEdge` | 14 | A sealed post-up, points of edge |
+| `play.alone` | 52 | Elbow Room: points to the drive |
+| `play.drawn` | 42 | Up High and Pop Shop: points to the drive off the screen, on top of `screen.overDrive` |
+| `play.spread` | 40 | With a play on, points of % off help coming to a drive |
+| `play.look` | 15 | A shot at the rim or from short range that a play made, not off a lob, is this much better, %. Up: Up High, Elbow Room and Feed the Big Fella are worth more |
+| `play.suit` | 2.2 | How well a play suits the five: each point of what its man is picked on, over the five's average rating, is this many points of % on its screen, seal or pop … |
+| `play.suitDrive` | 3 | … and points to its drive. Up: a play in the wrong side's book costs more |
+| `play.suitFrom` | 1 | The best man for it is this much over the average in an ordinary side, so that side is at nought |
+| `play.suitMax` | 10 | No more than this either way counts |
 | `play.known` | 5 | Each time they have seen a play this match, points of % off its screen, seal or pop |
 | `play.knownDrive` | 1.5 | … and points off its drive |
 | `play.knownMax` | 5 | No more than this many times count |

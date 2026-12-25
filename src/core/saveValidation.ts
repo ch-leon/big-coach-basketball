@@ -18,7 +18,7 @@ import type { ActiveModifier, SeasonFinance } from './state';
 import type { ImmediateEffect } from '../data/events';
 import { BOARD, GRID_W, GRID_H } from '../config';
 import { validMinutes } from '../match/club/minutes';
-import { BENCH, isDefence, isOffence, isRotation } from '../match/club/plans';
+import { BENCH, isDefence, isOffence, isPlayBook, isRotation } from '../match/club/plans';
 import { LINEUP_SLOTS, resolveLineup } from '../systems/lineup';
 import { competitionRewardsProblem } from '../data/competitionRewards';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
@@ -589,11 +589,11 @@ export function validateCurrent(v: Record<string, unknown>, runningCamp?: Runnin
   }
   if (!record(l) || !Array.isArray(l.starters) || l.starters.length !== LINEUP_SLOTS.length || !l.starters.every(id => id === null || text(id)) || !strings(l.bench) || l.bench.length > BENCH.size || !isRotation(l.rotation as string) || !tactics(l.tactics) || !(l.captain === null || text(l.captain))) return bad('lineup');
   // Optional plans: a broken one goes back to the preset or the best fit, never costs the career.
-  for (const [field, ok] of [['minutes', validMinutes(l.minutes)], ['backups', Array.isArray(l.backups) && l.backups.length === LINEUP_SLOTS.length && l.backups.every(id => id === null || text(id))]] as const) {
+  for (const [field, ok] of [['minutes', validMinutes(l.minutes)], ['backups', Array.isArray(l.backups) && l.backups.length === LINEUP_SLOTS.length && l.backups.every(id => id === null || text(id))], ['plays', isPlayBook(l.plays)]] as const) {
     if (l[field] === undefined || ok) continue;
     const { [field]: _, ...rest } = l;
     l = rest;
-    repair(`lineup.${field}`, 'unusable plan', 'clear', 'The rotation preset and the best fit on the bench stand in for a plan that cannot be read.');
+    repair(`lineup.${field}`, 'unusable plan', 'clear', 'The rotation preset, the best fit on the bench and the starting set plays stand in for a plan that cannot be read.');
   }
   const state = v as unknown as GameState;
   let lineup = l as unknown as Lineup;

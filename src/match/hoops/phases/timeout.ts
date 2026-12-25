@@ -1,13 +1,14 @@
 // src/match/hoops/phases/timeout.ts — a timeout (spec §8). It is taken as soon as play allows: by the side
 // with the ball while it is in hand and nothing is on, by either on a dead ball. The clocks stop, both fives
 // go to their benches and get a little of their legs back, the other side's run is over, and the coach's
-// change of plan and his five take effect. The side with the ball puts it in from the side.
+// change of plan, his five and his set play take effect. The side with the ball puts it in from the side.
 import type { Vec } from '../../core/vec';
 import { ballPlace } from '../ball';
 import { mustShoot, lastPeriod, stopClocks } from '../clock';
 import { attackDir, fromBaseline, otherSide, type Side } from '../court';
 import { HOOPS } from '../knobs';
 import { send } from '../positions';
+import { askForPlay, bestPlay } from '../plays/run';
 import { callSubs, sendOn } from '../rotation';
 import type { PlanChange } from '../sheets';
 import { emit, holder, nearest, sideOf, ticks, type HoopsState } from '../state';
@@ -31,6 +32,9 @@ export function takesTimeout(st: HoopsState): boolean {
     c.asked = null;
     c.timeouts--;
     start(st, side, ask.plan, ask.five);
+    // He draws one up. A coach the match plays for takes the one that suits his five.
+    const play = ask.play ?? (c.allow.auto ? bestPlay(st, side) : undefined);
+    if (play) askForPlay(st, play, side);
     return true;
   }
   return false;

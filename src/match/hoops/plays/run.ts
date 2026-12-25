@@ -6,15 +6,15 @@
 import { dist, type Vec } from '../../core/vec';
 import { called } from '../calls';
 import { mustShoot } from '../clock';
-import { hoopOf, zonePoints } from '../court';
+import { hoopOf, zonePoints, type Side } from '../court';
 import { scoreChance } from '../contests';
 import { holds, hurries, runsItOut } from '../endgame';
 import { defenceNow } from '../fatigue';
 import { HOOPS } from '../knobs';
 import { send, setShape, toward } from '../positions';
-import { driveRating, finishRating, passingRating, postRating } from '../sheets';
+import { driveRating, finishRating, overall, passingRating, postRating, type HoopsTeamSheet } from '../sheets';
 import { cover } from '../tactics';
-import { catchFlat, emit, holder, inSlot, markOf, offenceOf, ticks, type HoopsPlayer, type HoopsState, type PlayRun } from '../state';
+import { catchFlat, emit, holder, inSlot, markOf, offenceOf, playedStats, sideOf, ticks, type HoopsPlayer, type HoopsState, type PlayRun } from '../state';
 import type { PlayBeat } from '../snapshot';
 import { launchPass, lobIsOn } from '../phases/pass';
 import { edgeOf, startPost } from '../phases/post';
@@ -33,8 +33,10 @@ export function askForPlay(st: HoopsState, id: PlayId, side = st.offence): void 
   st.asked[side] = id;
 }
 
+type Starter = Pick<HoopsPlayer, 'sheet' | 'slot'>;
+
 /** What `p` is picked for the play on. */
-function worthOf(p: HoopsPlayer, by: Play['star']['by']): number {
+function worthOf(p: Starter, by: Play['star']['by']): number {
   const s = p.sheet.stats;
   // A tall man is easier to throw it up to, and to roll to the rim.
   const tall = (p.sheet.heightCm - HOOPS.height.reference) * (HOOPS.height.pointsPer5cm / 5);
@@ -50,6 +52,30 @@ function worthOf(p: HoopsPlayer, by: Play['star']['by']): number {
       return finishRating(s) + tall;
   }
 }
+
+const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/**
+ * How well a play suits a five: what its man has of what it asks for, over how good the five are, in
+ * points as played. About nought for an ordinary side; a side built for something else is under it.
+ */
+export function suitOf(five: readonly Starter[], play: Play): number {
+  const p = HOOPS.play;
+  const { from, by } = play.suits ?? play.star;
+  const best = Math.max(...five.filter((m) => from.includes(m.slot)).map((m) => worthOf(m, by)));
+  return Math.max(-p.suitMax, Math.min(p.suitMax, best - mean(five.map((m) => overall(m.sheet))) - p.suitFrom));
+}
+
+/** The play in `side`'s book that suits the five it has out there best. */
+export function bestPlay(st: HoopsState, side: Side): PlayId | undefined {
+  const book = st.teams[side].plays ?? [];
+  const suit = new Map(book.map((id) => [id, suitOf(sideOf(st, side), PLAYS[id])]));
+  return book.length ? book.reduce((a, b) => (suit.get(b)! > suit.get(a)! ? b : a)) : undefined;
+}
+
+/** How a play suits the five a sheet starts, for a coach picking his plays. */
+export const suitsStarters = (sheet: HoopsTeamSheet, id: PlayId): number =>
+  suitOf(sheet.players.map((p, slot) => ({ slot, sheet: { ...p, stats: playedStats(p.stats) } })), PLAYS[id]);
 
 /** The five into their parts: the best man for it, the ball, the biggest left to screen, the better passer on the wing. */
 export function castFor(five: readonly HoopsPlayer[], play: Play): Record<Role, number> {
@@ -76,7 +102,8 @@ export function callPlay(st: HoopsState, dead: boolean): void {
   const often = ((dead ? HOOPS.play.dead : HOOPS.play.call) * Math.min(book.length, MOST_PLAYS)) / MOST_PLAYS;
   if (hurries(st) || (!asked && st.rng.next() * 100 >= often)) return;
   const id = asked ?? st.rng.pick([...book]);
-  st.play = { id, possession: st.possession, cast: castFor(offenceOf(st), PLAYS[id]), turn: st.rng.next() < 0.5 ? 1 : -1, started: false, step: 0, since: st.tick, tried: 0, free: false, on: false };
+  const five = offenceOf(st);
+  st.play = { id, possession: st.possession, cast: castFor(five, PLAYS[id]), suit: suitOf(five, PLAYS[id]), turn: st.rng.next() < 0.5 ? 1 : -1, started: false, step: 0, since: st.tick, tried: 0, free: false, on: false };
 }
 
 /** The set begins. True when a play does too; not with the clock too far gone, a lead or a last shot to sit on, or the coach calling for a shot of his own. */
@@ -123,15 +150,15 @@ const seen = (st: HoopsState, run: PlayRun): number => Math.min(HOOPS.play.known
 // ── The answers ──────────────────────────────────────────────────────────────
 
 /** Is the runner's man left behind on a screen off the ball? `edge`: Speed and Hoops IQ over his Perimeter defence. */
-export function offScreenContest(roll: number, sit: { edge: number; plan: number; seen: number }): boolean {
+export function offScreenContest(roll: number, sit: { edge: number; plan: number; seen: number; suit: number; again?: boolean }): boolean {
   const p = HOOPS.play;
-  return roll * 100 < p.screened + p.perPoint * sit.edge + p.cover * sit.plan - p.known * sit.seen;
+  return roll * 100 < p.screened + p.perPoint * sit.edge + p.cover * sit.plan + p.suit * sit.suit - p.known * sit.seen - (sit.again ? p.again : 0);
 }
 
 /** Does the post man get his defender on his back? `edge` as the post-up's own (§5.5). */
-export function sealContest(roll: number, sit: { edge: number; seen: number }): boolean {
+export function sealContest(roll: number, sit: { edge: number; seen: number; suit: number }): boolean {
   const p = HOOPS.play;
-  return roll * 100 < p.sealed + p.perEdge * sit.edge - p.known * sit.seen;
+  return roll * 100 < p.sealed + p.perEdge * sit.edge + p.suit * sit.suit - p.known * sit.seen;
 }
 
 // ── Running it ───────────────────────────────────────────────────────────────
@@ -223,7 +250,7 @@ export function stepPlay(st: HoopsState, h: HoopsPlayer, ballAt: Vec): boolean {
       if (dist(runner.body.pos, by.body.pos) > p.offAt && dist(runner.body.pos, at(act.runner)) > p.arrive && !out) return true;
       const d = markOf(st, runner);
       const { speed, iq } = runner.sheet.stats;
-      if (st.tick >= d.flatUntil && offScreenContest(st.rng.next(), { edge: (speed + iq) / 2 - defenceNow(d), plan: cover(st).caught, seen: seen(st, run) })) {
+      if (st.tick >= d.flatUntil && offScreenContest(st.rng.next(), { edge: (speed + iq) / 2 - defenceNow(d), plan: cover(st).caught, seen: seen(st, run), suit: run.suit, again: steps.slice(0, run.step).some((x) => x.act.kind === 'off-screen') })) {
         catchFlat(st, d, p.lag);
         run.free = true;
       }
@@ -233,7 +260,7 @@ export function stepPlay(st: HoopsState, h: HoopsPlayer, ballAt: Vec): boolean {
     case 'seal': {
       const man = who(act.who);
       if (st.tick - run.since < ticks(HOOPS.screen.look)) return true;
-      if (!sealContest(st.rng.next(), { edge: edgeOf(st, man), seen: seen(st, run) })) {
+      if (!sealContest(st.rng.next(), { edge: edgeOf(st, man), seen: seen(st, run), suit: run.suit })) {
         breaksDown(st, run, 'covered');
         return false;
       }
@@ -273,7 +300,7 @@ export function stepPlay(st: HoopsState, h: HoopsPlayer, ballAt: Vec): boolean {
     }
     case 'drive':
       next(st, run);
-      startDrive(st, h, p.alone - p.knownDrive * seen(st, run));
+      startDrive(st, h, p.alone + p.suitDrive * run.suit - p.knownDrive * seen(st, run));
       return true;
     case 'post':
       next(st, run);
@@ -291,7 +318,7 @@ function screenForBall(st: HoopsState, run: PlayRun, h: HoopsPlayer, by: HoopsPl
   const p = HOOPS.play;
   if (st.phase.kind !== 'half-court') return true;
   if (!st.phase.screen) callScreen(st, h, by);
-  const edge = HOOPS.screen.overDrive + p.drawn - p.knownDrive * seen(st, run);
+  const edge = HOOPS.screen.overDrive + p.drawn + p.suitDrive * run.suit - p.knownDrive * seen(st, run);
   const drives = (step: number): true => {
     run.step = PLAYS[run.id].steps.length;
     startDrive(st, h, step);
@@ -309,7 +336,7 @@ function screenForBall(st: HoopsState, run: PlayRun, h: HoopsPlayer, by: HoopsPl
     // He steps out instead of rolling, and his own man has to choose.
     if (choice === 'over' && st.rng.next() < 0.5) return drives(edge);
     const big = markOf(st, by);
-    if (choice === 'hedge' || st.rng.next() * 100 < p.popped - p.known * seen(st, run)) {
+    if (choice === 'hedge' || st.rng.next() * 100 < p.popped + p.suit * run.suit - p.known * seen(st, run)) {
       catchFlat(st, big, p.lag);
       run.free = true;
     }
