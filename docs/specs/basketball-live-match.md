@@ -596,7 +596,7 @@ What a call is worth to an even side that makes it at every chance, far more tha
 (`balance/calls.json`, 1,200 matches each, ± 1.1): *Push the pace* 53.8% of matches won, *Let it fly* 52.6, *Double him* 51.5,
 *Go inside* 51.1, *Press now* 50.9, *Foul* 50.7, *Clear out* 49.5, *Hold* 48.8. So none wins matches by itself; the right moment is what counts.
 
-With both coaches calling, 4,000 even matches keep every band of [§12](#12-balance-targets): 47.3% end within 5 points, 6.0% go to overtime. The rival's
+With both coaches calling, 4,000 even matches keep every band of [§12](#12-balance-targets): 47.3% end within 5 points, 6.9% go to overtime. The rival's
 coach fouls only in the last 20 seconds; from a minute out it stretched the scores, and 42.5% ended close.
 
 **As built, for the coach** (`view/callSheet.ts`):

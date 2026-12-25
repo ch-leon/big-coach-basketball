@@ -4,6 +4,7 @@
 // leave his spot except to dunk, and none of it touches the match.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Runner, TICK_S } from '../../../src/match/core/engine';
+import { COACH, makeCall } from '../../../src/match/hoops/calls';
 import { hoopOf } from '../../../src/match/hoops/court';
 import { HOOPS } from '../../../src/match/hoops/knobs';
 import { labSides } from '../../../src/match/hoops/sheets';
@@ -11,6 +12,7 @@ import { HoopsSim } from '../../../src/match/hoops/sim';
 import type { HoopsSnapshot } from '../../../src/match/hoops/snapshot';
 import { ANIM, emptyMoments, isDunk, readMoments } from '../../../src/match/hoops/view/anim';
 import type { HoopsAnim } from '../../../src/match/hoops/view/art/hooper/picture';
+import type { Hooper } from '../../../src/match/hoops/view/art/hooper/body';
 import { courtToWorld, LIFT_PX } from '../../../src/match/hoops/view/layout';
 import { Stage } from '../../../src/match/hoops/view/stage';
 
@@ -202,6 +204,35 @@ describe('whole matches on the stage', () => {
   it('the ball is drawn once: in the frame of the man who has it, or on its own', () => {
     for (const s of shown) if (s.by < 0) expect(s.loose).toBe(true);
     expect(shown.some((s) => !s.loose)).toBe(true);
+  });
+});
+
+describe('a timeout that moves men between places', () => {
+  it('nobody jumps on the screen: each man is drawn from where he was', () => {
+    const t = labSides('red', 'blue');
+    const sim = new HoopsSim({ ...t.home, calls: COACH }, t.away, 4);
+    while (!(sim.state.clock.quarter === 2 && sim.state.offence === 'home' && sim.state.phase.kind === 'bring-up' && sim.state.ball.kind === 'held')) sim.step();
+    const st = stageFor(sim.snapshot());
+    let prev = structuredClone(sim.snapshot());
+    expect(makeCall(sim.state, { side: 'home', call: 'timeout', five: [4, 3, 5, 1, 0] })).toBe(true);
+    const was = new Map<Hooper, readonly [number, number]>();
+    let most = 0;
+    for (let k = 0; k < 20; k++) {
+      sim.step();
+      const cur = structuredClone(sim.snapshot());
+      for (const alpha of [0.25, 0.5, 0.75, 1]) {
+        st.update(prev, cur, alpha, TICK_S / 4, k === 0 && alpha === 0.25);
+        for (const b of st.bodies.slice(0, 5)) {
+          const at = was.get(b.hooper);
+          if (at) most = Math.max(most, Math.hypot(b.x - at[0], b.ground - at[1]));
+          was.set(b.hooper, [b.x, b.ground]);
+        }
+      }
+      prev = cur;
+    }
+    expect(sim.state.phase.kind).toBe('timeout');
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThan(6);
   });
 });
 
