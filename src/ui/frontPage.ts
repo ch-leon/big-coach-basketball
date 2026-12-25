@@ -21,6 +21,15 @@ export const GIANT_LEADS: readonly string[] = [
   'On paper it was {above} against {league}. On the scoreboard it was {winners}, {score}, and {losers} had a long bus ride to think about it.',
 ];
 
+/** The final, won by the smaller club. */
+export const FINAL_HEADLINES: readonly string[] = [
+  '{winners} win the Cup!', 'The Cup goes to {winners}. Yes, {winners}', 'Giants killed! {winners} lift the Cup',
+];
+export const FINAL_LEADS: readonly string[] = [
+  '{winners} play in the {league} and they have won the Cup, beating {losers} of the {above} {score} in the final.',
+  'The Cup is off to the {league}. {winners} beat {losers} {score} in the final, and nobody in the {above} is returning calls.',
+];
+
 /** The front page for a giant-killing. `page` is the match's own; its opener gives way to this one's. */
 export function frontPage(killing: GiantKilling, names: Readonly<Record<string, string>>, leagues: { winners: string; losers: string },
   fixtureId: string, page?: Printed): Printed {
@@ -30,7 +39,7 @@ export function frontPage(killing: GiantKilling, names: Readonly<Record<string, 
   const write = (lines: readonly string[], at: number): string => fillLine(lines[at % lines.length]!, fill)!;
   return {
     mast: FRONT_PAGE_MAST,
-    headline: write(GIANT_HEADLINES, issue),
-    story: [write(GIANT_LEADS, issue + (issue >>> 3)), ...(page?.story.slice(1) ?? [])],
+    headline: write(killing.final ? FINAL_HEADLINES : GIANT_HEADLINES, issue),
+    story: [write(killing.final ? FINAL_LEADS : GIANT_LEADS, issue + (issue >>> 3)), ...(page?.story.slice(1) ?? [])],
   };
 }

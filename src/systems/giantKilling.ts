@@ -9,6 +9,8 @@ export interface GiantKilling {
   loserId: string;
   /** Leagues between them: 1 or 2. */
   gap: number;
+  /** The final: the winners take the Cup, not just the tie. */
+  final: boolean;
   /** The winners' points and the losers'. */
   score: readonly [number, number];
 }
@@ -22,8 +24,16 @@ export function giantKilling(instance: CompetitionInstance, fixture: Competition
   const ranks = instance.leagueRanks!;
   return {
     winnerId: result.winnerId, loserId, gap: ranks[loserId]! - ranks[result.winnerId]!,
+    final: fixture.stageId === instance.definition.stages[0]!.id && fixture.round === instance.definition.stages[0]!.rounds,
     score: result.winnerId === fixture.homeId ? [result.homeScore, result.awayScore] : [result.awayScore, result.homeScore],
   };
+}
+
+/** The News line for one of our ties. `rival` is the other club, `league` the losers', `supporters` the bonus as text ("" for none). */
+export function giantKillingNews(killing: GiantKilling, us: { id: string; name: string }, rival: string, league: string, supporters: string): string {
+  if (killing.winnerId !== us.id) return `FRONT PAGE: ${rival} ${killing.final ? 'win the Cup' : 'knock us out of the Cup'} from a lower league. The group chat has gone quiet.`;
+  const what = killing.final ? `beat ${rival} of the ${league} to win the Cup.` : `knock ${rival} of the ${league} out of the Cup.`;
+  return `FRONT PAGE: Giant-killers! ${us.name} ${what}${supporters ? ` ${supporters} for the upset.` : ''}`;
 }
 
 /** A league's name by its place, 0 the lowest: "Local League". */

@@ -439,10 +439,12 @@ describe('missions in the League soak (#1000)', () => {
   ] satisfies readonly { setup: string; buildings: NonNullable<SoakOptions['buildings']> }[];
   const CAREERS = 8;
 
-  it('measures the season table: offers, missions taken, Electrolytes on the scouts and the bus, Roundabout cash', async () => {
-    const rows: MissionSeasonRow[] = [];
-    const all: MissionSeasonStats[] = [];
-    for (const [i, { setup, buildings }] of SETUPS.entries()) {
+  const rows: MissionSeasonRow[] = [];
+  const all: MissionSeasonStats[] = [];
+
+  // A test per setup: the 24 seasons take 8 to 16 minutes on a GitHub runner, too long for one test's time limit.
+  for (const [i, { setup, buildings }] of SETUPS.entries()) {
+    it(`plays a season of eight careers: ${setup}`, async () => {
       const seasons: MissionSeasonStats[] = [];
       for (let k = 1; k <= CAREERS; k++) {
         const r = await runLeaguePersona({ seed: (i * CAREERS + k) * 7919, seasons: 1, mode: 'persona', persona: 'casual-weekly',
@@ -464,7 +466,11 @@ describe('missions in the League soak (#1000)', () => {
       }
       rows.push(missionSeasonRow(setup, seasons));
       all.push(...seasons);
-    }
+    }, 600_000);
+  }
+
+  it('measures the season table: offers, missions taken, Electrolytes on the scouts and the bus, Roundabout cash', () => {
+    expect(rows.map((row) => row.setup), 'needs the three setups above played first').toEqual(SETUPS.map((s) => s.setup));
     console.info(`Season table (#1000):\n${missionSeasonMarkdown(rows)}`);
     // Ranges: about three standard errors either side of what the rules give (the
     // Roundabout about 2.8 a season and the Bush Bus about 1.5, measured over 40
@@ -485,7 +491,7 @@ describe('missions in the League soak (#1000)', () => {
     expect(level1!.scouts.sent).toBe(3);
     expect(level3!.scouts.sent).toBe(4);
     for (const row of rows) expect(row.bushBus.taken).toBeGreaterThan(0.5);
-  }, 900_000);
+  });
 
   it('plays three seasons with missions in play and nobody away at a season\'s end', async () => {
     // Seed 7920 is offered no Bush Bus in three seasons since morale on match day (engine revision 50).

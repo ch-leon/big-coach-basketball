@@ -8,7 +8,7 @@ import { cupDefinition, cupLeagueRanks, GIANT_KILLING_REPUTATION } from '../../s
 import { competitionRewardsProblem } from '../../src/data/competitionRewards';
 import { finaliseCalendarFixture, fixtureBridge } from '../../src/systems/competitionCalendar';
 import { competitionHonours } from '../../src/systems/competitionRewards';
-import { giantKilling, giantKillingReputation } from '../../src/systems/giantKilling';
+import { giantKilling, giantKillingNews, giantKillingReputation } from '../../src/systems/giantKilling';
 import { matchVenue } from '../../src/systems/homeCourt';
 import { freezeMatchEffects } from '../../src/systems/matchIncome';
 import { advanceOpenCup, drawOpenCup, openCupProblem } from '../../src/systems/openCup';
@@ -143,6 +143,24 @@ describe('a giant-killing', () => {
       seen.add(page.headline); seen.add(page.story[0]!);
     }
     expect(seen.size).toBe(GIANT_HEADLINES.length + GIANT_LEADS.length);
+  });
+
+  it('says who won the Cup when it is the final, and who went out when it is not', () => {
+    const { done, small, tie } = played(true);
+    const killing = giantKilling(cupOf(done), tie)!;
+    expect(killing.final).toBe(false);
+    const last = Math.max(...cupOf(done).definition.stages.map(s => s.rounds));
+    expect(giantKilling(cupOf(done), { ...tie, round: last })!.final).toBe(true);
+    const names = { [small]: 'Yass Peanuts', [killing.loserId]: 'Bondi Big Prawns' };
+    for (let i = 0; i < 40; i++) {
+      const page = frontPage({ ...killing, final: true }, names, { winners: 'Local League', losers: 'Premier League' }, `tie-${i}`);
+      expect(`${page.headline} ${page.story[0]}`).not.toMatch(/[{}]|undefined|out of the Cup/);
+    }
+    const us = { id: small, name: 'Peanuts' }, them = { id: killing.loserId, name: 'Prawns' };
+    expect(giantKillingNews(killing, us, 'Prawns', 'Premier League', '+60 supporters')).toBe('FRONT PAGE: Giant-killers! Peanuts knock Prawns of the Premier League out of the Cup. +60 supporters for the upset.');
+    expect(giantKillingNews({ ...killing, final: true }, us, 'Prawns', 'Premier League', '')).toBe('FRONT PAGE: Giant-killers! Peanuts beat Prawns of the Premier League to win the Cup.');
+    expect(giantKillingNews(killing, them, 'Peanuts', 'Premier League', '')).toContain('knock us out');
+    expect(giantKillingNews({ ...killing, final: true }, them, 'Peanuts', 'Premier League', '')).toContain('Peanuts win the Cup');
   });
 });
 

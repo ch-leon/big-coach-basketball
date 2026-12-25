@@ -58,13 +58,16 @@ A career from the rugby league game does not open here.
 - **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
   page and brings 60 more supporters, and the cups you win stand in your home court
   ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
+- **Rivals change their plan when they are losing.** A club that is 8 or more points down at a break comes out
+  with its other plan, and the commentary says so. A level 3 Film Room tells you what it will be before the tip
+  ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)).
 - **Minutes for each man, in the match.** A team sheet can say how long each man plays, and over many matches he
   averages within half a minute of it. Tired legs, foul trouble, injuries and blowouts still come first. The board where you
   set it comes next ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).
 - **Men get hurt in the match.** A hurt man limps until play stops, goes off and is replaced, and the
   result says who it was and when. The other clubs' matches, which nobody watches, now end with the
-  scores and upsets a real match would give. The match can also change plan at a break or when a side is
-  behind; the club has no screen for that yet
+  scores and upsets a real match would give. Your own side can also
+  change plan at a break; the club has no screen for that yet
   ([#93](https://github.com/ch-leon/big-coach-basketball/issues/93)).
 - **Set plays, in the match lab.** Six of them, from a high screen to a back-door alley-oop. Pick one in the
   [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab) and watch it work or break down. No club runs them in its

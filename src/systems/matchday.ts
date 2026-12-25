@@ -23,7 +23,7 @@ import { runMatch } from '../match/club/match';
 import { rivalEdge } from '../match/club/sheets';
 import { clubMatchRules } from '../match/club/rules';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
-import { giantKilling, giantKillingReputation, leagueNameAt } from './giantKilling';
+import { giantKilling, giantKillingNews, giantKillingReputation, leagueNameAt } from './giantKilling';
 import { hasStaff } from './staff';
 import { supporterChangeText } from './supporters';
 import { applyMatchStats, emptyTally, foldBox, recordMatchAward } from './stats';
@@ -277,9 +277,10 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
       const rival = before.league.clubs.find(c => c.id === (playerHome ? fixture.awayId : fixture.homeId))?.name ?? 'the visitors';
       const gained = giantKillingReputation(applied, tie!.id);
       const league = leagueNameAt(before, cup!.leagueRanks![killing.loserId]!) ?? 'league above';
-      bus.emit('ui:notify', killing.winnerId === PLAYER_ID
-        ? { text: `FRONT PAGE: Giant-killers! ${before.clubName} knock ${rival} of the ${league} out of the Cup.${gained ? ` ${supporterChangeText(gained)} for the upset.` : ''}`, kind: 'success' }
-        : { text: `FRONT PAGE: ${rival} knock us out of the Cup from a lower league. The group chat has gone quiet.`, kind: 'info' });
+      bus.emit('ui:notify', {
+        text: giantKillingNews(killing, { id: PLAYER_ID, name: before.clubName }, rival, league, gained ? supporterChangeText(gained) : ''),
+        kind: killing.winnerId === PLAYER_ID ? 'success' : 'info',
+      });
     }
     for (const text of injuryToasts) bus.emit('ui:notify', { text, kind: 'danger' });
   };
