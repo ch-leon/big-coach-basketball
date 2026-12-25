@@ -137,7 +137,6 @@ function ensureStyles(): void {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-body.nrl-match-active .nrl-dock-wrap { display: none; }
 .nrl-mp {
   position: fixed; box-sizing: border-box; z-index: 30; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 8px; padding: calc(8px + var(--nrl-safe-t)) calc(10px + var(--nrl-safe-r)) calc(8px + var(--nrl-safe-b)) 10px;

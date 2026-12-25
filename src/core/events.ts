@@ -97,6 +97,8 @@ export interface Events {
    * `about` (#1645): what it is about, so a toast still queued goes once that is settled.
    */
   'ui:openScreen': { id: string };
+  /** The coach is off to an All-Star contest his man is entered in (systems/allStar.ts). */
+  'allStar:started': { event: import('../match/hoops/allstar/words').StarEvent };
   'ui:notify': {
     from?: 'coach';
     /** `from` the coach: his face in the inbox, where `kind` doesn't already say it (#1726). */

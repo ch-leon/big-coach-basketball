@@ -9,7 +9,6 @@ import type { TeamSheet } from '../sim/events';
 import { facilityLevel } from '../systems/economy';
 import { matchVenue } from '../systems/homeCourt';
 import { appearanceFor } from '../art/prototype/player';
-import { installAudioUnlock, type AudioEngine } from '../fx/audio';
 import { Runner, TICK_S } from '../match/core/engine';
 import { clubEvents, clubFactory, clubResult, matchClock, type ClubSim } from '../match/club/match';
 import { matchKits } from '../match/club/kits';
@@ -21,7 +20,6 @@ import { Watch, type WatchMode } from '../match/hoops/highlights/watch';
 import type { HoopsSnapshot } from '../match/hoops/snapshot';
 import { scoutReport } from '../match/hoops/insight/scout';
 import { SoundBooth } from '../match/hoops/sound/booth';
-import { SoundPlayer } from '../match/hoops/sound/player';
 import { dressSides } from '../match/hoops/view/art/look';
 import { boardColours } from '../match/hoops/view/colours';
 import { BannerStrip } from '../match/hoops/view/banners';
@@ -37,6 +35,7 @@ import { CLUB_SPEEDS, MatchPanel, type ClubSpeed } from '../ui/matchPanel';
 import { setMatchColours } from '../ui/matchParts';
 import { setFullTimeExit } from '../ui/screens/matchReport';
 import { MATCH_ACTIVE_CLASS } from '../ui/updatePrompt';
+import { hushMatch, matchSound } from './matchSound';
 
 export const CLUB_MATCH_KEY = 'Match';
 
@@ -53,19 +52,6 @@ const SAVE_EVERY_S = 2;
 const FULL_TIME_BEAT_MS = 1600;
 /** Up from black as the highlights jump, ms. */
 const CUT_MS = 180;
-
-/** One player for every club match: browsers allow only so many audio contexts. */
-let sound: SoundPlayer | null = null;
-function matchSound(): SoundPlayer {
-  if (!sound) {
-    const made = (sound = new SoundPlayer(getState().settings.muted));
-    installAudioUnlock(made as unknown as Pick<AudioEngine, 'resume' | 'running' | 'onStalled'> as AudioEngine, window, document);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) made.hush(); });
-  }
-  sound.setMuted(getState().settings.muted);
-  void sound.resume();
-  return sound;
-}
 
 /** For the next match too. */
 function keepWatch(watch: WatchMode): void {
@@ -281,7 +267,7 @@ export class ClubMatchScene extends HoopsScene {
     this.runner.onStep = null;
     setMatchBack(null);
     setFullTimeExit(null);
-    sound?.hush();
+    hushMatch();
     for (const p of this.parts) p.destroy();
     this.parts = [];
     this.strip.destroy();

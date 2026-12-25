@@ -37,6 +37,11 @@ export const SHOW = {
   mended: 1.25,
   /** And pushed this far, metres. */
   shove: 0.7,
+  /** A dunk that comes off the ring: he drops off it by `drop`, sits there until `sat`, is up with his hands on his knees until `rueful`, and gone by `slunk`. */
+  drop: 0.34,
+  sat: 1.15,
+  rueful: 1.9,
+  slunk: 2.2,
   /** The slowest the match is played as he hangs in the air, by how big a moment it is; through the catch of a lob; and on the ring. */
   slow: [0.42, 0.34, 0.28],
   slowLob: 0.5,
@@ -45,8 +50,8 @@ export const SHOW = {
 
 /** Where a show has got to. */
 export interface Show {
-  /** Going up for a lob, gathering it in the air, on the way to the ring, or after the basket. */
-  part: 'lob' | 'catch' | 'air' | 'after';
+  /** Going up for a lob, gathering it in the air, on the way to the ring, after the basket, or after it came off the ring instead. */
+  part: 'lob' | 'catch' | 'air' | 'after' | 'flop';
   who: number;
   style: DunkStyle;
   oop: boolean;
@@ -138,12 +143,27 @@ export function afterwards(style: DunkStyle, oop: boolean, s: number, tick: numb
   out.toRim = 1 - smooth((s - SHOW.strut) / (SHOW.back - SHOW.strut));
 }
 
+/** Off the ring without it, `s` seconds after: down on his backside, up again, and nothing to say about it. */
+export function flopped(s: number, out: Move): void {
+  out.toRim = 1 - smooth((s - SHOW.rueful) / (SHOW.slunk - SHOW.rueful));
+  out.slam = 1 - clamp01(s / SHOW.drop) ** 2;
+  if (s < SHOW.sat) {
+    out.anim = 'floored';
+    out.frame = s < SHOW.drop ? 0 : s > SHOW.sat - 0.16 ? 3 : 1 + (Math.floor(s * 5) % 2);
+    return;
+  }
+  out.anim = 'spent';
+  out.frame = Math.floor(s * 2.6) % FRAMES.spent;
+  out.view = 'front';
+}
+
 /** Up from 0 at `a` to 1 at `b`, held to `c`, and back to 0 at `d`. */
 const hill = (v: number, a: number, b: number, c: number, d: number): number => smooth((v - a) / (b - a)) * (1 - smooth((v - c) / (d - c)));
 
 /** How fast to play the match through a show, 0..1 of real time. */
 export function paceOf(w: Show): number {
   const big = STYLES[w.style].big;
+  if (w.part === 'flop') return 1;
   if (w.part === 'after') return SHOW.slowRing + (1 - SHOW.slowRing) * smooth((w.s - 0.25) / 0.25);
   if (w.part === 'catch') return SHOW.slowLob;
   if (w.part === 'lob') return 1 - (1 - SHOW.slowLob) * smooth((w.a - 0.7) / 0.3);
@@ -154,6 +174,7 @@ export function paceOf(w: Show): number {
 
 /** How far the camera leans in on it, 0..1. */
 export function focusOf(w: Show): number {
+  if (w.part === 'flop') return w.s < 0.2 ? 1 : 0;
   if (w.part === 'after') return w.s < SHOW.hang + 0.1 ? 1 : 0;
   if (w.part === 'lob') return w.a > 0.6 ? 0.6 : 0;
   return 1;
