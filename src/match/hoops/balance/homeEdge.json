@@ -1,0 +1,10 @@
+{
+  "name": "Hoops home edge",
+  "description": "What a home court is worth (basketball-grounds.md 1): even sides, the home one with none, half and all of a full top court behind it. Read the row Home wins, shot luck out: all of it must be worth no more than 3 points.",
+  "seeds": 3000,
+  "scenarios": [
+    { "name": "neutral", "pairs": { "home": 60, "away": 60 } },
+    { "name": "half", "pairs": { "home": 60, "away": 60 }, "with": { "home": "crowd50" } },
+    { "name": "a full Arena", "pairs": { "home": 60, "away": 60 }, "with": { "home": "crowd100" } }
+  ]
+}

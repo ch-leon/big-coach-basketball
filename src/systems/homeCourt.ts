@@ -1,7 +1,7 @@
 // src/systems/homeCourt.ts — which home court a fixture is played in, and how full it is
 // (docs/specs/basketball-grounds.md §1). Your own level comes from the building; a rival's from
-// its league and its name, the same all season. A picture only: the match's result never
-// reads it.
+// its league and its name, the same all season. The hosts' share of the home edge
+// (`homeEdge`) goes on their team sheet; the rest is a picture.
 import type { Fixture, GameState } from '../core/state';
 import type { FinanceTier } from '../data/financeRules';
 import type { Venue } from '../match/hoops/view/art/hall';
@@ -34,11 +34,25 @@ function tierOf(state: GameState, clubId: string): FinanceTier {
   }
 }
 
+/** What each level's court is worth when it is full, of the most there is. */
+export const COURT_EDGE: Readonly<Record<Venue['level'], number>> = { 0: 0.25, 1: 0.5, 2: 0.75, 3: 1 };
+
+const isNeutral = (state: GameState, fixture: Fixture): boolean => state.competitions?.instances.find(i => i.id === fixture.competitionId)?.fixtures.find(f => f.id === fixture.id)?.neutral === true;
+
+/** The part of a court's edge that is the building; the rest comes with the crowd. A bigger court is emptier with the same supporters, and has to be worth having. */
+const BUILDING = 0.5;
+
+/** The hosts' home edge, 0 to 1: their court's level and how full it is. Nothing at a neutral venue, or with the gates shut. */
+export function homeEdge(state: GameState, fixture: Fixture): number {
+  if (isNeutral(state, fixture)) return 0;
+  const { level, fill } = matchVenue(state, fixture);
+  return fill > 0 ? COURT_EDGE[level] * (BUILDING + (1 - BUILDING) * fill) : 0;
+}
+
 /** The court and the crowd for a fixture the player's club is in. */
 export function matchVenue(state: GameState, fixture: Fixture): Venue {
-  const neutral = state.competitions?.instances.find(i => i.id === fixture.competitionId)?.fixtures.find(f => f.id === fixture.id)?.neutral;
   const crowd = 0.45 + 0.5 * share(`crowd|${fixture.homeId}|${fixture.awayId}|${state.season}|${fixture.round}`);
-  if (neutral) return { level: 3, fill: seats(crowd) };
+  if (isNeutral(state, fixture)) return { level: 3, fill: seats(crowd) };
   if (fixture.homeId === state.clubId) {
     const gate = homeGate(state, fixture);
     const signs = courtsideSigns(state);

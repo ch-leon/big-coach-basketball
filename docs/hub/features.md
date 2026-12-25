@@ -72,6 +72,9 @@ A career from the rugby league game does not open here.
   The card shows a range that is always true, and a better Academy narrows it. They grow between
   seasons and are done by 21. Men already in a career keep their height; new juniors can grow
   ([#106](https://github.com/ch-leon/big-coach-basketball/issues/106)).
+- **A home crowd that helps.** Your side shoots a touch better at home, and visitors miss a few more free throws. The bigger and fuller the
+  court, the more it helps: a full Arena is worth about 2 more wins in every 100 matches. The same goes for rivals at their place
+  ([#87](https://github.com/ch-leon/big-coach-basketball/issues/87)).
 - **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
   coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
   beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop

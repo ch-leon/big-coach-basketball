@@ -25,6 +25,7 @@ import { OFFICE_CALLS } from '../../src/match/club/plans';
 import { LINEUP_SLOTS, autoPick, placeAt, resolveLineup, swapSpots } from '../../src/systems/lineup';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../../src/match/club/sheets';
 import { hoopsSides } from '../../src/match/club/sheets';
+import { homeEdge } from '../../src/systems/homeCourt';
 
 function collect(): {
   toasts: string[];
@@ -482,6 +483,24 @@ describe('difficulty plays in the match: the rival’s edge (N12.2)', () => {
       });
     }
     expect(kickoff('normal').live.difficultyEdge).toBeUndefined();
+  });
+
+  it('the home edge is on the hosts’ sheet, yours or a rival’s, and reaches the match', () => {
+    const swapped = (): void => {
+      const lg = getState().league;
+      setState({ league: { ...lg, fixtures: lg.fixtures.map((f) => (f.round === 1 ? { ...f, homeId: f.awayId, awayId: f.homeId } : f)) } });
+    };
+    const hosted = [undefined, swapped].map((prep) => {
+      const k = kickoff('normal', prep);
+      const f = getState().league.fixtures.find((x) => x.round === 1 && (x.homeId === PLAYER_ID || x.awayId === PLAYER_ID))!;
+      expect(k.home.homeEdge).toBeGreaterThan(0);
+      expect(k.home.homeEdge).toBeCloseTo(homeEdge(getState(), f), 9);
+      expect(k.away.homeEdge).toBeUndefined();
+      const sides = hoopsSides(k.home, k.away);
+      expect([sides.home.homeEdge, sides.away.homeEdge]).toEqual([k.home.homeEdge, undefined]);
+      return k.rival;
+    });
+    expect([...hosted].sort()).toEqual(['away', 'home']);
   });
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {

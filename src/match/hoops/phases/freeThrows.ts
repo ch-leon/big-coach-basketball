@@ -110,7 +110,7 @@ export function stepFreeThrows(st: HoopsState): void {
       const hoop = hoopOf(shooter.side);
       const from = ballPlace(b, st.tick, (id) => st.players[id]!.body).at;
       const s = shooter.sheet.stats;
-      const made = freeThrowContest(st.rng.next(), { shooting: s.shooting, iq: s.iq, clutch: clutch(st) });
+      const made = freeThrowContest(st.rng.next(), { shooting: s.shooting, iq: s.iq, clutch: clutch(st), noise: st.teams[otherSide(shooter.side)].homeEdge ?? 0 });
       st.ball = { kind: 'shot', from, to: { ...hoop }, t0: st.tick, ticks: ticks(HOOPS.shot.flightBase + HOOPS.shot.flightPerM * dist(from, hoop)), shooter: shooter.id, made, zone: 'mid', points: 1, assist: null, fast: st.fast };
       return next('flight');
     }
