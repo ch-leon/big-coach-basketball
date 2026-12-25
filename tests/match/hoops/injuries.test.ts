@@ -94,6 +94,13 @@ describe('changes of plan at the breaks (§6.3)', () => {
     expect(byQuarter(sheet, 3, (q) => (q === 2 ? 6 : 5))).toEqual(['balanced man standard', 'balanced zone standard', 'balanced press standard', 'balanced press standard']);
   });
 
+  it('says so as play starts again, once, and only when the plan is a new one', () => {
+    const turns = (behind: NonNullable<HoopsTeamSheet['behind']>): unknown[] => runMatch({ ...RED, behind }, BLUE, { seed: 9 }).events.flatMap((e) => (e.change ? [[e.kind, e.change]] : []));
+    expect(turns({ by: -99, offence: 'perimeter', defence: 'press' })).toEqual([['quarter-start', { side: 'home', offence: 'perimeter', defence: 'press' }]]);
+    expect(turns({ by: -99, offence: 'balanced' })).toEqual([]);
+    expect(turns({ by: 99, offence: 'perimeter' })).toEqual([]);
+  }, 60_000);
+
   it('changes to what it plays already leave the match as it was, and a replay is the same match', () => {
     const same: HoopsTeamSheet = { ...RED, breaks: [{ offence: 'balanced' }, { defence: 'man' }, { rotation: 'standard' }], behind: { by: 1, offence: 'balanced' } };
     expect(runMatch(same, BLUE, { seed: 9 })).toEqual(runMatch(RED, BLUE, { seed: 9 }));
