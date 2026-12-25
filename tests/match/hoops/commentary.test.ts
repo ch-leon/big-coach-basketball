@@ -245,7 +245,8 @@ describe('the right moment', () => {
     expect(told([{ kind: 'quarter-end', side: 'home', quarter: 5 }], { ...level, quarter: 5 })?.key).toBe('overtime:again');
     expect(told([{ kind: 'end', side: 'home', quarter: 5 }], { ...level, home: 24, quarter: 5, finished: true })?.key).toBe('end:overtime');
     // A kind it has never heard of is passed over.
-    expect(told([{ kind: 'timeout', side: 'home' }])).toBeNull();
+    expect(told([{ kind: 'mascot', side: 'home' }])).toBeNull();
+    expect(told([{ kind: 'timeout', side: 'home' }])?.key).toBe('timeout');
     for (const p of played) {
       const extra = p.end.clock.quarter - HOOPS.match.quarters;
       const said = p.calls.filter((c) => c.key.startsWith('overtime')).map((c) => c.key);

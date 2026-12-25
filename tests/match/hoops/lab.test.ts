@@ -3,12 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFlag } from '../../../src/match/core/flag';
 import { replayTo } from '../../../src/match/core/engine';
-import { HoopLabController, hoopLabHash, isHoopLabHash, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
+import { HoopLabController, hoopLabHash, isHoopLabHash, labMatch, parseHoopLabHash } from '../../../src/match/hoops/lab/controller';
 import { hoopsFactory } from '../../../src/match/hoops/sim';
-import { labSides } from '../../../src/match/hoops/sheets';
 
 const at = (seed: number, tick: number, home = 'red', away = 'blue') => {
-  const t = labSides(home, away);
+  const t = labMatch(home, away);
   return replayTo(hoopsFactory(t.home, t.away), seed, tick);
 };
 
@@ -80,5 +79,28 @@ describe('hoops lab controller', () => {
     const back = new HoopLabController(parseHoopLabHash(`#hooplab?flag=${encodeURIComponent(code)}`));
     expect(back.params.note).toBe('who had it?');
     expect(back.runner.cur).toEqual(c.runner.cur);
+  });
+
+  it('keeps the calls: a Flag, an address and a wind back replay them, and a call made earlier drops the later ones', () => {
+    const c = new HoopLabController(parseHoopLabHash('#hooplab?seed=13'));
+    c.seek(1500);
+    c.make({ call: 'timeout', plan: { offence: 'inside' }, five: [5, 1, 2, 3, 4] });
+    c.seek(4000);
+    c.make({ call: 'double', man: c.runner.cur.players[7]!.man });
+    c.seek(4400);
+    const seen = c.runner.cur;
+    expect(c.runner.history.map((e) => e.kind)).toEqual(expect.arrayContaining(['timeout', 'call']));
+    for (const back of [c.flag('see; this'), c.hash(true)]) {
+      const again = new HoopLabController(parseHoopLabHash(back.startsWith('#') ? back : `#hooplab?flag=${encodeURIComponent(back)}`));
+      expect(again.runner.cur).toEqual(seen);
+      if (!back.startsWith('#')) expect(again.params.note).toBe('see; this');
+    }
+    c.seek(2000);
+    c.make({ call: 'pace' });
+    c.seek(4400);
+    expect(c.runner.history.filter((e) => e.kind === 'call').map((e) => e.detail)).toEqual(['pace']);
+    c.reseed(13);
+    c.seek(4400);
+    expect(c.runner.history.some((e) => e.kind === 'call' || e.kind === 'timeout')).toBe(false);
   });
 });

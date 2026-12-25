@@ -3,7 +3,8 @@
 // the shot clock, each side's fouls this half (lit once its next one gives free throws), and
 // under each name a bar for each man on the floor: his legs, with a mark over it in foul trouble.
 // The words come from a pure model of the snapshot, so they are tested without a browser;
-// the DOM strip sits in the layout's board rectangle. Timeouts (M5) join it later.
+// the DOM strip sits in the layout's board rectangle. A side that can call
+// timeouts has a mark by its name for each it has left this half.
 import { el, mount } from '../../../ui/dom';
 import { periodName } from '../clock';
 import type { Side } from '../court';
@@ -66,6 +67,8 @@ export interface BoardSide {
   /** Team fouls this half, and whether the next one gives the other side free throws. */
   fouls: string;
   penalty: boolean;
+  /** Timeouts left this half; null for a side that has none to call. */
+  timeouts: number | null;
   /** The five on the floor, in position order: legs left (0 to 100), how tired that is, and whether he is in foul trouble. */
   five: { num: number; legs: number; state: 'fresh' | 'tired' | 'spent'; trouble: boolean }[];
 }
@@ -99,10 +102,10 @@ function five(s: HoopsSnapshot, k: Side): BoardSide['five'] {
 export function boardModel(s: HoopsSnapshot): BoardModel {
   const c = s.clock;
   const half = c.quarters % 2 === 0 && c.quarter === c.quarters / 2;
-  const period = s.phase === 'over' ? 'Full time' : s.phase === 'interval' ? (half ? 'Half-time' : `End ${periodName(c, c.quarter)}`) : s.phase === 'tip' ? 'Tip-off' : periodName(c, c.quarter);
-  const live = s.phase !== 'over' && s.phase !== 'interval' && s.phase !== 'tip';
+  const period = s.phase === 'over' ? 'Full time' : s.phase === 'interval' ? (half ? 'Half-time' : `End ${periodName(c, c.quarter)}`) : s.phase === 'tip' ? 'Tip-off' : s.phase === 'timeout' ? 'Timeout' : periodName(c, c.quarter);
+  const live = s.phase !== 'over' && s.phase !== 'interval' && s.phase !== 'tip' && s.phase !== 'timeout';
   const names = boardNames(s.teams);
-  const side = (k: Side): BoardSide => ({ name: names[k], full: s.teams[k], score: String(s.score[k]), ball: live && s.offence === k, fouls: String(s.teamFouls[k]), penalty: s.penalty[k], five: five(s, k) });
+  const side = (k: Side): BoardSide => ({ name: names[k], full: s.teams[k], score: String(s.score[k]), ball: live && s.offence === k, fouls: String(s.teamFouls[k]), penalty: s.penalty[k], timeouts: s.calls[k]?.allow.timeouts ? s.calls[k]!.timeouts : null, five: five(s, k) });
   return { home: side('home'), away: side('away'), period, time: clockText(c.game), shot: c.shot === null ? '' : String(Math.ceil(c.shot - 1e-9)), urgent: c.shot !== null && c.shot <= URGENT_S };
 }
 
@@ -110,7 +113,7 @@ const STYLE_ID = 'hoops-board-styles';
 
 export class Scoreboard {
   private readonly root: HTMLElement;
-  private readonly parts: Record<Side, { team: HTMLElement; name: HTMLElement; score: HTMLElement; fouls: HTMLElement; bars: HTMLElement[] }>;
+  private readonly parts: Record<Side, { team: HTMLElement; name: HTMLElement; score: HTMLElement; fouls: HTMLElement; stops: HTMLElement; bars: HTMLElement[] }>;
   private readonly period = el('span', { class: 'hb-period' });
   private readonly time = el('span', { class: 'hb-time' });
   private readonly shot = el('span', { class: 'hb-shot' });
@@ -118,15 +121,16 @@ export class Scoreboard {
 
   constructor() {
     ensureStyles();
-    const part = (k: Side): { team: HTMLElement; name: HTMLElement; score: HTMLElement; fouls: HTMLElement; bars: HTMLElement[] } => {
+    const part = (k: Side): { team: HTMLElement; name: HTMLElement; score: HTMLElement; fouls: HTMLElement; stops: HTMLElement; bars: HTMLElement[] } => {
       const name = el('span', { class: 'hb-name' });
       const score = el('span', { class: 'hb-score' });
       const fouls = el('span', { class: 'hb-fouls' });
       fouls.title = 'Team fouls this half';
+      const stops = el('span', { class: 'hb-stops' });
       const bars = Array.from({ length: 5 }, () => el('span', { class: 'hb-bar' }, el('i')));
       const legs = el('span', { class: 'hb-legs' }, ...bars);
       legs.title = 'Legs of the five on the floor; a white line over one is foul trouble';
-      return { team: el('div', { class: `hb-team hb-${k}` }, name, el('i', { class: 'hb-ball' }), el('i', { class: 'hb-break' }), fouls, score, legs), name, score, fouls, bars };
+      return { team: el('div', { class: `hb-team hb-${k}` }, name, el('i', { class: 'hb-ball' }), el('i', { class: 'hb-break' }), fouls, score, legs, stops), name, score, fouls, stops, bars };
     };
     this.parts = { home: part('home'), away: part('away') };
     this.shot.title = 'Shot clock';
@@ -158,6 +162,9 @@ export class Scoreboard {
       p.team.toggleAttribute('data-ball', m[k].ball);
       p.fouls.textContent = `F${m[k].fouls}`;
       p.fouls.toggleAttribute('data-penalty', m[k].penalty);
+      const left = m[k].timeouts;
+      p.stops.replaceChildren(...Array.from({ length: left ?? 0 }, () => el('i')));
+      if (left !== null) p.stops.setAttribute('aria-label', `${left} timeout${left === 1 ? '' : 's'} left`);
       m[k].five.forEach((f, i) => {
         const bar = p.bars[i]!;
         (bar.firstChild as HTMLElement).style.width = `${f.legs}%`;
@@ -199,6 +206,8 @@ function ensureStyles(): void {
 .hb-fouls[data-penalty] { background: #ffe14d; color: #0d1222; }
 .hb-score { font-size: 1.2em; }
 .hb-legs { position: absolute; left: 6px; right: 6px; bottom: 0; display: flex; gap: 2px; }
+.hb-stops { position: absolute; left: 1px; top: 5px; display: flex; flex-direction: column; gap: 3px; }
+.hb-stops i { width: 3px; height: 8px; border-radius: 1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
 .hb-bar { flex: 1; height: 3px; background: rgba(0, 0, 0, 0.55); border-top: 2px solid transparent; background-clip: padding-box; }
 .hb-bar i { display: block; height: 100%; background: #6fe07a; }
 .hb-bar[data-legs='tired'] i { background: #ffd23d; }

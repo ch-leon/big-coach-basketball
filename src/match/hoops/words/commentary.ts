@@ -369,6 +369,10 @@ export class Commentary {
         return say('foul-out', 3);
       case 'injury':
         return say('injury', 3);
+      case 'timeout':
+        return say('timeout', 2);
+      case 'call':
+        return has(`call:${e.detail}`) ? say(`call:${e.detail}`, 2) : null;
       case 'free-throws':
         memory.freeMade = 0;
         // One after a basket: that call has said there is a shot to come.

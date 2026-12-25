@@ -251,9 +251,13 @@ export class Stage {
   private body(i: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, dt: number, jumped: boolean): void {
     const { pick, ctx, vec } = this;
     const b = this.bodies[i]!;
-    const p = cur.players[i]!;
-    const q = prev.players[i]!;
     const now = ctx.snap;
+    // Men who change places in a timeout do it where they stand: each is followed, not his place.
+    const { man } = now.players[i]!;
+    const swapped = prev.players[i]!.man !== cur.players[i]!.man;
+    const spot = (s: HoopsSnapshot): HoopsSnapshot['players'][number] => (swapped && s.players.find((x) => x.man === man)) || s.players[i]!;
+    const p = spot(cur);
+    const q = spot(prev);
     // The new man is seen from the tick he takes the place, where the old one left it.
     b.hooper = this.men[now.players[i]!.man]!;
     const span = (cur.tick - prev.tick) * TICK_S;
