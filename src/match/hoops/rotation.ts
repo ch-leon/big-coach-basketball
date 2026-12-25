@@ -1,14 +1,15 @@
 // src/match/hoops/rotation.ts — who is on the floor (spec §6.3): Tight, Standard and Deep are
 // how long a starter plays before a planned rest (longer with more Stamina) and how long he
-// rests. On top of the plan a man comes off hurt, for tired legs or foul trouble, a blowout is finished by the bench, and
+// rests; or a sheet gives each man his minutes, and a place changes hands when it is far enough off them. On top of the plan a man comes off hurt, for tired legs or foul trouble, a blowout is finished by the bench, and
 // the starters are back for a close finish. It decides on a whistle, from the state alone:
 // no rolls. The man coming off runs to the scorer's table, the new man takes his place
 // there and runs on; play waits for them.
+import { TICK_S } from '../core/engine';
 import { dist, type Vec } from '../core/vec';
 import type { Side } from './court';
 import { HOOPS } from './knobs';
 import { send } from './positions';
-import { overall, type Rotation } from './sheets';
+import { overall, wholeMatch, type Rotation } from './sheets';
 import type { SubReason } from './snapshot';
 import { emit, sideOf, ticks, type HoopsPlayer, type HoopsState, type Man } from './state';
 
@@ -50,6 +51,32 @@ function pickFor(slot: number, bench: readonly Man[]): Man | undefined {
   return [...bench].sort((a, b) => cost(a) - cost(b) || a.id - b.id)[0];
 }
 
+/** How far `m`, on the bench, is ahead of his share of the minutes plan, s: he has them all in before his starter's finish. */
+function ahead(m: Man, minutes: readonly number[], w: When): number {
+  const c = HOOPS.clock.quarter;
+  const whole = wholeMatch();
+  const his = minutes[m.place]!;
+  const gone = w.quarter * c - w.left * TICK_S;
+  const open = whole - Math.min(HOOPS.rotation.finish, (whole - his) / 2);
+  return m.played * TICK_S - his * Math.min(1, gone / open);
+}
+
+/** To a minutes plan, who should have this place now: its starter or the man behind him. The plan is for the four quarters; overtime is the starter's. */
+function dueAt(side: readonly Man[], slot: number, now: Man, minutes: readonly number[], w: When): Man {
+  const r = HOOPS.rotation;
+  const starter = side.find((m) => m.place === slot)!;
+  if (w.quarter > HOOPS.match.quarters) return starter;
+  const behind = side.find((m) => m.place === slot + 5)!;
+  const [first, second] = [minutes[slot]!, minutes[slot + 5]!];
+  const lead = ahead(behind, minutes, w);
+  const swing = Math.min(r.swing, second / 2, first / 4);
+  // The next whistle is a while off, so he makes way a little before his minutes are up.
+  const spent = behind.played * TICK_S >= Math.max(0, second - r.early);
+  if (now === starter) return !spent && lead <= -swing ? behind : starter;
+  if (now === behind) return spent || lead >= swing ? starter : behind;
+  return spent || lead >= 0 ? starter : behind;
+}
+
 interface Change {
   p: HoopsPlayer;
   on: Man;
@@ -69,6 +96,7 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
     bench.splice(bench.indexOf(m), 1);
     return true;
   };
+  const minutes = st.minutes[side];
   const settled = blowout(st, w);
   const closing = !settled && isLast(st, w) && w.left <= ticks(r.finish);
   // The longest on the floor first, so the plan's rests are taken in turn.
@@ -92,6 +120,11 @@ export function wanted(st: HoopsState, side: Side, w: When, keep: number | null 
       continue;
     }
     if (m.legs < r.off && change(p, pickFor(p.slot, able.filter((b) => b.legs >= m.legs + r.fresher)), 'legs')) continue;
+    if (minutes) {
+      const due = dueAt(st.men.filter((x) => x.side === side), p.slot, m, minutes, w);
+      if (due !== m && able.includes(due) && due.legs >= r.off + r.fresher && (isStarter(due) || room()) && change(p, due, 'rotation')) planned++;
+      continue;
+    }
     if (!isStarter(m)) {
       // His place's starter comes back once he has had his rest, or for a close finish.
       const s = able.find((b) => b.place === p.slot);

@@ -52,6 +52,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       play: null,
       asked: { home: null, away: null },
       shownPlays: { home: {}, away: {} },
+      minutes: { home: home.minutes ?? null, away: away.minutes ?? null },
       pressAt: 0,
       pressed: false,
       cameUp: false,

@@ -57,11 +57,22 @@ export interface HoopsTeamSheet {
   defence: Defence;
   /** What it changes to at each break in turn, the first after the first quarter. */
   breaks?: readonly (PlanChange | null)[];
+  /**
+   * Seconds of the match each man should play (§6.3), by place: the five starters, then the five on the bench, a starter
+   * and the man behind him adding up to the match. In place of the rotation until a change of plan names one. Left out, the rotation.
+   */
+  minutes?: readonly number[];
   /** What it changes to instead at a break it reaches this many points behind, or more. */
   behind?: PlanChange & { by: number };
   /** The set plays they take into the match (§7), up to `MOST_PLAYS`. Left out, they run none. */
   plays?: readonly PlayId[];
 }
+
+/** The match without overtime, s. */
+export const wholeMatch = (): number => HOOPS.match.quarters * HOOPS.clock.quarter;
+
+/** A sheet's `minutes` from its five starters': the man behind each has the rest of the match. */
+export const minutesPlan = (starters: readonly number[]): number[] => [...starters, ...starters.map((s) => wholeMatch() - s)];
 
 /** Height band by position, cm (§3.1): the `heights.<pos>` knobs. */
 export function heightBand(pos: Position): readonly [number, number] {
