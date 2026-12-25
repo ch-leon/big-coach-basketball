@@ -178,7 +178,7 @@ describe('the five tabs and what they hold (#1377)', () => {
     expect(['recruit'].map(lit)).toEqual(['squad']);
     expect(['drills', 'kitbag'].map(lit)).toEqual(['training', 'training']);
     expect(['plan'].map(lit)).toEqual(['lineup']);
-    expect(['missions', 'fixtures', 'ladder', 'history'].map(lit)).toEqual(['events', 'events', 'events', 'events']);
+    expect(['missions', 'fixtures', 'ladder', 'leaders', 'history'].map(lit)).toEqual(['events', 'events', 'events', 'events', 'events']);
     expect(r.inMore('build')).toBe(true);
   });
 

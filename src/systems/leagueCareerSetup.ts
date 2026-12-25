@@ -12,7 +12,7 @@ import { buildDivisionTrials, scheduleDivisionLeagues } from './divisionCareer';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { autoPick, LINEUP_SLOTS } from './lineup';
 import { clearLiveMatch } from './liveMatchRecord';
-import { admitGeneratedPeople, initialPlayerPopulation, installPlayerHistory } from './playerCareer';
+import { admitGeneratedPeople, withOpeningImports, initialPlayerPopulation, installPlayerHistory } from './playerCareer';
 import { hashString } from './rivals';
 import { commitUndo } from './undo';
 
@@ -56,7 +56,7 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     openingLineup.captain = captain.id;
   }
   const freeAgents = allocation?.freeAgents.map(({ player }) => installPlayerHistory(player, 'unsigned', { season: 1, week: 1 })) ?? [];
-  const candidate: GameState = {
+  let candidate: GameState = {
     ...base, squad: world.squad, lineup: openingLineup, league, freeAgents,
     playerPopulation: {
       ...initialPlayerPopulation({ season: 1, squad: world.squad, freeAgents, league }),
@@ -81,6 +81,9 @@ export async function prepareLeagueCareer(options: LeagueCareerOptions): Promise
     candidate.freeAgents = admitted.players;
     candidate.playerPopulation = { ...admitted.playerPopulation, shortlistIds: admitted.players.map(p => p.id) };
   }
+  const scouted = withOpeningImports(candidate);
+  if (!scouted) throw new Error('Could not register the opening imports.');
+  candidate = scouted;
   const problem = leagueCareerStateProblem(candidate);
   if (problem) throw new Error(problem.message);
   return candidate;

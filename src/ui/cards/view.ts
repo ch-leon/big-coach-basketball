@@ -46,6 +46,8 @@ export interface CardView {
     position?: string;
     age?: number;
     heightCm?: number;
+    /** In place of `heightCm` for a junior still growing: "188 cm, could reach 188–198". */
+    heightText?: string;
     portraitSrc?: string;
   };
 }

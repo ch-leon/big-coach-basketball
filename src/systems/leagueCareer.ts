@@ -10,6 +10,7 @@ import type { LeagueAccess } from '../data/leagueCareer';
 import { applySeasonReputation } from './league';
 import { reviewObjectives, sackingReason } from './board';
 import { buildCompletedSeasonReview } from './stats';
+import { seasonAwards } from './awards';
 import { validateInput } from '../core/saveValidation';
 import { championsSeriesResult, isChampionsSeries } from '../data/championsSeries';
 import { grantClubGear } from './gear';
@@ -68,8 +69,9 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
   if (outcome.premiership) next = grantClubGear(next, 'scrumCap');
   const series = championsSeriesResult(c.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
   const review = { ...buildCompletedSeasonReview({season: state.season, reputation: state.reputation}, next) };
+  const awards = seasonAwards(state, instance.entrantIds);
   const closed: GameState = {...next,
-    history: next.history.map(h => h.season === state.season ? {...h, league: {
+    history: next.history.map(h => h.season === state.season ? {...h, ...(awards ? {awards} : {}), league: {
     ...leagueHistoryFacts(close, instance, own.leagueId, state.clubId), ...(titlePrize ? {titlePrize} : {}),
     ...(series ? {championsSeries: series} : {})}, review} : h),
     competitions: {...c, leagueCareer: {...progress, phase: 'next-season-choice', close,

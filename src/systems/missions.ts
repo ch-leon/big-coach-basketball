@@ -27,7 +27,7 @@ import { fmtSupporters, SUPPORTERS_PER_REP, supporterCount } from './supporters'
 import { leagueFixtureView, leagueSeasonView, type LeagueFixtureView } from './leagueSeasonView';
 import { isFieldable } from './lineup';
 import { miniMissionBooking } from './miniMissions/settle';
-import { drawOpenCup } from './openCup';
+import { drawOfferedCup } from './openCupEntry';
 import { clubReservations, reservationCovers } from './playerAvailability';
 import { poolTarget } from './freeagency';
 import { admitGeneratedPeople, admitRecruitIntake, hasFixedRecruitIntake, sampleMarketIntake } from './playerCareer';
@@ -178,8 +178,7 @@ function undrawnCup(state: GameState, weeks: readonly number[]): CompetitionInst
   if (!c || !o || o.lifecycle !== 'open' || o.choice !== 'enter' || o.season !== state.season
     || opening === undefined || !weeks.includes(opening)) return [];
   try {
-    return [drawOpenCup({ definition: o.definition, season: o.season, seed: o.draw.scheduleSeed, ordinal: o.draw.ordinal,
-      clubIds: o.eligibleClubIds, playerId: state.clubId, enterPlayer: true, currentSlot: state.week, existingInstances: c.instances }).instance];
+    return [drawOfferedCup(state, c, o)];
   } catch {
     return [];
   }

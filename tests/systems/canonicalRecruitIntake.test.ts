@@ -30,7 +30,8 @@ describe('fixed later-season recruitment', () => {
     const next = intakeUnsignedMarket(source);
     const fresh = next.freeAgents.slice(10);
     expect(next.freeAgents.slice(0, 10)).toEqual(retained);
-    expect(fresh).toHaveLength(2);
+    expect(fresh).toHaveLength(8);
+    expect(fresh.map(player => player.import === true)).toEqual([false, false, true, true, true, true, true, true]);
     expect(fresh.every(player => player.catalogueId)).toBe(true);
     expect(next.playerPopulation.catalogue?.admittedIds).toEqual([
       ...source.playerPopulation.catalogue!.admittedIds, ...fresh.map(player => player.catalogueId),
@@ -47,11 +48,11 @@ describe('fixed later-season recruitment', () => {
     const next = intakeUnsignedMarket({ ...state, squad: state.squad.map(legacy),
       league: { ...state.league, clubs: state.league.clubs.map(club => club.squad ? { ...club, squad: club.squad.map(legacy) } : club) },
       playerPopulation: population });
-    expect(next.freeAgents).toHaveLength(12);
+    expect(next.freeAgents).toHaveLength(18);
     expect(next.playerPopulation.catalogue?.admittedIds).toEqual(next.freeAgents.map(p => p.catalogueId));
     expect(next.playerPopulation.catalogue?.openingVersion).toBeUndefined();
     expect(validatePlayerPopulation(next)).toBeNull();
-    expect(catalogue!.admittedIds).toHaveLength(292);
+    expect(catalogue!.admittedIds).toHaveLength(298);
   });
 
   it('adds five fixed L3 juniors age 17–19 with the Academy terms only once', async () => {
@@ -85,10 +86,10 @@ describe('fixed later-season recruitment', () => {
     expect(preview.price).toBe(40);
     expect(preview.players.every(p => p.catalogueId)).toBe(true);
     expect(previewRefresh(state)).toEqual(result);
-    expect(state.playerPopulation.catalogue!.admittedIds).toHaveLength(292);
+    expect(state.playerPopulation.catalogue!.admittedIds).toHaveLength(298);
     const confirmed = applyRefresh(state, preview);
     expect(confirmed.freeAgents.map(fixedProfile)).toEqual(preview.players.map(fixedProfile));
-    expect(confirmed.playerPopulation.catalogue?.admittedIds).toHaveLength(300);
+    expect(confirmed.playerPopulation.catalogue?.admittedIds).toHaveLength(306);
     expect(validatePlayerPopulation(confirmed)).toBeNull();
 
     const retired = archiveRetirees({ ...confirmed, freeAgents: [] }, confirmed.freeAgents, confirmed);

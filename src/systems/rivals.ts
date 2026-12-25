@@ -25,6 +25,7 @@ import { registerTickHook } from '../core/time';
 import { LEAGUE, ON_FIELD, SQUAD_MIN, SEASON_ROUNDS, STAT_MAX, WEEKS_PER_SEASON } from '../config';
 import { generatePlayerAround, withShownStats, shownStats, marketWage, overallRating, POSITIONS, wageForOverall, emptyTally } from '../data/player';
 import { admitOpeningSquad, AI_OPENING_CASH, capRoomFor, commitPlayer, freshCapAccount, SINGLE_LEAGUE_TIER, tierCap, salaryDemand, releaseTerms, expireEndedDeals, reconcileProtection, protectAddedDeals, signForRestOfSeason } from './cap';
+import { importRoom } from '../data/imports';
 import { signingFeeQuote, type FinanceTier } from '../data/financeRules';
 import { makeRng, type Rng } from '../utils/rng';
 import { GOLD_STAR_STRENGTH, goldStarIndex, withGoldStarTrait } from '../data/traits';
@@ -302,16 +303,17 @@ export function rivalNeed(squad: readonly Player[]): RivalNeed | null {
   return null;
 }
 
-/** Roster space only. Actual signings check the saved annual cap and cash. */
-function fits(squad: readonly Player[], _target: Player): boolean {
-  return squad.length < RIVAL_SQUAD_MAX;
+/** Roster space and import spots only. Actual signings check the saved annual cap and cash. */
+function fits(squad: readonly Player[], target: Player): boolean {
+  return squad.length < RIVAL_SQUAD_MAX && importRoom(squad, target);
 }
 
 /**
  * The squad with room made for `target`: as it is if the player fits, else less
  * its weakest player (one at most, and never one whose going would leave a
  * position thinner than RIVAL_POSITION_MIN once `target` is in), or null when
- * even that doesn't fit.
+ * even that doesn't fit. With both import spots taken, a better import may
+ * replace the weaker of the two and nobody else can go for him.
  */
 export function makeRoom(squad: readonly Player[], target: Player): { squad: Player[]; released: Player | null } | null {
   if (fits(squad, target)) return { squad: [...squad], released: null };
@@ -321,8 +323,9 @@ export function makeRoom(squad: readonly Player[], target: Player): { squad: Pla
     const after = now - (isFit(p) ? 1 : 0) + (p.position === target.position ? 1 : 0);
     return after >= Math.min(RIVAL_POSITION_MIN, now);
   };
+  const spot = importRoom(squad, target);
   const worst = squad
-    .filter(p => spare(p) && p.emergencyDealEndSeason === undefined)
+    .filter(p => spare(p) && p.emergencyDealEndSeason === undefined && (spot || p.import === true && overallRating(p) < overallRating(target)))
     .sort((a, b) => overallRating(a) - overallRating(b) || a.id.localeCompare(b.id))[0];
   if (!worst) return null;
   const without = squad.filter((p) => p.id !== worst.id);
@@ -588,7 +591,7 @@ export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId =
   const prepared = new Map<string, { club: RivalClub; vacancies: string[] }>();
   for (const club of [...clubs].sort((a, b) => a.id.localeCompare(b.id))) {
     if (club.id === playerId || !club.squad) continue;
-    const aged = ageAndRetirePlayers(club.squad, [], rng);
+    const aged = ageAndRetirePlayers(club.squad, [], rng, season);
     retiredPlayers.push(...aged.retired.map(p => installPlayerHistory(p, club.id, { season, week: 1 })));
     const account = club.capAccount ?? freshCapAccount(SINGLE_LEAGUE_TIER);
     const survivors = aged.squad.map(p => ({ ...installPlayerHistory(p, club.id, { season, week: 1 }), injuredWeeks: 0 }));
@@ -621,7 +624,7 @@ export function rolloverRivals(clubs: readonly RivalClub[], rng: Rng, playerId =
     let cash = club.cash ?? AI_OPENING_CASH;
     while (squad.length < RIVAL_SQUAD_MIN) {
       const position = weakestPosition(squad);
-      const target = pool.filter(p => !p.junior && cash >= signingFeeQuote(salaryDemand(p), false)
+      const target = pool.filter(p => !p.junior && importRoom(squad, p) && cash >= signingFeeQuote(salaryDemand(p), false)
         && capRoomFor(squad, club.capAccount!, season, salaryDemand(p)))
         .sort((a, b) => Number(b.position === position) - Number(a.position === position) || overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))[0];
       if (!target) break;

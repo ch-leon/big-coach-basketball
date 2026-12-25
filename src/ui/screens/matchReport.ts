@@ -45,11 +45,14 @@ import { portraitDataUrl } from '../../art/portrait';
 import type { HonourArt } from '../../art/honours';
 import { matchKits } from '../../match/club/kits';
 import { BACK_PAGE_CSS, backPageEl, type Printed } from '../../match/hoops/view/backPage';
+import { SHOT_CHART_CSS, shotChartEl } from '../../match/hoops/view/shotChart';
 import { kitFromColors } from '../../art/match/kit';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName } from '../../match/club/sheets';
 import { clubNickname } from '../../match/hoops/words/clubName';
 import { rivalClubStyle } from '../../data/rivalClubs';
+import { giantKilling, leagueNameAt } from '../../systems/giantKilling';
+import { frontPage } from '../frontPage';
 import { mainRivalId, scoreBetween, scoreBetweenText } from '../../systems/rivalry';
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
@@ -624,6 +627,19 @@ function sideBlock(s: ReportSide, colour: string, lead: boolean, mine: boolean):
     el('span', { class: 'nrl-rp-pts', text: String(s.score) }));
 }
 
+/** Beside its zone table wherever the report's column is this wide; the table drops below it on less. */
+const SHOT_CHART_ROOM = { w: 420, h: 340 };
+
+/** Every shot of the match on a half court (#32), opening on the player's own side. */
+function shotChart(r: MatchReport): HTMLElement {
+  return el('section', { class: 'nrl-box-wrap', attrs: { 'data-report-shots': '' } },
+    el('span', { class: 'nrl-rp-stats-title', text: 'Shot chart' }),
+    shotChartEl({
+      marks: r.result.shots!, teams: { home: r.home.short, away: r.away.short }, first: r.away.id === PLAYER_ID ? 'away' : 'home',
+      men: r.result.players.map((p, id) => ({ id, side: p.teamId === r.home.id ? 'home' : 'away', num: p.num, name: p.name })),
+    }, SHOT_CHART_ROOM));
+}
+
 /** What the report's "Why did I lose?" buttons open, once the club is back (#368). */
 export interface ReportOpts {
   onReason?: (screen: ReasonScreen) => void;
@@ -682,6 +698,7 @@ export function openMatchReport(r: MatchReport, opts: ReportOpts = {},
     ...(r.rival ? [el('p', { class: 'nrl-report-summary', text: `${r.rival.coach}, ${clubNickname(r.home.id === PLAYER_ID ? r.away.name : r.home.name)} coach: “${r.rival.line}”`, attrs: { 'data-rival-coach': '' } })] : []),
     ...(r.rivalry ? [el('p', { class: 'nrl-report-summary', text: r.rivalry, attrs: { 'data-main-rival': '' } })] : []),
     boxScoreEl(r.result.players, r.home, r.away),
+    ...(r.result.shots ? [shotChart(r)] : []),
     ...(payments ? paymentSections(payments) : []),
     // #368: on a loss, "Why did I lose?" folds at the foot, so the scorers stay above the fold.
     ...(r.reasons.length ? [whyLost(r.reasons, opts.onReason)] : []),
@@ -776,6 +793,11 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
+    const killing = accepted && giantKilling(accepted.instance, accepted.fixture);
+    if (killing) {
+      const leagueOf = (id: string): string => leagueNameAt(state, accepted.instance.leagueRanks![id]!) ?? 'league';
+      report.page = frontPage(killing, clubNames(), { winners: leagueOf(killing.winnerId), losers: leagueOf(killing.loserId) }, fixture.id ?? '', report.page);
+    }
     const theirs = fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId;
     const style = rivalClubStyle(theirs);
     if (style && report.headline) report.rival = { coach: style.coach, line: report.headline.kind === 'win' ? style.lost : style.won };
@@ -836,7 +858,7 @@ function ensureReportStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(REPORT_STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = REPORT_STYLE_ID;
-  style.textContent = REPORT_CSS + MATCH_PARTS_CSS + BOX_CSS + BACK_PAGE_CSS;
+  style.textContent = REPORT_CSS + MATCH_PARTS_CSS + BOX_CSS + SHOT_CHART_CSS + BACK_PAGE_CSS;
   document.head.appendChild(style);
 }
 

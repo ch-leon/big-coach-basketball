@@ -6,6 +6,8 @@ import { admitOpeningSquad, freshCapAccount, publishedCap, playerWorth, tierCap,
 import { styleFit } from '../../data/rivalClubs';
 import { LINEUP_SLOTS } from '../../systems/lineup';
 import { hashString, RIVAL_DEPTH_GAP, RIVAL_SQUAD_SIZE } from '../../systems/rivals';
+import { IMPORT_AGES, IMPORT_SPOTS, importHeights } from '../../data/imports';
+import { withGrowth } from '../../systems/growth';
 import { makeRng, type Rng } from '../../utils/rng';
 import { AU_PACK } from '../au';
 import { AU_CAREER_PROFILE } from './au';
@@ -169,14 +171,28 @@ function tradeForStyle(slots: readonly Slot[], dealt: readonly RatedProfile[]): 
 
 function makePerson(entry: CanonicalPlayer, seed: number, owner: string): OpeningPerson {
   const rng = makeRng((seed ^ hashString(`opening-contract:${entry.id}`)) >>> 0);
-  return { profile: entry, player: {
+  return { profile: entry, player: withGrowth({
     id: `opening:${seed.toString(36)}:${entry.id}`, catalogueId: entry.id, appearanceKey: profileAppearanceKey(entry.id),
     name: entry.name, age: entry.age, position: entry.position, heightCm: entry.heightCm,
     stats: { ...entry.stats }, ceilings: { ...entry.ceilings }, traits: entry.traits.map(trait => ({ ...trait })),
     morale: owner !== 'player' && owner !== 'unsigned' ? 50 : rng.int(55, 85), injuryRisk: entry.injuryRisk, injuredWeeks: 0,
     xp: 0, level: 1, unspentPoints: 0, wage: marketWage(entry), contractWeeks: rng.int(1, 3) * WEEKS_PER_SEASON,
     career: emptyTally(), joinedSeason: 1,
-  } };
+  }, seed, 1) };
+}
+
+/** Imports a rival opens with: none, one or two, by club and career. The coach's own squad opens with both spots free. */
+const openingImports = (seed: number, owner: string): number => makeRng((seed ^ hashString(`opening-imports:${owner}`)) >>> 0).int(0, IMPORT_SPOTS);
+
+/** Old enough, young enough and tall enough to be one of the men the scouts call an import. */
+const fitsImport = (p: Player): boolean => p.age >= IMPORT_AGES[0] && p.age <= IMPORT_AGES[1] && p.heightCm >= importHeights(p.position)[0];
+
+/** The squad signed under its cap, its best `imports` such men flagged and on one-season deals. A cap that cannot take the dearer deals has fewer. */
+function admitWithImports(players: readonly Player[], cap: number, imports: number): Player[] | null {
+  const best = new Set([...players].filter(fitsImport).sort((a, b) => overallRating(b) - overallRating(a) || a.id.localeCompare(b.id))
+    .slice(0, imports).map(p => p.id));
+  const squad = admitOpeningSquad(players.map(p => best.has(p.id) ? { ...p, import: true as const, contractWeeks: WEEKS_PER_SEASON } : p), cap);
+  return squad ?? (imports > 0 ? admitWithImports(players, cap, imports - 1) : null);
 }
 
 const market = stock.filter(p => p.profile.cohort === 'market');
@@ -224,7 +240,7 @@ export function dealOpeningPlayers(seed: number, difficulty: Difficulty,
     const signed = new Map<string, OpeningPerson[]>();
     for (const [owner, entries] of teams) {
       const people = entries.map(person => makePerson(person.profile, seed, owner));
-      const players = admitOpeningSquad(people.map(person => person.player), capByClub.get(owner)!);
+      const players = admitWithImports(people.map(person => person.player), capByClub.get(owner)!, owner === 'player' ? 0 : openingImports(seed, owner));
       if (!players) break;
       signed.set(owner, people.map(({ profile: entry }, index) => ({ profile: entry, player: players[index]! })));
     }

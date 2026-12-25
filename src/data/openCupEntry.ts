@@ -52,12 +52,27 @@ const fields = (v: unknown, keys: string[]): boolean => record(v) && Object.keys
 const same = (a: unknown, b: unknown): boolean => canonicalLeagueJson(a) === canonicalLeagueJson(b);
 const slot = (v: number, low: number, high: number): boolean => Number.isSafeInteger(v) && v >= low && v <= high;
 
-function rewards(): CompetitionRewardPolicy[] {
+/** Reputation for beating a club from a higher league, on top of the win's own (60 supporters). */
+export const GIANT_KILLING_REPUTATION = 2;
+/** Who hosts a round. `drawn-home` is the rule cups drawn before #108 keep to their end. */
+export type CupHosting = 'lower-league-home' | 'drawn-home';
+
+/**
+ * Each round's prize, in matches of the host's league. The lower league hosting pays by a smaller match, so its
+ * rounds are worth more: each league's Cup money stays within 4% of what it was (docs/status/2026-12-cup-hosting.md).
+ */
+export const CUP_PRIZES: Readonly<Record<CupHosting, readonly number[]>> = {
+  'drawn-home': [1, 1, 2, 3, 5],
+  'lower-league-home': [1, 2, 3, 4, 7],
+};
+
+function rewards(hosting: CupHosting): CompetitionRewardPolicy[] {
   const winner = { version: 1, recipient: 'winner', repeat: 'each-outcome', eligibility: 'played' } as const;
   const execution = { ...winner, trigger: 'round-win' } as const;
+  const giant = { ...winner, trigger: 'giant-killing' } as const;
   const title = { ...winner, trigger: 'title', titleEligibility: 'played-final' } as const;
   const policies: CompetitionRewardPolicy[] = [];
-  for (const [index, multiplier] of [1, 1, 2, 3, 5].entries()) {
+  for (const [index, multiplier] of CUP_PRIZES[hosting].entries()) {
     const round = index + 1;
     policies.push(
       {
@@ -71,6 +86,9 @@ function rewards(): CompetitionRewardPolicy[] {
       },
       { id: 'round-' + round + '-rep', stageId: 'cup', round, kind: 'reputation', amount: 1, execution }
     );
+    if (hosting === 'lower-league-home') policies.push(
+      { id: 'round-' + round + '-giant-killing', stageId: 'cup', round, kind: 'reputation', amount: GIANT_KILLING_REPUTATION, execution: giant }
+    );
   }
   policies.push(
     { id: 'title-rep', stageId: 'cup', round: 5, kind: 'reputation', amount: 2, execution: title },
@@ -80,7 +98,7 @@ function rewards(): CompetitionRewardPolicy[] {
 }
 
 /** Only the saved division rules and league/trial calendar supply the terms. */
-export function cupDefinition(c: CompetitionCareerState): CompetitionDefinition {
+export function cupDefinition(c: CompetitionCareerState, hosting: CupHosting = 'lower-league-home'): CompetitionDefinition {
   const world = c.world!;
   const leagues = world.divisions.map(d => c.instances.find(i => i.id === d.instanceId)!);
   const booked = new Set(leagues.flatMap(i => i.definition.stages.flatMap(s => s.slotIds ?? [])));
@@ -100,10 +118,17 @@ export function cupDefinition(c: CompetitionCareerState): CompetitionDefinition 
     matchRules: { ...league.matchRules },
     lineup: { ...league.lineup },
     eligibility: { kind: 'open' },
-    venues: { rounds: 'drawn-home', final: 'neutral' },
+    venues: { rounds: hosting, final: 'neutral' },
     drawnKnockout: 'seeded-draw',
-    rewards: rewards()
+    rewards: rewards(hosting)
   };
+}
+
+/** Every club's league in `season`, 0 the lowest, read from that season's league competitions. */
+export function cupLeagueRanks(c: CompetitionCareerState, season: number): Record<string, number> {
+  const world = c.world!;
+  return Object.fromEntries(world.divisions.flatMap(d =>
+    (c.instances.find(i => i.id === competitionInstanceId(`${world.profile.id}:${d.id}`, season, 0))?.entrantIds ?? []).map(id => [id, d.rank])));
 }
 
 function withdrawalValid(o: OpenCupOffer, i: CompetitionInstance, player: string, week: number): boolean {
@@ -131,6 +156,8 @@ function withdrawalValid(o: OpenCupOffer, i: CompetitionInstance, player: string
   );
 }
 
+const ranksOf = (ids: readonly string[], ranks: Record<string, number>): Record<string, number | undefined> => Object.fromEntries(ids.map(id => [id, ranks[id]]));
+
 type Context = { pack: string; season: number; week?: number; clubIds: readonly string[]; clubId?: string };
 export function validateOpenCupEntry(value: unknown, c: CompetitionCareerState, context: Context): string | null {
   const progress = c.leagueCareer;
@@ -142,8 +169,10 @@ export function validateOpenCupEntry(value: unknown, c: CompetitionCareerState, 
   if (e.version !== 1 || !Array.isArray(e.retained) || e.retained.length > 1) return 'Open Cup entry version or retention';
   const proven = new Set<string>();
   const canonical = [...context.clubIds].sort();
-  const definition = cupDefinition(c);
+  const current = cupDefinition(c);
+  const earlier = cupDefinition(c, 'drawn-home');
   for (const [index, o] of [e.current, ...e.retained].entries()) {
+    const definition = o.definition?.venues?.rounds === 'drawn-home' ? earlier : current;
     if (
       !fields(o, [
         'offerId',
@@ -225,6 +254,7 @@ export function validateOpenCupEntry(value: unknown, c: CompetitionCareerState, 
         openCupProblem(instance) ||
         !same(instance.entrantIds, field.entrants) ||
         !same(instance.tieOrder, field.tieOrder) ||
+        (instance.leagueRanks && !same(instance.leagueRanks, ranksOf(field.entrants, cupLeagueRanks(c, o.season)))) ||
         !withdrawalValid(o, instance, progress.clubId, week)
       )
         return 'Open Cup draw or withdrawal evidence';

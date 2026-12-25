@@ -2,6 +2,7 @@
 // options, including an advance that was waiting on the ordinary replies.
 import { positionWord } from '../../data/player';
 import { bus } from '../../core/events';
+import { importSpotText } from '../../data/imports';
 import { getState, type GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionPerson, type MiniMissionTerms } from '../../data/miniMissions';
 import { lessonXp, xpText } from '../../systems/training';
@@ -175,6 +176,7 @@ export function showMiniMissionOffer(host: HTMLElement, eventId: string, returnT
           ...(preview.cost === invitation.terms.cost ? [] : [el('p',{class:'nrl-mini-alert',text:`Mission fee updated from ${fmtMoney(invitation.terms.cost)}.`})]),
           el('strong',{attrs:{'data-mini-deal':''},text:`${fmtMoney(deal.salary)}/season through S${deal.endSeason}`}),
           ...(renewal ? [el('p',{text:`Renewal · ${fmtMoney(renewal.salary)}/season S${renewal.startSeason}–${renewal.endSeason}`})] : []),
+          ...(recruit.import ? [el('p',{attrs:{'data-mini-import':''},text:importSpotText(s.squad)})] : []),
           ...preview.transfer!.map(row => el('p',{attrs:{'data-mini-cap':String(row.season)},
             text:`Cap S${row.season} · ${fmtMoney(row.before)} → ${fmtMoney(row.used)} of ${fmtMoney(row.cap)}`})),
           el('strong',{attrs:{'data-mini-deadline':''},text:`By Week ${preview.dates[preview.dates.length-1].week} · ${preview.dates.length === 3

@@ -15,7 +15,7 @@ describe('production League career QA', () => {
     } });
     expect(result.problems).toEqual([]);
     expect(result.namespace).toBeNull();
-    expect(result.initialUnsigned).toBe(12);
+    expect(result.initialUnsigned).toBe(18);
     expect(result.seasons.map(s => s.season)).toEqual([1, 2]);
     expect(result.finalSeason).toBe(3);
     expect(result.roundTrips).toBeGreaterThanOrEqual(6);

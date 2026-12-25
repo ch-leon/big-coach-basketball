@@ -425,4 +425,20 @@ describe('a coach at the highlights', () => {
     expect(events).toEqual(c.record().events);
     expect(events).not.toEqual(lab(SEED).record().events);
   }, 60_000);
+
+  it('several changes while it stands still pick the reel once, as it goes on', () => {
+    const c = lab(SEED);
+    const w = new Watch();
+    let picked = 0;
+    w.open({ runner: c.runner, side: 'home', record: () => (picked++, c.record()) });
+    w.choose('highlights');
+    while (!w.waiting) { c.update(50); w.frame(); }
+    expect(picked).toBe(1);
+    for (let i = 0; i < 3; i++) { w.called(); w.frame(); }
+    expect(picked).toBe(1);
+    c.play();
+    w.frame();
+    w.frame();
+    expect(picked).toBe(2);
+  }, 60_000);
 });

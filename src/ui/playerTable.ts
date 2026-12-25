@@ -2,6 +2,7 @@
 import { bus } from '../core/events';
 import type { Player, TraitInstance } from '../core/state';
 import { POSITION_SHORT, positionLabel } from '../data/player';
+import { IMPORT_SPOTS } from '../data/imports';
 import { TRAITS, traitLabel, traitTier, traitTierLabel } from '../data/traits';
 import { tierFrameImage } from './cards/tierFrames';
 import { el, ensureStyles } from './dom';
@@ -99,6 +100,7 @@ const PLAYER_TABLE_CSS = `
 ${(['common', 'rare', 'gold'] as const).map((tier) =>
     `.nrl-chip[data-tier="${tier}"] { --nrl-chip-frame: ${tierFrameImage(tier)}; }`).join('\n')}
 .nrl-chip[data-tier="gold"]:not(.nrl-chip-bad) { color: #f2c14e; }
+.nrl-chip-import { background: #1f5f8b; color: #fff; }
 .nrl-row-pos { font-family: var(--nrl-f-label); font-size: 0.9375rem; font-weight: 600; }
 .nrl-row .nrl-num { font-weight: 500; }
 .nrl-row .nrl-row-ovr { font-weight: 600; }
@@ -185,6 +187,11 @@ export function traitChips(p: Player): HTMLElement[] {
   const more = el('span', { class: 'nrl-chip', attrs: { 'data-trait-more': '' } });
   foldChips(chips, more, CHIPS_SHOWN);
   return [...chips, more];
+}
+
+/** The mark an import wears wherever he is listed (docs/specs/basketball-recruiting.md §2). None for a local. The Squad list has no room for it beside a name: its summary line names them. */
+export function importChip(p: Pick<Player, 'import'>): HTMLElement[] {
+  return p.import ? [el('span', { class: 'nrl-chip nrl-chip-import', text: 'Import', attrs: { 'data-import': '', title: `An import: he takes one of a squad's ${IMPORT_SPOTS} import spots, and signs a season at a time` } })] : [];
 }
 
 /**

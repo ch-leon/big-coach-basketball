@@ -21,6 +21,8 @@ import { matchIncomeTier } from '../../systems/matchIncome';
 import { leagueSeasonView } from '../../systems/leagueSeasonView';
 import { LEAGUE_TITLE_CASH } from '../../data/leagueCareer';
 import { CURRENCY_LABEL, CURRENCY_ROLE, FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
+import { IMPORT_SALARY, IMPORT_SPOTS } from '../../data/imports';
+import { GROWTH_ARRIVAL_MAX_AGE, GROWTH_DONE_AGE } from '../../systems/growth';
 import { drillsFor } from '../../data/drills';
 import { STADIUM_TIERS } from '../../data/grounds';
 import { clubLoopOn, SUPPORTERS_PER_SNAG } from '../../systems/clubLoop';
@@ -103,7 +105,7 @@ const LOCAL = AU_CAREER_PROFILE.divisions.find((d) => d.id === AU_CAREER_PROFILE
 
 /** What the Physio Centre, Medical Bay, Academy and Scout Office do besides training: the club loop's lines keep these (#965). */
 const PHYSIO_LINE = `injuries heal a week faster. A player who plays most of a match starts the next one with heavy legs, and the Physio Centre gives back 3, 6 or 9 of the 9 by its level. Medical Bay (${price('medicalBay')}): injuries heal faster by its level.`;
-const ACADEMY_LINE = `more and better juniors each pre-season. Scout Office (${price('scoutOffice')}): a better free-agent pool and signing fees 10% cheaper per level.`;
+const ACADEMY_LINE = `more and better juniors each pre-season, and a closer read on how tall they will get. Scout Office (${price('scoutOffice')}): a better free-agent pool, one more import on the list and signing fees 10% cheaper per level.`;
 
 export const CLUB_PAGES: readonly GuidePage[] = [
   {
@@ -116,7 +118,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Career path',
-        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional. Once the regular season ends, your finals sit at the top of the fixtures. After a Series win, the path links to your first win in History.',
+        text: 'Season ▸ Fixtures shows your career path beside the ladder: your current league, leagues you can choose next season and the finals title needed for the next step. Local opens Championship, and Championship opens Premier. Open Cup is optional, and the club from the lower league hosts. Once the regular season ends, your finals sit at the top of the fixtures. After a Series win, the path links to your first win in History.',
         link: 'ladder',
       },
       {
@@ -135,7 +137,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       {
         heading: 'Advancing further',
         bullets: [
-          'Play Week starts the club fixture when one is scheduled. Once the match is on screen, you can Skip to full time.',
+          'Play Week starts the club fixture when one is scheduled. It opens in Highlights: about a minute and a half, stopping for you at the breaks. Full match and Result only are beside it, and the game remembers which you like.',
           `A long advance stops early when something needs you: nobody fit to play (sign someone or the round is forfeited), an injury, a contract about to run out, a decision card in the inbox, or money: the week the balance goes into the red, and the week the balance passes the ${fmtMoney(ECON.FORCED_SALE_FLOOR)} floor (not every week in the red). A negative balance does not sell a player.`,
         ],
       },
@@ -237,6 +239,8 @@ export const CLUB_PAGES: readonly GuidePage[] = [
           'Scouting discovers up to 12 unsigned players every 4 weeks; it does not replace the people already in the world. Earlier Academy prospects and your club’s released or expired players remain accessible. Rivals recruit from that same population and need cash and salary-cap room. A signing costs half a year’s wage up front (a quarter of that for an Academy prospect’s first signing). A Scout Office takes 10% off the fee per level.',
           `The pool sits around the league: at a new club its players are about ${LEAGUE.MEAN - LEAGUE.POOL_BELOW} overall, with a star now and then. More supporters, a Scout Office and an Academy lift it.`,
           'Each pre-season the Academy brings 3 prospects aged 17–19 into the pool, 4 with an Academy built and 5 at level 3; from level 2 they arrive as Young Guns.',
+          `Height can’t be trained, but anyone who arrives aged 17 to ${GROWTH_ARRIVAL_MAX_AGE} may still be growing. His card shows the range he could reach. The range is always true, and a better Academy narrows it. He grows between seasons and is done by ${GROWTH_DONE_AGE}.`,
+          `Imports are better and taller than the usual free agents. They sign one season at a time and ask ${percent(IMPORT_SALARY - 1)} more. No squad can hold more than ${IMPORT_SPOTS}, rivals included. Your scouts find one, and one more for each Scout Office level.`,
           'There is no minimum squad. A new club starts small, and you sign as many players as you want to cover injuries and expiring contracts. If you are short, the match still goes ahead: a man short, or with an empty bench. Nobody is signed for you: injuries and bans do not create replacements.',
         ],
       },
@@ -266,7 +270,7 @@ export const CLUB_PAGES: readonly GuidePage[] = [
       },
       {
         heading: 'Changing it in a match',
-        text: 'The panel beside the court has both rows. Tap one and your side switches the next time it matters. Skip plays the rest on the plan you last picked.',
+        text: 'The panel beside the court has both rows. Tap one and your side switches the next time it matters. Highlights stop at each break, and once a half when they are on a run, so you can. Result only plays the rest on the plan you last picked.',
       },
       {
         heading: 'Captain',
