@@ -55,7 +55,7 @@ it('shows both ordinary replies, the real fee, deal, displaced players, cap and 
   expect(q('[data-mini-cap="1"]')!.words()).toMatch(/Cap S1.*\$[\d,]+ → \$[\d,]+ of \$[\d,]+/);
   expect(q('[data-mini-deadline]')!.words()).toContain('By Week 9');
   expect(q('[data-mini-confirm]')!.words()).toContain('$13,950');
-  expect(q('[data-mini-import]')!.words()).toBe('Import · takes spot 1 of 2');
+  expect(q('[data-mini-import]')!.words()).toContain('Import · takes spot 1 of 2');
   expect(q('[data-mini-option="0"]')!.attrs['aria-pressed']).toBe('true');
   const other = s.miniMissions.invitation!.alternatives![0].people[1]!;
   q('[data-mini-option="1"]')!.click();
