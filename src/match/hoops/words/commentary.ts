@@ -15,6 +15,7 @@ import type { Side } from '../court';
 import { HOOPS } from '../knobs';
 import { hashId } from '../sheets';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
+import { DEFENCE_NAMES, OFFENCE_NAMES } from '../tactics';
 import { isDunk } from '../view/anim';
 import { LINES } from './commentaryLines';
 
@@ -44,6 +45,8 @@ export interface Fill {
   lo?: string | undefined;
   margin?: string | undefined;
   n?: string | undefined;
+  /** What a side changed to: `Perimeter, Press`. */
+  plan?: string | undefined;
 }
 
 /** A line as said. */
@@ -280,6 +283,7 @@ export class Commentary {
         return say('tip-off', 3);
       case 'quarter-start':
         memory.passes = 0;
+        if (e.change) return say('plan:behind', 3, { team: s.teams[e.change.side], plan: `${OFFENCE_NAMES[e.change.offence]}, ${DEFENCE_NAMES[e.change.defence]}` });
         return say(overtime ? 'overtime:start' : quarter === quarters ? 'quarter-start:last' : 'quarter-start', 3);
       case 'quarter-end':
         // The end of the match has its own words, on this same tick.
