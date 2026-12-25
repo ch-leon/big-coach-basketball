@@ -28,8 +28,8 @@ describe('how much the scout knows', () => {
     expect(labels[1]).toEqual(expect.arrayContaining(['Main man', 'Stay close to']));
     expect(labels[1]).not.toContain('How they play');
     expect(labels[2]).toContain('How they play');
-    expect(labels[2]).not.toContain('When they are behind');
-    expect(labels[3]).toContain('When they are behind');
+    expect(labels[2]).not.toContain('Late, when they are behind');
+    expect(labels[3]).toContain('Late, when they are behind');
     for (const d of [1, 2, 3] as const) expect(labels[d]).toEqual(expect.arrayContaining(labels[d - 1]!));
     expect(scoutReport(us, them)).toEqual(scoutReport(us, them, 1));
     const facts = scoutLines(scoutReport(us, them, 3)).map((l) => l.fact);
