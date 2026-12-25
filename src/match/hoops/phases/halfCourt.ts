@@ -5,7 +5,8 @@
 // open. With the clock nearly gone he shoots.
 import { add, dist, scale, type Vec } from '../../core/vec';
 import { mustShoot, timeLeft } from '../clock';
-import { attackDir, distToHoop, hoopOf, zonePoints, type Zone } from '../court';
+import { calledMan } from '../calls';
+import { attackDir, distToHoop, hoopOf, otherSide, zonePoints, type Zone } from '../court';
 import { driveContest, handleContest, passChance, reachContest, scoreChance, type ShotSituation } from '../contests';
 import { defenceNow, tiredness } from '../fatigue';
 import { pow } from '../exact';
@@ -14,7 +15,7 @@ import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating } from '../sheets';
 import { attack, cover } from '../tactics';
-import { catchFlat, defenceOf, emit, holder, markOf, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
+import { catchFlat, defenceOf, emit, holder, markOf, nearest, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { startPost, stepPost, wantsPost } from './post';
 import { callScreen, stepScreen, wantsScreen } from './screen';
 import { launchPass, passSituation, stepPass, throwsLob } from './pass';
@@ -61,11 +62,20 @@ export function stepHalfCourt(st: HoopsState, ballAt: Vec): void {
   if (playOn(st) && stepPlay(st, h, ballAt)) return;
   setShape(st, ballAt, new Set([h.id]));
   stepCut(st);
+  doubles(st, h);
   send(h, h.body.pos, HOOPS.move.jog, 'handle');
   if (st.ball.kind === 'held') st.ball.dribbling = false;
   // Over the screen, his man is a step behind: he goes.
   if (stepScreen(st, h) === 'over') return startDrive(st, h, HOOPS.screen.overDrive);
   if (st.phase.kind === 'half-court' && st.tick >= st.phase.nextLook) decide(st, h);
+}
+
+/** Told to double him, the nearest other defender goes at him while he has the ball, and leaves his own man open. */
+function doubles(st: HoopsState, h: HoopsPlayer): void {
+  if (calledMan(st, otherSide(st.offence), 'double') !== h) return;
+  const own = markOf(st, h);
+  const second = nearest(defenceOf(st).filter((d) => d !== own), h.body.pos)!.p;
+  send(second, toward(h.body.pos, second.body.pos, HOOPS.defence.onBall), HOOPS.move.guard, 'help');
 }
 
 // ── The cut ──────────────────────────────────────────────────────────────────
@@ -133,6 +143,9 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
     st.phase = { ...ph, nextLook: st.tick + ticks(HOOPS.endgame.look) };
     return;
   }
+  // The floor is cleared for one man: he gets it.
+  const alone = calledMan(st, st.offence, 'clear');
+  if (alone && alone !== h && st.passes < HOOPS.call.clear.passes) return launchPass(st, h, alone, 'pass', { ...meetAt(st, h, alone) });
   const own = shotSituationFor(st, h, h.body.pos, style, false);
   // Early in the set he passes up a jump shot for a better one, but never a layup.
   const a = attack(st);
@@ -144,7 +157,7 @@ function decide(st: HoopsState, h: HoopsPlayer): void {
       const at = { ...meetAt(st, h, p) };
       return { p, at, w: worth(st, shotSituationFor(st, p, at, 'catch', false)) * passChance(passSituation(st, h, p, at)) };
     });
-  const wPass = d.pass * Math.max(...mates.map((m) => m.w));
+  const wPass = (alone === h ? HOOPS.call.clear.pass : 1) * d.pass * Math.max(...mates.map((m) => m.w));
   const wDrive = timeLeft(st) >= ticks(HOOPS.drive.leaves) && distToHoop(h.body.pos, attackDir(st.offence)) > d.driveFrom ? lead * a.drive * d.drive * (driveRating(h.sheet.stats) / HOOPS.stat.baseline) * lateTaste(st, 'rim') : 0;
   const wWait = ph.cut && ph.cut.there === null && ph.cut.id !== h.id ? HOOPS.cut.wait : 0;
   const wScreen = hurries(st) ? 0 : wantsScreen(st, h);

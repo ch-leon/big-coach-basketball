@@ -15,6 +15,8 @@ class Box {
   readonly watch = new Watch(() => void this.cuts.push(this.ctrl.tick));
   readonly words: Commentary;
   readonly ctrl: HoopLabController;
+  /** Where the reel waited for the coach. */
+  readonly stops = new Set<number>();
   banner: Banner | null = null;
   /** What was on screen at each frame. */
   readonly shown: { tick: number; cut: number; banner: Banner | null; call: Call | null; line: string | null }[] = [];
@@ -42,6 +44,11 @@ class Box {
       this.look();
       this.watch.frame();
       this.look();
+      // The reel waits for the coach at a break: play on, as he would.
+      if (this.watch.waiting) {
+        this.stops.add(this.ctrl.tick);
+        this.ctrl.runner.play();
+      }
     }
     return this;
   }
@@ -77,7 +84,7 @@ describe('a reel', () => {
   it('says something in nearly every clip, and has the score right', () => {
     let clips = 0;
     let quiet = 0;
-    for (const { cuts, shown, ctrl } of reels.values()) {
+    for (const { cuts, stops, shown, ctrl } of reels.values()) {
       const score = new Map<number, string>();
       let home = 0;
       let away = 0;
@@ -86,6 +93,8 @@ describe('a reel', () => {
         score.set(e.tick, `${Math.max(home, away)}–${Math.min(home, away)}`);
       }
       for (const cut of cuts) {
+        // A cut to a stop shows no play: it asks the coach what he wants.
+        if (stops.has(cut)) continue;
         clips++;
         if (!shown.some((x) => x.cut === cut && x.line)) quiet++;
       }

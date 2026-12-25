@@ -54,7 +54,7 @@ own in the [match lab](https://ch-leon.github.io/big-coach-basketball/#hooplab).
 ## Not in the game
 
 Card Week, Roguelite, one-on-one challenges, Grand Final Week and the BIFF fights came out with the
-rugby league match. So did weather, draws, coach calls and match specials, and rugby league's set plays.
+rugby league match. So did weather, draws and match specials, and rugby league's set plays.
 A career from the rugby league game does not open here.
 
 ## Recently added
@@ -62,6 +62,10 @@ A career from the rugby league game does not open here.
 - **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
   page and brings 60 more supporters, and the cups you win stand in your home court
   ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
+- **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
+  coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
+  beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop
+  for you at each break and once a half when they are on a run, then show what your call did ([#97](https://github.com/ch-leon/big-coach-basketball/issues/97)).
 - **Promised minutes and moods.** You sign or renew a man as a Starter, a Rotation man or a Prospect. A bigger role
   costs less and wants more of the match. Keep the promise or his mood drops, and he asks more next time.
   Minutes warns you before you break one

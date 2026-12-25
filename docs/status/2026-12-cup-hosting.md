@@ -27,4 +27,7 @@ the mean a club a season, and ± is the 95% interval.
 A Cup already offered or drawn under the old hosting rule keeps its old prizes. Both sets are `CUP_PRIZES` in
 `src/data/openCupEntry.ts`.
 
+The middle column is the new hosting rule paid at the old prizes, which the script no longer prints: set the new rule's
+`CUP_PRIZES` to the old ones to see it.
+
 Run it again: `npx vite-node scripts/cup-hosting.ts -- 5000` (about 20 seconds).

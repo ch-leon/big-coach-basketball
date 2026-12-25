@@ -315,7 +315,7 @@ FIN-04 match base from the host's sporting division; a neutral final uses the lo
 entrant base. In the basketball game the lower-league club hosts, the rounds pay
 1M/2M/3M/4M/7M and a giant-killing pays +2 reputation more
 ([seasons §3](basketball-seasons.md#3-the-cup)). Retained salary-cap capacity does not affect M. For a Local-based
-tie, the cash values are $8k/$8k/$16k/$24k/$40k, separate from ordinary income.
+tie, the cash values are $8k/$16k/$24k/$32k/$56k, separate from ordinary income.
 Byes, cancellations and forfeits earn no cup prize. A played final records a title
 honour with the entire registered squad at that final, including reserves; later
 transfers and retirement do not rewrite it. A forfeited final still decides the

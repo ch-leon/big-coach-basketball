@@ -1,6 +1,7 @@
 // tests/systems/facilityLevels.test.ts — every facility level has something to say, and says something
 // new (docs/specs/basketball-grounds.md §2).
 import { beforeEach, describe, expect, it } from 'vitest';
+import { officeCallsLine } from '../../src/match/club/plans';
 import { createNewGame, getState } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { levelLine, nextLevelLine } from '../../src/systems/facilityLevels';
@@ -23,7 +24,8 @@ describe('what each level changes', () => {
   it('promises the morale the squad gets', () => {
     for (const id of ['canteen', 'coachsOffice'] as const) for (const level of [1, 2, 3] as const) {
       const state = { ...createNewGame('Morale', 88), facilities: [{ id: 'f', defId: id, level, x: 0, y: 0 }] };
-      expect(levelLine(id, level)).toBe(`The squad gains ${facilityMoraleBonus(state)} morale a week`);
+      const calls = id === 'coachsOffice' ? `, and you get ${officeCallsLine(level)} in a match` : '';
+      expect(levelLine(id, level)).toBe(`The squad gains ${facilityMoraleBonus(state)} morale a week${calls}`);
     }
   });
 
