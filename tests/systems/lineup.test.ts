@@ -4,8 +4,8 @@
 // (each man in the slot he was picked for, at the stats his fit leaves him).
 import { describe, it, expect } from 'vitest';
 import {
-  FIT, LINEUP_SLOTS, POSITION_SHORT, autoPick, autoPickKeepingPlan, describeFills, effectiveRating, lineupAverage, lineupChanges, occupant, placeAt, placeSigning, positionFit,
-  resolveLineup, setCaptain, signingNote, spotOf, statsAt, swapSpots,
+  FIT, LINEUP_SLOTS, POSITION_SHORT, autoPick, autoPickKeepingPlan, coverSeats, describeFills, effectiveRating, lineupAverage, lineupChanges, occupant, placeAt, placeSigning, positionFit,
+  resolveLineup, setCaptain, setRotation, signingNote, spotOf, statsAt, swapOnBoard, swapSpots,
 } from '../../src/systems/lineup';
 import { POSITIONS, generatePlayerAround, overallRating } from '../../src/data/player';
 import { createNewGame } from '../../src/core/state';
@@ -438,5 +438,66 @@ describe('a new signing (#416)', () => {
     const hurt = { ...recruit('PF', 80), injuredWeeks: 3 };
     expect(placeSigning(l, [...sq, hurt], hurt)).toEqual({ lineup: l, where: 'out' });
     expect(placeSigning(l, sq, sq.find((p) => p.id === 'PF-65')!).lineup).toBe(l);
+  });
+});
+
+describe('the rotation board (basketball #95)', () => {
+  const board = (l: Lineup, men: readonly Player[], away?: ReadonlySet<string>) => {
+    const today = resolveLineup(l, men, away);
+    return { today, five: today.starters.map((p) => p?.id), cover: coverSeats(today.bench, l.backups).map((p) => p?.id) };
+  };
+
+  it('seats the coach\'s pairs first, ignores men who are not on the bench, and fills the rest by fit', () => {
+    const bench = [{ id: 'c', position: 'C' }, { id: 'pg', position: 'PG' }, { id: 'sf', position: 'SF' }] as const;
+    expect(coverSeats(bench).map((b) => b?.id)).toEqual(['pg', undefined, 'sf', undefined, 'c']);
+    expect(coverSeats(bench, ['c', null, 'gone', null, null]).map((b) => b?.id)).toEqual(['c', 'pg', 'sf', undefined, undefined]);
+    expect(coverSeats(bench, ['c', 'c', null, null, null]).filter((b) => b?.id === 'c')).toHaveLength(1);
+  });
+
+  it('swaps any two of the ten and leaves the other eight alone', () => {
+    const men = squad(), l = { ...autoPick(men), minutes: [390, 360, 330, 300, 270] };
+    const before = board(l, men);
+    const places = [...['starter', 'backup'] as const].flatMap((role) => LINEUP_SLOTS.map((_, slot) => ({ role, slot })));
+    for (const a of places) for (const b of places) {
+      const next = swapOnBoard(l, before.today, a, b);
+      if (a === b) { expect(next).toBe(l); continue; }
+      const after = board(next, men);
+      const flat = (x: typeof before) => [...x.five, ...x.cover];
+      const want = flat(before), i = places.indexOf(a), j = places.indexOf(b);
+      [want[i], want[j]] = [want[j], want[i]];
+      expect(flat(after)).toEqual(want);
+      expect(next.minutes).toEqual(l.minutes);
+    }
+  });
+
+  it('will not move a man who is only filling in, and keeps an absent backup\'s place', () => {
+    const men = squad(), l = autoPick(men), whole = board(l, men);
+    const away = new Set([l.starters[0]!]);
+    expect(swapOnBoard(l, board(l, men, away).today, { role: 'starter', slot: 0 }, { role: 'starter', slot: 1 }, away)).toBe(l);
+    const set = swapOnBoard(l, whole.today, { role: 'backup', slot: 0 }, { role: 'backup', slot: 4 });
+    const out = new Set([set.backups![0]!]);
+    const again = swapOnBoard(set, board(set, men, out).today, { role: 'backup', slot: 1 }, { role: 'backup', slot: 2 }, out);
+    expect(again.backups![0]).toBe(set.backups![0]);
+    expect(board(again, men).cover[0]).toBe(set.backups![0]);
+  });
+
+  it('a preset clears the coach\'s minutes; Auto pick and a repair keep them', () => {
+    const men = squad(), minutes = [390, 360, 330, 300, 270], l = { ...autoPick(men), minutes };
+    expect(setRotation(l, 'deep')).not.toHaveProperty('minutes');
+    expect(autoPickKeepingPlan(men, l).minutes).toEqual(minutes);
+    const left = resolveLineup(l, men.filter((p) => p.id !== l.starters[2]));
+    expect(left.changed).toBe(true);
+    expect(left.lineup.minutes).toEqual(minutes);
+    expect(left.minutes).toEqual(minutes);
+  });
+
+  it('the match seats the bench as the board shows it', () => {
+    const men = squad(), l = autoPick(men);
+    const next = swapOnBoard(l, board(l, men).today, { role: 'backup', slot: 0 }, { role: 'backup', slot: 4 });
+    const { today, five, cover } = board(next, men);
+    const sheet = teamSheetFromSquad(men, 'a', 'A', ['#111111', '#eeeeee'], today);
+    const sides = hoopsSides(sheet, teamSheetFromSquad(squad(), 'b', 'B', ['#222222', '#dddddd']));
+    expect(sides.men.slice(0, 10).map((m) => m.entry?.id)).toEqual([...five, ...cover]);
+    expect(cover[0]).toBe('C-55');
   });
 });

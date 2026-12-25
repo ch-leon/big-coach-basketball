@@ -126,7 +126,7 @@ export function sanitize(name: unknown, props: Record<string, unknown>): Record<
 const TAB_OF: Readonly<Record<string, DockTab>> = {
   squad: 'squad', recruit: 'squad',
   training: 'training', drills: 'training', kitbag: 'training',
-  lineup: 'matchday', plan: 'matchday', plays: 'matchday', calls: 'matchday', playbook: 'matchday',
+  lineup: 'matchday', minutes: 'matchday', plan: 'matchday', plays: 'matchday', calls: 'matchday', playbook: 'matchday',
   events: 'season', missions: 'season', fixtures: 'season', ladder: 'season', history: 'season',
   office: 'club',
 };

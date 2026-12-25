@@ -11,6 +11,7 @@ import { overallRating, POSITIONS, positionWord } from '../data/player';
 import { lineupAbsences } from './playerAvailability';
 import { awaitingCampReplay } from './parkedLeagueFixture';
 import { BENCH, DEFAULT_ROTATION, DEFAULT_TACTICS, isDefence, isOffence, isRotation, type Rotation, type TeamTactics } from '../match/club/plans';
+import { validMinutes } from '../match/club/minutes';
 
 /** The five places in order. A match sheet uses the same order. */
 export const LINEUP_SLOTS: readonly Position[] = POSITIONS;
@@ -120,6 +121,9 @@ export interface Selection {
   tactics?: TeamTactics;
   /** The captain he picked (a player id); the sheet takes the default when null or not starting. */
   captain?: string | null;
+  /** The starters' minutes when he has set them, and who covers each position (`Lineup`). */
+  minutes?: number[];
+  backups?: (string | null)[];
 }
 
 export interface Resolved extends Selection {
@@ -268,7 +272,9 @@ export function resolveLineup(lineup: Lineup, squad: readonly Player[], away?: L
     captain === lineup.captain;
   return {
     starters, bench, rotation, tactics, captain, fills,
-    lineup: same ? lineup : { starters: clean, bench: cleanBench, rotation, tactics, captain },
+    ...(validMinutes(lineup.minutes) ? { minutes: lineup.minutes } : {}),
+    ...(lineup.backups ? { backups: lineup.backups } : {}),
+    lineup: same ? lineup : { ...lineup, starters: clean, bench: cleanBench, rotation, tactics, captain },
     changed: !same,
   };
 }
@@ -488,9 +494,63 @@ export function commitLineup(next: Lineup, source: 'coach' | 'repair' = 'coach')
   return true;
 }
 
-/** Change bench rotation while keeping the rest of the coach's plan. */
+/** Change bench rotation while keeping the rest of the coach's plan. A preset replaces minutes he set himself. */
 export function setRotation(lineup: Lineup, rotation: Rotation): Lineup {
-  return { ...lineup, rotation };
+  const { minutes: _, ...rest } = lineup;
+  return { ...rest, rotation };
+}
+
+// ── Who covers whom (docs/specs/basketball-players.md §1) ────────────────────
+
+/** The bench by the position each man covers: the coach's own pairs first, then best fit, then bench order. */
+export function coverSeats<T extends { id?: string; position: Position }>(bench: readonly T[], backups?: readonly (string | null)[]): (T | undefined)[] {
+  const seats: (T | undefined)[] = LINEUP_SLOTS.map(() => undefined);
+  const used = new Set<T>();
+  LINEUP_SLOTS.forEach((_, seat) => {
+    const id = backups?.[seat];
+    const man = id ? bench.find((b) => b.id === id && !used.has(b)) : undefined;
+    if (man) { seats[seat] = man; used.add(man); }
+  });
+  const pairs = bench.flatMap((man, i) => LINEUP_SLOTS.map((pos, seat) => ({ man, i, seat, fit: positionFit(man.position, pos) })));
+  pairs.sort((a, b) => b.fit - a.fit || a.i - b.i || a.seat - b.seat);
+  for (const { man, seat } of pairs) {
+    if (seats[seat] || used.has(man)) continue;
+    seats[seat] = man;
+    used.add(man);
+  }
+  return seats;
+}
+
+/** A place on the rotation board: a position's starter or his backup. */
+export interface BoardPlace {
+  role: 'starter' | 'backup';
+  slot: number;
+}
+
+/**
+ * Swap two men on the rotation board. The minutes stay with the places. The other pairs are kept
+ * as they stand today, so moving one backup never reshuffles the rest. With a starter out, a swap
+ * can still change who fills in for him: resolveLineup picks the best cover again. The same object when either
+ * man is only filling in today: his place belongs to someone else.
+ */
+export function swapOnBoard(lineup: Lineup, today: Pick<Resolved, 'starters' | 'bench'>, a: BoardPlace, b: BoardPlace, away?: LineupAvailability): Lineup {
+  const seats = coverSeats(today.bench, lineup.backups);
+  const at = (p: BoardPlace): string | undefined => (p.role === 'starter' ? today.starters[p.slot] : seats[p.slot])?.id;
+  const ia = at(a), ib = at(b);
+  if (!ia || !ib || ia === ib) return lineup;
+  const sa = spotOf(lineup, ia), sb = spotOf(lineup, ib);
+  const own = (p: BoardPlace, s: Spot | null): boolean => (p.role === 'starter' ? s?.kind === 'starter' && s.slot === p.slot : s?.kind === 'bench');
+  if (!own(a, sa) || !own(b, sb)) return lineup;
+  // A backup who is out today keeps the position he was given.
+  const backups = seats.map((m, slot) => {
+    const kept = lineup.backups?.[slot];
+    return kept && lineup.bench.includes(kept) && !today.bench.some((p) => p.id === kept) ? kept : m?.id ?? null;
+  });
+  if (a.role === 'backup') backups[a.slot] = ib;
+  if (b.role === 'backup') backups[b.slot] = ia;
+  const next = a.role === 'backup' && b.role === 'backup' ? lineup : swapSpots(lineup, sa!, sb!, away);
+  if (next === lineup && a.role !== b.role) return lineup;
+  return a.role === 'starter' && b.role === 'starter' ? next : { ...next, backups };
 }
 
 /** How many of the ten spots (the five places, the five seats) hold a different man in `b` than in `a`. */
@@ -503,5 +563,8 @@ export function lineupChanges(a: Lineup, b: Lineup): number {
 
 /** Auto pick changes the ten while retaining the coach's plan. */
 export function autoPickKeepingPlan(squad: readonly Player[], lineup: Lineup, away?: LineupAvailability): Lineup {
-  return { ...autoPick(squad, lineup.rotation, validTactics(lineup.tactics), away), captain: lineup.captain ?? null };
+  return {
+    ...autoPick(squad, lineup.rotation, validTactics(lineup.tactics), away), captain: lineup.captain ?? null,
+    ...(lineup.minutes ? { minutes: lineup.minutes } : {}), ...(lineup.backups ? { backups: lineup.backups } : {}),
+  };
 }
