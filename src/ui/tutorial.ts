@@ -89,6 +89,9 @@ const buildOpen = (): boolean => typeof document !== 'undefined' && !!document.q
 const RECRUIT_LIST = '[data-screen-key="recruit"] .nrl-screen-body';
 /** In Cards, a picked card puts its sign bar where the dock was: the ring moves to its Sign. */
 const RECRUIT_SIGN_BAR = '[data-screen-key="recruit"] .nrl-recruit-signbar:not([hidden])';
+/** What he is promised, asked over any of them before he signs (#96). */
+const ROLE_PICKER = '[data-role-picker]';
+const rolePickerOpen = (): boolean => typeof document !== 'undefined' && !!document.querySelector(ROLE_PICKER);
 const FREE_AGENT_PAGE = '.nrl-player-modal.nrl-player-free';
 
 export const STEPS: readonly TutorialStep[] = [
@@ -130,10 +133,12 @@ export const STEPS: readonly TutorialStep[] = [
     id: 'recruit',
     // Who to sign is the coach's choice, so the ring takes the whole list, not one row; a
     // picked card's sign bar takes it next; a free agent's page opened over them is rung
-    // whole in its place (Sign is on its Deal tab).
+    // whole in its place (Sign is on its Deal tab). The promise asked before he signs is rung over them all.
     // A squad man's page has no Sign (Renew, Sell, Release), so it gets no ring.
-    text: 'Sign a player you can afford, and leave enough for the bills.',
-    anchor: `${RECRUIT_SIGN_BAR}, ${RECRUIT_LIST}, ${FREE_AGENT_PAGE}, ${inSquad('recruit')}`,
+    get text() {
+      return rolePickerOpen() ? 'Pick how much he plays, then tap Sign him.' : 'Sign a player you can afford, and leave enough for the bills.';
+    },
+    anchor: `${ROLE_PICKER}, ${RECRUIT_SIGN_BAR}, ${RECRUIT_LIST}, ${FREE_AGENT_PAGE}, ${inSquad('recruit')}`,
     advanceOn: 'player:signed',
     opens: 'recruit',
     tap: 3,

@@ -270,8 +270,8 @@ ${RECRUIT_NEEDS_CSS}
   .nrl-recruit-signbar-actions .nrl-btn { padding-inline: 6px; }
 }
 .nrl-recruit-signbar-actions .nrl-btn:disabled { background: var(--nrl-raised); color: var(--nrl-neg); opacity: 1; text-transform: none; }
-/* The Recruit tutorial normally docks at the foot. Keep it clear of the selected player's actions. */
-#ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])) .nrl-tutorial-bubble[data-step="recruit"] {
+/* The Recruit tutorial normally docks at the foot. Keep it clear of the selected player's actions; the promise asked over them has the foot free. */
+#ui-root:has(> .nrl-recruit-cards .nrl-recruit-signbar:not([hidden])):not(:has([data-role-picker])) .nrl-tutorial-bubble[data-step="recruit"] {
   top: calc(var(--nrl-hud-h, 0px) + var(--nrl-safe-t) + 4px); bottom: auto;
 }
 .nrl-card-motion-signed { position: absolute; inset-inline: 10px; top: 42%; text-align: center; font: 400 1.125rem/1 var(--nrl-f-display); border-width: 2px; }
