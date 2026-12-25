@@ -34,7 +34,7 @@ describe('squad portrait preview', () => {
     const original = portraitDataUrl(player, TRAINING_KIT, digest);
     await loadPortraitArt();
     expect(portraitCacheSize()).toBe(0);
-    const image = framedBust(appearanceFor(player.id, player.position), TRAINING_KIT, mouthForPlayer(player.id));
+    const image = framedBust({ ...appearanceFor(player.id), stature: 0 }, TRAINING_KIT, mouthForPlayer(player.id));
     expect(image.w * 52).toBe(image.h * 48);
     expect(portraitDataUrl(player, TRAINING_KIT, digest)).toBe(digest(image));
     expect(digest(image)).not.toBe(original);
@@ -49,7 +49,8 @@ describe('squad portrait preview', () => {
     const first = portraitDataUrl(player, kit, encode);
     expect(portraitDataUrl({ ...player, id: 'two' }, { ...kit }, encode)).toBe(first);
     expect(encode).toHaveBeenCalledTimes(1);
-    expect(portraitDataUrl({ ...player, position: 'C' }, kit, encode)).not.toBe(first);
+    expect(portraitDataUrl({ ...player, position: 'C' }, kit, encode)).toBe(first);
+    expect(portraitDataUrl({ ...player, heightCm: 208 }, kit, encode)).not.toBe(first);
     expect(portraitDataUrl(player, { ...kit, jerseyShade: 0xff00ff }, encode)).not.toBe(first);
     expect(encode).toHaveBeenCalledTimes(3);
   });

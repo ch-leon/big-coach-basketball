@@ -4,7 +4,7 @@
 // after every seek, and it never touches the match's dice.
 import { faceDetails } from '../../../../../art/prototype/details';
 import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
-import type { Position } from '../../../sheets';
+import { courtStature, statureFor } from '../../../../../art/playerFigure';
 import type { ManView } from '../../../snapshot';
 import { KIT_BASE, hashKey, type Identity } from '../look';
 import { stripFor, type Hooper } from './body';
@@ -21,33 +21,27 @@ const MOUTH = ['closed', 'smirk', 'parted', 'smile'] as const;
 /** White, black, gold and fluoro sneakers. */
 const SHOES = [0xf3eee0, 0x293449, 0xe6be57, 0x8fd93f] as const;
 
-/** Guards are lean and short, wings athletic, bigs broad and tall (in shin rows: half a match pixel of leg, half of hip, each). */
-const FRAME: Readonly<Record<Position, { builds: readonly ChibiLook['build'][]; stature: readonly [number, number] }>> = {
-  PG: { builds: ['lean'], stature: [-3, -2] },
-  SG: { builds: ['lean', 'athletic'], stature: [-1, 0] },
-  SF: { builds: ['athletic'], stature: [1, 2] },
-  PF: { builds: ['athletic', 'stocky'], stature: [3, 4] },
-  C: { builds: ['stocky'], stature: [5, 6] },
-};
+const BUILDS = ['lean', 'athletic', 'stocky'] as const;
 
 const pick = <T>(from: readonly T[], h: number): T => from[h % from.length]!;
 
 type Cut = (typeof CUTS)[number];
-const rollFor = (p: Identity, what: string): number => hashKey(`${p.side}|${p.name}|${p.num}/${what}`);
+// A lab team is generated in a fixed order. Only legacy pictures lack its key.
+const keyFor = (p: Identity): string => p.rosterKey ?? `legacy/${p.id ?? 0}`;
+const rollFor = (p: Identity, what: string): number => hashKey(`${keyFor(p)}/${what}`);
 const ownCut = (p: Identity): Cut => pick(CUTS, rollFor(p, 'cut'));
 
 /** One player's look, in his own cut unless given another. What goes with a cut (a tie, room for a headband) follows it. */
 export function hooperLook(p: Identity, cut: Cut = ownCut(p)): ChibiLook {
   const roll = (what: string): number => rollFor(p, what);
-  const { builds, stature } = FRAME[p.pos];
   const beard = roll('beard') % 5 === 0;
   const whiskers = roll('whiskers') % 6;
   const band = cut !== 'headband' && cut !== 'curls' && cut !== 'ponytail' && roll('band') % 5 === 0;
   const skin = pick(SKIN, roll('skin'));
   const look: ChibiLook = {
     skin, hair: pick(skin === SKIN[0] || skin === SKIN[1] ? FAIR_HAIR : DARK_HAIR, roll('hair')), head: cut, jaw: pick(JAW, roll('jaw')), features: pick(FEATURES, roll('features')),
-    beard, restingMouth: pick(MOUTH, roll('mouth')), build: pick(builds, roll('build')), tape: roll('wrist') % 3 === 0,
-    boots: pick(SHOES, roll('shoes')), stature: stature[0] + (roll('stature') % (stature[1] - stature[0] + 1)), number: p.num,
+    beard, restingMouth: pick(MOUTH, roll('mouth')), build: pick(BUILDS, roll('build')), tape: roll('wrist') % 3 === 0,
+    boots: pick(SHOES, roll('shoes')), stature: courtStature(statureFor(p.heightCm)), number: p.num,
     ...(!beard && whiskers < 2 && { facialHair: whiskers === 0 ? ('moustache' as const) : ('stubble' as const) }),
     ...(band && { headwear: { kind: 'band' as const, color: KIT_BASE[p.side].trim } }),
     ...((cut === 'braids' || cut === 'ponytail') && { hairTie: KIT_BASE[p.side].trim }),
@@ -57,7 +51,7 @@ export function hooperLook(p: Identity, cut: Cut = ownCut(p)): ChibiLook {
 
 /** The rugby players' finer details (the cut within a haircut, eyes, nose, a scar or freckles), less the ear that twenty seasons of scrums leave. */
 function finer(p: Identity, look: ChibiLook): ReturnType<typeof faceDetails> {
-  const { mark, ...rest } = faceDetails(`${p.side}|${p.name}|${p.num}`, look);
+  const { mark, ...rest } = faceDetails(keyFor(p), look);
   return mark === undefined || mark === 'ear' ? rest : { ...rest, mark };
 }
 
@@ -76,13 +70,9 @@ export function hooperTeam(squad: readonly Identity[]): Hooper[] {
   });
 }
 
-/**
- * A club player as he is on a court: his own face and hair from the club's screens, with a
- * basketball player's frame for his position. `own` is his look there.
- */
-export function clubLook(own: ChibiLook, p: Identity): ChibiLook {
-  const { stature, boots } = hooperLook(p);
-  return { ...own, stature, boots, number: p.num };
+/** His own portrait and training look, with the court's larger shin scale. */
+export function clubLook(own: ChibiLook, number: number): ChibiLook {
+  return { ...own, stature: courtStature(own.stature), number };
 }
 
 /** Whoever has a look of his own (a club match's players, who are known at the club); null for one made up here. */
@@ -96,7 +86,7 @@ export function hooperMen(men: readonly ManView[], lookFor?: LookFor): Hooper[] 
     hooperTeam(squad).forEach((h, k) => {
       const man = squad[k]!;
       const own = lookFor?.(man);
-      out[man.id] = own ? { ...h, look: clubLook(own, man) } : h;
+      out[man.id] = own ? { ...h, look: clubLook(own, man.num) } : h;
     });
   }
   return out;

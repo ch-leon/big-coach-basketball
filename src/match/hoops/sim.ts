@@ -163,6 +163,8 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       pos: m.sheet.pos,
       num: m.sheet.num,
       name: m.sheet.name,
+      rosterKey: `${this.state.teams[m.side].id}/${m.place}`,
+      heightCm: m.sheet.heightCm,
       fouls: m.fouls,
       trouble: inTrouble(m.fouls, quarter, quarters),
       out: fouledOut(m),

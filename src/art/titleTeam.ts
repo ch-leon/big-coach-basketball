@@ -9,6 +9,7 @@ export interface TitlePlayer {
   name: string;
   appearanceKey?: string;
   position: Position;
+  heightCm?: number;
 }
 export type TitleStance = 'ball' | 'folded' | 'hips' | 'stand';
 export type TitlePlayerArt = (player: TitlePlayer, kit: Kit, stance: TitleStance) => PixelBuffer;

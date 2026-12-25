@@ -9,6 +9,8 @@ export type Facing = 'front' | 'back' | 'side';
 export const JAWS = ['round', 'square', 'narrow'] as const;
 export const PROFILE_JAWS = [...JAWS, 'broad', 'long', 'soft'] as const;
 export interface HeadLook {
+  /** A prepainted 17 × 18 head for a small training pose, including its expression. */
+  headPixels?: PixelBuffer;
   skin: number;
   hair: number;
   hairTie?: number;
@@ -134,6 +136,7 @@ export function paintProfileHeadwear(b: PixelBuffer, wear: NonNullable<HeadLook[
  * braids and the headband's tails. The two upward gazes are drawn within the same head and collar.
  */
 export function drawHead(a: HeadLook, kit: Kit, facing: Facing, sway = 0, lookUp = 0): PixelBuffer {
+  if (a.headPixels) return a.headPixels;
   const b = new PixelBuffer(17, 18);
   const skinShade = shade(a.skin, .74);
   const skinLight = mix(a.skin, 0xffefd9, .17);

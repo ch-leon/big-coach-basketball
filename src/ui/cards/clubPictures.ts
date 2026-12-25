@@ -62,7 +62,7 @@ export function drillPicture(id: DrillId, { league, squad }: Club): CardPicture 
   const ratio = drillPixelRatio;
   return {
     slot: `drill:${id}`,
-    version: [kitVersion(kit), ratio, ...players.map(p => `${p.appearanceKey ?? p.id}.${p.position}`)].join('|'),
+    version: [kitVersion(kit), ratio, ...players.map(p => `${p.appearanceKey ?? p.id}.${p.heightCm}`)].join('|'),
     focus,
     paint: () => {
       const scene = document.createElement('canvas');

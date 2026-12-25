@@ -187,7 +187,7 @@ const TIMING: Readonly<Partial<Record<HoopsAnim, readonly number[]>>> = {
 };
 
 /** The key poses of each action, for one view. `v` picks a number by view: front, side, back. */
-function keys(anim: HoopsAnim, view: View): readonly Key[] {
+function keys(anim: HoopsAnim, view: View, stature: number): readonly Key[] {
   const at = view === 'front' ? 0 : view === 'side' ? 1 : 2;
   const v = (front: number, side: number, back: number): number => [front, side, back][at]!;
   const back = view === 'back';
@@ -401,10 +401,10 @@ function keys(anim: HoopsAnim, view: View): readonly Key[] {
         { dip: 5, lean: 9, near: [-25, 0, 22], far: [27, 3, 18], nearArm: nearUp([-24, -20]), farArm: farUp([27, -24]), mouth: 'parted' },
       ];
     }
-    // On the bench: sat up watching, two frames, then slumped over his knees.
+    // Hips stay on the cushion. Carry some height in the torso, even when slumped.
     case 'seat': {
       const sat = (u: number, slump: boolean): Key => ({
-        sat: 33, near: [-14, 0, 0], far: [16, 0, 0], lean: slump ? 13 : 4, stretch: (slump ? -10 : -2) - u, nod: slump ? 6 : 0,
+        sat: 33, near: [-14, 0, 0], far: [16, 0, 0], lean: slump ? 13 : 4, stretch: stature + (slump ? -10 : -2) - u, nod: slump ? 6 : 0,
         nearArm: { to: [v(-7, 14, -11), slump ? 24 : 27], half: 17, bend: [-1, 0.2], ...(back && { layer: 'over' as const }) }, farArm: { to: [v(10, 18, 11), slump ? 24 : 27], half: 17, bend: [1, 0.2], ...(back && { layer: behind }) },
       });
       return [sat(0, false), sat(1, false), sat(0, true), sat(1.5, true)];
@@ -507,7 +507,7 @@ export function hooperPose(a: ChibiLook, p: HooperPicture): Pose {
   if (p.anim === 'dribble') return dribble(a, p.view, f, p.moving);
   if (p.anim === 'defend') return defend(a, p.view, f, p.moving);
   const t = TIMING[p.anim]?.[f] ?? 0;
-  const k = keys(p.anim, p.view);
+  const k = keys(p.anim, p.view, a.stature);
   const i = Math.min(k.length - 1, Math.floor(t));
   const from = solve(a, p.view, k[i]!);
   return t === i ? from : blend(from, solve(a, p.view, k[i + 1]!), t - i);

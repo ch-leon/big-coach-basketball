@@ -1,7 +1,7 @@
 import { drawHonour, drawHonoursCaptain, drawHonoursStage, type HonourArt } from '../art/honours';
 import { kitFromColors, kitFromDesign, type Kit } from '../art/match/kit';
 import { encodeCanvas } from '../art/portrait';
-import { appearanceFor } from '../art/prototype/player';
+import { playerFigure } from '../art/playerFigure';
 import { DEFAULT_PLAYER_COLORS } from '../config';
 import type { GameState, Player } from '../core/state';
 import type { RosterEntry } from '../sim/events';
@@ -10,7 +10,7 @@ import { sideRoles } from './screens/player';
 import { el } from './dom';
 
 export interface HonourCaptain {
-  player: Pick<Player, 'position' | 'name'> & Pick<RosterEntry, 'appearanceKey' | 'id'>;
+  player: Pick<Player, 'position' | 'name'> & Pick<RosterEntry, 'appearanceKey' | 'id' | 'heightCm'>;
   kit: Kit;
 }
 
@@ -64,7 +64,7 @@ export function honourStage(kind: HonourArt, captain?: HonourCaptain): HTMLEleme
   const figures: HTMLElement[] = [];
   if (captain) {
     const { player, kit } = captain;
-    const look = appearanceFor(player.appearanceKey ?? player.id ?? player.name, player.position);
+    const look = playerFigure(player.appearanceKey ?? player.id ?? player.name, player.heightCm);
     const image = (up: boolean) => {
       const pixels = renderCaptain(look, kit, up);
       return el('img', { attrs: {

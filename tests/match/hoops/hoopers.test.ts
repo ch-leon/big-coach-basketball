@@ -18,7 +18,10 @@ import type { Identity } from '../../../src/match/hoops/view/art/look';
 vi.setConfig({ testTimeout: 60_000 });
 
 const ANIMS = Object.keys(FRAMES) as HoopsAnim[];
-const five = (side: 'home' | 'away'): Identity[] => labSides('red', 'blue')[side].players.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos }));
+const five = (side: 'home' | 'away'): Identity[] => {
+  const team = labSides('red', 'blue')[side];
+  return team.players.map((p, i) => ({ ...p, side, rosterKey: `${team.id}/${i}` }));
+};
 const home = hooperTeam(five('home'));
 const away = hooperTeam(five('away'));
 
@@ -58,14 +61,14 @@ describe('who they are', () => {
   });
 
   it('every cut and skin turns up, and nobody wears a scrum cap', () => {
-    const many = Array.from({ length: 300 }, (_, i) => hooperLook({ side: 'away', name: `Player ${i}`, num: i % 99, pos: 'SF' }));
+    const many = Array.from({ length: 300 }, (_, i) => hooperLook({ side: 'away', rosterKey: `demo/${i}`, name: `Player ${i}`, num: i % 99, pos: 'SF' }));
     expect(new Set(many.map((l) => l.head)).size).toBe(CUTS.length);
     expect(new Set(many.map((l) => l.skin)).size).toBe(5);
     expect(many.some((l) => l.head === 'headgear')).toBe(false);
   });
 
   it('the rugby game\'s finer faces and cuts all turn up, but for a scrummager\'s ear', () => {
-    const many = Array.from({ length: 1500 }, (_, i) => hooperLook({ side: i % 2 ? 'home' : 'away', name: `Player ${i}`, num: i % 99, pos: 'SF' }));
+    const many = Array.from({ length: 1500 }, (_, i) => hooperLook({ side: i % 2 ? 'home' : 'away', rosterKey: `demo/${i}`, name: `Player ${i}`, num: i % 99, pos: 'SF' }));
     const seen = <T>(of: (l: (typeof many)[number]) => T | undefined): Set<T> => new Set(many.map(of).filter((v) => v !== undefined));
     expect(seen((l) => l.cut)).toEqual(new Set(Object.values(FINER).flat()));
     expect(seen((l) => l.eyes)).toEqual(new Set(EYES));
@@ -82,7 +85,7 @@ describe('who they are', () => {
   it('every cut fits the frame on the tallest man, reaching up and running', () => {
     const tallest = new Map<string, Hooper>();
     for (let i = 0; i < 1500; i++) {
-      const h = hooperTeam([{ side: 'home', name: `Player ${i}`, num: 8, pos: 'C' }])[0]!;
+      const h = hooperTeam([{ side: 'home', rosterKey: `demo/${i}`, name: `Player ${i}`, num: 8, pos: 'C', heightCm: 216 }])[0]!;
       if (h.look.stature === 6) tallest.set(`${h.look.head}/${h.look.cut ?? 'plain'}`, h);
     }
     expect(tallest.size).toBe(CUTS.length + Object.values(FINER).flat().length);
@@ -97,7 +100,7 @@ describe('who they are', () => {
   it('a cut that leaves no room for a headband never gets one, even when it was handed on', () => {
     let moved = 0;
     for (let i = 0; i < 400; i++) {
-      const ids = Array.from({ length: 5 }, (_, k) => ({ side: 'home' as const, name: `Player ${i}-${k}`, num: k, pos: 'SF' as const }));
+      const ids = Array.from({ length: 5 }, (_, k) => ({ side: 'home' as const, rosterKey: `demo/${i}/${k}`, name: `Player ${i}-${k}`, num: k, pos: 'SF' as const }));
       hooperTeam(ids).forEach((h, k) => {
         if (h.look.head !== hooperLook(ids[k]!).head) moved++;
         if (['headband', 'curls', 'ponytail'].includes(h.look.head!)) expect(h.look.headwear, ids[k]!.name).toBeUndefined();
@@ -107,13 +110,14 @@ describe('who they are', () => {
     expect(moved).toBeGreaterThan(200);
   });
 
-  it('bigs stand taller than wings, and wings taller than guards', () => {
+  it('207 cm stands taller than 198 cm, and 198 cm taller than 186 cm', () => {
     const tall = (h: Hooper): number => {
       const { headwear: _off, ...look } = h.look;
       const b = bounds(paintHooper({ ...h, look: { ...look, head: 'bald' } }, picture('idle', 0)));
       return b.bottom - b.top;
     };
-    for (const side of [home, away]) {
+    for (const which of ['home', 'away'] as const) {
+      const side = hooperTeam(five(which).map((p, i) => ({ ...p, heightCm: [186, 191, 198, 202, 207][i]! })));
       expect(tall(side[4]!)).toBeGreaterThan(tall(side[2]!));
       expect(tall(side[2]!)).toBeGreaterThan(tall(side[0]!));
       // The size the camera and the pop-ups are set for (two painted pixels to a world px).

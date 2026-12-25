@@ -1,4 +1,5 @@
-import { appearanceFor, type Appearance, type castLooks } from '../../../art/prototype/player';
+import { playerFigure } from '../../../art/playerFigure';
+import type { Appearance, castLooks } from '../../../art/prototype/player';
 import type { Position } from '../../../core/state';
 
 /** Extra details belong to a drawing. They never travel through a save or the match RNG. */
@@ -14,6 +15,7 @@ export interface Subject {
   name: string;
   appearanceKey?: string;
   position: Position;
+  heightCm?: number;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface Subject {
  */
 export function chibiLook(player: Subject, cast?: ReturnType<typeof castLooks>): ChibiLook {
   const who = player.id ?? player.name;
-  const look = appearanceFor(player.appearanceKey ?? who, player.position);
+  const look = playerFigure(player.appearanceKey ?? who, player.heightCm);
   const number = cast?.(who).number;
   return number === undefined ? look : { ...look, number };
 }

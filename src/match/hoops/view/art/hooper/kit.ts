@@ -132,7 +132,8 @@ export function printNumber(b: PixelBuffer, number: number, at: P, shirt: Ramp, 
   };
   if (luminance(shirt[2]) > LIGHT_SINGLET) {
     // Backed in the shirt itself, so a dark collar does not run into them.
-    stamp(shirt[2], 2);
+    // Leave room for the club colour around two digits on a lean chest.
+    stamp(shirt[2], label.length > 1 ? 3 : 2);
     stamp(mix(shirt[0], ink, 0.75), 0);
     return;
   }

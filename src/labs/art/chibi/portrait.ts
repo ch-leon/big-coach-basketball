@@ -33,6 +33,12 @@ export function framedBust(look: ChibiLook, kit: Kit, mouth: Mouth) {
   frame.fillRect(2, 3, 80, 85, 0x394766);
   frame.fillRect(2, 39, 80, 49, 0x303b59);
   frame.fillRect(2, 62, 80, 26, 0x272e49);
-  frame.blit(drawBust(look, kit, mouth), 2, 8);
+  // Move the whole bust, keeping the original face and collar together.
+  // Fill the lower edge of the jersey when the taller crop exposes it.
+  const bust = drawBust(look, kit, mouth);
+  const y = 8 - look.stature;
+  frame.blit(bust, 2, y);
+  const stride = frame.w * 4;
+  for (let row = y + bust.h; row < 88; row++) frame.data.copyWithin(row * stride, (row - 1) * stride, row * stride);
   return frame;
 }
