@@ -24,6 +24,17 @@ export function pictureKey(p: HooperPicture): string {
   return `${p.anim}${loose && p.moving ? '+' : ''}/${reel(p.anim, p.frame)}/${p.view}${p.left ? '<' : '>'}${holding(p) ? 'b' : ''}${p.blink && p.view !== 'back' ? 'z' : ''}`;
 }
 
+/** New pictures painted in one frame, and the most frames a man keeps the one he has on because of it. */
+export const PAINT = { most: 3, wait: 2 } as const;
+
+/** What a man's canvas has on it: the picture's key, whose it is, whether the ball is in it, and the frames he has been kept waiting for the next. */
+export interface Worn {
+  shown: string;
+  man: Hooper | null;
+  ball: boolean;
+  waited: number;
+}
+
 export class HooperFrames {
   private readonly frames: FrameStore<StoredFrame>;
   private readonly heads: FrameStore<{ pixels: PixelBuffer; bytes: number }>;
@@ -31,6 +42,8 @@ export class HooperFrames {
   private readonly tags = new Map<string, string>();
   private readonly known = new WeakMap<Hooper, string>();
   painted = 0;
+  /** How many more may be painted this frame. */
+  private left = Infinity;
 
   constructor(limits: { frames: number; bytes: number; heads: number } = LIMITS) {
     this.frames = new FrameStore(limits.frames, limits.bytes);
@@ -47,6 +60,34 @@ export class HooperFrames {
       this.known.set(h, id);
     }
     return `${id} ${pictureKey(p)}`;
+  }
+
+  /** A new frame of the match. `all`: every picture is wanted at once (a seek, a step). */
+  begin(all: boolean): void {
+    this.left = all ? Infinity : PAINT.most;
+  }
+
+  /**
+   * The key of the picture to put on a canvas now, or null to leave what is on it: it is the same
+   * one, or it isn't painted and can wait. It can't for another man's, nor when the ball has come
+   * into his hands or left them: the ball would be drawn nowhere, or twice.
+   */
+  next(on: Worn, h: Hooper, p: HooperPicture): string | null {
+    const key = this.key(h, p);
+    if (key === on.shown) return null;
+    const ball = holding(p);
+    if (!this.frames.has(key)) {
+      if (this.left <= 0 && on.waited < PAINT.wait && on.man === h && on.ball === ball) {
+        on.waited++;
+        return null;
+      }
+      this.left--;
+    }
+    on.shown = key;
+    on.man = h;
+    on.ball = ball;
+    on.waited = 0;
+    return key;
   }
 
   /** Fill `out` (FRAME_W × FRAME_H) with a player's picture, painting it if it isn't kept. */

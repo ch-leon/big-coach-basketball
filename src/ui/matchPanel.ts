@@ -150,14 +150,16 @@ function ensureStyles(): void {
   style.textContent = `
 .nrl-mp {
   position: fixed; box-sizing: border-box; z-index: 30; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 8px; padding: calc(8px + var(--nrl-safe-t)) calc(10px + var(--nrl-safe-r)) calc(8px + var(--nrl-safe-b)) 10px;
+  display: flex; flex-direction: column; gap: 8px; padding: calc(8px + var(--nrl-safe-t)) calc(10px + var(--nrl-safe-r)) 8px 10px;
+  /* A border and not padding, so a button being scrolled past never sits under the home bar. */
+  border: 0 solid var(--nrl-navy); border-bottom-width: var(--nrl-safe-b);
   background: var(--nrl-navy); color: var(--nrl-text); font-family: var(--nrl-f-body);
 }
 .nrl-mp-row { display: flex; flex-wrap: wrap; gap: 5px; }
 .nrl-mp-group { display: flex; flex-direction: column; gap: 4px; }
 .nrl-mp-label { font-size: 0.75rem; font-weight: 600; color: var(--nrl-muted); }
 .nrl-btn.nrl-mp-btn { flex: 1 1 auto; min-width: 40px; min-height: 40px; height: auto; padding: 2px 8px; border-radius: 9px; font-size: 0.8125rem; touch-action: manipulation; }
-@media (pointer: coarse) { .nrl-btn.nrl-mp-btn { min-height: 44px; } }
+@media (pointer: coarse) { .nrl-btn.nrl-mp-btn { min-width: 44px; min-height: 44px; } }
 .nrl-btn.nrl-mp-btn[aria-pressed="true"] { background: var(--nrl-accent); color: var(--nrl-on-accent); }
 .nrl-mp-five { display: flex; flex-direction: column; gap: 3px; }
 .nrl-mp-man { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto 46px; align-items: center; gap: 6px; font-size: 0.8125rem; }

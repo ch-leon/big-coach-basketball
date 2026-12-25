@@ -97,6 +97,8 @@ export interface HoopsLayout {
 }
 
 export const MIN_TEXT_PX = 12;
+/** The least a button is each way, CSS px: a fingertip. */
+export const TOUCH_PX = 44;
 /** A standing player, art px from soles to crown (guards a little under, centres a little over: art/hooper/), and half the room a body takes sideways. */
 export const FIGURE_ART_PX = 37;
 export const FIGURE_HALF_W = 13;

@@ -76,6 +76,9 @@ A career from the rugby league game does not open here.
   The card shows a range that is always true, and a better Academy narrows it. They grow between
   seasons and are done by 21. Men already in a career keep their height; new juniors can grow
   ([#106](https://github.com/ch-leon/big-coach-basketball/issues/106)).
+- **Matches are easier to play on a phone.** Every button in a match is big enough for a finger, and none hides under the
+  home bar. With the phone set to reduce motion, sparks, trails and the jumping crowd stop too. There are fewer
+  short hitches when everyone moves at once ([#43](https://github.com/ch-leon/big-coach-basketball/issues/43)).
 - **Timeouts and coach's calls, in the match.** A timeout stops the clock, rests legs a little, ends a run and lets the
   coach change his plan and five. Eight calls, from *Go inside* to *Foul to stop the clock*, lean on the next few possessions. One button
   beside the court holds them all. The Coach's Office sets how many both coaches get, and the rival's coach uses his. Highlights stop

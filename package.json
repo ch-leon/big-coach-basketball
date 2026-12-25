@@ -21,6 +21,7 @@
     "qa:sponsors": "vite-node scripts/qa-sponsors.ts --",
     "qa:promises": "vite-node scripts/qa-promises.ts --",
     "e2e:club": "node scripts/e2e-club.mjs",
+    "same-match": "node scripts/same-match.mjs",
     "soak:personas": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard --career-mode league",
     "soak:personas:classic": "vite-node scripts/soak.ts -- --personas all --difficulties easy,normal,hard",
     "soak:personas:smoke": "vitest run tests/qa/personas.test.ts"

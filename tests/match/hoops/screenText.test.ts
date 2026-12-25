@@ -114,11 +114,12 @@ describe('on the page', () => {
     expect(frame()).toBe(false);
   });
 
-  it('the lab\'s panel fits beside the court on a phone, every row, and over the home bar', () => {
+  it('beside the court on a phone, everything that plays the match is over the home bar without a scroll', () => {
     new HoopLabPanel(lab('seed=3'), { restart: () => {}, notify: () => {}, sound: { muted: false, toggle: () => {}, hush: () => {} }, watch: new Watch() });
     const rows = page().querySelectorAll('.hl-row').length;
     expect(rows).toBe(6);
-    expect(sidePanelHeight(rows)).toBeLessThanOrEqual(390);
+    // The feed, how to watch, the play buttons, speeds and calls, and the scrub. The sides, the seed and the codes are a scroll below.
+    expect(sidePanelHeight(rows - 3)).toBeLessThanOrEqual(390 - 21);
     // Pictures alone there, so each says what it is.
     for (const word of ['New', 'Flag']) expect(page().querySelector(`[aria-label="${word}"]`)).not.toBeNull();
   });

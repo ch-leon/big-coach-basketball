@@ -12,7 +12,7 @@ import { gameScore, playerLines, shooting, teamTotals, THREES, type TeamTotals }
 import { boxScoreTab } from './boxScore';
 import { fullTime, type About, type CardTab, type FullTime, type Room } from './cardTab';
 import { flowTab } from './flowChart';
-import type { HoopsLayout } from './layout';
+import { TOUCH_PX, type HoopsLayout } from './layout';
 import { reasonsTab } from './reasonsTab';
 import { reportTab } from './reportTab';
 import { SIDE_CSS, SIDE_EDGE } from './scoreboard';
@@ -210,8 +210,8 @@ function ensureStyles(): void {
 .hs-best { color: #ffe14d; }
 .hs-tabs { display: flex; gap: 4px; }
 .hs-tabs .hl-btn { flex: 1 1 0; min-width: 0; padding: 2px; }
-.hs-card .hl-btn { font: inherit; font-weight: 700; min-height: 36px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.hs-head .hl-btn { padding: 2px 10px; }
+.hs-card .hl-btn { font: inherit; font-weight: 700; min-height: ${TOUCH_PX}px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.hs-head .hl-btn { min-width: ${TOUCH_PX}px; padding: 2px 10px; }
 .hs-card .hs-tabs .hl-btn { font-size: 12px; text-transform: none; letter-spacing: 0; }
 .hs-card .hl-btn[aria-pressed='true'] { outline: 2px solid #ffe14d; outline-offset: -2px; }${TABS.map((t) => t.css ?? '').join('')}`;
   document.head.appendChild(style);

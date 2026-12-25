@@ -24,7 +24,7 @@ import { PlayMarks } from './playMarks';
 import { crowdMood, isDunk, netFrame, readMoments, rimBend, rimShake } from './anim';
 import { HOOPER_SCALE, Stage, tipped } from './stage';
 import type { Show } from './show/choreo';
-import { bigShot, playback, slowMotion, type Playback } from './moment';
+import { bigShot, calmDevice, playback, slowMotion, type Playback } from './moment';
 import { ShowFx, type ShowSight } from './show/fx';
 import { callFor, isDunkMake, STYLES } from './show/styles';
 import { KIT_BASE } from './art/look';
@@ -36,7 +36,7 @@ import { crowd, CROWD_HZ, fanPose, paintCourtside, standShirts, type Courtside, 
 import { paintHoop, type HoopPart } from './art/hoop';
 import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBasketball, type Hooper } from './art/hooper/body';
 import type { HooperPicture } from './art/hooper/picture';
-import { HooperFrames } from './art/hooper/frames';
+import { HooperFrames, type Worn } from './art/hooper/frames';
 import type { LookFor } from './art/hooper/cast';
 
 export interface HoopsSceneData {
@@ -94,14 +94,13 @@ interface LivePopup {
   age: number;
 }
 
-interface Body {
+interface Body extends Worn {
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
-  /** His own small canvas, the pixels waiting to go on it, and the picture on it now. */
+  /** His own small canvas, and the pixels waiting to go on it. */
   canvas: Phaser.Textures.CanvasTexture;
   image: ImageData;
   pixels: PixelBuffer;
-  shown: string;
 }
 
 interface HoopView {
@@ -174,6 +173,8 @@ export class HoopsScene extends Phaser.Scene {
   /** The court knobs and colours the arena and hoops on file were painted to. */
   private courtKey = '';
   private crowdShown = NaN;
+  /** The device asks for less motion: the stands stand and sit without jumping, and pop-ups stay where they come up. */
+  private calm = false;
   private spin = 0;
   private playMarks!: PlayMarks;
   private fx!: ShowFx;
@@ -207,6 +208,7 @@ export class HoopsScene extends Phaser.Scene {
     this.how = { pace: 1, focus: 0 };
     this.lastTick = -1;
     this.crowdShown = NaN;
+    this.calm = calmDevice();
   }
 
   create(): void {
@@ -251,7 +253,7 @@ export class HoopsScene extends Phaser.Scene {
       const image = canvas.getContext().createImageData(FRAME_W, FRAME_H);
       const sprite = this.add.image(0, 0, key).setOrigin(ORIGIN_X / FRAME_W, ORIGIN_Y / FRAME_H).setScale(HOOPER_SCALE);
       const shadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.shadow);
-      return { sprite, shadow, canvas, image, pixels: new PixelBuffer(FRAME_W, FRAME_H, image.data), shown: '' };
+      return { sprite, shadow, canvas, image, pixels: new PixelBuffer(FRAME_W, FRAME_H, image.data), shown: '', man: null, ball: false, waited: 0 };
     };
     this.bodies = this.stage.bodies.map((_, i) => body(PLAYER_TEX + i));
     this.bench = this.stage.bench.seats.map((_, i) => body(BENCH_TEX + i));
@@ -381,6 +383,8 @@ export class HoopsScene extends Phaser.Scene {
     this.drawHoops(cur, time);
     this.drawCrowd(cur, time);
     this.stage.update(prev, cur, alpha, dt, jumped, r.history);
+    // After a jump or a step every picture is the right one at once.
+    this.frames.begin(jumped || !r.playing);
     this.drawBodies();
     this.drawBench();
     this.drawRings();
@@ -485,7 +489,7 @@ export class HoopsScene extends Phaser.Scene {
     this.crowdShown = key;
     for (const s of this.fans) {
       fanPose(s.fan, tick, m.mood, this.pose);
-      s.bob.y = s.y - this.pose.lift * FAN_PX;
+      s.bob.y = s.y - (this.calm ? 0 : this.pose.lift * FAN_PX);
       if (this.pose.frame === s.frame) continue;
       s.frame = this.pose.frame;
       s.bob.setFrame(crowdFrameName(s.fan.member, this.pose.frame));
@@ -494,12 +498,11 @@ export class HoopsScene extends Phaser.Scene {
 
   /** Put a picture of a man on his canvas, uploading it only when it changes. */
   private dress(b: Body, hooper: Hooper, picture: HooperPicture): void {
-    const key = this.frames.key(hooper, picture);
-    if (key === b.shown) return;
+    const key = this.frames.next(b, hooper, picture);
+    if (key === null) return;
     this.frames.read(hooper, picture, b.pixels, key);
     b.canvas.getContext().putImageData(b.image, 0, 0);
     b.canvas.refresh();
-    b.shown = key;
   }
 
   private drawBench(): void {
@@ -583,7 +586,7 @@ export class HoopsScene extends Phaser.Scene {
       const q = cur.players[p.player]!;
       const o = prev.players[p.player]!;
       const s = courtToWorld(o.at.x + (q.at.x - o.at.x) * alpha, o.at.y + (q.at.y - o.at.y) * alpha, 0, this.pt);
-      const rise = (Math.min(p.age, POPUP_MS) / POPUP_MS) * POPUP_RISE;
+      const rise = this.calm ? 0 : (Math.min(p.age, POPUP_MS) / POPUP_MS) * POPUP_RISE;
       // The same size on the page however far the camera is leaning in, and never wider than the window.
       p.text.setScale(Math.min(1 / (l.artPx * (this.cameras.main.zoom / l.zoom)), (this.window.w * 0.96) / p.text.width));
       const h = p.text.displayHeight;

@@ -6,7 +6,7 @@ import { button, el, mount } from '../../../ui/dom';
 import type { AreaKey, HeightGap, ScoutReport } from '../insight/scout';
 import type { HoopsPlayerSheet, Position } from '../sheets';
 import { DEFENCE_NAMES, OFFENCE_NAMES, type Offence } from '../tactics';
-import type { HoopsLayout } from './layout';
+import { TOUCH_PX, type HoopsLayout } from './layout';
 
 export interface ScoutLine {
   label: string;
@@ -114,6 +114,6 @@ function ensureStyles(): void {
 .ht-label { color: #ffe14d; font-size: 0.93em; }
 .ht-so { color: #c9d1ea; }
 .ht-buttons { display: flex; justify-content: center; gap: 8px; margin: 6px -12px -8px; padding: 4px 12px 8px; position: sticky; bottom: -8px; background: #0d1222; }
-.ht-card .hl-btn { font: inherit; font-weight: 700; min-height: 40px; padding: 2px 14px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }`;
+.ht-card .hl-btn { font: inherit; font-weight: 700; min-height: ${TOUCH_PX}px; min-width: ${TOUCH_PX}px; padding: 2px 14px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }`;
   document.head.appendChild(style);
 }

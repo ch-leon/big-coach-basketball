@@ -33,6 +33,9 @@ describe('the same seed on every device', () => {
     const sim = [
       ...readdirSync(`${ROOT}hoops`).filter((f) => f.endsWith('.ts')).map((f) => `hoops/${f}`),
       ...readdirSync(`${ROOT}hoops/phases`).map((f) => `hoops/phases/${f}`),
+      ...readdirSync(`${ROOT}hoops/plays`).map((f) => `hoops/plays/${f}`),
+      // What turns a club into a match's sheets. quickFit.ts only measures, and minutes.ts only guesses for the Minutes screen.
+      ...readdirSync(`${ROOT}club`).filter((f) => f !== 'quickFit.ts' && f !== 'minutes.ts').map((f) => `club/${f}`),
       // The shared code the basketball sim runs on. core/ball.ts is not: it has its own flights.
       ...['body', 'vec', 'engine'].map((f) => `core/${f}.ts`),
     ];
