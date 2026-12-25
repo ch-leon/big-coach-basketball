@@ -4,6 +4,7 @@ import type { PixelBuffer } from '../../src/art/pixel';
 import {
   clearPortraitCache, mouthForPlayer, portraitCacheSize, portraitDataUrl, setPortraitRenderer, TRAINING_KIT,
 } from '../../src/art/portrait';
+import { playerFigure } from '../../src/art/playerFigure';
 import { appearanceFor } from '../../src/art/prototype/player';
 import { OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
 import { profileAppearanceKey } from '../../src/data/playerAppearance';
@@ -23,6 +24,16 @@ describe('squad portrait preview', () => {
   afterEach(() => {
     setPortraitRenderer();
     vi.unstubAllEnvs();
+  });
+
+  it.each([186, 198, 207])('keeps the full portrait border at %i cm', heightCm => {
+    const look = playerFigure(profileAppearanceKey('v1-preset-clancy-tacklebox'), heightCm);
+    const image = framedBust(look, kit, look.restingMouth);
+    const border = image.get(0, 0);
+    for (let y = 0; y < image.h; y++) for (let x = 0; x < image.w; x++) {
+      if (x < 2 || x >= image.w - 2 || y < 3 || y >= image.h - 3) expect(image.get(x, y)).toEqual(border);
+    }
+    expect(image.get(42, 87)).not.toEqual(border);
   });
 
   it('loads the drawn portraits', async () => {
