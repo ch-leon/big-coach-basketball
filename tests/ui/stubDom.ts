@@ -146,3 +146,10 @@ export function stubDocument(): void {
     head,
   });
 }
+
+/** Answer "What are you promising him?" (src/ui/rolePicker.ts): take a role, or the one it offers first. */
+export function pickRole(role?: 'starter' | 'rotation' | 'prospect'): void {
+  const picker = (document.body as unknown as StubNode).querySelector('[data-role-picker]')!;
+  if (role) picker.querySelector(`[data-role="${role}"]`)!.click();
+  picker.querySelector('[data-role-confirm]')!.click();
+}

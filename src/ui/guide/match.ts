@@ -32,7 +32,7 @@ export const MATCH_PAGE: GuidePage = {
       heading: 'Legs and the bench',
       bullets: [
         'Running, pressing and playing fast all cost legs. The bars beside the court show who is running on fumes.',
-        'Your Rotation, on Matchday ▸ Game plan, says how much the bench plays. Tight rides the starters. Deep gives all ten a proper run.',
+        'Matchday ▸ Minutes says how much the bench plays. Tight rides the starters. Deep gives all ten a proper run.',
       ],
     },
     {

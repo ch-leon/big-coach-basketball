@@ -49,7 +49,8 @@ a season, and a neutral final.
 
 - **The change:** the lower-league club hosts, where today the draw decides. The Arena sides have to
   visit the Tin Shed. Two clubs from the same league still go by the draw. Cup money follows the host's
-  league, so prizes fall for every league, by 13 to 19%, and ordinary Cup match pay by 9 to 22%
+  league, so the change alone would have cost every league. The round prizes went up to make up for it, from
+  1, 1, 2, 3 and 5 matches to 1, 2, 3, 4 and 7 *(start)*, which leaves each league's Cup money within 4% of what it was
   ([measured](../status/2026-12-cup-hosting.md)).
 - A win over a club from a higher league is a **giant-killing**: 60 more supporters *(start)*, whoever does it,
   a front page over the match report and a line in News. The bracket marks each one. A walkover is not one.

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { AU_CAREER_PROFILE } from '../src/content/career/au';
 import { migrateState } from '../src/core/save';
 import type { RivalClub } from '../src/core/state';
-import { cupDefinition, cupLeagueRanks, type CupHosting } from '../src/data/openCupEntry';
+import { CUP_PRIZES, cupDefinition, cupLeagueRanks, type CupHosting } from '../src/data/openCupEntry';
 import { FINANCE_TIERS, matchCashQuote, tierForRank } from '../src/data/financeRules';
 import { advanceOpenCup, drawOpenCup, openCupResult } from '../src/systems/openCup';
 import { giantKilling } from '../src/systems/giantKilling';
@@ -36,7 +36,7 @@ function play(hosting: CupHosting) {
         if (f.status === 'completed') return f;
         const result = openCupResult(cup, f.id, cheapSimScore(club.get(f.homeId)!, club.get(f.awayId)!, rng));
         const m = f.neutral ? Math.min(base(f.homeId), base(f.awayId)) : base(f.homeId);
-        won[leagueRanks[result.winnerId!]!]! += m * [1, 1, 2, 3, 5][f.round - 1]!;
+        won[leagueRanks[result.winnerId!]!]! += m * CUP_PRIZES[hosting][f.round - 1]!;
         for (const id of [f.homeId, f.awayId]) {
           const venue = f.neutral ? 'neutral' : id === f.homeId ? 'home' : 'away';
           ordinary[leagueRanks[id]!]! += matchCashQuote({ matchBase: m, kind: 'played', venue, result: id === result.winnerId ? 'win' : 'loss' }).total;

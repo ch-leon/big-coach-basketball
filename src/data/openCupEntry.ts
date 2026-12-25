@@ -57,13 +57,22 @@ export const GIANT_KILLING_REPUTATION = 2;
 /** Who hosts a round. `drawn-home` is the rule cups drawn before #108 keep to their end. */
 export type CupHosting = 'lower-league-home' | 'drawn-home';
 
+/**
+ * Each round's prize, in matches of the host's league. The lower league hosting pays by a smaller match, so its
+ * rounds are worth more: each league's Cup money stays within 4% of what it was (docs/status/2026-12-cup-hosting.md).
+ */
+export const CUP_PRIZES: Readonly<Record<CupHosting, readonly number[]>> = {
+  'drawn-home': [1, 1, 2, 3, 5],
+  'lower-league-home': [1, 2, 3, 4, 7],
+};
+
 function rewards(hosting: CupHosting): CompetitionRewardPolicy[] {
   const winner = { version: 1, recipient: 'winner', repeat: 'each-outcome', eligibility: 'played' } as const;
   const execution = { ...winner, trigger: 'round-win' } as const;
   const giant = { ...winner, trigger: 'giant-killing' } as const;
   const title = { ...winner, trigger: 'title', titleEligibility: 'played-final' } as const;
   const policies: CompetitionRewardPolicy[] = [];
-  for (const [index, multiplier] of [1, 1, 2, 3, 5].entries()) {
+  for (const [index, multiplier] of CUP_PRIZES[hosting].entries()) {
     const round = index + 1;
     policies.push(
       {

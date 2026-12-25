@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import type { GameState } from '../../src/core/state';
 import { underdogOf, type CompetitionInstance } from '../../src/data/competition';
-import { cupDefinition, cupLeagueRanks, GIANT_KILLING_REPUTATION } from '../../src/data/openCupEntry';
+import { CUP_PRIZES, cupDefinition, cupLeagueRanks, GIANT_KILLING_REPUTATION } from '../../src/data/openCupEntry';
 import { competitionRewardsProblem } from '../../src/data/competitionRewards';
 import { finaliseCalendarFixture, fixtureBridge } from '../../src/systems/competitionCalendar';
 import { competitionHonours } from '../../src/systems/competitionRewards';
@@ -89,6 +89,10 @@ describe('the lower-league club hosts', () => {
     expect(cupOf(old)).not.toHaveProperty('leagueRanks');
     expect(createOpenCupOffer(old)).toBe(old);
     expect(createOpenCupOffer({ ...old, season: 2 }).competitions!.openCupEntry!.current.definition.venues.rounds).toBe('lower-league-home');
+    // The prizes go with the hosting rule: an old Cup keeps its old ones.
+    const paid = (d: { rewards: readonly { kind: string }[] }) => d.rewards.flatMap(r => ('matchBaseMultiplier' in r ? [r.matchBaseMultiplier] : []));
+    expect(paid(cupOf(old).definition)).toEqual(CUP_PRIZES['drawn-home']);
+    expect(paid(createOpenCupOffer({ ...old, season: 2 }).competitions!.openCupEntry!.current.definition)).toEqual([1, 2, 3, 4, 7]);
   });
 });
 

@@ -9,7 +9,8 @@
 // with fewer than two tops up with the nearest misses, then a plain fallback.
 import type { GameState } from '../core/state';
 import type { MatchResult, TeamSheet } from '../sim/events';
-import { BENCH } from '../match/club/plans';
+import { MINUTES, starterMinutes } from '../match/club/minutes';
+import { BENCH, DEFAULT_ROTATION } from '../match/club/plans';
 import { MORALE } from '../config';
 import { FACILITY_CATALOG } from '../data/facility';
 import { positionWord } from '../data/player';
@@ -95,9 +96,11 @@ function outOfLegs(result: MatchResult, us: TeamSheet, them: TeamSheet, mine: Si
   // A side that faded late makes any of these worse.
   const fade = by(3) - by(0) >= FADE_POINTS ? 0.5 : 0;
   const bench = us.bench?.length ?? 0;
+  const starters = starterMinutes({ rotation: us.rotation ?? DEFAULT_ROTATION, ...(us.minutes ? { minutes: us.minutes } : {}) });
+  const heavy = starters.reduce((n, s) => n + s, 0) / starters.length >= MINUTES.preset.tight;
   const fitness = them.fitness - us.fitness;
   if (bench < BENCH.size) return { score: 1 + fade, screen: 'lineup', text: `Only ${bench} on the bench to rotate`, cta: 'Fill the bench' };
-  if (us.rotation === 'tight' && fade > 0) return { score: 1 + fade, screen: 'lineup', text: 'Your starters ran out of legs in the last quarter', cta: 'Use the bench more' };
+  if (heavy && fade > 0) return { score: 1 + fade, screen: 'lineup', text: 'Your starters ran out of legs in the last quarter', cta: 'Use the bench more' };
   return { score: fitness / FITNESS_GAP + (fitness > 0 ? fade : 0), screen: 'lineup', text: `Their fitness rated ${them.fitness} to your ${us.fitness}`, cta: 'Use the bench more' };
 }
 

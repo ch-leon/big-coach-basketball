@@ -312,7 +312,8 @@ Leon approved 1M/1M/2M/3M/5M for actual played round wins, +1 reputation per pla
 win and +2 more for a played-final title, subject to existing reputation bounds.
 These are initial test values, not accepted long-term balance. M is the saved
 FIN-04 match base from the host's sporting division; a neutral final uses the lower
-entrant base. In the basketball game the lower-league club hosts and a giant-killing pays +2 reputation more
+entrant base. In the basketball game the lower-league club hosts, the rounds pay
+1M/2M/3M/4M/7M and a giant-killing pays +2 reputation more
 ([seasons §3](basketball-seasons.md#3-the-cup)). Retained salary-cap capacity does not affect M. For a Local-based
 tie, the cash values are $8k/$8k/$16k/$24k/$40k, separate from ordinary income.
 Byes, cancellations and forfeits earn no cup prize. A played final records a title
