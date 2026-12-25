@@ -112,7 +112,10 @@ function changePlans(st: HoopsState): Side | null {
     if (!to) continue;
     const was = st.plan[side];
     st.plan[side] = { offence: to.offence ?? st.plan[side].offence, defence: to.defence ?? st.plan[side].defence };
-    st.rotation[side] = to.rotation ?? st.rotation[side];
+    if (to.rotation) {
+      st.rotation[side] = to.rotation;
+      st.minutes[side] = null;
+    }
     const { offence, defence } = st.plan[side];
     if (to === behind && (offence !== was.offence || defence !== was.defence)) turned = side;
   }

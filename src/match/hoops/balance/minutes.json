@@ -1,0 +1,14 @@
+{
+  "name": "Hoops minutes",
+  "description": "Does a side play to a minutes plan (basketball-live-match.md 6.3)? Read the rows of seconds over his minutes: within 30 for every man asked for 2:00 to 7:00 as a starter. The last scenario asks for more and less than the legs rule and the whistles allow.",
+  "seeds": 400,
+  "scenarios": [
+    {"name": "5:30 each", "pairs": {"home": 60, "away": 60}, "minutes": [330, 330, 330, 330, 330]},
+    {"name": "7:00 each", "pairs": {"home": 60, "away": 60}, "minutes": [420, 420, 420, 420, 420]},
+    {"name": "4:00 each", "pairs": {"home": 60, "away": 60}, "minutes": [240, 240, 240, 240, 240]},
+    {"name": "2:00 each", "pairs": {"home": 60, "away": 60}, "minutes": [120, 120, 120, 120, 120]},
+    {"name": "mixed, 2:00 to 7:00", "pairs": {"home": 60, "away": 60}, "minutes": [420, 390, 300, 210, 120]},
+    {"name": "mixed the other way", "pairs": {"home": 60, "away": 60}, "minutes": [120, 180, 270, 360, 420]},
+    {"name": "as far as it goes, 8:00 to 0:30", "pairs": {"home": 60, "away": 60}, "minutes": [480, 450, 90, 60, 30]}
+  ]
+}

@@ -55,6 +55,9 @@ A career from the rugby league game does not open here.
 - **Rivals change their plan when they are losing.** A club that is 8 or more points down at a break comes out
   with its other plan, and the commentary says so. A level 3 Film Room tells you what it will be before the tip
   ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)).
+- **Minutes for each man, in the match.** A team sheet can say how long each man plays, and over many matches he
+  averages within half a minute of it. Tired legs, foul trouble, injuries and blowouts still come first. The board where you
+  set it comes next ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).
 - **Men get hurt in the match.** A hurt man limps until play stops, goes off and is replaced, and the
   result says who it was and when. The other clubs' matches, which nobody watches, now end with the
   scores and upsets a real match would give. Your own side can also

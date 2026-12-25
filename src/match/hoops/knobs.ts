@@ -253,6 +253,10 @@ export const HOOPS = {
     fitFrom: 54,
     /** At most this many planned changes (rests and returns) a side on one whistle. */
     atOnce: 2,
+    /** To a minutes plan, a change is due when a place is this far ahead of it or behind, s. */
+    swing: 20,
+    /** … and a man on the bench goes back this long before his minutes are up, s: the next whistle is a while off. */
+    early: 22,
     /** Off with legs below `off` when a man `fresher` points fresher is there; a starter is back once his are over `back`. */
     off: 45,
     back: 75,

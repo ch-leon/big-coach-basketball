@@ -420,6 +420,8 @@ is decided from the state alone: no roll. Times are game clock.
 | `rotation.perStamina` | 0.03 | A fitter man stays on longer: each point of Stamina (as played) over `rotation.fitFrom` makes his stint this much longer (0.03 is 3%). Nobody's is shorter. |
 | `rotation.fitFrom` | 54 | … counted from here: about 42 on the sheet, what a guard usually has. |
 | `rotation.atOnce` | 2 | At most this many planned changes a side on one whistle, rests and returns together. A close finish, foul trouble and tired legs are on top. |
+| `rotation.swing` | 20 | To a minutes plan, a place changes hands when the bench man is this many seconds behind his share of it, or ahead (less for a man with few minutes). Smaller means more changes. |
+| `rotation.early` | 22 | … and he makes way this many seconds before his minutes are up, because the next whistle is a while off. |
 | `rotation.off` | 45 | A man with legs below this comes off … |
 | `rotation.fresher` | 15 | … when a man on the bench has this many points more. |
 | `rotation.back` | 75 | A starter is back once his legs are over this and he has had his rest. |
