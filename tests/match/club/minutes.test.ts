@@ -89,6 +89,9 @@ describe('the club\'s match', () => {
   it('is handed the coach\'s own minutes, and nothing at all on a preset', () => {
     expect(hoopsSides(side(squad, { minutes }), them).home.minutes).toEqual([...minutes, ...minutes.map((s) => M - s)]);
     expect(hoopsSides(side(squad), them).home).not.toHaveProperty('minutes');
+    for (const bad of [[], [360, 360], [360, 360, 360, 360, NaN], [360, 360, 360, 360, 500]]) {
+      expect(hoopsSides({ ...side(squad), minutes: bad }, them).home).not.toHaveProperty('minutes');
+    }
   });
 
   it('gives a starter with nobody behind him the whole match, not a volunteer', () => {
