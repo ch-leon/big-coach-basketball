@@ -393,6 +393,22 @@ it('a run that ends saves tutorialDone straight away, so a killed app does not r
   } finally { endTutorial(); vi.unstubAllGlobals(); }
 });
 
+it('comes back when he leaves a picked up first match before it has looked once (#101)', async () => {
+  const { coachDocument } = await import('./coachDom');
+  createNewGame('Test Club', 1);
+  const root = coachDocument();
+  vi.useFakeTimers();
+  try {
+    document.body.classList.add('nrl-match-active');
+    setState({ week: 2 });
+    startTutorial();
+    expect(root.querySelectorAll('[data-step]')).toHaveLength(0);
+    document.body.classList.remove('nrl-match-active');
+    vi.advanceTimersByTime(ANCHOR_RETRY_MS);
+    expect(root.querySelectorAll('[data-step="build"]')).toHaveLength(1);
+  } finally { endTutorial(); vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
 // #611: the ring is measured as the step's sheet mounts, 12px low while the sheet rises;
 // it is measured again the moment the sheet lands.
 describe('onSheetIn: the anchor is measured again when its sheet has risen (#611)', () => {

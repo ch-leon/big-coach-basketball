@@ -339,9 +339,9 @@ function holdForMatch(overlay: HTMLElement): () => void {
     clearStepBindings(active);
     renderStep();
   };
-  const hold = (): void => {
+  const hold = (onScreen: boolean): void => {
     overlay.hidden = true;
-    seen = false;
+    seen = onScreen;
     if (timer !== null) clearInterval(timer);
     timer = setInterval(() => {
       const on = document.body.classList.contains(MATCH_BODY_CLASS);
@@ -349,9 +349,9 @@ function holdForMatch(overlay: HTMLElement): () => void {
       else if (seen) release();
     }, ANCHOR_RETRY_MS);
   };
-  const off = bus.on('match:started', hold);
+  const off = bus.on('match:started', () => hold(false));
   // Started over one: his first match, picked up after he closed the game.
-  if (document.body.classList?.contains(MATCH_BODY_CLASS)) hold();
+  if (document.body.classList?.contains(MATCH_BODY_CLASS)) hold(true);
   return () => {
     off();
     if (timer !== null) clearInterval(timer);

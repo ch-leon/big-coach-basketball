@@ -1,5 +1,5 @@
 // src/ui/matchHint.ts — Mick's one word on making a call (#101): the first time the highlights stop for
-// a new coach, a line over the foot of the court and a ring on Make a call. Shown once in a career, and
+// a new coach, a line over the top of the court and a ring on Make a call. Shown once in a career, and
 // gone as soon as the match goes on. The tutorial itself never shows over a match.
 import { getState, setState } from '../core/state';
 import type { HoopsLayout } from '../match/hoops/view/layout';
