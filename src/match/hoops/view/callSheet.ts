@@ -92,6 +92,8 @@ export interface CallHost {
   made(): readonly CallInput[];
   /** Make it, on this tick. */
   make(call: Omit<CallInput, 'tick' | 'side'>): void;
+  /** The match goes on from the card, if that takes more than the runner's play. */
+  play?(): void;
 }
 
 export class CallSheet {
@@ -153,7 +155,10 @@ export class CallSheet {
   private close(play = this.wasPlaying): void {
     this.open = false;
     this.card.hidden = true;
-    if (play && !this.host.runner.finished) this.host.runner.play();
+    if (play && !this.host.runner.finished) {
+      if (this.host.play) this.host.play();
+      else this.host.runner.play();
+    }
     this.sync();
     this.button.focus?.({ preventScroll: true });
   }
@@ -258,6 +263,8 @@ function ensureStyles(): void {
   display: flex; flex-direction: column; gap: 8px;
   padding: 10px calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) 10px;
   background: #0d1222; color: #fff; font-family: sans-serif; line-height: 1.25;
+  /* What is scrolled to stops above the foot, not under it. */
+  scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 .cs-card[hidden] { display: none; }
 .cs-head { display: flex; flex-direction: column; gap: 2px; }

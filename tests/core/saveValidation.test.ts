@@ -68,7 +68,7 @@ describe('focused boundary validators', () => {
     expect(migrateState(s).ok).toBe(false);
   });
   it.each([
-    { money: Infinity }, { money: '10' }, { season: 0 }, { week: 28 }, { rngSeed: NaN }, { reputation: 101 }, { preseason: 3 }, { pack: 'unknown' }, { home: { town: 'Here', lat: NaN } }, { boardLoan: { owed: -1 } }, { settings: { volume: NaN } }, { training: { focus: 'wages' } }, { unlocks: { facilities: ['unknown'] } }, { lineup: { starters: [] } },
+    { money: Infinity }, { money: '10' }, { season: 0 }, { week: 28 }, { rngSeed: NaN }, { reputation: 101 }, { preseason: 3 }, { pack: 'unknown' }, { home: { town: 'Here', lat: NaN } }, { boardLoan: { owed: -1 } }, { settings: { volume: NaN } }, { settings: { watch: 'some of it' } }, { training: { focus: 'wages' } }, { unlocks: { facilities: ['unknown'] } }, { lineup: { starters: [] } },
   ])('refuses malformed career scalars/catalogue fields %j', patch => {
     expect(migrateState({ ...fresh(), ...patch })).toMatchObject({ ok: false, outcome: 'unrecoverable' });
   });

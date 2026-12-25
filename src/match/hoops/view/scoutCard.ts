@@ -6,7 +6,7 @@ import { button, el, mount } from '../../../ui/dom';
 import type { AreaKey, HeightGap, ScoutReport } from '../insight/scout';
 import type { HoopsPlayerSheet, Position } from '../sheets';
 import { DEFENCE_NAMES, OFFENCE_NAMES, type Offence } from '../tactics';
-import type { HoopsLayout } from './layout';
+import { TOUCH_PX, type HoopsLayout } from './layout';
 
 export interface ScoutLine {
   label: string;
@@ -59,6 +59,7 @@ const STYLE_ID = 'hoops-scout-styles';
 
 export class ScoutCard {
   private readonly root = el('div', { class: 'ht-card', attrs: { role: 'dialog', 'aria-label': 'Scout report' } });
+  private readonly go: HTMLButtonElement;
   private closed = false;
 
   /** `match` is false for the dunk reel, which has no tip to wait for. */
@@ -66,15 +67,22 @@ export class ScoutCard {
     ensureStyles();
     this.closed = !match;
     this.root.hidden = true;
+    this.go = button('Tip off', tipOff, { class: 'hl-btn' });
+    this.go.setAttribute('data-tip-off', '');
     this.root.append(
       el('div', { class: 'ht-title', text: `Scout report: ${them}` }),
       ...scoutLines(report).map((l) => el('div', { class: 'ht-line' }, el('span', { class: 'ht-label', text: l.label }), el('b', { text: l.fact }), el('span', { class: 'ht-so', text: l.so }))),
-      el('div', { class: 'ht-buttons' }, button('Tip off', tipOff, { class: 'hl-btn' }), button('Skip', () => {
+      el('div', { class: 'ht-buttons' }, this.go, button('Skip', () => {
         this.closed = true;
         this.root.hidden = true;
       }, { class: 'hl-btn' })),
     );
     mount(this.root);
+  }
+
+  /** What its button says it does. */
+  label(go: string): void {
+    if (this.go.textContent !== go) this.go.textContent = go;
   }
 
   /** Over the court window, never past its edges. */
@@ -114,6 +122,6 @@ function ensureStyles(): void {
 .ht-label { color: #ffe14d; font-size: 0.93em; }
 .ht-so { color: #c9d1ea; }
 .ht-buttons { display: flex; justify-content: center; gap: 8px; margin: 6px -12px -8px; padding: 4px 12px 8px; position: sticky; bottom: -8px; background: #0d1222; }
-.ht-card .hl-btn { font: inherit; font-weight: 700; min-height: 40px; padding: 2px 14px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }`;
+.ht-card .hl-btn { font: inherit; font-weight: 700; min-height: ${TOUCH_PX}px; min-width: ${TOUCH_PX}px; padding: 2px 14px; border-radius: 9px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }`;
   document.head.appendChild(style);
 }

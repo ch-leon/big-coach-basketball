@@ -3,7 +3,7 @@ import { REP_MAX, REP_MIN } from '../systems/league';
 import { openCupFixtureOutcome, openCupOutcomeId, type OpenCupOutcome } from '../systems/openCup';
 import type { MatchIncomeRecord } from '../systems/matchIncome';
 import {
-  isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId,
+  isExecutableCompetitionRewardPolicy, isOpenCupDefinitionId, underdogOf,
   type CompetitionFixture, type CompetitionInstance, type CompetitionResult, type ExecutableCompetitionRewardPolicy,
 } from './competition';
 
@@ -29,6 +29,8 @@ interface CompetitionRewardPromise {
   awayId: string;
   neutral: boolean;
   matchBase: number;
+  /** The club whose win is a giant-killing, when one is from a lower league and the cup pays for it. */
+  underdogId?: string;
   policies: Array<{ policy: ExecutableCompetitionRewardPolicy; cash?: number }>;
 }
 
@@ -71,9 +73,10 @@ export function competitionCapRewardKey(clubId: string, uniqueKey: string): stri
   return JSON.stringify([clubId, uniqueKey]);
 }
 
-export function competitionRewardPolicies(instance: CompetitionInstance, fixture: Pick<CompetitionFixture, 'stageId' | 'round'>): ExecutableCompetitionRewardPolicy[] {
+export function competitionRewardPolicies(instance: CompetitionInstance, fixture: Pick<CompetitionFixture, 'stageId' | 'round' | 'homeId' | 'awayId'>): ExecutableCompetitionRewardPolicy[] {
   return instance.definition.rewards.filter(isExecutableCompetitionRewardPolicy)
-    .filter(policy => policy.stageId === fixture.stageId && policy.round === fixture.round);
+    .filter(policy => policy.stageId === fixture.stageId && policy.round === fixture.round
+      && (policy.execution.trigger !== 'giant-killing' || underdogOf(instance, fixture) !== undefined));
 }
 
 /** Read an accepted fixture independently of the later state of the bracket. */
@@ -82,6 +85,7 @@ export function competitionRewardOutcomes(instance: CompetitionInstance, fixture
   if (fixture.competitionId !== instance.id || fixture.status !== 'completed' || !result?.winnerId
     || (result.decider !== 'score' && result.decider !== instance.definition.drawnKnockout)) return [];
   const outcomes = [openCupFixtureOutcome(instance, fixture, 'round-win')];
+  if (underdogOf(instance, fixture) === result.winnerId) outcomes.push(openCupFixtureOutcome(instance, fixture, 'giant-killing'));
   const stage = instance.definition.stages[0];
   if (fixture.stageId === stage?.id && fixture.round === stage.rounds && fixture.neutral
     && instance.status === 'completed' && instance.winnerId === result.winnerId) {
@@ -148,8 +152,10 @@ function storedPromise(v: unknown, season: number): v is CompetitionRewardRecord
   if (fixtureOrdinal === undefined || v.round + Math.floor(Math.log2(fixtureOrdinal + 1)) > 53
     || v.neutral !== (fixtureOrdinal === 0)
     || !validPolicies(v.policies, v.matchBase, v.stageId, v.round, v.neutral)) return false;
+  const paysGiants = (v.policies as CompetitionRewardRecord['policies']).some(({ policy }) => policy.execution.trigger === 'giant-killing');
+  if (paysGiants ? v.underdogId !== v.homeId && v.underdogId !== v.awayId : 'underdogId' in v) return false;
   const common = ['id', 'version', 'status', 'season', 'instanceId', 'fixtureId', 'definitionId', 'definitionVersion',
-    'definitionName', 'stageId', 'round', 'slot', 'homeId', 'awayId', 'neutral', 'matchBase', 'policies'];
+    'definitionName', 'stageId', 'round', 'slot', 'homeId', 'awayId', 'neutral', 'matchBase', 'underdogId', 'policies'];
   if (v.status === 'settled') return keys(v, [...common, 'resolution', 'receipts']) && Array.isArray(v.receipts) && object(v.resolution);
   if (v.status !== 'pending' || !keys(v, [...common, 'squads'])) return false;
   const needsSquads = (v.policies as CompetitionRewardRecord['policies']).some(({ policy }) => policy.kind === 'honour');
@@ -180,7 +186,9 @@ function matchesDefinition(promise: CompetitionRewardRecord, instance: Competiti
     || !instance.entrantIds.includes(promise.homeId) || !instance.entrantIds.includes(promise.awayId)
     || promise.neutral !== (promise.round === stage.rounds)) return false;
   const expected = competitionRewardPolicies(instance, promise);
-  return expected.length === promise.policies.length
+  const giants = expected.some(policy => policy.execution.trigger === 'giant-killing');
+  return promise.underdogId === (giants ? underdogOf(instance, promise) : undefined)
+    && expected.length === promise.policies.length
     && expected.every((policy, index) => samePolicy(promise.policies[index]!.policy, policy));
 }
 
@@ -248,6 +256,9 @@ function validSettlement(promise: SettledCompetitionReward, instance: Competitio
     // The canonical Open Cup final is fixture ordinal zero at a neutral venue.
     // Older records can retain the outcome after the draw itself is pruned.
     outcomes = new Map([['round-win', openCupOutcomeId(promise.instanceId, promise.fixtureId, winner, 'round-win')]]);
+    if (promise.underdogId === winner) {
+      outcomes.set('giant-killing', openCupOutcomeId(promise.instanceId, promise.fixtureId, winner, 'giant-killing'));
+    }
     if (promise.neutral) {
       outcomes.set('title', openCupOutcomeId(promise.instanceId, promise.fixtureId, winner, 'title'));
     }

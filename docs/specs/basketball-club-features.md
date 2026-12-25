@@ -169,6 +169,8 @@ Leave out refusal, what he cares about, and renegotiating mid-deal.
 
 ## 4. Import spots
 
+**What is being built: [basketball recruiting](basketball-recruiting.md).** Where this page differs, that one wins.
+
 **Real rules, for reference.**
 
 - **NBL:** ESPN reported in April 2025 that a club may have a combined
@@ -224,6 +226,8 @@ three-season rule. An event subject rule `import`, which PR #70 notes is missing
 Squad. Leave out becoming a local and the supporter bump.
 
 ## 5. Growth spurts and height
+
+**What is being built: [basketball recruiting](basketball-recruiting.md).** Where this page differs, that one wins.
 
 Height is worth real points in a contest and nobody can train it
 ([match spec §3.1](basketball-live-match.md#31-base-stats)). Today it is fixed when a player
@@ -413,7 +417,8 @@ style, and a spread. It is **not** a fixture, so it touches no ladder, statistic
 A watched version needs one hoop, three a side, a check-ball restart and its own knobs. The sim assumes
 five places and two hoops throughout. That is a project the size of a match slice.
 
-**First version.** Pick four, pick a style, read three scores and a two-line report.
+**First version.** Pick four, pick a style, read three scores and a two-line report. The full rules are in
+[the Concrete Classic](basketball-3x3.md).
 
 ## 9. How they fit together
 

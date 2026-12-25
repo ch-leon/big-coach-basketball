@@ -3,6 +3,7 @@ import { STAT_MAX } from '../../config';
 import type { Player, PlayerStats, Position } from '../../core/state';
 import { academyProspect, academyStatRange } from '../../data/academyProspect';
 import { AROUND_SPREAD, generatePlayer, marketWage, overallRating, shownStats, type Quality } from '../../data/player';
+import { importHeight } from '../../data/imports';
 import { createCeilings } from '../../systems/potential';
 import { makeRng, type Rng } from '../../utils/rng';
 import { intakeNamesV1 } from './intakeNames.v1';
@@ -10,7 +11,7 @@ import { johnSampsonV1 } from './johnSampson.v1';
 
 export const INTAKE_CATALOGUE_VERSION = 1;
 
-export type IntakeCohort = { kind: 'market'; quality: Quality } | { kind: 'academy'; level: number };
+export type IntakeCohort = { kind: 'market' | 'import'; quality: Quality } | { kind: 'academy'; level: number };
 type IntakePlayer = Player & { catalogueId: string };
 
 export interface IntakeSample {
@@ -63,6 +64,7 @@ export function materializeIntakeProfileV1(sample: IntakeSample, index: number):
   const base = generatePlayer(rng, { age, position, quality, names: intakeNamesV1 });
   const stats = splitStats(rng, position, base.stats, overall * 4, statRange(cohort, overall));
   const entry = { ...base, id, catalogueId: id, appearanceKey: profileAppearanceKey(id), stats };
+  if (cohort.kind === 'import') Object.assign(entry, { import: true, heightCm: importHeight(rng, position) });
   return cohort.kind === 'academy' ? { ...academyProspect(entry, cohort.level), catalogueId: id }
     : { ...entry, ceilings: createCeilings(entry), wage: marketWage(entry) };
 }

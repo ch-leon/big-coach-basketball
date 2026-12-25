@@ -237,7 +237,7 @@ export const TAB_HOLDS: Readonly<Record<'squad' | 'training' | 'lineup' | 'event
   squad: ['recruit'],
   training: ['drills', 'kitbag'],
   lineup: ['minutes', 'plan'],
-  events: ['missions', 'fixtures', 'ladder', 'history'],
+  events: ['missions', 'fixtures', 'ladder', 'leaders', 'history'],
 };
 
 /** What the dock marks for a screen key (#344). Pure. */

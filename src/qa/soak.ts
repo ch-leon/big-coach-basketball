@@ -30,6 +30,7 @@ import { DEFAULT_TACTICS, type TeamTactics } from '../match/club/plans';
 import type { PromisePlan } from './personas/promises';
 import { runMatch } from '../match/club/match';
 import { clubMatchRules } from '../match/club/rules';
+import { importRoom } from '../data/imports';
 import { overallRating } from '../data/player';
 import { cardById } from '../data/events';
 import { FACILITY_CATALOG, upgradeCost, type FacilityDefId } from '../data/facility';
@@ -505,7 +506,7 @@ function manage(): Signed {
   let st = getState();
   while (st.squad.length < MANAGED.SQUAD_FLOOR) {
     const fits = discoveredFreeAgents(st)
-      .filter((p) => !p.junior && signingFee(st, p) < st.money
+      .filter((p) => !p.junior && importRoom(st.squad, p) && signingFee(st, p) < st.money
         && capRoomFor(st.squad, st.capAccount, st.season, salaryDemand(p)))
       .sort((a, b) => overallRating(b) - overallRating(a))[0];
     if (!fits) break;
@@ -517,7 +518,7 @@ function manage(): Signed {
   if (st.squad.length < SQUAD_CAP) {
     const ninth = st.squad.map(overallRating).sort((a, b) => b - a)[Math.min(ON_FIELD, st.squad.length) - 1] ?? 0;
     const star = discoveredFreeAgents(st)
-      .filter((p) => !p.junior && overallRating(p) >= ninth + MANAGED.STAR_MARGIN)
+      .filter((p) => !p.junior && importRoom(st.squad, p) && overallRating(p) >= ninth + MANAGED.STAR_MARGIN)
       .sort((a, b) => overallRating(b) - overallRating(a))[0];
     if (star) {
       const budget = st.money - MANAGED.STAR_RESERVE;

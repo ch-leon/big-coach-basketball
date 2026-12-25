@@ -47,14 +47,15 @@ it('shows both ordinary replies, the real fee, deal, displaced players, cap and 
   const panel = q('[data-mini-preview]')!;
   const displaced = s.squad.find(p => p.id === s.lineup.starters[3])!;
   const words = panel.words();
-  for (const label of ['Clive Cramp','Centre 41','92%','Mick Barrow 42',displaced.name,'$24,300/season',
+  for (const label of ['Clive Cramp','Centre 41','92%','Mick Barrow 42',displaced.name,'$27,900/season',
     '$15,900/season','Renewal','Cap','+4 Strength','+4 Hoops IQ','41 → 47']) expect(words).toContain(label);
   expect(q('[data-mini-centre-gain]')?.words()).toMatch(/Clive Cramp.*Centre 41 → 47.*Full fit.*\+4 Strength.*\+4 Hoops IQ/);
   expect(q('[data-mini-teachers]')?.words()).toContain('Choose 1 of 2 starters');
   expect(panel.querySelectorAll('[data-mini-date]')).toHaveLength(4);
   expect(q('[data-mini-cap="1"]')!.words()).toMatch(/Cap S1.*\$[\d,]+ → \$[\d,]+ of \$[\d,]+/);
   expect(q('[data-mini-deadline]')!.words()).toContain('By Week 9');
-  expect(q('[data-mini-confirm]')!.words()).toContain('$12,150');
+  expect(q('[data-mini-confirm]')!.words()).toContain('$13,950');
+  expect(q('[data-mini-import]')!.words()).toContain('Import spot 1 of 2');
   expect(q('[data-mini-option="0"]')!.attrs['aria-pressed']).toBe('true');
   const other = s.miniMissions.invitation!.alternatives![0].people[1]!;
   q('[data-mini-option="1"]')!.click();

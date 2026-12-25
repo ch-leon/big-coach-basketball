@@ -1,0 +1,52 @@
+/* Awards night (awardsNight.ts): one winner at a time under a warm light, his face beside his numbers. */
+.nrl-modal.nrl-awards-modal {
+  width: min(560px, 94vw);
+  max-height: calc(100dvh - 16px - var(--nrl-safe-t) - var(--nrl-safe-b));
+  overflow-y: auto;
+  padding: 0;
+  border: 0;
+}
+.nrl-awards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px clamp(12px, 3vw, 22px);
+  border: 1px solid #e6a945;
+  border-radius: 12px;
+  color: var(--nrl-text);
+  background: radial-gradient(ellipse at 50% 0, #52402a, var(--nrl-panel) 72%);
+}
+.nrl-awards :is(h2, p, ul) { margin: 0; }
+.nrl-awards-head, .nrl-awards-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nrl-award-count { font: 700 0.75rem var(--nrl-f-num); color: var(--nrl-text-2); }
+/* The same height for every award, so the buttons stay under the thumb. */
+.nrl-award-stage { min-height: 172px; display: flex; align-items: center; justify-content: center; }
+.nrl-award { display: flex; align-items: center; gap: 18px; width: 100%; }
+.nrl-award-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.nrl-awards h2 { font: 400 clamp(1.3rem, 4.5vw, 1.8rem) / 1.05 var(--nrl-f-display); color: #ffe1a0; }
+.nrl-award-blurb, .nrl-award-club { font-size: 0.8125rem; color: var(--nrl-text-2); }
+.nrl-award-name { font: 700 1.25rem / 1.15 var(--nrl-f-label); overflow-wrap: anywhere; }
+.nrl-award-numbers { font: 700 0.875rem / 1.3 var(--nrl-f-num); }
+.nrl-award-face {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 58px;
+  border-radius: 10px;
+  background: var(--nrl-raised);
+  color: var(--nrl-text-2);
+  font: 700 1rem var(--nrl-f-label);
+  image-rendering: pixelated;
+}
+[data-ours] > .nrl-award-face { box-shadow: 0 0 0 3px #e6a945; }
+.nrl-award-five { width: 100%; text-align: center; }
+.nrl-award-five ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px 0 0; list-style: none; }
+.nrl-award-five li { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font-size: 0.75rem; line-height: 1.2; overflow-wrap: anywhere; }
+.nrl-award-five .nrl-award-club, .nrl-award-five .nrl-award-numbers { font-size: 0.75rem; }
+@media (max-width: 480px) {
+  .nrl-award { flex-direction: column; text-align: center; gap: 10px; }
+  .nrl-award-five ul { grid-template-columns: 1fr; gap: 6px; }
+  .nrl-award-five li { display: grid; grid-template-columns: 52px 1fr; column-gap: 10px; text-align: start; }
+  .nrl-award-five .nrl-award-face { grid-row: 1 / span 3; }
+}

@@ -10,6 +10,7 @@ import { parkedLeagueFixture } from './parkedLeagueFixture';
 import { rosterIntervalProblem } from './playerAssignmentCommit';
 import { campDisposalProblem } from './playerAssignments';
 import { SQUAD_CAP, SQUAD_MIN } from '../config';
+import { importRoom, importsFullText } from '../data/imports';
 import { overallRating } from '../data/player';
 import { saleOfferQuote } from '../data/financeRules';
 import { commitment, publishedCap, reconcileProtection, releaseTerms, salaryDemand, type CapAccount, contractActionView } from './cap';
@@ -87,6 +88,7 @@ function check(state: GameState, sellerId: string, buyerId: string, playerId: st
   const buyer = club(state, buyerId);
   if (!buyer || sellerId === buyerId) return refuse('not-found', 'The named buying club is no longer available.');
   const p = club(state, sellerId)!.squad.find(x => x.id === playerId)!;
+  if (buyerId === state.clubId && !importRoom(state.squad, p)) return refuse('import-spots', importsFullText(state.squad));
   const room = roomFor(state, buyerId, p);
   if (!room) return refuse('squad-full', 'The buying squad is full.');
   if (!validMoney(buyer.cash)) return refuse('invalid-funds', 'The buying club requires valid available funds.');

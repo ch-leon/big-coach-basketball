@@ -296,7 +296,8 @@ describe('soak columns (N12.1)', () => {
   }, 120_000);
 
   it('--live-rivals: a tapped week plays the rival round on the live sim and the player\'s match headless', () => {
-    // The live sim records every rival's match stats (applyRivalResults); the cheap sim records none.
+    // Both give every rival a line in the box score (#180), so the scores say which one played the round.
+    const rivalScores = (s: GameState) => s.league.fixtures.filter((f) => f.round === 1 && f.homeId !== PLAYER_ID && f.awayId !== PLAYER_ID).map((f) => f.result);
     const rivalsWithGames = (s: GameState): string[] => {
       const round1 = s.league.fixtures.filter((f) => f.round === 1 && f.homeId !== PLAYER_ID && f.awayId !== PLAYER_ID);
       return round1.flatMap((f) => [f.homeId, f.awayId]).filter((id) => (s.league.clubs.find((c) => c.id === id)?.squad ?? []).some((p) => (p.career?.games ?? 0) > 0));
@@ -313,16 +314,22 @@ describe('soak columns (N12.1)', () => {
     expect(live.league.ladder.find((r) => r.clubId === PLAYER_ID)!.played).toBe(1);
     expect(rivalsWithGames(live)).toHaveLength(14);
 
-    // The same week fast-forwarded keeps the cheap sim, as the game does for ×4 and "to finals".
-    createNewGame('Live', 11);
-    initLeague(getState());
-    setState({ settings: { ...getState().settings, liveRivals: true } });
-    registerAllSystems();
-    withFastForward(advanceWeek);
-    const cheap = getState();
+    // The same week fast-forwarded keeps the cheap sim, as the game does for ×4 and "to finals":
+    // it is the week with live rivals off.
+    const fastForwarded = (liveRivals: boolean): GameState => {
+      createNewGame('Live', 11);
+      initLeague(getState());
+      setState({ settings: { ...getState().settings, liveRivals } });
+      registerAllSystems();
+      withFastForward(advanceWeek);
+      return getState();
+    };
+    const cheap = fastForwarded(true);
     expect(cheap.week).toBe(2);
     expect(cheap.league.fixtures.filter((f) => f.round === 1).every((f) => f.result)).toBe(true);
-    expect(rivalsWithGames(cheap)).toEqual([]);
+    expect(rivalsWithGames(cheap)).toHaveLength(14);
+    expect(rivalScores(cheap)).not.toEqual(rivalScores(live));
+    expect(rivalScores(cheap)).toEqual(rivalScores(fastForwarded(false)));
   }, 120_000);
 
   it('a tapped week plays the player\'s match as fast-forward plays it, the rival\'s AI coach included', () => {

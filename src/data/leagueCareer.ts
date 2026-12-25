@@ -6,6 +6,7 @@ import type { LeagueFields } from './divisions';
 import type { CompetitionWorldMetadata } from './competitionDivisions';
 import type { GameState } from '../core/state';
 import { BOARD } from '../config';
+import { validSeasonAwards } from '../systems/awards';
 import { validEntrySnapshots, type EntryQuote, type AnnualEntryChanges } from './leagueEntryReceipt';
 
 export interface LeagueTitleEvidence {
@@ -399,7 +400,7 @@ export function validateLeagueHistory(state: GameState): string | null {
   for (const [index, row] of state.history.entries()) {
     if (!record(row)) return 'league career history facts';
     const h = row.league;
-    if (!record(row) || !keys(row, ['season', 'ladderPosition', 'premiership', 'wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst', 'topScorer', 'review', 'league'])
+    if (!record(row) || !keys(row, ['season', 'ladderPosition', 'premiership', 'wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst', 'topScorer', 'review', 'league', 'awards'])
       || row.season !== index + 1 || typeof row.premiership !== 'boolean' || !integer(row.ladderPosition)
       || !record(h) || !keys(h, ['closeId', 'leagueId', 'instanceId', 'startInterval', 'endingInterval', 'slotCount', 'fieldSize', 'regularRounds', 'finalsSize', 'minorPremierId', 'championId', 'final', 'lastPlayerFinal', 'titlePrize', 'championsSeries'])
       || h.closeId !== leagueCloseId(c.world.profile.id, row.season) || !c.world.divisions.some(d => d.id === h.leagueId)
@@ -410,6 +411,7 @@ export function validateLeagueHistory(state: GameState): string | null {
       || !validLeagueReview(row.review)) return 'league career history facts';
     if (row.review!.finals !== undefined) return 'league career legacy finals review';
     for (const key of ['wins', 'losses', 'draws', 'pointsFor', 'pointsAgainst'] as const) if (!integer(row[key], 0)) return 'league career history record';
+    if (row.awards !== undefined && !validSeasonAwards(row.awards)) return 'league career history awards';
     if (row.topScorer !== undefined && (!record(row.topScorer) || !keys(row.topScorer, ['name', 'points']) || !text(row.topScorer.name) || !integer(row.topScorer.points))) return 'league career history scorer';
     if ((h.championId !== undefined && !state.league.clubs.some(club => club.id === h.championId))
       || (h.minorPremierId !== undefined && !state.league.clubs.some(club => club.id === h.minorPremierId))

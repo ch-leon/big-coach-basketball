@@ -2,6 +2,7 @@ import { getState, type GameState } from '../../core/state';
 import { isExecutableCompetitionRewardPolicy, type CompetitionInstance } from '../../data/competition';
 import type { OpenCupOffer } from '../../data/openCupEntry';
 import { leagueFixtureView } from '../../systems/leagueSeasonView';
+import { giantKilling } from '../../systems/giantKilling';
 import { isOpenCupInstance, openCupByes } from '../../systems/openCup';
 import {
   captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal,
@@ -87,6 +88,7 @@ function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
   const cash = policies.filter(policy => policy.kind === 'cash');
   const winRep = policies.find(policy => policy.kind === 'reputation' && policy.execution.trigger === 'round-win');
   const titleRep = policies.find(policy => policy.kind === 'reputation' && policy.execution.trigger === 'title');
+  const giantRep = policies.find(policy => policy.kind === 'reputation' && policy.execution.trigger === 'giant-killing');
   const dates = offer.dates.map(date => `Week ${date}`).join(' · ');
   // The gear prizes still to win: a played tie's Noggin Bucket and the title's Go-Fasters (#1584).
   const gear = ([['nogginBucket', 'Win a played tie'], ['goFasters', 'Win a played final']] as const)
@@ -95,12 +97,18 @@ function terms(state: GameState, offer: OpenCupEntryPreview): HTMLElement {
     el('h3', { text: 'Entry and prizes' }),
     el('p', { text: `Free entry in Week ${offer.deadline - 1}. The whole club enters under the same rules as the league. Entry is optional. Leave the offer unanswered and your club sits out while the other clubs still play.` }),
     el('p', { text: `Up to five cup dates, with no league clashes: ${dates}. Elimination frees up all later cup dates for your club.` }),
+    ...(offer.definition.venues.rounds === 'lower-league-home' ? [
+      el('p', { text: 'The club from the lower league hosts, however small its gym. The draw decides between two clubs from the same league, and the final is at a neutral venue.' }),
+    ] : []),
     el('p', { text: 'Extra cash for a played win uses the host’s league match base (M). The neutral final uses the lower of the two clubs’ league match bases.' }),
     el('ul', { class: 'nrl-cup-prize-table' }, ...cash.map(policy =>
       el('li', {}, el('span', { text: roundName(policy.round, offer.dates.length) }),
         el('strong', { class: 'nrl-num', text: `${policy.matchBaseMultiplier} × M` })))),
     ...(winRep?.kind === 'reputation' && titleRep?.kind === 'reputation' ? [
       el('p', { text: `Each played win earns ${supporterChangeText(winRep.amount)}, with ${signedSupporters(titleRep.amount)} more for a played title win, up to ${supportersText(REP_MAX)} supporters.` }),
+    ] : []),
+    ...(giantRep?.kind === 'reputation' ? [
+      el('p', { text: `Beat a club from a higher league and it is a giant-killing: ${supporterChangeText(giantRep.amount)} on top, and the front page.` }),
     ] : []),
     ...gear.map(({ id, text }) => el('p', { attrs: { 'data-open-cup-gear': id } }, gearIcon(id), text)),
     el('p', { text: 'A played final win earns a trophy for the full registered squad at the final, including reserves. League access comes from league finals titles.' }),
@@ -126,7 +134,7 @@ function bracket(state: GameState, cup: CompetitionInstance): HTMLElement {
         : { completed: 'Completed', cancelled: 'Cancelled', pending: 'Pending', scheduled: 'Scheduled' }[f.status];
       return el('li', { attrs: { 'data-open-cup-fixture': f.fixture.id, 'data-open-cup-club': String(homeId === state.clubId || awayId === state.clubId) } },
         el('span', { text: teams }),
-        el('small', { text: `${f.dateLabel} · ${status}${neutral ? ' · Neutral venue' : ''}` }));
+        el('small', { text: `${f.dateLabel} · ${status}${neutral ? ' · Neutral venue' : ''}${giantKilling(cup, f.fixture) ? ' · Giant-killing' : ''}` }));
     });
     return el('section', { class: 'nrl-cup-round' },
       el('h4', { text: `${roundName(round, dates.length)} · Week ${date}` }),

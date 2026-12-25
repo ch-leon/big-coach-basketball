@@ -41,6 +41,8 @@ ships with the rotation board, because the promise only bites when the coach set
 
 ## 3. Recruiting by need
 
+The build spec is [basketball recruiting](basketball-recruiting.md) §4.
+
 The Recruit screen opens on what the side lacks, worked out from the five and bench:
 
 - **What you lack:** the weakest two of shooting, size, ball handling, defence at the rim and depth.
@@ -104,10 +106,12 @@ whole range is worth no more than 4 points of win share.
 - **This season:** games, minutes, points, rebounds, assists, steals and blocks a game; shooting
   percentages; league leaders in five categories.
 - **Awards night** after the grand final: best player, best five, best defender, most improved, best
-  junior. Winners come from the numbers, and the card says which.
+  junior, and best off the bench. Winners come from the numbers, and the card says which.
 - **For ever:** club records, career totals, and a jersey hung in the rafters for a man with 100 games *(start)* or
   two titles. It hangs in the home court during matches.
 
 Rival fixtures that nobody watches need box-score lines too, or the leaders are only our own men.
 The quick score model shares its points among the men by rating, position and minutes, and is
 checked against the live sim's averages.
+
+Built to [basketball-season-stats.md](basketball-season-stats.md), all but the records kept for ever.

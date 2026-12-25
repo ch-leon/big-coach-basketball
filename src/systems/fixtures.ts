@@ -28,7 +28,7 @@ import { makeRng, type Rng } from '../utils/rng';
 import { topScorer } from './stats';
 import { registerTickHook, registerSeasonHook, TICK_ORDER, type TickContext } from '../core/time';
 import { MatchFallbackError } from './matchJobs';
-import { applyRivalResults, canUseWorker, playRivalJob, playRivalJobsInWorker, rivalJobs } from './rivalRound';
+import { applyRivalResults, canUseWorker, playRivalJob, playRivalJobsInWorker, rivalJobs, applyQuickBoxes, type ScoredFixture } from './rivalRound';
 import { applyBoardReview } from './board';
 import { SEASON_ROUNDS, FINALS_WEEKS, WEEKS_PER_SEASON, DEFAULT_PLAYER_COLORS } from '../config';
 import { RIVAL_CLUBS } from '../data/league';
@@ -353,16 +353,21 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
   if (hasStructuralCalendar(state)) {
     const next = resolveCalendarForfeits(state);
     const results: RoundResult[] = [];
+    const played: ScoredFixture[] = [];
     for (const context of currentCalendarFixtures(next)) {
       const f = fixtureBridge(context);
       if (f.homeId === PLAYER_ID || f.awayId === PLAYER_ID) continue;
       const home = state.league.clubs.find(c => c.id === f.homeId);
       const away = state.league.clubs.find(c => c.id === f.awayId);
       if (!home || !away) continue;
-      results.push({ bridge: f, score: cheapSimScore(home, away, rng) });
+      const score = cheapSimScore(home, away, rng);
+      results.push({ bridge: f, score });
+      played.push({ fixture: f, home, away, score });
     }
     // One whole-save check for the round, not one per result (#739).
-    return finaliseCalendarRound(next, results);
+    const settled = finaliseCalendarRound(next, results);
+    return settled === next ? settled : applyQuickBoxes(settled, played.filter(({ fixture }) => settled.competitions!.instances
+      .find(i => i.id === fixture.competitionId)?.fixtures.find(x => x.id === fixture.id)?.status === 'completed'));
   }
   const round = currentRound(state);
   if (round < -1 || round > WEEKS_PER_SEASON) return state;
@@ -379,7 +384,7 @@ export function simulateRivalRound(state: GameState, rng: Rng): GameState {
     if (!home || !away) continue;
 
     const result = cheapSimScore(home, away, rng);
-    next = applyResult(next, fixture, result);
+    next = applyQuickBoxes(applyResult(next, fixture, result), [{ fixture, home, away, score: result }]);
   }
   return next;
 }

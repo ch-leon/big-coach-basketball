@@ -5,6 +5,7 @@ import { careerActionClock, type CareerActionClock } from '../core/season';
 import { closeClubSpell } from './playerCareer';
 import type { GameState, Player } from '../core/state';
 import { WEEKS_PER_SEASON } from '../config';
+import { IMPORT_SALARY } from '../data/imports';
 import { overallRating, shownStats } from '../data/player';
 import {
   annualCapQuote, annualSalaryQuote, annualWorthQuote, FINANCE_RULES_VERSION, FINANCE_TIERS, openingSalaryOffers,
@@ -66,7 +67,11 @@ export function freshCapAccount(tier: FinanceTier): CapAccount {
   };
 }
 
-type Priced = Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>;
+type Priced = Pick<Player, 'stats' | 'position' | 'age' | 'ceilings' | 'import'>;
+
+/** An import asks 15% more for the same ability (data/imports.ts). */
+const importSalary = (player: Pick<Player, 'import'>, salary: number): number =>
+  player.import ? Math.round((salary * IMPORT_SALARY) / 100) * 100 : salary;
 
 function priced(player: Priced): [rating: number, age: number, headroom: number] {
   const rating = overallRating(player);
@@ -77,7 +82,7 @@ function priced(player: Priced): [rating: number, age: number, headroom: number]
 
 /** What he asks a season to sign, in `role` when one is promised. */
 export function salaryDemand(player: Priced, role?: Role): number {
-  return roleSalary(annualSalaryQuote(...priced(player)), player.age, role);
+  return roleSalary(importSalary(player, annualSalaryQuote(...priced(player))), player.age, role);
 }
 
 /** What two players are compared on when squads are drawn; not a price anyone pays. */
@@ -86,12 +91,12 @@ export function playerWorth(player: Priced): number {
 }
 
 /** The least he signs for: a Starter's price. What decides if the cap can hold him at all. */
-export const leastSalaryDemand = (player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings'>): number => salaryDemand(player, 'starter');
+export const leastSalaryDemand = (player: Priced): number => salaryDemand(player, 'starter');
 
 /** A new agreement, priced on ability now. Age and potential only nudge it. Welfare trims 3%.
  * A role moves it, and so does a promise the club is breaking (data/promises.ts). */
 export function renewalAsk(
-  player: Pick<Player, 'stats' | 'position' | 'age' | 'ceilings' | 'deal' | 'recentMinutes'>,
+  player: Priced & Pick<Player, 'deal' | 'recentMinutes'>,
   welfare: boolean,
   role?: Role,
 ): { salary: number; why: string } {
@@ -100,9 +105,10 @@ export function renewalAsk(
   const ceiling = keys.reduce((sum, key) => sum + (player.ceilings?.[key] ?? player.stats[key]), 0) / keys.length;
   const headroom = Math.max(0, ceiling - rating);
   const broken = promiseState(player)?.state === 'broken';
-  const quote = annualSalaryQuote(rating, player.age, headroom, welfare);
+  const quote = importSalary(player, annualSalaryQuote(rating, player.age, headroom, welfare));
   const salary = roleSalary(broken ? Math.round(quote * PROMISES.brokenAsk / 100) * 100 : quote, player.age, role);
   const why = [`ability ${Math.round(rating)}`];
+  if (player.import) why.push('an import, so 15% dearer');
   if (player.age <= 21) why.push('young, so a little dearer');
   else if (player.age >= 34) why.push('34 or older, so cheaper');
   else if (player.age >= 30) why.push('30 or older, so a little cheaper');

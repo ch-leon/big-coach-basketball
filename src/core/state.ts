@@ -46,6 +46,17 @@ export interface PlayerStats {
 /** Event-derived individual tallies (GitHub #46). */
 export interface StatTally { games: number; points: number; rebounds: number; assists: number; steals: number; blocks: number; threes: number }
 
+/**
+ * What a season page needs that a `StatTally` lacks (#111): his games counted here, how many of them
+ * off the bench, seconds on the floor, then shots, threes and free throws, each made and taken. A
+ * list, not an object: nearly 300 players carry one in every save.
+ */
+export type FloorTally = [games: number, bench: number, seconds: number, shotsMade: number, shotsTaken: number, threesMade: number, threesTaken: number, freeMade: number, freeTaken: number];
+/** What a man's season is measured from for most improved: last season, or his first games of this one. */
+export type SeasonBase = [season: number, games: number, points: number];
+/** One season's record. `floor` and `base` are absent on seasons played before they were kept. */
+export interface SeasonStats extends StatTally { season: number; floor?: FloorTally; base?: SeasonBase }
+
 /** Only the four shown stats have ceilings. Fixed at creation/load except for hidden talent (#1358). */
 export type PlayerCeilings = Readonly<Partial<PlayerStats>>;
 
@@ -57,12 +68,12 @@ export interface Player {
   name: string;
   age: number; // 17-36
   position: Position;
-  /** In socks, cm. Fixed when he is made. */
+  /** In socks, cm. Fixed when he is made, unless `growth` says there is more to come. */
   heightCm: number;
-  /** Takes one of a club's import spots (docs/specs/basketball-club-features.md §4). No rule reads it yet. */
+  /** Takes one of a club's import spots (data/imports.ts). */
   import?: true;
-  /** Centimetres still to come (§5): the height he stops at, and the season he next grows. No rule reads it yet. */
-  growth?: { finalCm: number; nextSeason?: number };
+  /** A junior until he is 21 (systems/growth.ts): his height on arrival, the height he stops at, and the season he next grows, if he does. */
+  growth?: { fromCm: number; finalCm: number; nextSeason?: number };
   learnedCentre?: import('../data/miniMissions').LearnedCentre;
   stats: PlayerStats;
   readonly ceilings: PlayerCeilings;
@@ -91,9 +102,9 @@ export interface Player {
   junior?: boolean; // Academy prospect awaiting signing (default false) — #42
   departed?: boolean; // left the club (contract expired / released): survives free-agent re-rolls — #40
   career?: StatTally; // folded from match events — #46
-  seasonStats?: StatTally & { season: number }; // current season only; stale when season differs
   /** The All-Star contests he has won (systems/allStar.ts), oldest first. Absent: none. */
   allStarWins?: import('../data/allStar').AllStarWin[];
+  seasonStats?: SeasonStats; // current season only; stale when season differs
   joinedSeason?: number; // first season at the club (drives clubLegend)
 }
 
@@ -386,6 +397,8 @@ export interface SeasonRecord {
   /** The season review (v12+, #190). */
   review?: SeasonReview;
   league?: import('../data/leagueCareer').LeagueHistoryFacts;
+  /** Awards night (#111): the winners in the club's league and the numbers they won with. Absent on seasons from before it. */
+  awards?: import('../systems/awards').SeasonAwards;
 }
 
 /** Our record against each club we have played, over every season, and the one that hurts most (#90). */
@@ -490,6 +503,7 @@ export interface GameState {
   /**
    * liveRivals: rival-v-rival matches on the live sim (N9.2); on unless false.
    * playbackSpeed: a legacy setting used to resume a match saved before its progress record stored speed.
+   * watch: how a club match is watched, as last chosen on its panel; highlights when absent (#100).
    * weekSummary: the weekly summary card after each advance (#368); on when absent.
    * hintsSeen: the screens whose first-visit hint has shown (#370). Absent: no hints (a save
    * from before the three-tap onboarding); `[]`: armed by the onboarding, none seen yet.
@@ -497,7 +511,7 @@ export interface GameState {
    * haptics: the buzz under a tap (ui/haptics.ts); on when absent.
    * (An old save's liveMatch flag is ignored: every match is live since BAK-207 Phase 4.)
    */
-  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; haptics?: boolean;
+  settings: { muted: boolean; volume: number; tutorialDone: boolean; difficulty: Difficulty; liveRivals?: boolean; playbackSpeed?: 1 | 2 | 4 | 8; watch?: 'full' | 'highlights' | 'result'; weekSummary?: boolean; hintsSeen?: string[]; textSize?: TextSize; haptics?: boolean;
     /** SuperCOOKED §7 #1: level points bank on the player page for the coach to spend; off (unset), the training focus spends them as they are earned. */
     spendPointsMyself?: boolean };
   history: SeasonRecord[];

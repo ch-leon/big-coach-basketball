@@ -9,7 +9,8 @@ import type { MatchResult, TeamSheet } from '../sim/events';
 import type { Rng } from '../utils/rng';
 import { DEFAULT_PLAYER_COLORS, ON_FIELD } from '../config';
 import { canUseWorker, playMatchJob, playMatchesInWorker, type MatchJob } from './matchJobs';
-import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/club/sheets';
+import { hashString, teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../match/club/sheets';
+import { quickBox } from '../match/club/quickBox';
 import { DEFAULT_TACTICS, type TeamTactics } from '../match/club/plans';
 import { kickoffSquad } from './kickoffFitness';
 import { withLentGear } from './gear';
@@ -144,6 +145,34 @@ export function applyRivalResults(
     next = { ...next, league: { ...next.league, clubs } };
   });
   return next;
+}
+
+/** A rival fixture that got a quick score, and the clubs as they were for it. */
+export interface ScoredFixture {
+  fixture: GameState['league']['fixtures'][number];
+  home: RivalClub;
+  away: RivalClub;
+  score: { homeScore: number; awayScore: number };
+}
+
+/**
+ * The players' numbers from fixtures nobody played out (#111): a box score to fit each quick score
+ * (match/club/quickBox.ts), onto the same records a played match adds to. Its dice are its own,
+ * from the career and the fixture, so nothing else in the week moves.
+ */
+export function applyQuickBoxes(state: GameState, played: readonly ScoredFixture[]): GameState {
+  if (!played.length) return state;
+  const squads = new Map(state.league.clubs.map((c) => [c.id, c.squad]));
+  for (const { fixture: f, home, away, score } of played) {
+    const sheets = [rivalSheet(home), rivalSheet(away)] as const;
+    const seed = hashString(`box:${state.season}:${f.id ?? f.round}:${f.homeId}:${f.awayId}:${score.homeScore}:${score.awayScore}`);
+    const box = quickBox(...sheets, score, seed);
+    for (const sheet of sheets) {
+      const squad = squads.get(sheet.clubId);
+      if (squad) squads.set(sheet.clubId, applyMatchStats(squad, box, sheet, state.season));
+    }
+  }
+  return { ...state, league: { ...state.league, clubs: state.league.clubs.map((c) => (squads.get(c.id) === c.squad ? c : { ...c, squad: squads.get(c.id)! })) } };
 }
 
 // ── Off the main thread ─────────────────────────────────────────────────────

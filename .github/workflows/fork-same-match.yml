@@ -1,0 +1,60 @@
+name: Fork same match
+
+# Same seed, same match, on every device: plays 20 seeds in Node, Chromium and WebKit, on a Linux
+# machine and on a Mac (whose WebKit rounds as Safari's does), and compares every event, every tick
+# and the last snapshot across all six (scripts/same-match.mjs). A few minutes, by hand:
+#   gh workflow run "Fork same match" --ref <branch>
+# Run it when the sim's maths change. A pull request runs it only if it changes the check itself.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/same-match.mjs
+      - scripts/same-match/**
+      - .github/workflows/fork-same-match.yml
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: play the seeds (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium webkit
+      - run: npm run same-match -- --engines node,chromium,webkit
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: same-match-${{ matrix.os }}
+          path: e2e-output/same-match/*.json
+          retention-days: 7
+  compare:
+    name: same match everywhere
+    needs: play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          path: runs
+          merge-multiple: true
+      - run: npm run same-match -- --compare runs/*.json

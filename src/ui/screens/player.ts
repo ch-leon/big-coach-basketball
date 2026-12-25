@@ -1,4 +1,5 @@
 import { emptyTally } from '../../systems/matchEventStats';
+import { seasonAverages, type SeasonAverages } from '../../systems/seasonStats';
 import { careerActionClock } from '../../core/season';
 import { quotePlayerSale } from '../../systems/playerTransfers';
 import { saleConfirmation } from '../saleConfirmation';
@@ -20,6 +21,9 @@ import { discoveredFreeAgents } from '../../systems/playerCareer';
 // for any player: yours, a free agent or a rival's. No Phaser.
 
 import { bus } from '../../core/events';
+import { importRoom, importsFullText } from '../../data/imports';
+import { heightText } from '../../systems/growth';
+import { academyLevel } from '../../systems/youth';
 import { getState, setState, stateInstallation, type GameState, type Player, type PlayerStats, type RivalClub, type StatTally } from '../../core/state';
 import { save } from '../../core/save';
 import { overallRating, playerStars, positionLabel, shownStats } from '../../data/player';
@@ -99,7 +103,10 @@ export interface PlayerPageModel {
   name: string;
   position: string;
   age: number;
-  heightCm: number;
+  /** "188 cm", with the range he could reach while he is still growing. */
+  height: string;
+  /** He takes one of a squad's import spots (data/imports.ts). */
+  import: boolean;
   overall: number;
   /** "Your squad", "Free agent" or the rival's name. */
   where: string;
@@ -135,6 +142,8 @@ export interface PlayerPageModel {
   /** "Joined in season 1 · 3rd season at the club", squad only. */
   tenure: string | null;
   season: StatTally | null;
+  /** This season a game at a time, for anyone who has played in it (#111). */
+  averages: SeasonAverages | null;
   career: StatTally | null;
   potential: string;
   xp: string;
@@ -173,13 +182,15 @@ export function playerActions(p: Player, ctx: PlayerContext, state: GameState): 
     const salary = salaryDemand(p);
     const full = state.squad.length >= SQUAD_CAP;
     const broke = state.money < fee;
+    const imports = !importRoom(state.squad, p);
     const overCap = !capRoomFor(state.squad, state.capAccount, clock.season, leastSalaryDemand(p));
     return [{
       id: 'sign',
       label: `Sign · ${fmtMoney(fee)}`,
       detail: `${signingFeeBasis(state, p)} · ${fmtMoney(salary)} a season on the cap`,
-      enabled: !full && !broke && !overCap,
+      enabled: !full && !imports && !broke && !overCap,
       ...(full ? { why: `Squad full (${SQUAD_CAP})` }
+        : imports ? { why: importsFullText(state.squad) }
         : broke ? { why: `Not enough cash. The signing fee is ${fmtMoney(fee)}.` }
         : overCap ? { why: `Not enough cap room. He costs ${fmtMoney(leastSalaryDemand(p))} a season or more.` }
         : {}),
@@ -302,7 +313,8 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
     name: p.name,
     position: positionLabel(p.position),
     age: p.age,
-    heightCm: p.heightCm,
+    import: p.import === true,
+    height: heightText(p, academyLevel(state.facilities)),
     overall: overallRating(p),
     where: ctx.kind === 'squad' ? (awayPlayerIds(state).has(p.id) ? 'Your squad' : `Your squad · ${lineupSlotText(state, p.id)}`) : ctx.kind === 'freeAgent' ? (p.junior ? 'Academy prospect' : 'Free agent') : ctx.club.name,
     assignment,
@@ -340,6 +352,7 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
       : null,
     season: squad && p.seasonStats && p.seasonStats.season === state.season
       ? p.seasonStats : squad ? emptyTally() : null,
+    averages: p.seasonStats?.season === state.season ? seasonAverages(p.seasonStats) : null,
     career: p.career ?? null,
     potential: potentialText(p),
     actions: playerActions(p, ctx, state),
@@ -350,6 +363,24 @@ export function playerPageModel(p: Player, ctx: PlayerContext, state: GameState)
 export function fmtTally(t: StatTally): string {
   const n = (v: number, one: string, many: string): string => `${v} ${v === 1 ? one : many}`;
   return [n(t.games, 'game', 'games'), n(t.points, 'point', 'points'), n(t.rebounds, 'rebound', 'rebounds'), n(t.assists, 'assist', 'assists')].join(' · ');
+}
+
+/** A season's averages as a strip: the head, what it stands for and the number; – for what was not counted or never tried. */
+export function averageCells(a: SeasonAverages): { head: string; name: string; value: string }[] {
+  const n = (v: number | null): string => (v === null ? '–' : v.toFixed(1));
+  const pct = (v: number | null): string => (v === null ? '–' : `${Math.round(v)}%`);
+  return [
+    { head: 'GP', name: 'Games played', value: String(a.games) },
+    { head: 'MIN', name: 'Minutes a game', value: n(a.minutes) },
+    { head: 'PTS', name: 'Points a game', value: n(a.points) },
+    { head: 'REB', name: 'Rebounds a game', value: n(a.rebounds) },
+    { head: 'AST', name: 'Assists a game', value: n(a.assists) },
+    { head: 'STL', name: 'Steals a game', value: n(a.steals) },
+    { head: 'BLK', name: 'Blocks a game', value: n(a.blocks) },
+    { head: 'FG', name: 'Shots made', value: pct(a.shots) },
+    { head: '3PT', name: 'Threes made', value: pct(a.threes) },
+    { head: 'FT', name: 'Free throws made', value: pct(a.frees) },
+  ];
 }
 
 // ── DOM ─────────────────────────────────────────────────────────────────────
@@ -400,6 +431,12 @@ export const PLAYER_CSS = `
 .nrl-player-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .nrl-player-bar .nrl-seg { flex: 0 1 auto; }
 .nrl-player-bar .nrl-rename-open { margin-left: auto; }
+/* His season a game: ten numbers in a row, five by two on a narrow phone. */
+.nrl-player-season dl { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 4px 0 0; }
+.nrl-player-season dl > div { padding: 5px 2px; border-radius: 8px; background: var(--nrl-panel); text-align: center; }
+.nrl-player-season dt { font: 700 0.75rem var(--nrl-f-num); color: var(--nrl-muted); }
+.nrl-player-season dd { margin: 0; font: 700 0.9375rem var(--nrl-f-num); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .nrl-player-season dl { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* The tab's page: it scrolls on its own; the header, the tabs and the foot hold still (#415). */
 .nrl-player-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
 .nrl-player-panel > * { flex-shrink: 0; }
@@ -751,7 +788,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       class: 'nrl-player-portrait',
       attrs: { src: portraitDataUrl(p, kit), alt: '', width: String(PORTRAIT_W), height: String(PORTRAIT_H) },
     });
-    const meta = [m.position, `${m.heightCm} cm`, `age ${m.age}`, ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
+    const meta = [m.position, m.height, `age ${m.age}`, ...(m.import ? ['Import'] : []), ...(m.number !== null ? [`#${m.number}`] : [])].join(' · ');
     const rename = renaming === null
       ? null
       : nameField({
@@ -961,6 +998,10 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
       const signing = learned && state.miniMissions.results.find(r => r.terms.runKey === learned.runKey);
       const first = signing && formerClubStart(state,signing);
       panel.append(
+        ...(m.averages ? [el('div', { class: 'nrl-player-season', attrs: { 'data-season-averages': '' } },
+          el('span', { class: 'nrl-label', text: 'This season, a game' }),
+          el('dl', {}, ...averageCells(m.averages).map((c) => el('div', { attrs: { title: c.name } }, el('dt', { text: c.head, attrs: { 'aria-label': c.name } }), el('dd', { text: c.value })))))]
+          : m.season ? [line('This season', 'No games yet')] : []),
         ...role,
         ...(learned ? [line('At completion',
           `Centre ${effectiveRating(learned.before,'C')} → ${centreUpgrade(learned.before).rating} · ${centreGainText(learned.before)}`,
@@ -981,7 +1022,6 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         ...(m.trainingFocus ? [line("This week's training", m.trainingFocus)] : []),
         line('Morale', moraleText),
         line('Injury risk', m.injuryRisk),
-        ...(m.season ? [line('This season', fmtTally(m.season))] : []),
         ...(m.career ? [line('Career', fmtTally(m.career))] : []),
         ...(p.allStarWins ?? []).map(w => line('All-Star weekend', `Won the ${EVENT_NAMES[w.event].toLowerCase()} · S${w.season}`, { 'data-all-star-win': w.event })),
         ...(m.tenure ? [el('div', { class: 'nrl-player-line', text: m.tenure })] : []),

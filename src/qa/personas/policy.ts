@@ -6,6 +6,7 @@ import { getState, setState, type Fixture, type GameState, type Player, type Pla
 import { ON_FIELD, SQUAD_CAP } from '../../config';
 import { makeRng } from '../../utils/rng';
 import { overallRating, POSITION_GROUPS, shownStats, type PositionGroup } from '../../data/player';
+import { importRoom } from '../../data/imports';
 import { cardById, type EventEffect } from '../../data/events';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../data/facility';
 import { buildPrice } from '../../systems/buildPrice';
@@ -307,7 +308,7 @@ export function createPersonaManager(config: PersonaConfig, seed: number, ops: S
       const short = s.squad.length < config.recruits.floor || cover;
       const reserve = cover ? config.recruits.coverReserve ?? config.recruits.reserve + heldForCap() : config.recruits.reserve + heldForCap();
       if (!short && !['improve', 'stars'].includes(config.recruits.policy)) { held = { reason: 'enough players' }; break; }
-      const pool = discoveredFreeAgents(s).filter(p => !p.junior && isFieldable(p));
+      const pool = discoveredFreeAgents(s).filter(p => !p.junior && isFieldable(p) && importRoom(s.squad, p));
       let wanted = pool.sort(config.recruits.policy === 'minimum' ? (a, b) => a.wage - b.wage || byRating(a, b) : byRating);
       if (config.recruits.policy === 'improve') {
         // The man who lifts the five most, in his position. Short of numbers, then the cheapest cover.

@@ -429,8 +429,29 @@ function scorersTable(cv: Canvas3D): void {
   cv.face({ gx: x0, gy: y1 }, { gx: x1, gy: y1 }, 2, 7, TABLE, (u) => (Math.abs(u - 0.5) < 0.02 ? CHALK : u < 0.5 ? KIT_BASE.home.jersey : KIT_BASE.away.jersey));
 }
 
+/** Cups the stand has room for. The rest are in the coach's garage. */
+export const STAND_CUPS = 3;
+/** Where the trophy stand is, court metres: the far corner, off the floor and behind everyone. */
+export const TROPHY_STAND = { x: -1.55, y: -1.55, half: 0.7, h: 7 } as const;
+const CUP = ['...hllll...', 'g.hlllgg.g.', 'g.glllgg.g.', 'g.glllgg.g.', '.ggglggggg.', '...ggggs...', '....ggs....', '.....g.....', '.....g.....', '...hgggs...', '..ddddddd..'];
+
+/** The club's cups on a timber stand with a cloth in its colours. */
+function trophyStand(cv: Canvas3D, cups: number): void {
+  const { x, y, half, h } = TROPHY_STAND;
+  const [x0, x1, y0, y1] = [x - half, x + half, y - half, y + half].map((v) => v * TILES_PER_M) as [number, number, number, number];
+  const cloth = KIT_BASE.home.jersey;
+  cv.box(x0, y0, x1, y1, 0, h, shade(cloth, 1.12), 0x8a5a34, 0x65401f);
+  for (const [a, b, dark] of [[{ gx: x0, gy: y1 }, { gx: x1, gy: y1 }, 1], [{ gx: x1, gy: y1 }, { gx: x1, gy: y0 }, 0.8]] as const) cv.face(a, b, h - 2, h, shade(cloth, dark));
+  const mid = cv.at((x0 + x1) / 2, (y0 + y1) / 2, h);
+  const shown = Math.min(STAND_CUPS, cups);
+  for (let k = 0; k < shown; k++) {
+    const off = Math.round((k - (shown - 1) / 2) * 10);
+    cv.buf.sprite(CUP, { g: 0xe0982f, l: 0xffdf80, h: 0xfff6d5, s: 0xa8632a, d: INK }, Math.round(mid.x) + off - 5, Math.round(mid.y) - CUP.length + 3 + (shown === 3 && k === 1 ? 5 : 0));
+  }
+}
+
 /** The whole arena, one art px per world px: the lab's, or a club's home court at its level. */
-export function paintArena({ level, signs = [] }: Venue = HOUSE): { map: ArenaMap; buf: PixelBuffer } {
+export function paintArena({ level, signs = [], cups = 0 }: Venue = HOUSE): { map: ArenaMap; buf: PixelBuffer } {
   const map = arenaMap();
   const cv = new Canvas3D(map.x, map.y, map.w, map.h, 0);
   const hall = HALLS[level];
@@ -451,6 +472,7 @@ export function paintArena({ level, signs = [] }: Venue = HOUSE): { map: ArenaMa
   const px = paid.length ? SIGN_PX : PANEL_PX;
   if (own || first.length) hoarding(cv, -HOARD_OUT, -HOARD_OUT, own ? side : Math.min(side, first.length * px), 1, 0, own ? [...first, ...panels()] : first, px);
   if (own || rest.length) hoarding(cv, -HOARD_OUT, nearSide(), own ? base : Math.min(base, rest.length * px), -1, rest.length ? 0 : 3, own ? [...rest, ...panels()] : rest, px);
+  if (cups > 0) trophyStand(cv, cups);
   scorersTable(cv);
   if (hall.nearRows > 0) nearTerraces(cv, hall.nearRows);
   return { map, buf: cv.buf };

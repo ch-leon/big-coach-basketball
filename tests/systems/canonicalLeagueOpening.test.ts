@@ -14,19 +14,22 @@ describe('canonical League Career openings', () => {
     const other = await prepare({ seed: 27, difficulty: 'hard' });
     expect(opening.squad).toEqual(same.squad);
     expect(opening.squad.map(p => p.catalogueId)).not.toEqual(other.squad.map(p => p.catalogueId));
-    expect(opening.freeAgents).toHaveLength(12);
+    expect(opening.freeAgents).toHaveLength(18); // twelve locals and six imports
     expect(opening.freeAgents.every(p => overallRating(p) < 82)).toBe(true);
     const players = [...opening.squad, ...opening.freeAgents, ...opening.league.clubs.flatMap(club => club.squad ?? [])];
     const ids = players.map(p => p.catalogueId);
-    expect(new Set(ids).size).toBe(292);
-    expect(opening.playerPopulation.catalogue).toEqual({ openingVersion: 1, openingSeed: 19, admittedIds: ids });
+    expect(new Set(ids).size).toBe(298);
+    expect(opening.playerPopulation.catalogue).toEqual({ openingVersion: 1, openingSeed: 19, intakeVersion: 1, admittedIds: expect.any(Array) });
+    expect([...opening.playerPopulation.catalogue!.admittedIds].sort()).toEqual([...ids].sort()); // imports are admitted last
     const captain = opening.squad.find(p => p.id === opening.lineup.captain);
     expect(captain?.catalogueId).toBe(CAPTAIN_ID);
     expect(other.squad.find(p => p.id === other.lineup.captain)?.stats).toEqual(captain?.stats);
     for (const club of opening.league.clubs) {
       if (club.id !== opening.clubId) expect(club.squad?.some(p => p.catalogueId === RIVAL_REGULARS[club.id])).toBe(true);
     }
-    for (const p of players) expect(p.stats).toEqual(OPENING_CATALOGUE.find(entry => entry.id === p.catalogueId)?.stats);
+    const fromIntake = new Set(opening.freeAgents.slice(12));
+    expect([...fromIntake].every(p => p.import)).toBe(true);
+    for (const p of players) if (!fromIntake.has(p)) expect(p.stats).toEqual(OPENING_CATALOGUE.find(entry => entry.id === p.catalogueId)?.stats);
     const restored = importSave(exportSave(opening));
     expect(restored.ok && restored.state.playerPopulation.catalogue).toEqual(opening.playerPopulation.catalogue);
     const captainId = opening.squad[0]!.catalogueId!;

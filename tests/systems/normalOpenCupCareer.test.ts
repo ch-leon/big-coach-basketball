@@ -129,8 +129,10 @@ it('wins two normal Australian cups across a league change and preserves both ho
     const award = state.competitionRewards.find(r => r.fixtureId === final.id)!;
     const ordinary = state.matchIncome.find(r => r.fixture.id === final.id)!;
     expect(ordinary.receipt).toBeDefined();
-    expect(award.status === 'settled' && award.receipts.map(r => r.kind)).toEqual(['cash', 'reputation', 'reputation', 'honour']);
-    expect(notices.filter(r => r.reason === 'prize').map(r => r.delta)).toEqual([5 * ordinary.matchBase]);
+    // A final won over a club from a higher league pays for the giant-killing too (#108).
+    const giant = award.underdogId === state.clubId ? ['reputation'] : [];
+    expect(award.status === 'settled' && award.receipts.map(r => r.kind)).toEqual(['cash', 'reputation', ...giant, 'reputation', 'honour']);
+    expect(notices.filter(r => r.reason === 'prize').map(r => r.delta)).toEqual([7 * ordinary.matchBase]);
     expect(award.status === 'settled' && award.receipts.find(r => r.kind === 'honour')?.squad.players).toEqual(squad);
     expect(cup().winnerId).toBe(state.clubId);
     // The title's prize (#1584): The Go-Fasters, once, from the first Cup won.
@@ -189,7 +191,7 @@ it('wins two normal Australian cups across a league change and preserves both ho
   const final = cup().fixtures.find(f => f.round === 5)!;
   const award = getState().competitionRewards.find(r => r.fixtureId === final.id)!;
   expect(award.matchBase).toBe(8000);
-  expect(award.status === 'settled' && award.receipts.find(r => r.kind === 'cash')?.delta).toBe(40000);
+  expect(award.status === 'settled' && award.receipts.find(r => r.kind === 'cash')?.delta).toBe(56000);
   const forged = structuredClone(getState());
   const historical = forged.competitionRewards.find(r => r.season === 1)!;
   const firstBase = historical.matchBase;

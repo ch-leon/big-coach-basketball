@@ -22,11 +22,12 @@ export function reload() {
 }
 
 // Clive tops the real rival shortlist in these careers. No changes to
-// eligibility, player stats or squad selection.
+// eligibility, player stats or squad selection. In career 368 he holds one of his club's import spots,
+// so he is dearer than he is in 280.
 export async function opening(seed = 368) {
   await leagueCareer(seed);
   const star = rivalStars(getState()).find(r => r.player.id === cliveId())!;
-  expect([star.fee,effectiveRating(star.player,'C'),effectiveRating(mick(),'C')]).toEqual([12150,41,42]);
+  expect([star.fee,effectiveRating(star.player,'C'),effectiveRating(mick(),'C')]).toEqual([seed === 368 ? 13950 : 12150,41,42]);
   limitMissionDraws(1,['rivalUnsettled'],cliveId());
   dueMissionDraw();
   return getState();

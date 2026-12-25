@@ -39,6 +39,20 @@ describe('the four home courts', () => {
     }
   });
 
+  it('stand the cups won in the far corner, three at most, off the floor', () => {
+    for (const level of LEVELS) {
+      const cups = [1, 2, 3, 4].map((n) => paintArena({ level, fill: 0.5, cups: n }));
+      expect(same(cups[0]!.buf.data, arts[level]!.buf.data)).toBe(false);
+      expect(same(cups[1]!.buf.data, cups[2]!.buf.data)).toBe(false);
+      expect(same(cups[2]!.buf.data, cups[3]!.buf.data)).toBe(true);
+      const { map, buf } = cups[2]!;
+      for (const [x, y] of [[0, 0], [2, 0], [0, 2]] as const) {
+        const w = courtToWorld(x, y);
+        expect(buf.get(Math.floor(w.x - map.x), Math.floor(w.y - map.y))).toEqual(arts[level]!.buf.get(Math.floor(w.x - map.x), Math.floor(w.y - map.y)));
+      }
+    }
+  });
+
   it('keep the same court: a floor under every corner of it and the lines where they were', () => {
     const { length, width } = HOOPS.court;
     for (const { map, buf } of arts) {
