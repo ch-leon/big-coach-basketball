@@ -466,17 +466,18 @@ somebody has that man's place in it.
 - A coach may keep *two men on* one of theirs all match. It is half as strong as the live call *Double him*, and somebody is open.
 - The rival's coach answers at each break and timeout: once a man has 5 points in the half, he puts on him whoever stops him best, if that is worth more than what it gives away on the man he leaves. At a break with nobody hot his men go back to where they started; a timeout alone never takes a stopper off.
 
-Measured with `src/match/hoops/balance/matchups.json`, on the code just before the Cup and season stats joined it. Home wins, shot luck out:
+Measured with `src/match/hoops/balance/matchups.json`, 4,000 or 8,000 matches a side. Home wins, shot luck out:
 
 | The hosts' choice | Their point guard is | Every man his own | With the choice | Worth |
 |---|---|---|---|---|
 | Best stopper on him (a small forward 20 better than the man he replaced) | a star, 20 better | 48.3 | 51.6 | +3.3 ± 0.6 |
 | Two men on him all match | a star, 20 better | 48.3 | 50.2 | +1.9 ± 0.7 |
 | A weak centre on him (20 worse) | a star, 20 better | 37.3 | 33.3 | -4.0 ± 0.8 |
+| Two men on him all match | ordinary, even sides | 50.2 | 50.8 | +0.6 ± 0.8, nothing |
 | Best stopper on him (10 better) | a good player, 10 better | 48.6 | 49.2 | +0.6 ± 0.6 |
 
 So it is a choice for the night a real star comes to town. Between ordinary players, as in most of a new career, it is too small to tell
-from luck. With both coaches making calls, set plays and answers, the hosts win 49.4 ± 0.6, 48.5% of matches are close and 6.2% go to overtime.
+from luck. With both coaches making calls (the row of that name in `balance/calls.json`, with set plays on), the hosts win 49.6 ± 0.6, 48.6% of matches are close and 6.4% go to overtime.
 In 360 matches between the clubs of new careers the rival's coach moved somebody in 143, about four in ten.
 
 With no choice made by either coach every seed plays as it did.
@@ -632,7 +633,7 @@ What a call is worth to an even side that makes it at every chance, far more tha
 (`balance/calls.json`, 1,200 matches each, ± 1.1): *Push the pace* 53.8% of matches won, *Let it fly* 52.6, *Double him* 51.5,
 *Go inside* 51.1, *Press now* 50.9, *Foul* 50.7, *Clear out* 49.5, *Hold* 48.8. So none wins matches by itself; the right moment is what counts.
 
-With both coaches calling, 4,000 even matches keep every band of [§12](#12-balance-targets): 47.3% end within 5 points, 6.9% go to overtime. The rival's
+With both coaches calling, 4,000 even matches keep every band of [§12](#12-balance-targets): 47.3% end within 5 points, 6.9% go to overtime (since set plays and matchups, 48.6% and 6.4%). The rival's
 coach fouls only in the last 20 seconds; from a minute out it stretched the scores, and 42.5% ended close.
 
 **As built, for the coach** (`view/callSheet.ts`):
