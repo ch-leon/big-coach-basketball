@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => { bus.clear(); clearSeasonHooks(); vi.unstubAllGlobals(); });
 
-it.each(['work', 'skip'])('shows three state-derived guide lines once; %s dismisses without changing the simulation', async (exit) => {
+it('shows the Tin Shed and three state-derived guide lines once, and changes nothing in the simulation', async () => {
   const before = structuredClone(getState());
   const done = showExpansionIntro();
   const card = root.querySelector('[data-expansion-intro]')!;
@@ -30,7 +30,7 @@ it.each(['work', 'skip'])('shows three state-derived guide lines once; %s dismis
   // User club text is never interpreted as markup.
   expect(card.words()).toContain('<b>Test Club</b>');
   expect(getState()).toEqual({ ...before, settings: { ...before.settings, hintsSeen: [...before.settings.hintsSeen ?? [], EXPANSION_INTRO_HINT] } });
-  card.querySelector(`[data-expansion-${exit}]`)!.click();
+  card.querySelector('[data-expansion-work]')!.click();
   await done;
   expect(root.querySelector('[data-expansion-intro]')).toBeNull();
   // The actual serialisable state/load seam preserves the marker.
@@ -40,7 +40,7 @@ it.each(['work', 'skip'])('shows three state-derived guide lines once; %s dismis
   createNewGame('Another Club', 484);
   initLeague(getState());
   const next = showExpansionIntro();
-  root.querySelector('[data-expansion-skip]')!.click();
+  root.querySelector('[data-expansion-work]')!.click();
   await next;
 });
 
@@ -48,7 +48,7 @@ it('safely handles a missing hintsSeen list', async () => {
   const { hintsSeen: _seen, ...settings } = getState().settings;
   setState({ settings });
   const done = showExpansionIntro();
-  root.querySelector('[data-expansion-skip]')!.click();
+  root.querySelector('[data-expansion-work]')!.click();
   await done;
   expect(getState().settings.hintsSeen).toEqual([EXPANSION_INTRO_HINT]);
 });

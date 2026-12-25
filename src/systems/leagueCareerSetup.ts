@@ -17,12 +17,24 @@ import { hashString } from './rivals';
 import { commitUndo } from './undo';
 
 export interface LeagueCareerOptions extends Omit<NewGameOptions, 'home'> {
+  /** A new coach's career: when `seed` opens away, take the next one that opens at home (#101). */
+  homeOpener?: boolean;
   /** The isolated Developer Settings Playtest: one seed, on Normal, so every playtest opens with the same squad. */
   pinnedPlaytest?: boolean;
   clubName: string;
   seed: number;
   colors?: [string, string] | undefined;
 }
+
+/** Whether the club's first match of a new career is in its own Tin Shed. */
+export function opensAtHome(state: GameState): boolean {
+  const c = state.competitions!;
+  const { clubId } = c.leagueCareer!;
+  const first = c.instances.filter(i => i.stageId === 'trial').flatMap(i => i.fixtures)
+    .filter(f => f.homeId === clubId || f.awayId === clubId).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))[0];
+  return first?.homeId === clubId;
+}
+
 const PLAYTEST_SEED = 20261224;
 
 export interface LeagueCareerDestination { slot: number; expectedOriginal: string | null }
@@ -100,7 +112,14 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
   const changed = { ok: false as const, message: 'The career or save slot changed. Choose the slot again.' };
   if (!ownsDestination()) return changed;
   let state: GameState;
-  try { state = await prepareLeagueCareer(options); }
+  try {
+    state = await prepareLeagueCareer(options);
+    // Only the seed moves, so the career still follows from it. Half of them open at home.
+    for (let seed = options.seed; options.homeOpener && !opensAtHome(state);) {
+      seed = (seed + 1) >>> 0;
+      state = await prepareLeagueCareer({ ...options, seed });
+    }
+  }
   catch (error) { return {ok: false, message: error instanceof Error ? error.message : 'The League career could not be prepared.'}; }
   if (!ownsDestination()) return changed;
   const { raw, result } = captureSlot(slot);

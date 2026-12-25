@@ -32,6 +32,7 @@ import { Commentary } from '../match/hoops/words/commentary';
 import { setMatchBack } from '../ui/back';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT } from '../ui/hud';
 import { CLUB_SPEEDS, MatchPanel, type ClubSpeed } from '../ui/matchPanel';
+import { CallHint } from '../ui/matchHint';
 import { setMatchColours } from '../ui/matchParts';
 import { setFullTimeExit } from '../ui/screens/matchReport';
 import { MATCH_ACTIVE_CLASS } from '../ui/updatePrompt';
@@ -78,6 +79,7 @@ export class ClubMatchScene extends HoopsScene {
   private ticker!: Ticker;
   private panel: MatchPanel | null = null;
   private scout: ScoutCard | null = null;
+  private hint!: CallHint;
   private booth!: SoundBooth;
 
   constructor() {
@@ -149,7 +151,8 @@ export class ClubMatchScene extends HoopsScene {
       },
       play: () => this.watching.playOn(),
     }, this.watching);
-    this.parts = [this.board, this.panel, this.ticker];
+    this.hint = new CallHint();
+    this.parts = [this.board, this.panel, this.ticker, this.hint];
     if (live.resumeAt) {
       this.skipping = true;
       this.runner.seek(live.resumeAt);
@@ -205,6 +208,7 @@ export class ClubMatchScene extends HoopsScene {
       men: r.cur.men.filter((m) => m.side === this.match.live.planSide),
     });
     this.watch.frame();
+    this.hint.sync(this.reported ? null : this.watching.waiting);
     if (!r.finished || this.reported) return;
     this.finishedMs = (this.finishedMs ?? 0) + delta;
     if (this.finishedMs >= FULL_TIME_BEAT_MS) this.report(false);
