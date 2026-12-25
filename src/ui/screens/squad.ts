@@ -15,11 +15,14 @@ import { layoutPref } from '../layoutPref';
 import { POSITION_GROUPS, overallRating, playerStars, shownStats, type PositionGroup } from '../../data/player';
 import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { playersWithSpendablePoints } from '../../systems/training';
-import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
+import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, importChip, whoCell } from '../playerTable';
 import { openRecruitScreen } from './recruit';
 import { fitnessPct, openPlayerPage, positionLabel, squadNumbers } from './player';
 import { capTotals, contractActionView } from '../../systems/cap';
 import { careerActionClock } from '../../core/season';
+import { importCountShort, importCountText } from '../../data/imports';
+import { heightText } from '../../systems/growth';
+import { academyLevel } from '../../systems/youth';
 import { contractsEndingSoon, endsInTag } from '../../systems/contracts';
 import { fmtMoney } from '../../utils/money';
 import { PLAYER_ID } from '../../systems/fixtures';
@@ -193,7 +196,7 @@ export function openSquadScreen(view: SquadView = squadViewPref.read()): void {
 function squadPlayerCard(
   p: Player, portrait: string, inSide: string,
   trip: ReturnType<typeof nextReservation>, absence: string | null,
-  contract: string | undefined, gear: ReturnType<typeof wornGear>, pointBadge: HTMLElement | null,
+  height: string, contract: string | undefined, gear: ReturnType<typeof wornGear>, pointBadge: HTMLElement | null,
   onSelect: () => void,
 ): HTMLElement {
   const availability = availabilityNote(p);
@@ -205,10 +208,10 @@ function squadPlayerCard(
   const wearing = gear && `wearing ${gear.item.name}`;
   const card = cardFace({
     family: 'Squad', type: 'Player', title: p.name,
-    player: { overall: overallRating(p), position: posShort(p.position), age: p.age, heightCm: p.heightCm, portraitSrc: portrait },
+    player: { overall: overallRating(p), position: posShort(p.position), age: p.age, heightText: height, portraitSrc: portrait },
     ...(chip ? { chip: { text: chip, tone: 'new' } } : {}),
     facts: [[fitness, side], ...(tripNote ? [[tripNote]] : []), ...(contract && contract !== chip ? [[contract]] : [])],
-    description: [positionLabel(p.position), fitness, side, availability, contract,
+    description: [positionLabel(p.position), fitness, side, p.import && 'Import', availability, contract,
       ...traits.filter(trait => trait.hasAttribute('data-trait')).map(trait => trait.textContent),
     ].filter(Boolean).join('. '),
   }, { onSelect });
@@ -222,8 +225,8 @@ function squadPlayerCard(
   }
   const body = card.querySelector<HTMLElement>('.nrl-cardpart-body')!;
   if (trip && tripKind(trip) === 'mission') body.setAttribute('data-trip-mission', '');
-  if (gear || traits.length) body.append(el('span', { class: 'nrl-cardpart-facts nrl-squad-card-badges' },
-    ...(gear ? [el('span', { class: 'nrl-squad-wearing' }, gearIcon(gear.item.id), gear.item.name)] : []), ...traits));
+  if (gear || p.import || traits.length) body.append(el('span', { class: 'nrl-cardpart-facts nrl-squad-card-badges' },
+    ...(gear ? [el('span', { class: 'nrl-squad-wearing' }, gearIcon(gear.item.id), gear.item.name)] : []), ...importChip(p), ...traits));
   return card;
 }
 
@@ -279,8 +282,8 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
       summary.replaceChildren(`${s.squad.length} players · `,
         el('span', { class: 'nrl-pos', text: `${fit} fit` }),
         ...(out ? [' · ', el('span', { class: 'nrl-squad-out', text: `${out} out` })] : []),
-        ` · ${squadCapText(cap.current, cap.cap)}`);
-      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
+        ` · ${importCountShort(s.squad)} · ${squadCapText(cap.current, cap.cap)}`);
+      sub.title = `${s.squad.length} players: ${fit} fit, ${out} injured or banned · ${importCountText(s.squad)} ${squadCapText(cap.current, cap.cap)}. Wages sit on the salary cap, not your cash.`;
     }
 
     const players = pointsOnly ? eligible : s.squad;
@@ -321,7 +324,7 @@ function openSquadRoster(view: 'cards' | 'list', pointsOnly = false): void {
         const pointBadge = banked ? squadPointBadge(banked) : null;
         const inspect = () => openPlayerPage(p,{kind:'squad'},{restoreSquad});
         if (cards) {
-          const card = squadPlayerCard(p, portrait, inSide, trip, absence, contract, gear, pointBadge, inspect);
+          const card = squadPlayerCard(p, portrait, inSide, trip, absence, heightText(p, academyLevel(s.facilities)), contract, gear, pointBadge, inspect);
           markMiniMission(card, p.id, mission);
           grid.append(card);
           continue;

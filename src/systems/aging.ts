@@ -15,17 +15,18 @@ import { registerSeasonHook } from '../core/time';
 import { RETIRE_HARD_AGE, RETIRE_SOFT_AGE } from '../config';
 import { hasTrait, withTrait, withoutTrait } from '../data/traits';
 import { makeRng, type Rng } from '../utils/rng';
+import { growAtRollover } from './growth';
 
 export const VETERAN_AGE = 31;
 export const YOUNG_GUN_MAX_AGE = 20;
 
-/** Age a player one year and re-derive the age-linked traits. */
-export function agePlayer(p: Player): Player {
+/** Age a player one year, re-derive the age-linked traits, and let a junior grow into `season` (growth.ts). */
+export function agePlayer(p: Player, season = 0): Player {
   const age = p.age + 1;
   let traits = p.traits;
   if (age > YOUNG_GUN_MAX_AGE && hasTrait(traits, 'youngGun')) traits = withoutTrait(traits, 'youngGun');
   if (age >= VETERAN_AGE && !hasTrait(traits, 'veteran')) traits = withTrait(traits, 'veteran');
-  return { ...p, age, traits };
+  return growAtRollover({ ...p, age, traits }, season);
 }
 
 /**
@@ -67,10 +68,11 @@ export function ageAndRetirePlayers(
   squad: readonly Player[],
   freeAgents: readonly Player[],
   rng: Rng,
+  season = 0,
   keepAfterRetirementRoll?: (player: Player) => boolean,
 ): AgingResult {
-  const agedSquad = squad.map(agePlayer);
-  const agedAgents = freeAgents.map(agePlayer);
+  const agedSquad = squad.map(p => agePlayer(p, season));
+  const agedAgents = freeAgents.map(p => agePlayer(p, season));
 
   const retired: Player[] = [];
   const keepSquad: Player[] = [];
@@ -95,7 +97,7 @@ export function ageAndRetirePlayers(
 /** Candidate-only owner: archives both pools, captures only the club's notices. */
 export function agePlayerPopulation(state: GameState): { state: GameState; notices: Events['ui:notify'][] } {
   const notices: Events['ui:notify'][] = [];
-  const result = ageAndRetirePlayers(state.squad, state.freeAgents, makeRng(state.rngSeed), player => {
+  const result = ageAndRetirePlayers(state.squad, state.freeAgents, makeRng(state.rngSeed), state.season, player => {
     const gear = wornGear(state, player.id);
     if (gear?.item.id !== 'scrumCap' || !gear.wornIn) return false;
     notices.push({ text: `${player.name} is going around again thanks to ${gear.item.name}.`, kind: 'info' });
@@ -108,6 +110,11 @@ export function agePlayerPopulation(state: GameState): { state: GameState; notic
   const ownRetirees = result.retired.filter(p => ownIds.has(p.id));
   const returned = returnDepartingGear(reconcileMiniMissionRoster(next), ownRetirees);
   for (const p of ownRetirees) notices.push({ text: `${p.name} retired at ${p.age}.`, kind: 'info', quiet: true });
+  const before = new Map(state.squad.map(p => [p.id, p.heightCm]));
+  for (const p of result.squad) {
+    const was = before.get(p.id)!;
+    if (p.heightCm > was) notices.push({ text: `The doorframe has lost. ${p.name} is ${p.heightCm} cm now, up ${p.heightCm - was} over the break.`, kind: 'info', quiet: true });
+  }
   notices.push(...returned.notices);
   return { state: returned.state, notices };
 }

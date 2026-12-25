@@ -41,6 +41,8 @@ ships with the rotation board, because the promise only bites when the coach set
 
 ## 3. Recruiting by need
 
+The build spec is [basketball recruiting](basketball-recruiting.md) §4.
+
 The Recruit screen opens on what the side lacks, worked out from the five and bench:
 
 - **What you lack:** the weakest two of shooting, size, ball handling, defence at the rim and depth.

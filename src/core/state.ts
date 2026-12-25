@@ -57,12 +57,12 @@ export interface Player {
   name: string;
   age: number; // 17-36
   position: Position;
-  /** In socks, cm. Fixed when he is made. */
+  /** In socks, cm. Fixed when he is made, unless `growth` says there is more to come. */
   heightCm: number;
-  /** Takes one of a club's import spots (docs/specs/basketball-club-features.md §4). No rule reads it yet. */
+  /** Takes one of a club's import spots (data/imports.ts). */
   import?: true;
-  /** Centimetres still to come (§5): the height he stops at, and the season he next grows. No rule reads it yet. */
-  growth?: { finalCm: number; nextSeason?: number };
+  /** A junior until he is 21 (systems/growth.ts): his height on arrival, the height he stops at, and the season he next grows, if he does. */
+  growth?: { fromCm: number; finalCm: number; nextSeason?: number };
   learnedCentre?: import('../data/miniMissions').LearnedCentre;
   stats: PlayerStats;
   readonly ceilings: PlayerCeilings;

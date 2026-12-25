@@ -5,6 +5,7 @@ import { validateCurrent } from '../core/saveValidation';
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { competitionFixtureId } from '../data/competition';
 import { isChampionsSeries } from '../data/championsSeries';
+import { IMPORT_POOL } from '../data/imports';
 import { DIVISION_TIERS } from '../data/financeRules';
 import { savedTrialDefinitions } from '../data/leagueSchedule';
 import { MARKET_SHORTLIST_SIZE } from './playerCareer';
@@ -159,7 +160,7 @@ function admissionProblem(state: GameState, runningCamp?: RunningCamp): LeagueSt
       const changes = receipt.annualChanges;
       const lineup = leagues.find(i => i.id === receipt.quote.definitionInstanceId)!.definition.lineup;
       if (changes && (changes.retirements !== state.playerPopulation.retired.filter(p => p.retiredAt.season === state.season).length
-        || changes.academyBirths > juniorCount(3) + lineup.minSquad || changes.marketBirths > MARKET_SHORTLIST_SIZE
+        || changes.academyBirths > juniorCount(3) + lineup.minSquad || changes.marketBirths > MARKET_SHORTLIST_SIZE + IMPORT_POOL
         || changes.rivalRenewals > (state.league.clubs.length - 1) * lineup.maxSquad))
         return { reason: 'invalid', message: 'Invalid annual League population counts.' };
     }
