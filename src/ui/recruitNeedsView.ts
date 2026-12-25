@@ -18,7 +18,7 @@ export function needsText(needs: readonly Need[]): string {
   const say = (n: Need): string => `${NEEDS[n.id].name}: ${needText(n, ordinal)}`;
   const [worst, next] = needs;
   if (!worst || !next) return '';
-  if (!isLacking(worst) && !isLacking(next)) return `Your side is short of nothing. Smallest leads: ${say(worst)}. And ${say(next)}`;
+  if (!isLacking(worst) && !isLacking(next)) return `Your side is short of nothing. Lowest in the league order: ${say(worst)}. And ${say(next)}`;
   // A side can sit low in the order and still be on the average: the one it is short of comes first.
   const [lack, other] = isLacking(worst) ? [worst, next] : [next, worst];
   return `You lack ${say(lack)}. ${isLacking(other) ? 'And' : 'Next,'} ${say(other)}`;

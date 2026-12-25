@@ -40,7 +40,7 @@ export function plannedSeconds(lineup: Lineup, today: Pick<Resolved, 'starters' 
 }
 
 /** Those seconds as shares of the match, %. */
-export const sharesOf = (seconds: ReadonlyMap<string, number>): Map<string, number> =>
+const sharesOf = (seconds: ReadonlyMap<string, number>): Map<string, number> =>
   new Map([...seconds].map(([id, s]) => [id, Math.round(s / matchSeconds() * 100)]));
 
 /** The share of the match, %, the plan gives each man in the side. Anyone else is given none. */

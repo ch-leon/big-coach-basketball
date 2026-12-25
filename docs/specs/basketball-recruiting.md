@@ -91,7 +91,8 @@ Five areas, each one number you can check on the player pages:
 The same five numbers are worked out for every club in your division, from the side each would field. The strip at
 the top of Recruit names the two you rank lowest in: **"You lack size: 191 cm, 8th of 8 (average 196)"**. One you are not
 below the average in reads "Next, depth: ..." instead. Equal ranks go to the one further below the average, counted in the division's usual spread. A side that is below average in neither
-is told so, and shown its two smallest leads.
+is told so, and shown the two it ranks lowest in. A man playing out of position counts with the stats he
+has, even one his own page leaves out.
 
 ### 4.2 What each player changes ([part 2](https://github.com/ch-leon/big-coach-basketball/issues/166))
 
@@ -100,8 +101,8 @@ Put him in the side where signing would put him, then read the difference:
 - **What he fixes:** "Size 191 → 194 cm". Only for the two areas you lack, and only when the number goes up. A man who would not
   start can fix depth and nothing else.
 - **Whose minutes:** "Takes 6:00 from J. Tran", from your own minutes plan.
-- **Promises:** "Breaks your promise to J. Tran: 55%, he would get 25%". Only promises that this signing breaks, not
-  ones already in trouble. One left within the 3 points' margin says "gets tight" instead. It warns; it never blocks.
+- **Promises:** "Breaks your promise to J. Tran: 55%, he would get 25%". Only promises this signing
+  makes worse: not one already broken. It is judged with everyone fit, so a hurt man whose place is taken counts. One left within the 3 points' margin says "gets tight" instead. It warns; it never blocks.
 
 Shown on his card's sale bar, in the list and on his page. Coach's pick keeps its rule, the biggest lift today.
 

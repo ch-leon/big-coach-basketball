@@ -3,13 +3,14 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bus } from '../../src/core/events';
 import { createNewGame, getState, setState, type GameState, type Player, type PlayerStats } from '../../src/core/state';
 import { overallRating } from '../../src/data/player';
+import { PROMISES } from '../../src/data/promises';
 import { interiorDefence } from '../../src/match/hoops/sheets';
 import { signPlayer } from '../../src/systems/freeagency';
-import { autoPick, resolveLineup } from '../../src/systems/lineup';
+import { autoPick, resolveLineup, setRotation } from '../../src/systems/lineup';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
-import { plannedSeconds } from '../../src/systems/promises';
+import { plannedSeconds, plannedShares } from '../../src/systems/promises';
 import { NEEDS, effectLines, isLacking, sideNeeds, signingEffect, type NeedId } from '../../src/systems/recruitNeeds';
 import { needsText } from '../../src/ui/recruitNeedsView';
 
@@ -25,7 +26,7 @@ beforeAll(async () => {
 beforeEach(() => { bus.clear(); createNewGame('Needs Test', 1); setState(structuredClone(career)); });
 
 const flat = (n: number): PlayerStats => ({ speed: n, strength: n, stamina: n, handling: n, shooting: n, hoopsIQ: n });
-const five = () => resolveLineup(getState().lineup, getState().squad);
+const side = () => resolveLineup(getState().lineup, getState().squad);
 /** Every man in the league, yours too, the same but for `change`. */
 function level(change: (p: Player, club: number) => Partial<Player> = () => ({})): void {
   const s = getState();
@@ -43,7 +44,7 @@ function agent(position: Player['position'], change: Partial<Player>): Player {
 
 describe('what your side lacks', () => {
   it('works each number out from the men it names', () => {
-    const { starters, bench } = five();
+    const { starters, bench } = side();
     const [pg, sg, sf, pf, c] = starters as Player[];
     const avg = (...xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const rim = (p: Player) => interiorDefence({ ...p.stats, iq: p.stats.hoopsIQ } as never);
@@ -51,7 +52,7 @@ describe('what your side lacks', () => {
       shooting: avg(...[pg, sg, sf, pf].map((p) => p!.stats.shooting)), size: avg(...[pg, sg, sf, pf, c].map((p) => p!.heightCm)),
       handling: avg(pg!.stats.handling, sg!.stats.handling), rim: avg(rim(pf!), rim(c!)), depth: bench.reduce((n, p) => n + overallRating(p), 0) / 5,
     };
-    for (const id of Object.keys(expected) as NeedId[]) expect(NEEDS[id].of(five()), id).toBeCloseTo(expected[id], 6);
+    for (const id of Object.keys(expected) as NeedId[]) expect(NEEDS[id].of(side()), id).toBeCloseTo(expected[id], 6);
   });
 
   it('names the two you rank lowest in, worst first, with the place and the average', () => {
@@ -74,7 +75,7 @@ describe('what your side lacks', () => {
   it('says so when nothing is short', () => {
     level((_, club) => (club ? {} : { heightCm: 200, stats: flat(60) }));
     expect(sideNeeds(getState()).some(isLacking)).toBe(false);
-    expect(needsText(sideNeeds(getState()))).toMatch(/^Your side is short of nothing\. Smallest leads: .+1st of/);
+    expect(needsText(sideNeeds(getState()))).toMatch(/^Your side is short of nothing\. Lowest in the league order: .+1st of/);
   });
 
   it('counts an empty bench seat as nothing, and stands up to an empty squad', () => {
@@ -88,28 +89,48 @@ describe('what your side lacks', () => {
 });
 
 describe('what a signing changes', () => {
-  it('matches the side after really signing him, for everyone on the list', () => {
-    const s = getState();
-    setState({ playerPopulation: { ...s.playerPopulation, shortlistIds: s.freeAgents.map((p) => p.id) }, squad: s.squad.map((p) => ({ ...p, deal: { ...p.deal!, salary: 0 } })) });
-    const start = getState();
-    const needs = sideNeeds(start);
-    const before = plannedSeconds(five().lineup, five());
-    let signed = 0;
-    for (const p of discoveredFreeAgents(start)) {
-      setState(start);
-      const said = signingEffect(getState(), p, needs);
-      if (!signPlayer(getState(), p.id, { role: 'prospect', intoLineup: true }).ok) continue;
-      signed++;
-      const now = five(), after = plannedSeconds(now.lineup, now);
-      expect(said.minutes, p.name).toBe(after.get(p.id) ?? 0);
-      for (const t of said.takes) expect(t.seconds).toBe(before.get(t.player.id)! - (after.get(t.player.id) ?? 0));
-      expect(said.takes.reduce((n, t) => n + t.seconds, 0)).toBeGreaterThanOrEqual(said.minutes);
-      for (const f of said.fixes) expect(f.to).toBe(Math.round(NEEDS[f.id].of(now)));
-      const rose = needs.filter((n) => Math.round(NEEDS[n.id].of(now)) > n.value).map((n) => n.id);
-      expect(said.fixes.map((f) => f.id)).toEqual(rose);
-    }
-    expect(signed).toBeGreaterThan(5);
-  });
+  /** How each promised man stands: 2 broken, 1 inside the margin, 0 safe. Everyone fit, from the lineup as it is. */
+  const standing = (): Map<string, number> => {
+    const { squad, lineup } = getState(), fit = squad.map((p) => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 }));
+    const side = resolveLineup(lineup, fit), shares = plannedShares(side.lineup, side);
+    return new Map(squad.filter((p) => p.deal?.promise === 'starter').map((p) => {
+      const planned = shares.get(p.id) ?? 0;
+      return [p.id, planned < PROMISES.share.starter ? 2 : planned < PROMISES.share.starter + PROMISES.margin ? 1 : 0];
+    }));
+  };
+
+  // Deep keeps every starter's promise by a point, so each stands inside the margin already.
+  it.each((['tight', 'standard', 'deep'] as const).flatMap((r) => [0, 1].map((hurt) => [r, hurt] as const)))(
+    'matches the side after really signing him, for everyone on the list (%s, %i starter hurt)', (rotation, hurt) => {
+      const s = getState(), five = new Set(s.lineup.starters);
+      const out = s.lineup.starters[4];
+      setState({
+        playerPopulation: { ...s.playerPopulation, shortlistIds: s.freeAgents.map((p) => p.id) },
+        freeAgents: s.freeAgents.map((p, i) => (i % 2 ? p : { ...p, stats: flat(90) })),
+        lineup: setRotation(s.lineup, rotation),
+        squad: s.squad.map((p) => ({ ...p, injuredWeeks: hurt && p.id === out ? 2 : 0,
+          deal: { ...p.deal!, salary: 0, ...(five.has(p.id) ? { promise: 'starter' as const } : {}) } })),
+      });
+      const start = getState(), needs = sideNeeds(start), was = side(), then = standing();
+      const before = plannedSeconds(was.lineup, was);
+      let signed = 0, broke = 0;
+      for (const p of discoveredFreeAgents(start)) {
+        setState(start);
+        const said = signingEffect(getState(), p, needs);
+        if (!signPlayer(getState(), p.id, { role: 'prospect', intoLineup: true }).ok) continue;
+        signed++;
+        const now = side(), after = plannedSeconds(now.lineup, now), stands = standing();
+        expect(said.minutes, p.name).toBe(after.get(p.id) ?? 0);
+        for (const t of said.takes) expect(t.seconds).toBe(before.get(t.player.id)! - (after.get(t.player.id) ?? 0));
+        const rose = needs.filter((n) => Math.round(NEEDS[n.id].of(now)) > n.value);
+        expect(said.fixes).toEqual(rose.map((n) => ({ id: n.id, from: n.value, to: Math.round(NEEDS[n.id].of(now)) })));
+        const worse = [...stands].filter(([id, t]) => t > then.get(id)!).map(([id]) => id);
+        expect(said.breaks.map((b) => b.player.id).sort(), p.name).toEqual(worse.sort());
+        broke += worse.length;
+      }
+      expect(signed).toBeGreaterThan(5);
+      expect(broke).toBeGreaterThan(0);
+    });
 
   it('a man who would not start can lift depth and nothing else', () => {
     level((_, club) => (club ? {} : { heightCm: 185, stats: flat(50) }));
@@ -118,12 +139,12 @@ describe('what a signing changes', () => {
     const p = agent('C', { heightCm: 215, stats: flat(45) });
     const effect = signingEffect(getState(), p);
     expect(effect.fixes.map((f) => f.id)).toEqual(['depth']);
-    expect(five().starters.some((m) => m?.id === p.id)).toBe(false);
+    expect(side().starters.some((m) => m?.id === p.id)).toBe(false);
   });
 
   it('names whose minutes he takes and the promise that breaks, and not one already broken', () => {
     level();
-    const centre = five().starters[4]!, guard = five().starters[0]!;
+    const centre = side().starters[4]!, guard = side().starters[0]!;
     const promise = (p: Player) => ({ ...p, deal: { ...p.deal!, promise: 'starter' as const } });
     // The point guard's promise is already broken: he sits outside the ten.
     const others = getState().squad.filter((p) => p.id !== guard.id);

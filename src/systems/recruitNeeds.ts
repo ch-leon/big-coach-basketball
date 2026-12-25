@@ -8,7 +8,8 @@ import { DEFENCE_NAMES, OFFENCE_NAMES, BENCH, type Defence, type Offence } from 
 import { clockText } from '../match/club/minutes';
 import { autoPick, isSelectable, placeSigning, resolveLineup, type Resolved } from './lineup';
 import { lineupAbsences } from './playerAvailability';
-import { plannedBreaks, plannedSeconds, sharesOf, type BrokenPlan } from './promises';
+import { awayPlayerIds } from './playerAssignments';
+import { plannedBreaks, plannedSeconds, plannedShares, type BrokenPlan } from './promises';
 
 export type NeedId = 'shooting' | 'size' | 'handling' | 'rim' | 'depth';
 type Side = Pick<Resolved, 'starters' | 'bench'>;
@@ -78,10 +79,17 @@ export interface SigningEffect {
   /** His own minutes, s, and who gives them up, most first. */
   minutes: number;
   takes: { player: Player; seconds: number }[];
-  /** Promises safe today that his signing would break, or bring too close. */
+  /** Promises his signing would break, or bring too close, that stand better now. */
   breaks: BrokenPlan[];
   /** The plans he suits: better than the man whose place he takes in every stat measured. */
   suits: { plan: Offence | Defence; stats: { key: keyof PlayerStats; value: number }[] }[];
+}
+
+/** How each promise stands in `lineup` with every man fit and home: 2 is broken, 1 is within the margin. Safe ones are left out. */
+function promiseTrouble(lineup: Lineup, men: readonly Player[]): Map<string, BrokenPlan & { trouble: 1 | 2 }> {
+  const fit = men.map((p) => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 }));
+  const today = resolveLineup(lineup, fit);
+  return new Map(plannedBreaks(fit, plannedShares(today.lineup, today)).map((b) => [b.player.id, { ...b, trouble: b.planned < b.promised ? 2 : 1 }]));
 }
 
 /** What signing `p` would do to the side as it is today, going where a signing goes (`placeSigning`). */
@@ -92,9 +100,10 @@ export function signingEffect(state: GameState, p: Player, needs: readonly Need[
     const today = resolveLineup(lineup, men, away);
     return { today, seconds: plannedSeconds(today.lineup, today) };
   };
-  const placed = placeSigning(state.lineup, squad, p, away);
+  const placed = placeSigning(state.lineup, squad, p, awayPlayerIds(state)); // as prepareSigning places him
   const before = side(state.lineup, state.squad), after = side(placed.lineup, squad);
-  const broken = new Set(plannedBreaks(state.squad, sharesOf(before.seconds), away).map((b) => b.player.id));
+  // Judged with everyone fit: a hurt man whose place is taken finds out when he is back.
+  const troubled = promiseTrouble(state.lineup, state.squad);
   const takes = state.squad.map((player) => ({ player, seconds: (before.seconds.get(player.id) ?? 0) - (after.seconds.get(player.id) ?? 0) }))
     .filter((t) => t.seconds > 0).sort((a, b) => b.seconds - a.seconds);
   const slot = after.today.starters.findIndex((m) => m?.id === p.id);
@@ -105,7 +114,9 @@ export function signingEffect(state: GameState, p: Player, needs: readonly Need[
     fixes: needs.flatMap(({ id, value }) => { const to = valueOf(id, after.today); return to > value ? [{ id, from: value, to }] : []; }),
     minutes: after.seconds.get(p.id) ?? 0,
     takes,
-    breaks: plannedBreaks(state.squad, sharesOf(after.seconds), away).filter((b) => !broken.has(b.player.id)),
+    breaks: [...promiseTrouble(placed.lineup, squad).values()]
+      .filter((b) => b.player.id !== p.id && b.trouble > (troubled.get(b.player.id)?.trouble ?? 0))
+      .map(({ player, promised, planned }) => ({ player, promised, planned })),
     suits: over && after.seconds.has(p.id) ? [state.lineup.tactics.offence, state.lineup.tactics.defence].flatMap((plan) => {
       const keys = PLAN_STATS[plan];
       return keys?.every((k) => shown.includes(k) && Math.round(p.stats[k]) > Math.round(over.stats[k]))
