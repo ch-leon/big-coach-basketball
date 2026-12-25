@@ -1,0 +1,15 @@
+/* SEASON ▸ Leaders (leaders.ts): the five categories side by side, as many as fit. */
+.nrl-leaders { display: flex; flex-direction: column; min-height: 0; }
+.nrl-leaders-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.nrl-leaders-note { margin: 0; font-size: 0.75rem; color: var(--nrl-muted); }
+.nrl-leaders-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: start; }
+.nrl-leader-board { min-width: 0; padding: 8px; border-radius: 12px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); }
+.nrl-leader-board h3 { margin: 0 0 4px 4px; font: 700 0.8125rem var(--nrl-f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--nrl-text-2); }
+.nrl-leader-board ol { margin: 0; padding: 0; list-style: none; }
+.nrl-leader { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 2px 6px; border: 0; border-top: 1px solid var(--nrl-line); background: transparent; color: var(--nrl-text); font: inherit; text-align: start; cursor: pointer; }
+.nrl-leader-place { flex: 0 0 1.5em; font: 700 0.8125rem var(--nrl-f-num); color: var(--nrl-muted); text-align: right; }
+.nrl-leader-who { flex: 1 1 auto; min-width: 0; font-size: 0.8125rem; line-height: 1.2; overflow-wrap: anywhere; }
+.nrl-leader-who small { display: block; font-size: 0.75rem; color: var(--nrl-muted); }
+.nrl-leader-value { font: 700 1rem var(--nrl-f-num); font-variant-numeric: tabular-nums; }
+.nrl-leader[data-ours] { background: color-mix(in srgb, var(--nrl-accent) 14%, transparent); }
+.nrl-leader[data-ours] .nrl-leader-value { color: var(--nrl-accent); }

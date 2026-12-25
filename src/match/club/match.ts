@@ -7,6 +7,7 @@ import type { HoopsEvent, HoopsSnapshot } from '../hoops/snapshot';
 import { gameScore, playerLines, playerOfMatch, shooting, teamTotals, THREES, type PlayerLine } from '../hoops/totals';
 import { HOOPS } from '../hoops/knobs';
 import { backPage } from '../hoops/words/report';
+import { shotMarks } from '../hoops/shots';
 import { paperNames } from '../hoops/words/teamNames';
 import type { MatchEvent, MatchInjury, MatchResult, PlayerBox, TeamBox, TeamSheet } from '../../sim/events';
 import { makeRng } from '../../utils/rng';
@@ -154,6 +155,7 @@ export function clubResult(home: TeamSheet, away: TeamSheet, sides: HoopsSides, 
     events: clubEvents(home, away, sides, events),
     players, stats: { home: team('home'), away: team('away') },
     injuries: injuriesOf(sides, ids, end, opts.seed),
+    shots: shotMarks(events),
     // A hand-edited save can hold a blank club name, which the paper can't print.
     ...(home.name.trim() && away.name.trim() ? { page: paper(sides, opts.seed, events, end, lines, best) } : {}),
   };

@@ -26,6 +26,7 @@ What comes next is on the [roadmap](roadmap.md).
   of 12 presses against the cap. Signing a free agent costs half a year's wage up front. A new career on
   Normal opens with $90,000.
 - **Cup and pre-season trial games** beside the league. No draws anywhere: tied games go to overtime.
+- **Season averages, league leaders and awards night.** Every player in your league has a season on record, rivals included.
 
 ## Match day
 
@@ -52,6 +53,13 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Shot chart.** The match report, and the match lab's full-time card, show every shot of the match on a half court: a dot went
+  in, a cross missed. Pick a side or one player, and read how they shot from each part of the floor
+  ([#32](https://github.com/ch-leon/big-coach-basketball/issues/32)).
+- **Season stats and awards night.** A player's page shows his season averages and shooting percentages. SEASON has a
+  Leaders tab: the league's best in points, rebounds, assists, steals and blocks, the rival clubs' men beside yours.
+  After the grand final, awards night names six winners, one at a time, with the numbers that won it
+  ([#111](https://github.com/ch-leon/big-coach-basketball/issues/111)).
 - **Minutes for each man, in the match.** A team sheet can say how long each man plays, and over many matches he
   averages within half a minute of it. Tired legs, foul trouble, injuries and blowouts still come first. The board where you
   set it comes next ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).

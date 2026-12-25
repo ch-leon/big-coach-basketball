@@ -58,6 +58,7 @@ import { leagueChoiceRequired } from './systems/leagueSeasonView';
 import { firstClubBackdrop, onFirstGroundsFrame } from './ui/firstClubBackdrop';
 import { openLeagueSelection } from './ui/screens/leagueSelection';
 import { openFixturesScreen, openLadderScreen } from './ui/screens/fixtures';
+import { openLeadersScreen } from './ui/screens/leaders';
 import { initSeasonEndFeedback, openHistoryScreen } from './ui/screens/history';
 import { initMinorPremiershipCelebration } from './ui/seasonCelebration';
 import { financeSummary, initFinanceLedger, openFinanceScreen } from './ui/screens/finance';
@@ -405,6 +406,7 @@ async function boot(): Promise<void> {
     nav.registerScreen('missions', 'Missions', () => { openEvents(); }, { hidden: true });
     nav.registerScreen('fixtures', 'Fixtures', () => openFixturesScreen({onChooseLeague}), { hidden: true });
     nav.registerScreen('ladder', 'Ladder', () => openLadderScreen({onChooseLeague}), { hidden: true });
+    nav.registerScreen('leaders', 'Leaders', () => openLeadersScreen(), { hidden: true });
     nav.registerScreen('history', 'History', () => openHistoryScreen(), { hidden: true });
     // CLUB's tiles: Build first, then the business (club-dock.md).
     nav.registerScreen('build', 'Build', () => openBuildScreen(), {

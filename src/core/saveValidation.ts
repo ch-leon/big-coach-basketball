@@ -6,6 +6,7 @@ import { validAppearanceKey } from '../data/playerAppearance';
 import { validMiniMissions } from '../systems/miniMissions/validation';
 import { validMatchIncome } from '../systems/matchIncome';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
+import { validSeasonStats } from '../systems/seasonStats';
 import { validCareerCompletion } from '../systems/careerScore';
 import { FINANCE_LINES, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { createCeilings } from '../systems/potential';
@@ -80,7 +81,7 @@ export function isPlayer(v: unknown): v is Player {
     && (v.growth.nextSeason === undefined || integer(v.growth.nextSeason, 1)))) return false;
   if (v.joinedSeason !== undefined && !integer(v.joinedSeason, 1)) return false;
   if (v.career !== undefined && !tally(v.career)) return false;
-  if (v.seasonStats !== undefined && (!tally(v.seasonStats) || !record(v.seasonStats) || !integer(v.seasonStats.season, 1))) return false;
+  if (v.seasonStats !== undefined && !validSeasonStats(v.seasonStats)) return false;
   if (!Array.isArray(v.traits)) return false;
   return v.traits.every(t => record(t) && typeof t.id === 'string' && knownTrait(t.id) && integer(t.level, 1, 3)) && unique(v.traits.map(t => (t as Record<string, unknown>).id));
 }

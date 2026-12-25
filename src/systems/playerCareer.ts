@@ -3,6 +3,7 @@ import { validAppearanceKey } from '../data/playerAppearance';
 import { emptyTally, generatePlayerAround, POSITIONS, qualityFor, rollFreeAgentTarget, shownStats, type GenPlayerOpts } from '../data/player';
 import { chooseIntakeProfileV1, INTAKE_CATALOGUE_VERSION, type IntakeSample } from '../content/career/intakeProfiles.v1';
 import { TRAIT_IDS } from '../data/traits';
+import { validSeasonStats } from './seasonStats';
 import { poolTarget } from './freeagency';
 import { emptyFinance, type GameState, type Player, type FinanceLine } from '../core/state';
 import type { CatalogueAdmissions, CareerDate, ClubArrival, ClubDeparture, PlayerCareerHistory, PlayerPopulation, RetiredPlayerRecord } from '../data/playerCareer';
@@ -201,7 +202,7 @@ function validRetired(p: unknown): p is RetiredPlayerRecord {
     && (p.xp === undefined || range(p.xp, 0)) && (p.level === undefined || integer(p.level, 1))
     && (p.unspentPoints === undefined || integer(p.unspentPoints)) && (p.joinedSeason === undefined || integer(p.joinedSeason, 1))
     && (p.career === undefined || tally(p.career))
-    && (p.seasonStats === undefined || tally(p.seasonStats) && record(p.seasonStats) && integer(p.seasonStats.season, 1));
+    && (p.seasonStats === undefined || validSeasonStats(p.seasonStats));
 }
 
 /** Strict boundary validation; metadata is never inferred or repaired on current saves. */

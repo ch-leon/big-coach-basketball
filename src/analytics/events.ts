@@ -127,7 +127,7 @@ const TAB_OF: Readonly<Record<string, DockTab>> = {
   squad: 'squad', recruit: 'squad',
   training: 'training', drills: 'training', kitbag: 'training',
   lineup: 'matchday', plan: 'matchday', plays: 'matchday', calls: 'matchday', playbook: 'matchday',
-  events: 'season', missions: 'season', fixtures: 'season', ladder: 'season', history: 'season',
+  events: 'season', missions: 'season', fixtures: 'season', ladder: 'season', leaders: 'season', history: 'season',
   office: 'club',
 };
 

@@ -56,6 +56,8 @@ function playSeason(winFinal: boolean): Events['match:finished'] {
   }
   off();
   if (!lastResult) throw new Error('Expected the club to play in the grand final');
+  // Awards night comes before the review.
+  query('[data-awards-skip]')!.click();
   return lastResult;
 }
 

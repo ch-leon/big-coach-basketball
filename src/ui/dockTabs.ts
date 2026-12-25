@@ -1,7 +1,7 @@
 // src/ui/dockTabs.ts — the segments at the top of each dock tab's sheet (#1377,
 // docs/specs/club-dock.md). SQUAD's Players / Recruit is squadTabs (screens/squad.ts);
 // these are the other three: TRAINING (Drills · Kit bag), MATCHDAY (Lineup ·
-// Game plan) and SEASON (Events · Fixtures · Ladder · History). Each segment is a screen key
+// Game plan) and SEASON (Events · Fixtures · Ladder · Leaders · History). Each segment is a screen key
 // the dock registers (main.ts), so a tap opens it through nav.open ('ui:openScreen') and
 // this module needs no screen modules. The look is Squad / Recruit's: the main switch.
 
@@ -12,7 +12,7 @@ import { segmented, type SegItem } from './dom';
 
 export type TrainingSeg = 'training' | 'kitbag';
 export type MatchdaySeg = 'lineup' | 'plan';
-export type SeasonSeg = 'events' | 'fixtures' | 'ladder' | 'history';
+export type SeasonSeg = 'events' | 'fixtures' | 'ladder' | 'leaders' | 'history';
 
 /**
  * TRAINING's segments. Kit bag only with the club loop on: outside it the bag opens nothing,
@@ -34,6 +34,7 @@ export const SEASON_SEGS: readonly SegItem<SeasonSeg>[] = [
   { id: 'events', label: 'Events', title: 'Camps, contests, the Open Cup and missions' },
   { id: 'fixtures', label: 'Fixtures', title: 'Who you play and when' },
   { id: 'ladder', label: 'Ladder', title: 'Where everyone sits' },
+  { id: 'leaders', label: 'Leaders', title: 'The league\'s best in points, rebounds, assists, steals and blocks' },
   { id: 'history', label: 'History', title: 'Past seasons and records' },
 ];
 
@@ -53,7 +54,7 @@ export function matchdayTabs(selected: MatchdaySeg): HTMLElement {
   return dockSegs(MATCHDAY_SEGS, selected, 'Matchday', 'nrl-matchday-tabs');
 }
 
-/** EVENTS / FIXTURES / LADDER / HISTORY at the left of SEASON's header. */
+/** EVENTS / FIXTURES / LADDER / LEADERS / HISTORY at the left of SEASON's header. */
 export function seasonTabs(selected: SeasonSeg): HTMLElement {
   return dockSegs(SEASON_SEGS, selected, 'Season', 'nrl-season-tabs');
 }
