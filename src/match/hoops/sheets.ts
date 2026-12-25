@@ -56,6 +56,8 @@ export interface HoopsTeamSheet {
   /** What they run (§6), at the tip. */
   offence: Offence;
   defence: Defence;
+  /** How much of a full top home court is behind it, 0 to 1. Left out, none: a neutral venue, or the visitors. */
+  homeEdge?: number;
   /** What its coach may call each half (§8). Left out, nothing. */
   calls?: CallAllowance;
   /** What it changes to at each break in turn, the first after the first quarter. */
@@ -156,6 +158,8 @@ export interface LabTeamId {
   plays?: PlayId[];
   /** `coach`: he uses his calls; or one of them, at every chance. */
   calls?: CallAllowance;
+  /** `crowd80`: its home edge, % of a full top court. */
+  homeEdge?: number;
   /** Every man's starting legs. */
   legs?: number;
   /** Every man this many cm taller. */
@@ -186,6 +190,7 @@ export const BUILT: Readonly<Record<Exclude<Offence, 'balanced'> | Exclude<Defen
  * may be taller or better at one stat: `red.tall10`, `red.handling15`; `red.forpress` is a squad built for the Press.
  * `red.coach` uses his timeouts and calls, `red.callpress` makes one call at every chance.
  * `red.down8perimeter-press` turns to that plan at a break it reaches 8 or more points behind.
+ * `red.crowd100` has a full top home court behind it.
  * One starter alone: `red.pg20` is 20 better at everything than the man he replaces, `red.c-20` worse, `red.sgshooting15` better at one stat. Default `stat.baseline`, Standard, fresh.
  */
 export function parseTeamId(text: string): LabTeamId {
@@ -223,6 +228,8 @@ export function parseTeamId(text: string): LabTeamId {
     if (o === 'coach') out.calls = { ...COACH, auto: true };
     const one = LIVE_CALLS.find((c) => o === `call${c}`);
     if (one) out.calls = { timeouts: 0, live: 99, each: 99, auto: one };
+    const crowd = /^crowd(\d{1,3})$/.exec(o);
+    if (crowd) out.homeEdge = Math.min(100, Number(crowd[1])) / 100;
     if (legs) out.legs = Math.min(100, Number(legs[1]));
   }
   return out;
@@ -256,7 +263,7 @@ export function sheetForId(id: string, avoid?: ReadonlySet<number>, second = fal
     if (m?.place !== place) return p;
     return { ...p, stats: { ...p.stats, ...Object.fromEntries(STATS.filter((k) => !m.stat || k === m.stat).map((k) => [k, clampStat(p.stats[k] + m.by)])) } };
   };
-  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.behind ? { behind: t.behind } : {}), ...(t.plays ? { plays: t.plays } : {}), ...(t.calls ? { calls: t.calls } : {}) };
+  return { ...sheet, players: sheet.players.map(start).map(signed), bench: sheet.bench.map(start), rotation: t.rotation ?? sheet.rotation, offence: t.offence ?? sheet.offence, defence: t.defence ?? sheet.defence, ...(t.behind ? { behind: t.behind } : {}), ...(t.plays ? { plays: t.plays } : {}), ...(t.calls ? { calls: t.calls } : {}), ...(t.homeEdge ? { homeEdge: t.homeEdge } : {}) };
 }
 
 /**
