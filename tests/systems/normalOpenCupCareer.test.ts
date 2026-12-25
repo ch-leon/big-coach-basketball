@@ -129,7 +129,9 @@ it('wins two normal Australian cups across a league change and preserves both ho
     const award = state.competitionRewards.find(r => r.fixtureId === final.id)!;
     const ordinary = state.matchIncome.find(r => r.fixture.id === final.id)!;
     expect(ordinary.receipt).toBeDefined();
-    expect(award.status === 'settled' && award.receipts.map(r => r.kind)).toEqual(['cash', 'reputation', 'reputation', 'honour']);
+    // A final won over a club from a higher league pays for the giant-killing too (#108).
+    const giant = award.underdogId === state.clubId ? ['reputation'] : [];
+    expect(award.status === 'settled' && award.receipts.map(r => r.kind)).toEqual(['cash', 'reputation', ...giant, 'reputation', 'honour']);
     expect(notices.filter(r => r.reason === 'prize').map(r => r.delta)).toEqual([5 * ordinary.matchBase]);
     expect(award.status === 'settled' && award.receipts.find(r => r.kind === 'honour')?.squad.players).toEqual(squad);
     expect(cup().winnerId).toBe(state.clubId);

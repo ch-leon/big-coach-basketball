@@ -25,7 +25,10 @@ What comes next is on the [roadmap](roadmap.md).
 - **Recruiting, contracts, the salary cap, staff, the board and club finances.** Salaries are set so a squad
   of 12 presses against the cap. Signing a free agent costs half a year's wage up front. A new career on
   Normal opens with $90,000.
-- **Cup and pre-season trial games** beside the league. No draws anywhere: tied games go to overtime.
+- **The Open Cup**, open to all 24 clubs. The club from the lower league hosts, so Arena sides have to visit the Tin
+  Shed. Beat a club from a higher league and it is a giant-killing: 60 more supporters and the front page. Cups you
+  win stand in the corner of your home court.
+- **Pre-season trial games** before the league. No draws anywhere: tied games go to overtime.
 
 ## Match day
 
@@ -52,6 +55,9 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
+  page and brings 60 more supporters, and the cups you win stand in your home court
+  ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
 - **Minutes for each man, in the match.** A team sheet can say how long each man plays, and over many matches he
   averages within half a minute of it. Tired legs, foul trouble, injuries and blowouts still come first. The board where you
   set it comes next ([#94](https://github.com/ch-leon/big-coach-basketball/issues/94)).

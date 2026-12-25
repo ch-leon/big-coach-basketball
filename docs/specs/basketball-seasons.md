@@ -42,14 +42,21 @@ during a match, such as a late press, needs the engine work on plan changes firs
 
 ## 3. The Cup
 
+**Built** ([#108](https://github.com/ch-leon/big-coach-basketball/issues/108)).
+
 The existing Open Cup rules carry over, with one change: five rounds, all clubs may enter, one entry
 a season, and a neutral final.
 
 - **The change:** the lower-league club hosts, where today the draw decides. The Arena sides have to
-  visit the Tin Shed. Cup money follows the host's league, so this lowers some prizes; check it in
-  the season simulation.
-- A win over a club from a higher league is a **giant-killing**: extra supporters and a front page.
-- The Cup is shown in the home court once won.
+  visit the Tin Shed. Two clubs from the same league still go by the draw. Cup money follows the host's
+  league, so prizes fall for every league, by 13 to 19%
+  ([measured](../status/2026-12-cup-hosting.md)).
+- A win over a club from a higher league is a **giant-killing**: 60 more supporters *(start)*, whoever does it,
+  a front page over the match report and a line in News. The bracket marks each one. A walkover is not one.
+- The cups a club has won stand in the far corner of its home court, up to three.
+- As built: the draw saves each club's league (`leagueRanks`), so a host never changes later. A cup already
+  offered or drawn under the old rule keeps it to the end of that season. `src/systems/giantKilling.ts` reads a
+  giant-killing off the saved tie, and the prize is a reward policy like the others.
 
 ## 4. All-Star weekend
 

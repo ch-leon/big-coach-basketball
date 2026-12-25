@@ -259,7 +259,7 @@ export class HoopsScene extends Phaser.Scene {
 
   /** A Flag can carry its own court (a wider arc, a deeper hoop) and every club match its own colours: when either has changed, what was painted to the old ones goes. */
   private dropStaleCourt(): void {
-    const key = JSON.stringify([HOOPS.court, KIT_BASE, this.venue.level, this.venue.signs]);
+    const key = JSON.stringify([HOOPS.court, KIT_BASE, this.venue.level, this.venue.signs, this.venue.cups]);
     if (key === this.courtKey) return;
     this.courtKey = key;
     for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX) || k === CROWD_TEX.front || k === CROWD_TEX.back) this.textures.remove(k);

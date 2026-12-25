@@ -1,6 +1,6 @@
 import { emptyFinance, type Fixture, type GameState, type RivalClub } from '../core/state';
 import {
-  isOpenCupDefinitionId, validateCompetitionDefinition, type CompetitionFixture, type CompetitionInstance,
+  isOpenCupDefinitionId, underdogOf, validateCompetitionDefinition, type CompetitionFixture, type CompetitionInstance,
 } from '../data/competition';
 import {
   competitionCapRewardKey, competitionRewardOutcomes, competitionRewardPolicies, competitionRewardPromiseId, competitionRewardReceiptId,
@@ -84,6 +84,7 @@ export function freezeCompetitionRewards(state: GameState, bridge: Fixture): Gam
     definitionId: instance.definition.id, definitionVersion: instance.definition.version, definitionName: instance.definition.name,
     stageId: fixture.stageId, round: fixture.round, slot: fixture.slot, homeId: fixture.homeId, awayId: fixture.awayId,
     neutral: fixture.neutral, matchBase,
+    ...(policies.some(policy => policy.execution.trigger === 'giant-killing') ? { underdogId: underdogOf(instance, fixture)! } : {}),
     policies: policies.map(policy => ({
       policy: structuredClone(policy),
       ...(policy.kind === 'cash' ? { cash: matchBase * policy.matchBaseMultiplier } : {}),

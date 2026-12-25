@@ -25,7 +25,8 @@ export interface CompetitionStageDefinition {
 type RewardPolicyIdentity = { id: string; stageId: string; round: number };
 type WinnerExecution = { version: 1; recipient: 'winner'; repeat: 'each-outcome'; eligibility: 'played' };
 type TitleExecution = WinnerExecution & { trigger: 'title'; titleEligibility: 'played-final' };
-export type RewardExecution = TitleExecution | (WinnerExecution & { trigger: 'round-win'; titleEligibility?: never });
+/** `giant-killing` is a win over a club from a higher league (`underdogOf`). */
+export type RewardExecution = TitleExecution | (WinnerExecution & { trigger: 'round-win' | 'giant-killing'; titleEligibility?: never });
 type CapAllowanceTerms = { kind: 'capAllowance'; basisPoints: number; uniqueKey: string; effective: 'next-season' };
 export type ExecutableCompetitionRewardPolicy = RewardPolicyIdentity & (
   | { kind: 'cash'; matchBaseMultiplier: number; basis: 'fixture-match-base'; execution: RewardExecution }
@@ -64,7 +65,8 @@ export interface CompetitionDefinition {
   matchRules: MatchRules;
   lineup: CompetitionLineupPolicy;
   eligibility: CompetitionEligibility;
-  venues: { rounds: 'home-away' | 'drawn-home' | 'higher-seed' | 'neutral' | 'alternating'; final: 'neutral' | 'same-as-rounds' };
+  /** `lower-league-home`: the club from the lower league hosts, and the draw decides between two from the same one. */
+  venues: { rounds: 'home-away' | 'drawn-home' | 'lower-league-home' | 'higher-seed' | 'neutral' | 'alternating'; final: 'neutral' | 'same-as-rounds' };
   standings?: CompetitionStandingsPolicy;
   drawnKnockout: 'higher-seed' | 'seeded-draw';
   rewards: CompetitionRewardPolicy[];
@@ -96,6 +98,8 @@ export interface CompetitionInstance {
   entrantIds: string[];
   /** Frozen seeded/qualification order; a result cannot choose a new tie winner. */
   tieOrder: string[];
+  /** With `lower-league-home` only: each entrant's league when the draw was made, 0 the lowest. */
+  leagueRanks?: Record<string, number>;
   status: CompetitionStatus;
   stageId: string | null;
   fixtures: CompetitionFixture[];
@@ -150,8 +154,8 @@ export function isExecutableCompetitionRewardPolicy(v: unknown): v is Executable
   if (!record(exec) || exec.version !== 1 || exec.recipient !== 'winner'
     || exec.repeat !== (v.kind === 'capAllowance' ? 'first-per-club' : 'each-outcome') || exec.eligibility !== 'played') return false;
   const commonExecution = ['version', 'trigger', 'recipient', 'repeat', 'eligibility'];
-  if (exec.trigger === 'round-win') {
-    if (!keys(exec, commonExecution)) return false;
+  if (exec.trigger === 'round-win' || exec.trigger === 'giant-killing') {
+    if (!keys(exec, commonExecution) || (exec.trigger === 'giant-killing' && v.kind !== 'reputation')) return false;
   } else if (exec.trigger !== 'title' || exec.titleEligibility !== 'played-final'
     || !keys(exec, [...commonExecution, 'titleEligibility'])) return false;
   const common = [...REWARD_KEYS, 'execution'];
@@ -172,7 +176,7 @@ function reward(v: unknown, stages: readonly CompetitionStageDefinition[]): bool
   const stage = stages.find(s => s.id === v.stageId);
   if (!stage || v.round > stage.rounds) return false;
   if ('execution' in v) return isExecutableCompetitionRewardPolicy(v)
-    && (v.execution.trigger === 'round-win' || (stage.kind === 'knockout' && stage === stages[stages.length - 1] && v.round === stage.rounds));
+    && (v.execution.trigger !== 'title' || (stage.kind === 'knockout' && stage === stages[stages.length - 1] && v.round === stage.rounds));
   switch (v.kind) {
     case 'cash': return keys(v, [...REWARD_KEYS, 'matchBaseMultiplier']) && number(v.matchBaseMultiplier);
     case 'reputation': return keys(v, [...REWARD_KEYS, 'amount']) && number(v.amount);
@@ -232,14 +236,14 @@ export function validateCompetitionDefinition(v: unknown): string | null {
   if (!matchRules(v.matchRules) || typeof v.drawnKnockout !== 'string' || !['higher-seed', 'seeded-draw'].includes(v.drawnKnockout)) return 'definition match rules';
   if (!lineupAndEligibility(v.lineup, v.eligibility)) return 'definition eligibility';
   if (!record(v.venues) || !keys(v.venues, ['rounds', 'final']) || typeof v.venues.rounds !== 'string'
-    || !['home-away', 'drawn-home', 'higher-seed', 'neutral', 'alternating'].includes(v.venues.rounds)
+    || !['home-away', 'drawn-home', 'lower-league-home', 'higher-seed', 'neutral', 'alternating'].includes(v.venues.rounds)
     || (v.venues.final !== 'neutral' && v.venues.final !== 'same-as-rounds')) return 'definition venues';
   if ((f.kind === 'league' || f.kind === 'group') ? !standings(v.standings) : v.standings !== undefined) return 'definition standings';
   if (!Array.isArray(v.rewards) || !v.rewards.every(r => reward(r, stages)) || !unique(v.rewards.map(r => (r as CompetitionRewardPolicy).id))) return 'definition rewards';
   if (v.rewards.some(isExecutableCompetitionRewardPolicy) && (!v.rewards.every(isExecutableCompetitionRewardPolicy)
     || !isOpenCupDefinitionId(v.id) || f.kind !== 'knockout' || stages.length !== 1 || !stages[0]!.slotIds
     || v.minEntrants !== 2 || (v.eligibility as CompetitionEligibility).kind !== 'open'
-    || v.venues.rounds !== 'drawn-home' || v.venues.final !== 'neutral' || v.drawnKnockout !== 'seeded-draw')) return 'definition rewards';
+    || !['drawn-home', 'lower-league-home'].includes(v.venues.rounds) || v.venues.final !== 'neutral' || v.drawnKnockout !== 'seeded-draw')) return 'definition rewards';
   return null;
 }
 
@@ -260,6 +264,13 @@ export function createCompetitionInstance(definition: CompetitionDefinition, sea
     definition: JSON.parse(JSON.stringify(definition)) as CompetitionDefinition,
     entrantIds: [...entrantIds], tieOrder: [...entrantIds], status: 'entered', stageId: null, fixtures: [],
   };
+}
+
+/** The club from the lower league in a Cup tie, which hosts it and would be the giant-killer. None between two from one league, or in a cup that did not record them. */
+export function underdogOf(instance: Pick<CompetitionInstance, 'leagueRanks'>, tie: Pick<CompetitionFixture, 'homeId' | 'awayId'>): string | undefined {
+  const home = instance.leagueRanks?.[tie.homeId], away = instance.leagueRanks?.[tie.awayId];
+  if (home === undefined || away === undefined || home === away) return undefined;
+  return home < away ? tie.homeId : tie.awayId;
 }
 
 function validFieldSize(definition: CompetitionDefinition, count: number): boolean {
@@ -378,7 +389,7 @@ export function validateCompetitions(v: unknown, context: { pack: string; season
   const fixtureIds = new Set<string>();
   const slots = new Set<string>();
   for (const raw of v.instances) {
-    if (!record(raw) || !keys(raw, ['id', 'season', 'definition', 'entrantIds', 'tieOrder', 'status', 'stageId', 'fixtures', 'winnerId'])
+    if (!record(raw) || !keys(raw, ['id', 'season', 'definition', 'entrantIds', 'tieOrder', 'leagueRanks', 'status', 'stageId', 'fixtures', 'winnerId'])
       || !text(raw.id) || instanceIds.has(raw.id) || !integer(raw.season, 1, context.season)
       || !STATUSES.includes(raw.status as CompetitionStatus)) return 'competition instance';
     instanceIds.add(raw.id);
@@ -392,6 +403,9 @@ export function validateCompetitions(v: unknown, context: { pack: string; season
     if (!Array.isArray(raw.tieOrder) || raw.tieOrder.length !== entrantIds.length || !unique(raw.tieOrder)
       || !raw.tieOrder.every(id => text(id) && entrantIds.includes(id))) return 'competition frozen order';
     const tieOrder = raw.tieOrder as string[];
+    const ranks = raw.leagueRanks;
+    if ((ranks !== undefined) !== (def.venues.rounds === 'lower-league-home')
+      || (ranks !== undefined && (!record(ranks) || !keys(ranks, entrantIds) || !entrantIds.every(id => integer(ranks[id]))))) return 'competition entrant leagues';
     const noEntry = raw.status === 'offered' || raw.status === 'declined' || raw.status === 'qualified';
     if (!noEntry && !validFieldSize(def, entrantIds.length)) return 'competition entrant count';
     if (raw.stageId !== null && !def.stages.some(s => s.id === raw.stageId)) return 'competition stage';

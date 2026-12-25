@@ -1,7 +1,7 @@
 // Pure Open Cup sporting operations (#575). Calendar/match finalisation owns
 // the actual games; reward settlement owns money, XP and honours.
 import {
-  competitionFixtureId, competitionInstanceId, createCompetitionInstance, isOpenCupDefinitionId,
+  competitionFixtureId, competitionInstanceId, createCompetitionInstance, isOpenCupDefinitionId, underdogOf,
   validateCompetitionDefinition, validateCompetitions,
   type CompetitionDefinition, type CompetitionFixture, type CompetitionInstance, type CompetitionResult,
 } from '../data/competition';
@@ -22,6 +22,8 @@ export interface OpenCupEntry {
   playerId?: string;
   enterPlayer?: boolean;
   existingInstances?: readonly CompetitionInstance[];
+  /** Each club's league, 0 the lowest. Needed when the lower-league club hosts. */
+  leagueRanks?: Readonly<Record<string, number>>;
 }
 export interface OpenCupDraw {
   instance: CompetitionInstance;
@@ -31,7 +33,7 @@ export interface OpenCupDraw {
 }
 export interface OpenCupOutcome {
   id: string;
-  kind: 'round-win' | 'title';
+  kind: 'round-win' | 'giant-killing' | 'title';
   competitionId: string;
   fixtureId: string;
   season: number;
@@ -52,7 +54,7 @@ function assertDefinition(definition: CompetitionDefinition): void {
   if (problem) throw new Error(`Invalid Open Cup definition: ${problem}`);
   if (definition.format.kind !== 'knockout' || definition.stages.length !== 1 || definition.minEntrants !== 2
     || !definition.stages[0]!.slotIds
-    || definition.eligibility.kind !== 'open' || definition.venues.rounds !== 'drawn-home'
+    || definition.eligibility.kind !== 'open' || !['drawn-home', 'lower-league-home'].includes(definition.venues.rounds)
     || definition.venues.final !== 'neutral' || definition.drawnKnockout !== 'seeded-draw') {
     throw new Error('Unsupported Open Cup rules');
   }
@@ -95,9 +97,11 @@ function roundFixtures(instance: CompetitionInstance, field: readonly (string | 
   const firstOrdinal = 2 ** (stage.rounds - round) - 1;
   const fixtures: CompetitionFixture[] = [];
   for (let pair = 0; pair < field.length / 2; pair++) {
-    const homeId = field[pair * 2]!;
-    const awayId = field[pair * 2 + 1]!;
+    let homeId = field[pair * 2]!;
+    let awayId = field[pair * 2 + 1]!;
     if (homeId === null || awayId === null) continue;
+    // The final is neutral, so the draw's order stands.
+    if (round < stage.rounds && underdogOf(instance, { homeId, awayId }) === awayId) [homeId, awayId] = [awayId, homeId];
     fixtures.push({
       id: competitionFixtureId(instance.id, firstOrdinal + pair), competitionId: instance.id,
       stageId: stage.id, round, slot, homeId, awayId, neutral: round === stage.rounds, status: 'scheduled',
@@ -108,7 +112,7 @@ function roundFixtures(instance: CompetitionInstance, field: readonly (string | 
 
 /** Draw once before the opening cup date. A declined player remains in the league. */
 export function drawOpenCup(entry: OpenCupEntry): OpenCupDraw {
-  const { definition, season, seed, clubIds, currentSlot, ordinal = 0, playerId = 'player', enterPlayer = true, existingInstances = [] } = entry;
+  const { definition, season, seed, clubIds, currentSlot, ordinal = 0, playerId = 'player', enterPlayer = true, existingInstances = [], leagueRanks } = entry;
   assertDefinition(definition);
   if (!integer(seed, 0, 0xffffffff) || !integer(season, 1) || !integer(ordinal)
     || !integer(currentSlot) || currentSlot >= definition.stages[0]!.slotIds![0]!) throw new Error('Open Cup entry is closed or invalid');
@@ -117,17 +121,22 @@ export function drawOpenCup(entry: OpenCupEntry): OpenCupDraw {
   const candidates = clubIds.filter(id => enterPlayer || id !== playerId).slice().sort();
   if (candidates.length > definition.maxEntrants) throw new Error('Too many Open Cup entrants');
   const { entrants, tieOrder } = openCupField(definition, season, ordinal, seed, candidates);
+  let ranks: { leagueRanks?: Record<string, number> } = {};
+  if (definition.venues.rounds === 'lower-league-home') {
+    if (!leagueRanks || !entrants.every(id => integer(leagueRanks[id]!))) throw new Error('The Open Cup draw needs every club\'s league');
+    ranks = { leagueRanks: Object.fromEntries(entrants.map(id => [id, leagueRanks[id]!])) };
+  }
   // A declined instance is the saved no-event receipt, not a one-club champion.
   if (entrants.length < 2) {
     const instance: CompetitionInstance = {
       id: competitionInstanceId(definition.id, season, ordinal), season,
       definition: JSON.parse(JSON.stringify(definition)) as CompetitionDefinition,
-      entrantIds: entrants, tieOrder: [...entrants], status: 'declined', stageId: null, fixtures: [],
+      entrantIds: entrants, tieOrder: [...entrants], ...ranks, status: 'declined', stageId: null, fixtures: [],
     };
     assertInstance(instance);
     return { instance, held: false, playerEntered: false, byes: [] };
   }
-  const instance = createCompetitionInstance(definition, season, ordinal, entrants);
+  const instance: CompetitionInstance = { ...createCompetitionInstance(definition, season, ordinal, entrants), ...ranks };
   instance.tieOrder = tieOrder;
   const draw = layout(instance);
   instance.status = 'scheduled'; instance.stageId = definition.stages[0]!.id;

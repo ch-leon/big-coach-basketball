@@ -50,6 +50,8 @@ import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { shortName } from '../../match/club/sheets';
 import { clubNickname } from '../../match/hoops/words/clubName';
 import { rivalClubStyle } from '../../data/rivalClubs';
+import { giantKilling, leagueNameAt } from '../../systems/giantKilling';
+import { frontPage } from '../frontPage';
 import { mainRivalId, scoreBetween, scoreBetweenText } from '../../systems/rivalry';
 import { supporterChangeText, supportersText } from '../../systems/supporters';
 import { REP_MAX } from '../../systems/league';
@@ -776,6 +778,11 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
     const readIncome = accepted ? () => readMatchReportIncome(getState(), accepted) : undefined;
     const report = buildMatchReport(result, fixture, clubNames(), p, reasons, accepted,
       readIncome?.());
+    const killing = accepted && giantKilling(accepted.instance, accepted.fixture);
+    if (killing) {
+      const leagueOf = (id: string): string => leagueNameAt(state, accepted.instance.leagueRanks![id]!) ?? 'league';
+      report.page = frontPage(killing, clubNames(), { winners: leagueOf(killing.winnerId), losers: leagueOf(killing.loserId) }, fixture.id ?? '', report.page);
+    }
     const theirs = fixture.homeId === state.clubId ? fixture.awayId : fixture.homeId;
     const style = rivalClubStyle(theirs);
     if (style && report.headline) report.rival = { coach: style.coach, line: report.headline.kind === 'win' ? style.lost : style.won };

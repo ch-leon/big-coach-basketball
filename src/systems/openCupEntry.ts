@@ -1,8 +1,8 @@
 import { FORFEIT_SCORE } from '../config';
 import type { GameState } from '../core/state';
-import { validateCompetitions, type CompetitionCareerState } from '../data/competition';
+import { validateCompetitions, type CompetitionCareerState, type CompetitionInstance } from '../data/competition';
 import { canonicalLeagueJson } from '../data/leagueCareer';
-import { cupDefinition, offerIdentity, type CupChoice, type OpenCupOffer } from '../data/openCupEntry';
+import { cupDefinition, cupLeagueRanks, offerIdentity, type CupChoice, type OpenCupOffer } from '../data/openCupEntry';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
 import { drawOpenCup, isOpenCupInstance } from './openCup';
 import { finaliseCalendarFixture, fixtureBridge } from './competitionCalendar';
@@ -28,7 +28,7 @@ const refused = (reason: OpenCupEntryRefusal['reason'], message: string): OpenCu
 export function createOpenCupOffer(state: GameState): GameState {
   const c = state.competitions;
   if (!c?.leagueCareer || c.leagueCareer.phase !== 'active' || c.openCupEntry?.current.season === state.season) return state;
-  const definition = structuredClone(c.openCupEntry?.current.definition ?? cupDefinition(c));
+  const definition = cupDefinition(c);
   const dates = [...definition.stages[0]!.slotIds!];
   const prior = c.openCupEntry?.current;
   const retained = prior?.lifecycle === 'drawn' && c.instances.some(i => i.id === prior.instanceId) ? [prior] : [];
@@ -130,12 +130,9 @@ export function chooseOpenCupEntry(state: GameState, selection: OpenCupChoice): 
   };
 }
 
-export function closeOpenCupRegistration(state: GameState): GameState {
-  const c = state.competitions,
-    o = c?.openCupEntry?.current;
-  if (!c || !o || o.lifecycle !== 'open' || state.week !== o.deadline - 1) return state;
-  checked(state, c);
-  const instance = drawOpenCup({
+/** The cup an open offer will become, drawn as registration closing draws it. */
+export function drawOfferedCup(state: Pick<GameState, 'clubId' | 'week'>, c: CompetitionCareerState, o: OpenCupOffer): CompetitionInstance {
+  return drawOpenCup({
     definition: o.definition,
     season: o.season,
     seed: o.draw.scheduleSeed,
@@ -144,8 +141,17 @@ export function closeOpenCupRegistration(state: GameState): GameState {
     playerId: state.clubId,
     enterPlayer: o.choice === 'enter',
     currentSlot: state.week,
-    existingInstances: c.instances
+    existingInstances: c.instances,
+    leagueRanks: cupLeagueRanks(c, o.season)
   }).instance;
+}
+
+export function closeOpenCupRegistration(state: GameState): GameState {
+  const c = state.competitions,
+    o = c?.openCupEntry?.current;
+  if (!c || !o || o.lifecycle !== 'open' || state.week !== o.deadline - 1) return state;
+  checked(state, c);
+  const instance = drawOfferedCup(state, c, o);
   const resolution = ({ enter: 'entered', decline: 'declined', unanswered: 'expired' } as const)[o.choice];
   return checked(state, {
     ...c,

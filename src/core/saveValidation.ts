@@ -27,6 +27,7 @@ import { clubReservations } from '../systems/playerAvailability';
 import type { RunningCamp } from '../data/playerAssignments';
 import { assignmentOwnerProblem } from '../systems/assignmentEvidence';
 import { competitionInstanceId, validateCompetitions } from '../data/competition';
+import { cupDefinition } from '../data/openCupEntry';
 import { FINANCE_TIERS, tierForRank } from '../data/financeRules';
 import { canonicalLeagueJson, validateLeagueHistory } from '../data/leagueCareer';
 
@@ -191,6 +192,11 @@ function settledCupProblem(state: GameState): string | null {
   const c = state.competitions;
   if (!c?.leagueCareer) return null;
   const template = c.openCupEntry?.current.definition;
+  // The final's prizes under each hosting rule, with and without a giant-killing on offer.
+  const finals = c.openCupEntry ? (['lower-league-home', 'drawn-home'] as const).flatMap(hosting => {
+    const round = cupDefinition(c, hosting).rewards.filter(p => p.round === template!.stages[0]?.rounds);
+    return [round, round.filter(p => p.execution?.trigger !== 'giant-killing')].map(canonicalLeagueJson);
+  }) : [];
   const rewards = new Map(state.competitionRewards.map(r => [r.fixtureId,r]));
   const ordinary = new Map(state.matchIncome.map(r => [r.fixture.id,r]));
   for (const instance of c.instances) {
@@ -215,7 +221,7 @@ function settledCupProblem(state: GameState): string | null {
         || reward.definitionVersion !== template.version || reward.definitionName !== template.name
         || reward.instanceId !== competitionInstanceId(template.id,reward.season,0)
         || reward.stageId !== final.id || reward.round !== final.rounds || reward.slot !== final.slotIds?.[final.rounds-1]
-        || canonicalLeagueJson(reward.policies.map(p=>p.policy)) !== canonicalLeagueJson(template.rewards.filter(p=>p.round === final.rounds)))
+        || !finals.includes(canonicalLeagueJson(reward.policies.map(p=>p.policy))))
         return 'unsupported reward history';
       continue;
     }

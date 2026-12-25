@@ -23,7 +23,9 @@ import { runMatch } from '../match/club/match';
 import { rivalEdge } from '../match/club/sheets';
 import { clubMatchRules } from '../match/club/rules';
 import { canUseWorker, MatchFallbackError, playMatchFallback, playMatchesInWorker } from './matchJobs';
+import { giantKilling, giantKillingReputation, leagueNameAt } from './giantKilling';
 import { hasStaff } from './staff';
+import { supporterChangeText } from './supporters';
 import { applyMatchStats, emptyTally, foldBox, recordMatchAward } from './stats';
 import { matchActors } from '../sim/matchActors';
 import { injureRivalPlayers } from './rivals';
@@ -259,6 +261,9 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
     : [sim.awayScore, sim.homeScore];
   const savedResult = before.competitions?.leagueCareer ? applied.competitions!.instances.find(i => i.id === fixture.competitionId)!.fixtures.find(f => f.id === fixture.id)!.result : undefined;
   const verdict = savedResult?.winnerId ? savedResult.winnerId === PLAYER_ID ? 'WIN' : 'LOSS' : us > them ? 'WIN' : us < them ? 'LOSS' : 'DRAW';
+  const cup = applied.competitions?.leagueCareer ? applied.competitions.instances.find(i => i.id === fixture.competitionId) : undefined;
+  const tie = cup?.fixtures.find(f => f.id === fixture.id);
+  const killing = cup && tie && giantKilling(cup, tie);
   // There are no draws: a level match plays overtime until somebody is in front.
   const extra = sim.periods.home.length - clubMatchRules().quarters;
   const overtimeNote = extra > 1 ? ` after ${extra} overtimes` : extra === 1 ? ' in overtime' : '';
@@ -268,6 +273,14 @@ function applyPlayerResult(fixture: Fixture, home: TeamSheet, away: TeamSheet, s
       // A loss is news, not a problem (#339): red is kept for injuries, debt and errors.
       kind: verdict === 'WIN' ? 'success' : 'info',
     });
+    if (killing) {
+      const rival = before.league.clubs.find(c => c.id === (playerHome ? fixture.awayId : fixture.homeId))?.name ?? 'the visitors';
+      const gained = giantKillingReputation(applied, tie!.id);
+      const league = leagueNameAt(before, cup!.leagueRanks![killing.loserId]!) ?? 'league above';
+      bus.emit('ui:notify', killing.winnerId === PLAYER_ID
+        ? { text: `FRONT PAGE: Giant-killers! ${before.clubName} knock ${rival} of the ${league} out of the Cup.${gained ? ` ${supporterChangeText(gained)} for the upset.` : ''}`, kind: 'success' }
+        : { text: `FRONT PAGE: ${rival} knock us out of the Cup from a lower league. The group chat has gone quiet.`, kind: 'info' });
+    }
     for (const text of injuryToasts) bus.emit('ui:notify', { text, kind: 'danger' });
   };
 }
