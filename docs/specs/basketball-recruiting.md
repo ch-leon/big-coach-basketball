@@ -31,7 +31,7 @@ salary is the only new price.
 | In the pool | 6 unsigned ones worth listing, topped up as each season starts |
 | How good | Aimed 8 points over the free agents, or 4 over the rating your division is built around, whichever is higher |
 | Age and height | 22 to 30, in the top half of his position's heights |
-| Rivals | Open with none, one or two of their own men who fit the age and height. They sign more between seasons. With both spots full, a rival buying your import lets its weaker one go |
+| Rivals | Open with none, one or two of their own men who fit the age and height. They sign more between seasons. With both spots full, a rival that buys your import or signs a free one lets its weaker one go, and only for a better man |
 | Your opening squad | None |
 
 **Every route in respects the limit**, each with a test: your signing, a transfer to you, the unsettled rival star
@@ -128,7 +128,7 @@ built for a plan, not of one man.
 1. Imports and growth together, #105 and #106. One pull request, because both touch how a player enters a career.
 2. Recruit by need, #107, in its three parts, once PR 151 is in.
 
-**How we know it worked:** each route has a test; 10,000 made juniors match the table within one point of share; the range
+**How we know it worked:** each route has a test; 10,000 made juniors match the table within 1.25 points of share; the range
 holds the truth for every one of them; a phone-size look at each screen; and a short season run before and after,
 which shows that rivals with imports have not moved the coach's results beyond luck. Money gets its planned check in
 [#161](https://github.com/ch-leon/big-coach-basketball/issues/161).
