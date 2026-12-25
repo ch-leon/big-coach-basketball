@@ -52,6 +52,9 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Matches are easier to play on a phone.** Every button in a match is big enough for a finger, and none hides under the
+  home bar. With the phone set to reduce motion, sparks, trails and the jumping crowd stop too. There are fewer
+  short hitches when everyone moves at once ([#43](https://github.com/ch-leon/big-coach-basketball/issues/43)).
 - **Rivals change their plan when they are losing.** A club that is 8 or more points down at a break comes out
   with its other plan, and the commentary says so. A level 3 Film Room tells you what it will be before the tip
   ([#90](https://github.com/ch-leon/big-coach-basketball/issues/90)).

@@ -27,12 +27,14 @@ A whole match, Red v Blue at ×1, in Chromium at 390 × 844 on a cloud computer.
 | 4 times | 1.6 / 5.3 / 8.5 | 6.9 | 0 of 35,351 |
 | 6 times | 2.3 / 7.8 / 12.7 | 9.9 | 13 of 35,183 |
 
-**Frame by frame, before and after** at most three new pictures a frame ([#179](https://github.com/ch-leon/big-coach-basketball/issues/179)), slowed 6 times:
+**Frame by frame, before and after** painting three new pictures a frame and letting the rest wait up to two ([#179](https://github.com/ch-leon/big-coach-basketball/issues/179)), slowed 6 times:
 
 | Seed | Frames over 16.7 ms | Worst frame |
 | --- | --- | --- |
-| 1 | 183 → 138 of 35,338 | 94 → 73 |
-| 2 | 179 → 131 of 35,666 | 81 → 61 |
+| 1 | 140 → 97 of 35,338 | 87 → 61 |
+| 2 | 121 → 73 of 35,666 | 70 → 52 |
+
+How many frames go over moves with how busy the computer is, so main and the change were played at the same time.
 
 **The slowest causes.** Of 2.3 ms of the game's work in a frame at 4 times, dressing the players takes 1.1: reading a kept
 picture, or painting a new one (0.5), then handing it to the graphics chip (0.2). Phaser's drawing takes 0.5. The match
@@ -45,8 +47,9 @@ itself takes under 0.1. Outside the game's own code the browser spends about 1.3
 | Where | Node | Chromium | WebKit | Same 20 matches (246,210 ticks) |
 | --- | --- | --- | --- | --- |
 | Linux, on GitHub | 22.23 | 141 | 26.0 | yes |
+| Mac (Apple chip), on GitHub | 22.24 | 141 | 26.0 | yes, and the same as Linux's |
 
-They are the same although the engines round differently: Node and that Chromium differ on `sin`, `cos` and `pow`, Node and WebKit
-on those and twelve more. With `Math.sin` put back in the sim as a trial, seeds became different matches (seed 1 finished 31-36 in Node and
+That WebKit is Safari's engine, not Safari on an iPhone. The matches are the same although the engines round differently: on Linux Node and Chromium differ on `sin`, `cos` and `pow`, and
+Node and WebKit on those and thirteen more. With `Math.sin` put back in the sim as a trial, seeds became different matches (seed 1 finished 31-36 in Node and
 47-42 in Chromium, apart from tick 4,824), so the check sees what it is for. `hoops/exact.ts` is what prevents it.
 Run it again when the sim's maths change: `gh workflow run "Fork same match" --ref <branch>`.

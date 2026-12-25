@@ -249,8 +249,9 @@ the canvas takes no scroll or zoom gestures and the page doesn't rubber-band. At
 panel shows everything that plays the match without scrolling (`sidePanelHeight`); the seed, the Flag codes and the
 reel are a scroll below. Panels end above the home bar, so a row scrolled past is never under it.
 
-At most three new pictures of players are painted in a frame (`PAINT_MOST`): when all ten change at once, some keep
-the one they have on for a frame or two. A man who has just come on is always painted, and so is everyone after a seek or a step.
+Three new pictures of players are painted in a frame (`PAINT` in `frames.ts`): when all ten change at once, some keep
+the one they have on, for two frames at most. Some never wait: a man who has just come on, one whose hands the ball has just come into
+or left (it is part of his picture), and everyone after a seek or a step (`paintTurns.test.ts`).
 
 When the device asks for reduced motion there is no slow motion, camera lean, shake, flash, spark, dust or trail; the
 crowd stands and sits without jumping, and pop-ups stay where they come up. It is read when a match opens.

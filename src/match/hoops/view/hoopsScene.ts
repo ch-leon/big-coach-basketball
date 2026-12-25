@@ -36,7 +36,7 @@ import { crowd, CROWD_HZ, fanPose, paintCourtside, standShirts, type Courtside, 
 import { paintHoop, type HoopPart } from './art/hoop';
 import { BALL_CELL, BALL_TURNS, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBasketball, type Hooper } from './art/hooper/body';
 import type { HooperPicture } from './art/hooper/picture';
-import { HooperFrames } from './art/hooper/frames';
+import { HooperFrames, type Worn } from './art/hooper/frames';
 import type { LookFor } from './art/hooper/cast';
 
 export interface HoopsSceneData {
@@ -65,8 +65,6 @@ const POPUP_MS = 1400;
 const POPUP_RISE = 9;
 /** The ring and the air a shot drops through, world px about the rim's centre: pop-ups keep off it. */
 const RING_CLEAR = { w: 20, up: 16, h: 28 } as const;
-/** New pictures painted in one frame, at most: when ten men change at once (a whistle, a basket), some keep the one they have on for a frame or two more. */
-const PAINT_MOST = 3;
 /** More ticks than this between two frames is a seek, not play. */
 const MOST_TICKS = 12;
 /** A dunk: the camera leans in to this many times its zoom at most and never to a window shorter than `tall` world px, on a point this far over the floor under the ring (metres), and time stops this long at the ring (ms, by how big a moment it is). */
@@ -96,16 +94,13 @@ interface LivePopup {
   age: number;
 }
 
-interface Body {
+interface Body extends Worn {
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
-  /** His own small canvas, the pixels waiting to go on it, and the picture on it now. */
+  /** His own small canvas, and the pixels waiting to go on it. */
   canvas: Phaser.Textures.CanvasTexture;
   image: ImageData;
   pixels: PixelBuffer;
-  shown: string;
-  /** Whose picture that is. */
-  man: Hooper | null;
 }
 
 interface HoopView {
@@ -165,8 +160,6 @@ export class HoopsScene extends Phaser.Scene {
   private readonly aim = { x: 0, y: 0 };
   /** Every picture painted so far, bounded; it outlives a restart. */
   private readonly frames = new HooperFrames();
-  /** How many more may be painted this frame. */
-  private paints = Infinity;
   private ball!: Phaser.GameObjects.Image;
   private ballShadow!: Phaser.GameObjects.Image;
   private ring!: Phaser.GameObjects.Image;
@@ -260,7 +253,7 @@ export class HoopsScene extends Phaser.Scene {
       const image = canvas.getContext().createImageData(FRAME_W, FRAME_H);
       const sprite = this.add.image(0, 0, key).setOrigin(ORIGIN_X / FRAME_W, ORIGIN_Y / FRAME_H).setScale(HOOPER_SCALE);
       const shadow = this.add.image(0, 0, SHADOW_TEX).setDepth(DEPTH.shadow);
-      return { sprite, shadow, canvas, image, pixels: new PixelBuffer(FRAME_W, FRAME_H, image.data), shown: '', man: null };
+      return { sprite, shadow, canvas, image, pixels: new PixelBuffer(FRAME_W, FRAME_H, image.data), shown: '', man: null, ball: false, waited: 0 };
     };
     this.bodies = this.stage.bodies.map((_, i) => body(PLAYER_TEX + i));
     this.bench = this.stage.bench.seats.map((_, i) => body(BENCH_TEX + i));
@@ -391,7 +384,7 @@ export class HoopsScene extends Phaser.Scene {
     this.drawCrowd(cur, time);
     this.stage.update(prev, cur, alpha, dt, jumped, r.history);
     // After a jump or a step every picture is the right one at once.
-    this.paints = jumped || !r.playing ? Infinity : PAINT_MOST;
+    this.frames.begin(jumped || !r.playing);
     this.drawBodies();
     this.drawBench();
     this.drawRings();
@@ -505,18 +498,11 @@ export class HoopsScene extends Phaser.Scene {
 
   /** Put a picture of a man on his canvas, uploading it only when it changes. */
   private dress(b: Body, hooper: Hooper, picture: HooperPicture): void {
-    const key = this.frames.key(hooper, picture);
-    if (key === b.shown) return;
-    if (!this.frames.has(key)) {
-      // Never another man's: one who has just come on is painted whatever it takes.
-      if (this.paints <= 0 && b.man === hooper) return;
-      this.paints--;
-    }
+    const key = this.frames.next(b, hooper, picture);
+    if (key === null) return;
     this.frames.read(hooper, picture, b.pixels, key);
     b.canvas.getContext().putImageData(b.image, 0, 0);
     b.canvas.refresh();
-    b.shown = key;
-    b.man = hooper;
   }
 
   private drawBench(): void {
