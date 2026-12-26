@@ -170,7 +170,7 @@ const TIMING: Readonly<Partial<Record<HoopsAnim, readonly number[]>>> = {
   jumpShot: [0, 0.5, 1, 1.55, 2, 3, 4, 5],
   layup: [0, 0.5, 1, 1.6, 2, 3, 4, 5],
   dunk: [0, 1, 1.6, 2, 2.6, 3, 4, 5, 6],
-  rebound: [0, 0.6, 1, 2, 3, 3.5, 4],
+  rebound: [0, 0.5, 1, 2, 3, 4, 5],
   contest: [0, 0.6, 1, 2, 2.6, 3],
   steal: [0, 0.6, 1, 2, 2.6, 3],
   celebrate: [0, 0.5, 1, 0.5, 2, 2.5, 3, 2.5],
@@ -280,14 +280,27 @@ function keys(anim: HoopsAnim, view: View, stature: number, form: ChibiLook['sho
         { dip: 0, lean: 6, near: [-8, 7, 30], far: [9, 10, 30], nearArm: { to: [v(58, 52, 56), -14], bend: [-0.3, -1], flex: 40, layer: behind }, farArm: { to: [24, 10], hand: 'fist' }, mouth: 'smile' },
         { dip: 17, lean: 11, near: [-22, 0, 0], far: [23, 0, 0], nearArm: { to: [v(-15, 14, -15), 20], hand: 'fist', ...(back && { layer: 'over' as const }) }, farArm: { to: [24, 18], hand: 'fist' }, mouth: 'smile' },
       ];
-    case 'rebound':
+    case 'rebound': {
+      // Open wide, clamp both sides of the ball and bring it down beside the cheek.
+      // Keep the fingers on the edges so the orange is readable between them.
+      const grip = (width: number, y: number, angle: number, open = false): Pick<Key, 'nearArm' | 'farArm'> => {
+        const hand: HandShape = open ? 'open' : 'palm';
+        const layer = back ? behind : 'top';
+        return {
+          nearArm: { to: 'ball', grip: [-width, y], hand, aim: -angle, bend: [-1, 0], layer },
+          farArm: { to: 'ball', grip: [width, y], hand, aim: angle - 180, bend: [1, 0], layer },
+        };
+      };
+      const planted = { near: [-26, 0, 0] as Foot, far: [27, 0, 0] as Foot };
       return [
         { dip: 16, lean: 9, near: [-21, 0, 0], far: [21, 0, 0], nearArm: { to: [-16, 18], hand: 'open', ...(back && { layer: 'over' as const }) }, farArm: { to: [20, 14], hand: 'open' } },
-        { dip: -3, lean: 3, stretch: 2, near: [-10, 5, 42], far: [13, 11, 30], ball: [v(8, 14, 8), -76], nearArm: nearUp([v(9, 6, 9), -68]), farArm: farUp([v(6, 12, 6), -68]), mouth: 'parted' },
-        { dip: -3, lean: 3, stretch: 2, near: [-10, 6, 46], far: [14, 13, 32], ball: [v(8, 14, 8), -69], spin: 0.9, nearArm: nearHigh, farArm: farHigh, mouth: 'parted' },
-        { dip: 4, lean: 4, near: [-20, 4, 26], far: [20, 6, 18], ball: [v(6, 24, 28), 17], nearArm: { ...nearBall, bend: [-1, -0.1] }, farArm: { ...farBall, bend: [1, -0.1] } },
-        { dip: 15, lean: 7, near: [-26, 0, 0], far: [27, 0, 0], ball: [v(5, 24, 29), 20], nearArm: { ...nearBall, bend: [-1, -0.1] }, farArm: { ...farBall, bend: [1, -0.1] } },
+        { dip: -3, lean: 3, stretch: 2, near: [-10, 5, 42], far: [13, 11, 30], ball: [v(8, 14, 8), -76], ...grip(25, 18, 68, true), mouth: 'parted' },
+        { dip: -3, lean: 3, stretch: 2, near: [-10, 6, 46], far: [14, 13, 32], ball: [v(8, 14, 8), -69], spin: 0.9, ...grip(18, 9, 63), mouth: 'parted' },
+        { dip: 0, lean: 4, head: -5, near: [-21, 4, 20], far: [23, 5, 16], ball: [v(28, 34, 38), -36], spin: 0.8, ...grip(18, 7, 55) },
+        { dip: 8, lean: 6, ...planted, ball: [v(19, 27, 32), -2], spin: 0.6, ...grip(18, 6, 44) },
+        { dip: 15, lean: 7, ...planted, ball: [v(5, 24, 29), 20], ...grip(18, 5, 32) },
       ];
+    }
     case 'contest':
       return [
         { dip: 13, lean: 7, near: [-22, 0, 0], far: [23, 0, 0], nearArm: { to: [-21, 12], hand: 'open', ...(back && { layer: 'over' as const }) }, farArm: { ...farUp([24, -26]) } },

@@ -364,8 +364,10 @@ export class Stage {
     b.boardFrom = f.t0;
     if (b.motion.boarding) return;
     const at = now.players[i]!.at;
-    const early = (this.ctx.time - f.t0) / f.ticks < ANIM.reboundBy;
-    b.motion.boarding = (early || (jumped && fresh)) && Math.hypot(f.to.x - at.x, f.to.y - at.y) < ANIM.reboundM;
+    const fall = (this.ctx.time - f.t0) / f.ticks;
+    // Seeking into a long chase after the ball landed cannot start an airborne catch.
+    const inTime = fall < ANIM.reboundBy || (jumped && fresh && fall < 1);
+    b.motion.boarding = inTime && Math.hypot(f.to.x - at.x, f.to.y - at.y) < ANIM.reboundM;
   }
 
   /** The man a dunk is thrown down on: knocked back off his feet as it goes in, then up and after the play. */
