@@ -13,7 +13,8 @@
 // the hoop attacked, the ball and everyone up there with it. When that is more than the
 // window holds (a fast break), it keeps the ball in and looks ahead to the hoop.
 import { gridToScreen } from '../../../world/iso';
-import { hoopAt, depthFrom, type Dir } from '../court';
+import { hoopAt, depthFrom } from '../court';
+import type { HoopsSnapshot } from '../snapshot';
 
 export interface Rect {
   x: number;
@@ -96,6 +97,8 @@ export interface HoopsLayout {
   hintPx: number;
 }
 
+/** The commentary strip covers this much of the court, CSS px. */
+export const TICKER_H = 30;
 export const MIN_TEXT_PX = 12;
 /** The least a button is each way, CSS px: a fingertip. */
 export const TOUCH_PX = 44;
@@ -163,11 +166,7 @@ function finish(vp: Viewport, orientation: HoopsLayout['orientation'], board: Re
 // ── The camera ───────────────────────────────────────────────────────────────
 
 /** What the camera needs of a snapshot. */
-export interface Framed {
-  players: readonly { at: Point }[];
-  ballAt: Point;
-  dir: Dir;
-}
+export type Framed = Pick<HoopsSnapshot, 'players' | 'phase' | 'offence' | 'ball' | 'ballAt' | 'dir'>;
 
 /** A body further than this from the attacked baseline (a trailer, a man still getting back) is not waited for, metres. */
 const UP_COURT_M = 16;
@@ -175,12 +174,15 @@ const UP_COURT_M = 16;
 const BALL_ROOM = { share: 0.2, px: 56 } as const;
 /** The ball at a man's chest, world px over the floor. */
 const BALL_UP = 14;
+/** On the run show this many metres of open lane, then the whole hoop as it comes into reach. */
+const LEAD_M = 8;
 /** Top of the hoop, metres. */
 const HOOP_TOP_M = 4.2;
 /** World px of air over a head, and of floor under a pair of feet. */
 const AIR = 6;
 
 const pt = { x: 0, y: 0 };
+const ballPoint = { x: 0, y: 0 };
 const box = { x0: 0, x1: 0, y0: 0, y1: 0 };
 function take(x: number, y: number, up: number): void {
   box.x0 = Math.min(box.x0, x - FIGURE_HALF_W);
@@ -192,22 +194,61 @@ const within = (v: number, c: number, room: number): number => Math.max(c - room
 
 /** The world point the window wants to be centred on. */
 export function cameraTarget(l: HoopsLayout, s: Framed, out: Point = { x: 0, y: 0 }): Point {
+  const { w } = l.view;
+  const strip = Math.min(l.view.h, TICKER_H / l.artPx);
+  const h = l.view.h - strip;
+  const running = s.phase === 'fast-break' || s.phase === 'bring-up' || s.phase === 'inbound';
   const hoop = hoopAt(s.dir);
-  courtToWorld(hoop.x, hoop.y, 0, pt);
+  const ahead = running ? LEAD_M / Math.max(LEAD_M, Math.abs(hoop.x - s.ballAt.x)) : 1;
+  courtToWorld(s.ballAt.x + (hoop.x - s.ballAt.x) * ahead, s.ballAt.y + (hoop.y - s.ballAt.y) * ahead, 0, pt);
   box.x0 = box.y0 = Infinity;
   box.x1 = box.y1 = -Infinity;
-  take(pt.x, pt.y, HOOP_TOP_M * LIFT_PX);
+  take(pt.x, pt.y, HOOP_TOP_M * LIFT_PX * ahead);
+  // Include the arriving pack before it crosses halfway. A distant trailer cannot pull
+  // the picture off the ball. The closest chasing defender gets the last say after it.
+  let chaser: Point | undefined;
+  let nearest = Infinity;
   for (const p of s.players) {
-    if (depthFrom(p.at, s.dir) > UP_COURT_M) continue;
+    if (running) {
+      const dx = p.at.x - s.ballAt.x;
+      const dy = p.at.y - s.ballAt.y;
+      if (p.side !== s.offence && dx * s.dir <= 0 && dx * dx + dy * dy < nearest) {
+        nearest = dx * dx + dy * dy;
+        chaser = p.at;
+      }
+    } else if (depthFrom(p.at, s.dir) > UP_COURT_M) continue;
     courtToWorld(p.at.x, p.at.y, 0, pt);
     take(pt.x, pt.y, FIGURE_ART_PX + AIR);
   }
-  courtToWorld(s.ballAt.x, s.ballAt.y, 0, pt);
-  take(pt.x, pt.y, FIGURE_ART_PX + AIR);
-  const { w, h } = l.view;
-  out.x = within((box.x0 + box.x1) / 2, pt.x, w / 2 - Math.min(BALL_ROOM.px, w * BALL_ROOM.share));
-  out.y = within((box.y0 + box.y1) / 2, pt.y - BALL_UP, h / 2 - Math.min(BALL_ROOM.px, h * BALL_ROOM.share));
+  // Look into a pass while it is travelling, before possession changes hands.
+  if (s.ball.kind === 'pass') {
+    courtToWorld(s.ball.to.x, s.ball.to.y, 0, pt);
+    take(pt.x, pt.y, FIGURE_ART_PX + AIR);
+  }
+  const ball = courtToWorld(s.ballAt.x, s.ballAt.y, 0, ballPoint);
+  take(ball.x, ball.y, FIGURE_ART_PX + AIR);
+  out.x = (box.x0 + box.x1) / 2;
+  out.y = (box.y0 + box.y1) / 2;
+  if (chaser) {
+    courtToWorld(chaser.x, chaser.y, 0, pt);
+    out.x = within(out.x, pt.x, Math.max(0, w / 2 - FIGURE_HALF_W - AIR));
+    out.y = within(out.y, pt.y - FIGURE_ART_PX / 2, Math.max(0, (h - FIGURE_ART_PX) / 2 - AIR));
+  }
+  out.x = within(out.x, ball.x, w / 2 - Math.min(BALL_ROOM.px, w * BALL_ROOM.share));
+  out.y = within(out.y, ball.y - BALL_UP, h / 2 - Math.min(BALL_ROOM.px, h * BALL_ROOM.share)) + strip / 2;
   return out;
+}
+
+/** After the pan and any moment zoom, protect the ball actually drawn, even on a cut.
+ * The hand or flight can be well away from the snapshot's floor point. */
+export function guardBall(l: HoopsLayout, win: Rect, ball: { x: number; ground: number; height: number }, dunker?: { ground: number; up: number }): void {
+  const height = win.h * Math.max(0, 1 - TICKER_H / l.court.h);
+  // A windmill can put his head well above the ball. Give him room first, then favour the ball.
+  if (dunker) win.y = Math.min(win.y, dunker.ground - dunker.up - FIGURE_ART_PX - AIR);
+  // Reserve the ball radius plus air for rounding to the pixel grid.
+  const air = 10;
+  win.x = within(win.x, ball.x - win.w / 2, Math.max(0, win.w / 2 - air));
+  win.y = within(win.y, ball.ground - ball.height - height / 2, Math.max(0, height / 2 - air));
 }
 
 /** How fast the window eases to its target, per second of play. */

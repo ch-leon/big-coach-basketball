@@ -18,7 +18,7 @@ import { fineBlitter } from '../../../scenes/fineBlitter';
 import { hoopAt, type Dir } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopsEvent, HoopsSnapshot } from '../snapshot';
-import { cameraTarget, courtToWorld, FIGURE_ART_PX, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
+import { cameraTarget, courtToWorld, FIGURE_ART_PX, guardBall, hoopsLayout, keepInWindow, LIFT_PX, panCamera, popupClearOf, snapPx, type HoopsLayout, type Insets, type Rect } from './layout';
 import { dunkLine, popupFor } from './popups';
 import { PlayMarks } from './playMarks';
 import { crowdMood, isDunk, netFrame, readMoments, rimBend, rimShake } from './anim';
@@ -169,6 +169,8 @@ export class HoopsScene extends Phaser.Scene {
   private readonly cam = { x: 0, y: 0 };
   /** The window in the world this frame. */
   private readonly window: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  /** Extra space above a flight eases away as the ball comes down. */
+  private headroom = 0;
   private lastTick = -1;
   /** The court knobs and colours the arena and hoops on file were painted to. */
   private courtKey = '';
@@ -345,10 +347,10 @@ export class HoopsScene extends Phaser.Scene {
       if (!p) continue;
       // One pop-up at a time over a player; the newest replaces his last.
       for (const old of this.popups) if (old.player === p.player) old.age = POPUP_MS;
+      // Canvas takes the texture resolution at creation. Setting it later leaves the drawn call wider than its measured bounds.
       const text = this.add
-        .text(0, 0, p.text, { fontFamily: 'sans-serif', fontStyle: 'bold', fontSize: `${p.big ? Math.round(this.layout.popupPx * 1.25) : this.layout.popupPx}px`, color: p.big ? '#ffe14d' : '#ffffff', stroke: '#000000', strokeThickness: 4 })
+        .text(0, 0, p.text, { resolution: this.layout.density, fontFamily: 'sans-serif', fontStyle: 'bold', fontSize: `${p.big ? Math.round(this.layout.popupPx * 1.25) : this.layout.popupPx}px`, color: p.big ? '#ffe14d' : '#ffffff', stroke: '#000000', strokeThickness: 4 })
         .setOrigin(0.5, 1)
-        .setResolution(this.layout.density)
         .setScale(1 / this.layout.artPx)
         .setDepth(DEPTH.popup);
       this.popups.push({ text, player: p.player, age: 0 });
@@ -377,12 +379,19 @@ export class HoopsScene extends Phaser.Scene {
     // After a seek the old pop-ups are about another moment; one from this very frame is not.
     if (cur.tick < this.lastTick || cur.tick - this.lastTick > MOST_TICKS) for (const p of this.popups) if (p.age > 0) p.age = POPUP_MS;
     this.lastTick = cur.tick;
-    this.placeCamera();
     readMoments(r.history, cur.tick, this.stage.moments, cur.men);
+    this.stage.update(prev, cur, alpha, dt, jumped, r.history);
+    // A highlight cut or a seek drops the previous zoom before drawing the new frame.
+    if (jumped && Math.abs(cur.tick - this.shownTick) !== 1) {
+      this.fx.clear();
+      this.lastShow = null;
+    }
+    this.shownTick = cur.tick;
+    if (jumped) this.headroom = 0;
+    this.placeCamera(dt);
     this.hallLights?.update(time, clock, r.playing);
     this.drawHoops(cur, time);
     this.drawCrowd(cur, time);
-    this.stage.update(prev, cur, alpha, dt, jumped, r.history);
     // After a jump or a step every picture is the right one at once.
     this.frames.begin(jumped || !r.playing);
     this.drawBodies();
@@ -394,7 +403,7 @@ export class HoopsScene extends Phaser.Scene {
     this.drawPopups(delta, prev, cur, alpha);
   }
 
-  private placeCamera(): void {
+  private placeCamera(dt: number): void {
     const l = this.layout;
     const w = this.window;
     const { lean, shake } = this.fx;
@@ -406,8 +415,14 @@ export class HoopsScene extends Phaser.Scene {
     const { aim } = this;
     const x = this.cam.x + (aim.x - this.cam.x) * lean;
     const y = this.cam.y + (aim.y - this.cam.y) * lean;
-    w.x = snapPx(l, x - w.w / 2 + shake.x);
-    w.y = snapPx(l, y - w.h / 2 + shake.y);
+    w.x = x - w.w / 2 + shake.x;
+    const top = y - w.h / 2 + shake.y;
+    w.y = top - this.headroom * Math.exp(-6 * dt);
+    const { show, bodies, ball } = this.stage;
+    guardBall(l, w, ball, show ? bodies[show.who] : undefined);
+    this.headroom = Math.max(0, top - w.y);
+    w.x = snapPx(l, w.x);
+    w.y = snapPx(l, w.y);
     this.cameras.main.setZoom(zoom).setScroll(w.x, w.y);
   }
 
@@ -415,12 +430,6 @@ export class HoopsScene extends Phaser.Scene {
   private drawShow(cur: HoopsSnapshot, jumped: boolean, dt: number): void {
     const { stage, sight, fx } = this;
     let show = stage.show;
-    // (A step is the next moment of the same thing.)
-    if (jumped && Math.abs(cur.tick - this.shownTick) !== 1) {
-      fx.clear();
-      this.lastShow = null;
-    }
-    this.shownTick = cur.tick;
     // In at the buzzer: nobody hangs about on the ring, but it still counts.
     const last = this.lastShow;
     if (!show && cur.finished && last?.part === 'air' && stage.moments.makeTick === cur.tick) show = { ...last, part: 'after', a: 1, s: 0 };

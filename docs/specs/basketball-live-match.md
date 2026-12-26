@@ -647,7 +647,8 @@ would keep him resting, orange once it wants him off.
 
 - **View.** Isometric, on the rugby match's own 2:1 grid: home attacks down-right, away
   up-left. Everything on court goes through one projection.
-- **Camera** on the half of the court in play; it travels with the ball in transition.
+- **Camera.** Frame the half in play between the scoreboard and commentary. On a break, follow the ball and nearest
+  chasing defender, leaving space for the pass ahead. The [camera rules](basketball-art.md#camera) give the ball priority when the pack stretches out.
 - **Ball-handler ring**, as now. It turns in the last three seconds of the shot clock.
 - **The shot** draws its arc. The result is called at the rim: through the net, off the
   rim, off the backboard.

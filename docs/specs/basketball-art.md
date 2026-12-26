@@ -209,10 +209,20 @@ in the air as the clock runs out in any quarter. About two or three a match.
 
 ## Camera
 
-`cameraTarget` frames the half in play: the hoop attacked, the ball and everyone within
-16 m of that baseline, players and hoop whole. When that is more than the window holds (a
-fast break) it keeps the ball in, well clear of the edge. `panCamera` eases toward it, the
-same at any frame rate; a seek, a step or a restart jumps. The zoom is the largest whole
+**26 December 2026 · Implemented for [#216](https://github.com/ch-leon/big-coach-basketball/issues/216).**
+Use the court between the score, controls and the 30 CSS px commentary strip. In a set,
+`cameraTarget` frames the hoop and everyone within 16 m of the attacked baseline. On an inbound,
+bring-up or fast break, take the runners at both ends into account, look up to 8 m along the lane
+towards the hoop and include the destination of a pass in flight. Keep the nearest trailing defender
+in frame where possible. The ball takes priority. The Red v Blue seed 7 breaks at ticks 475 and 2107
+fit at the existing zoom on both landscape phones (`tests/match/hoops/camera.test.ts`).
+
+`panCamera` eases in match time. A cut, seek, step or rotation frames the play afresh. Once the
+stage has placed the hands and ball, the camera leaves room for the drawn ball and a dunker's
+head even at the top of a lob. Extra headroom eases away as the ball comes down. This also
+works with reduced motion, which keeps the existing zoom and shake effects off.
+
+The zoom is the largest whole
 number of canvas pixels per art pixel at which 260 × 150 world px (`SET_VIEW`, a half-court
 set) still fits: a standing player is about 74 CSS px at 844 × 390. Upright the window is
 capped at 350 world px high, and the panel takes the rest.
