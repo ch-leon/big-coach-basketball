@@ -7,20 +7,22 @@
 // ?player=0..9 picks the player, ?frame=n opens it paused on that frame, ?zoom=1..4.
 import { PixelBuffer } from '../../../art/pixel';
 import { labSides } from '../sheets';
-import { FRAME_H, FRAME_W, ORIGIN_Y } from './art/hooper/body';
+import { FRAME_H, FRAME_W, ORIGIN_Y, type Hooper } from './art/hooper/body';
 import { hooperTeam } from './art/hooper/cast';
 import { HooperFrames } from './art/hooper/frames';
 import { FRAMES, LOOPS, VIEWS, type HooperPicture, type HoopsAnim } from './art/hooper/picture';
 
 /** A row of the sheet: an action, with feet still or moving. */
-const ROWS: readonly { name: string; anim: HoopsAnim; moving: boolean }[] = [
+const ROWS: readonly { name: string; anim: HoopsAnim; moving: boolean; form?: Hooper['look']['shotForm'] }[] = [
   { name: 'idle', anim: 'idle', moving: false },
   { name: 'run', anim: 'run', moving: true },
   { name: 'dribble', anim: 'dribble', moving: false },
   { name: 'dribble, running', anim: 'dribble', moving: true },
   { name: 'hold', anim: 'hold', moving: false },
   { name: 'pass', anim: 'pass', moving: false },
-  { name: 'jump shot', anim: 'jumpShot', moving: false },
+  { name: 'jump shot · standard', form: 'standard', anim: 'jumpShot', moving: false },
+  { name: 'jump shot · snap', form: 'snap', anim: 'jumpShot', moving: false },
+  { name: 'jump shot · high', form: 'high', anim: 'jumpShot', moving: false },
   { name: 'layup', anim: 'layup', moving: false },
   { name: 'dunk', anim: 'dunk', moving: false },
   { name: 'rebound', anim: 'rebound', moving: false },
@@ -63,8 +65,8 @@ let tick = number('frame', 0, 0, 1e6);
 let playing = !query.has('frame');
 let speed = 1;
 
-function draw(ctx: CanvasRenderingContext2D, who: number, p: HooperPicture, x: number, y: number): void {
-  frames.read(cast[who]!.hooper, p, pixels);
+function draw(ctx: CanvasRenderingContext2D, who: Hooper, p: HooperPicture, x: number, y: number): void {
+  frames.read(who, p, pixels);
   cell.getContext('2d')!.putImageData(image, 0, 0);
   ctx.drawImage(cell, x, y);
 }
@@ -84,7 +86,7 @@ function surface(id: string, w: number, h: number): CanvasRenderingContext2D {
 
 function paintCast(): void {
   const ctx = surface('cast', cast.length * FRAME_W, FRAME_H);
-  cast.forEach((_, i) => draw(ctx, i, { anim: 'idle', frame: 0, view: 'front', left: i >= 5, moving: false, ball: false }, i * FRAME_W, 0));
+  cast.forEach(({ hooper }, i) => draw(ctx, hooper, { anim: 'idle', frame: 0, view: 'front', left: i >= 5, moving: false, ball: false }, i * FRAME_W, 0));
 }
 
 function paintSheet(): void {
@@ -101,7 +103,9 @@ function paintSheet(): void {
     const f = LOOPS.has(row.anim) ? tick % n : Math.min(n - 1, tick % (n + REST));
     ctx.fillStyle = 'rgba(25, 22, 41, 0.18)';
     ctx.fillRect(x0, y0 + ORIGIN_Y, blockW, 1);
-    COLUMNS.forEach(({ view, left }, c) => draw(ctx, player, { anim: row.anim, frame: f, view, left, moving: row.moving, ball: true }, x0 + c * FRAME_W, y0));
+    const { hooper } = cast[player]!;
+    const model = row.form ? { ...hooper, look: { ...hooper.look, shotForm: row.form } } : hooper;
+    COLUMNS.forEach(({ view, left }, c) => draw(ctx, model, { anim: row.anim, frame: f, view, left, moving: row.moving, ball: true }, x0 + c * FRAME_W, y0));
     ctx.fillStyle = INK;
     ctx.fillText(`${row.name}  ${f + 1}/${n}`, x0 + 4, y0 + FRAME_H + 9);
   });

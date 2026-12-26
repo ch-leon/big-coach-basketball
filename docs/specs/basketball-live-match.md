@@ -952,3 +952,11 @@ Still open. Each needs Leon, O9 before Stage 2 and the rest at the slice named:
 - **O9. The exact name.** D4 fixes the family, not the name. The Android and iOS ids,
   the save keys and the hosting names all take it. *Recommendation:* work under "Big
   Coach Basketball" and settle the name before Stage 2 begins.
+
+### Signature jump shots (#223, first study, 26 December 2026)
+
+The ordinary jumper is joined by two finishes. A compact shooter loads low, drops the guide hand early and folds the wrist forward through the landing. A high shooter rises upright and spreads the guide arm while keeping the shooting hand up. Both meet the original ball at frame 4 and release on frame 5. The same finish appears after the release in Shoot Past the Bins. No change to flight, timing, odds or the match engine.
+
+Use one permanent drawing choice per player. The appearance key takes precedence over the career ID. A generated rival without either uses the same name as the face. The lab uses its original team and roster index. The drawing key with the suffix `/shot-v1` picks one of high, snap and standard, with standard for a missing key. This resolves competing styles once, even for a player with several traits. There is no automatic change with age, height, ability, trait level, lineup slot or club. The drawing affects no save fields. The existing frame store includes the full look in its key.
+
+In the art viewer compare all three rows for the same shooter in six directions. In Red v Blue seed 7, watch #53 Wesrett at tick 1524, #42 Ashley at 1801 and #48 Pelster at 2907. The other signature actions remain in #223.

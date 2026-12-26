@@ -79,6 +79,9 @@ A career from the rugby league game does not open here.
 - **Recognise your players.** A guard covering centre keeps his build and shoes. A junior who grows past
   190 or 202 cm stands taller on his card, at training and on the court. Replays use the height recorded that day
   ([#200](https://github.com/ch-leon/big-coach-basketball/issues/200)).
+- **Spot a shooter by the finish.** Some tuck the ball in and snap the wrist forward. Others stand tall
+  and leave the shooting hand up. Watch the same finish in Shoot Past the Bins
+  ([#223](https://github.com/ch-leon/big-coach-basketball/issues/223)).
 - **Juniors who might grow.** About half of the men who arrive aged 17 to 19 have height still to come, up to 10 cm.
   The card shows a range that is always true, and a better Academy narrows it. They grow between
   seasons and are done by 21. Men already in a career keep their height; new juniors can grow
