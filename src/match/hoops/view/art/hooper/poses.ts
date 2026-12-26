@@ -540,8 +540,7 @@ function dribble(a: ChibiLook, view: View, beat: number, moving: boolean, handle
   const side = view === 'side';
   const base = moving ? run(a, view, beat) : solve(a, view, {
     dip: 11 + Math.round(2 * bounce(beat)), lean: 9, near: [-21, 0, 0], far: [22, 0, 0],
-    nearArm: side ? { to: [20, 24] } : { to: [view === 'back' ? -14 : 8, view === 'back' ? 20 : 22], hand: 'open', ...(view === 'back' && { layer: 'over' as const }) },
-    farArm: side ? { to: [26, 10], hand: 'open' } : { to: [16, 22] },
+    nearArm: HANG_NEAR, farArm: HANG_FAR,
   });
   if (handle === 'cross' || handle === 'reverse') return crossover(a, view, base, beat, handle === 'cross' ? 1 : -1);
   if (handle === 'off' || handle === 'shield') {
@@ -566,17 +565,10 @@ function dribble(a: ChibiLook, view: View, beat: number, moving: boolean, handle
   const x = base.neck[0] + (side ? 32 : 40) + (handle === 'push' ? 9 + 10 * down : 0);
   const ball: P = [x + (moving ? 3 : 1) * down, top + (FLOOR - 14 - top) * down];
   const wristY = Math.min(top - 15 + 11 * Math.min(1, 1.6 * down), ball[1] - 15);
-  if (moving) {
-    // Use the same hand as the start of a crossover, even in profile. Let the
-    // ball travel beyond the fingers on a push rather than stretching the arm.
-    const wrist: P = [Math.min(x - 8, base.farArm.shoulder[0] + 33), wristY];
-    return lowHandle(base, ball, 1, beat, view, wrist);
-  }
-  const shoulder = (side ? base.nearArm : base.farArm).shoulder;
-  const wrist: P = [x - 6, wristY];
-  // Fingers over the top of the ball, then following it down.
-  const hand: Arm = { shoulder, elbow: joint(shoulder, wrist, 20.5, [side ? -1 : 0.5, 1]), wrist, hand: 'palm', aim: 14 + 24 * Math.min(1, 2 * down), layer: 'top' };
-  return { ...base, ball, spin: 0.4 + down * 1.4, ...(side ? { nearArm: hand } : { farArm: hand }) };
+  // Keep the pushing hand through stops, starts and crossover entry, even
+  // in profile. On a long push the ball travels beyond the fingertips.
+  const wrist: P = [Math.min(x - 8, base.farArm.shoulder[0] + 33), wristY];
+  return lowHandle(base, ball, 1, beat, view, wrist);
 }
 
 /** The joints for a picture. A pure function: the same look and picture, the same pose. */

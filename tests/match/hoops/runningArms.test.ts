@@ -7,9 +7,9 @@ import { hooperPose } from '../../../src/match/hoops/view/art/hooper/poses';
 
 const { home, away } = labSides('red', 'blue');
 const player = hooperMen(new HoopsSim(home, away, 7).snapshot().men)[0]!.look;
-const cycle = (build: typeof player.build, view: HooperPicture['view'], anim: HooperPicture['anim'], handle?: HooperPicture['handle']) =>
+const cycle = (build: typeof player.build, view: HooperPicture['view'], anim: HooperPicture['anim'], handle?: HooperPicture['handle'], moving = true) =>
   Array.from({ length: 12 }, (_, frame) => hooperPose({ ...player, build }, {
-    anim, frame, view, left: false, moving: true, ball: anim === 'dribble', handle,
+    anim, frame, view, left: false, moving, ball: anim === 'dribble', handle,
   }));
 
 describe.each(['lean', 'athletic', 'stocky'] as const)('%s running arms', build => {
@@ -64,6 +64,26 @@ describe.each(['lean', 'athletic', 'stocky'] as const)('%s running arms', build 
             const label = [view, handle, key, i].join('/');
             expect(Math.hypot(dx, dy), label).toBeLessThan(i === 0 ? 14 : 20);
             expect(Math.hypot(dx - (b.shoulder[0] - a.shoulder[0]), dy - (b.shoulder[1] - a.shoulder[1])), label).toBeLessThan(14);
+          }
+        }
+      }
+    }
+  });
+
+  it('does not swap hands or flip elbows when stopping or starting mid-bounce', () => {
+    for (const view of VIEWS) {
+      const standing = cycle(build, view, 'dribble', undefined, false);
+      const running = cycle(build, view, 'dribble');
+      for (const [i, pose] of standing.entries()) {
+        for (const step of [-1, 0, 1]) {
+          const other = running[(12 + i + step) % 12]!;
+          for (const key of ['nearArm', 'farArm'] as const) {
+            const a = pose[key];
+            const b = other[key];
+            expect(a.hand).toBe(b.hand);
+            const dx = (a.elbow[0] - a.shoulder[0]) - (b.elbow[0] - b.shoulder[0]);
+            const dy = (a.elbow[1] - a.shoulder[1]) - (b.elbow[1] - b.shoulder[1]);
+            expect(Math.hypot(dx, dy), [view, key, i, step].join('/')).toBeLessThan(10);
           }
         }
       }
