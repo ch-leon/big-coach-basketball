@@ -424,7 +424,22 @@ function screenPose(a: ChibiLook, view: View, anim: ScreenAnim, frame: number, m
   const side = view === 'side';
   const back = view === 'back';
   const running = anim === 'roll' || anim === 'trail';
-  const base = running ? 16 : anim === 'brace' ? 34 : 28;
+  // A screener shortens his last steps without crossing his feet. Only a real
+  // stop locks the shoes. Use the visible build, never a rating or a jersey.
+  if (anim === 'brace') {
+    const heavy = a.build === 'stocky';
+    const width = (heavy ? 40 : 36) - (moving ? 6 - 6 * reach : 0);
+    const sink = (heavy ? 24 : 18) + (moving ? 2 * Math.cos(2 * u) - 2 : swing);
+    return solve(a, view, {
+      dip: sink, lean: heavy ? -6 : 1, head: heavy ? 7 : -4, stretch: -3,
+      near: [-width, 8 * Math.max(0, step), 18 * Math.max(0, step)],
+      far: [width, 8 * Math.max(0, -step), 18 * Math.max(0, -step)],
+      // Stack the forearms across the ribs instead of reaching into the defender.
+      nearArm: { to: [side ? 27 : 24, 16], half: 17, hand: 'fist', aim: -14 },
+      farArm: { to: [side ? 9 : -21, 5], half: 16, hand: 'fist', aim: side ? -20 : 170 },
+    });
+  }
+  const base = running ? 16 : 28;
   const spread = moving ? base * 0.72 + (running ? 22 : 11) * reach : base;
   const lift = running ? 17 : 9;
   const feet: Pick<Key, 'near' | 'far'> = {
@@ -436,12 +451,6 @@ function screenPose(a: ChibiLook, view: View, anim: ScreenAnim, frame: number, m
     to: [x, y], hand: 'open', bend: [near ? -1 : 1, 0.5], ...(back && near && { layer: 'over' }),
   });
   switch (anim) {
-    case 'brace':
-      return solve(a, view, {
-        ...feet, dip: 17 + bob, lean: 1, head: -5, stretch: -4,
-        nearArm: { to: [side ? 26 : 20, 15], half: 17, hand: 'fist', aim: -12 },
-        farArm: { to: [side ? 12 : -15, 11], half: 17, hand: 'fist', aim: 167 },
-      });
     case 'protect':
       return solve(a, view, {
         ...feet, dip: 15 + bob, lean: 12, tilt: -7, ball: [side ? 25 : back ? 34 : 16, 29],
