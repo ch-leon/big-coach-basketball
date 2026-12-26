@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { labSides } from '../../../src/match/hoops/sheets';
+import { HoopsSim } from '../../../src/match/hoops/sim';
+import { hooperMen } from '../../../src/match/hoops/view/art/hooper/cast';
+import { VIEWS, type HooperPicture } from '../../../src/match/hoops/view/art/hooper/picture';
+import { hooperPose } from '../../../src/match/hoops/view/art/hooper/poses';
+
+const { home, away } = labSides('red', 'blue');
+const player = hooperMen(new HoopsSim(home, away, 7).snapshot().men)[0]!.look;
+const cycle = (build: typeof player.build, view: HooperPicture['view'], anim: HooperPicture['anim'], handle?: HooperPicture['handle']) =>
+  Array.from({ length: 12 }, (_, frame) => hooperPose({ ...player, build }, {
+    anim, frame, view, left: false, moving: true, ball: anim === 'dribble', handle,
+  }));
+
+describe.each(['lean', 'athletic', 'stocky'] as const)('%s running arms', build => {
+  it('keeps a bent elbow through the side swing, driving opposite the planting foot', () => {
+    const poses = cycle(build, 'side', 'run');
+    for (const { nearArm, farArm } of poses) for (const { shoulder, elbow, wrist } of [nearArm, farArm]) {
+      const upper = Math.hypot(elbow[0] - shoulder[0], elbow[1] - shoulder[1]);
+      const lower = Math.hypot(wrist[0] - elbow[0], wrist[1] - elbow[1]);
+      expect(upper).toBeCloseTo(21);
+      expect(lower).toBeCloseTo(18);
+      expect(wrist[0]).toBeGreaterThan(elbow[0]);
+      expect(wrist[1]).toBeGreaterThan(shoulder[1] + 5);
+    }
+    for (const beat of [0, 6]) {
+      const { near, far, nearArm, farArm } = poses[beat]!;
+      expect((near.ankle[0] - far.ankle[0]) * (nearArm.wrist[0] - farArm.wrist[0])).toBeLessThan(0);
+    }
+  });
+
+  it('lets the hand trail the push without stretching an arm and keeps the back number clear', () => {
+    for (const pose of cycle(build, 'back', 'run')) {
+      expect(pose.nearArm.layer).toBe('behind');
+      expect(pose.farArm.layer).toBe('behind');
+    }
+    for (const view of VIEWS) {
+      const push = cycle(build, view, 'dribble', 'push');
+      for (const [i, pose] of push.entries()) {
+        const { shoulder, wrist } = view === 'side' ? pose.nearArm : pose.farArm;
+        expect(Math.hypot(wrist[0] - shoulder[0], wrist[1] - shoulder[1])).toBeLessThanOrEqual(41);
+        if (i === 0 || i === 11) expect(Math.hypot(wrist[0] - pose.ball[0], wrist[1] - pose.ball[1])).toBeLessThan(19);
+      }
+    }
+  });
+
+  it('keeps elbows below shoulders and continuous around the loop, including the free arm and the transfer', () => {
+    const handles = [undefined, 'push', 'off', 'shield', 'cross', 'reverse'] as const;
+    for (const view of VIEWS) for (const mode of ['run', 'trudge', ...handles] as const) {
+      const poses = mode === 'run' || mode === 'trudge' ? cycle(build, view, mode) : cycle(build, view, 'dribble', mode);
+      // A crossover finishes on the opposite hand, it never loops into itself.
+      const next = mode === 'cross' || mode === 'reverse'
+        ? cycle(build, view, 'dribble', mode === 'cross' ? 'off' : 'shield')[0]!
+        : poses[0]!;
+      for (const [i, p] of poses.entries()) for (const key of ['nearArm', 'farArm'] as const) {
+        const a = p[key];
+        const b = (poses[i + 1] ?? next)[key];
+        expect(a.elbow[1] - a.shoulder[1]).toBeGreaterThan(5);
+        expect(Math.hypot(a.elbow[0] - b.elbow[0], a.elbow[1] - b.elbow[1]), [view, mode, key, i].join('/')).toBeLessThan(14);
+      }
+    }
+  });
+});

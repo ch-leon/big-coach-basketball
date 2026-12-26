@@ -431,7 +431,24 @@ function defend(a: ChibiLook, view: View, frame: number, moving: boolean): Pose 
   });
 }
 
-/** The rugby runner's legs, spine and far arm, moved to this frame, with the near arm pumping against them. */
+/** Counter the opposite leg. Swing from the shoulder and let the forearm follow
+ * a little later. Lengths are the arm painters' 21 and 18 texels in profile.
+ * Looking up court, the forward hand recedes beside the shirt. */
+function runningArm(shoulder: P, view: View, beat: number, near: boolean, build: ChibiLook['build']): Arm {
+  const phase = beat * Math.PI / 6 + (near ? Math.PI : 0);
+  const swing = Math.cos(phase + 0.3);
+  const arc = build === 'stocky' ? 32 : build === 'lean' ? 40 : 37;
+  const upper = (-18 + arc * swing) * Math.PI / 180;
+  const lower = (-4 - 31 * Math.cos(phase)) * Math.PI / 180;
+  const across = view === 'side' ? 1 : view === 'front' ? 0.78 : 0.38;
+  const outside = near ? -1 : 1;
+  const rear = view === 'back';
+  const elbow = sum(shoulder, 21 * Math.sin(upper) * across + (rear ? 8 * outside : 0), 21 * Math.cos(upper));
+  const wrist = sum(elbow, 18 * Math.cos(lower) * (rear ? 0.5 : across), 18 * Math.sin(lower));
+  return { shoulder, elbow, wrist, hand: 'fist', aim: along(elbow, wrist), layer: near && !rear ? 'over' : 'behind' };
+}
+
+/** Use the shared stride for the boots and spine. Both arms are free. */
 function run(a: ChibiLook, view: View, beat: number): Pose {
   const q = carryStride(a, view, beat);
   const [dx, dy] = [CENTRE - 4 * RUGBY_CENTRE, FLOOR - 4 * RUGBY_FOOT];
@@ -442,16 +459,10 @@ function run(a: ChibiLook, view: View, beat: number): Pose {
     const pull = (p: P): P => [hip[0] + (p[0] - l.hip[0]) * reach, p[1] + dy];
     return { ...l, hip, knee: pull(l.knee), ankle: pull(l.ankle) };
   };
-  // The near arm is the far arm half a stride later.
-  const other = carryStride(a, view, beat + 6).free;
-  const shoulder = move(q.carry.shoulder);
-  const back = view === 'back';
-  const swing = (end: P): P => sum(shoulder, (end[0] - other.shoulder[0]) * (back ? -1 : 1) - (view === 'front' ? 3 : 0), end[1] - other.shoulder[1]);
-  const pump = (from: P, elbow: P, wrist: P, layer: Arm['layer']): Arm => ({ shoulder: from, elbow, wrist, hand: 'fist', aim: along(elbow, wrist), layer });
   return {
     hip: move(q.hip), neck: move(q.neck), near: leg(q.near), far: leg(q.far),
-    nearArm: pump(shoulder, swing(other.elbow), swing(other.wrist), back ? 'over' : 'top'),
-    farArm: pump(move(q.free.shoulder), move(q.free.elbow), move(q.free.wrist), 'behind'),
+    nearArm: runningArm(move(q.carry.shoulder), view, beat, true, a.build),
+    farArm: runningArm(move(q.free.shoulder), view, beat, false, a.build),
     ball: move(q.centre), spin: 0, twist: q.twist ?? 0, tilt: 0, headAngle: 0, headLift: q.headLift ?? 0, hairSway: q.hairSway ?? 0,
   };
 }
@@ -480,17 +491,29 @@ export function bounce(beat: number): number {
 
 // Both hands ready, the free forearm guarding the bounce. Switch which hand
 // follows the ball only at the floor, while both palms are open.
-function lowHandle(base: Pose, ball: P, dir: number, beat: number): Pose {
+function lowHandle(base: Pose, ball: P, dir: number, beat: number, view: View): Pose {
   const arm = (side: number, shoulder: P): Arm => {
     const active = side === dir;
     const reach = Math.min(1, Math.abs(ball[0] - CENTRE) / 28);
+    // Keep the guard up and the elbow inside the hand. As the ball crosses
+    // the chest both hands pass through the same low, relaxed ready pose.
+    const profile = view === 'side' && side < 0;
+    const lift = Math.cos(beat * Math.PI / 6) * side;
     const target: P = active
       ? [ball[0] - 5 * side, Math.min(ball[1] - 15, base.hip[1] - 6)]
-      : [CENTRE + 32 * side, base.hip[1] - 16];
+      : sum(shoulder, profile ? 5 + 4 * lift : (11 + 3 * lift) * side, 12 - 4 * lift);
     const wrist = mid([CENTRE + 16 * side, base.hip[1] - 10], target, reach);
+    const guard = active ? 0 : reach;
+    // A projected bend towards the ribs avoids flipping the elbow when
+    // the hand passes directly below the shoulder.
+    const reachX = (wrist[0] - shoulder[0]) * side;
+    const dx = side * Math.max(reachX * 0.5 - 8, reachX - 19);
+    const bend = mixNum(dx, profile ? -13 : -4 * side, guard);
+    const elbow = sum(shoulder, bend, 20 - Math.max(0, Math.abs(bend) - 4) * 0.5);
+    const aim = mixNum(side === 1 ? 30 : 150, side === 1 || profile ? 4 : 176, guard);
     return {
-      shoulder, wrist, elbow: joint(shoulder, wrist, 20.5, [side, 0.8]),
-      hand: active ? 'palm' : 'open', aim: side === 1 ? 30 : 150, layer: 'top',
+      shoulder, wrist, elbow, hand: active ? 'palm' : 'open',
+      aim, layer: 'top',
     };
   };
   return { ...base, ball, spin: 0.4 + bounce(beat) * 1.4, nearArm: arm(-1, base.nearArm.shoulder), farArm: arm(1, base.farArm.shoulder) };
@@ -507,7 +530,7 @@ function crossover(a: ChibiLook, view: View, base: Pose, beat: number, from: num
   const t = Math.max(-1, Math.min(1, (6 - beat) / 4));
   const x = CENTRE + from * t * (view === 'side' ? 32 : 42);
   const ball: P = [x, mixNum(body.hip[1], FLOOR - 14, bounce(beat))];
-  return lowHandle(body, ball, beat < 6 ? from : -from, beat);
+  return lowHandle(body, ball, beat < 6 ? from : -from, beat, view);
 }
 
 /** One hand on the bounce ahead of him, the other arm up as a guard (standing) or pumping (running). */
@@ -524,7 +547,7 @@ function dribble(a: ChibiLook, view: View, beat: number, moving: boolean, handle
     const x = CENTRE + dir * (side ? 32 : 39);
     const top = base.hip[1] + 4;
     const ball: P = [x, mixNum(top, FLOOR - 14, bounce(beat))];
-    return lowHandle(base, ball, dir, beat);
+    return lowHandle(base, ball, dir, beat, view);
   }
   // Push the first two strides out into open court. Stretch the leading foot
   // on the swing, without shifting the point at which it meets the floor.
@@ -540,9 +563,10 @@ function dribble(a: ChibiLook, view: View, beat: number, moving: boolean, handle
   const top = base.hip[1] - 5;
   const x = base.neck[0] + (side ? 32 : 40) + (handle === 'push' ? 9 + 10 * down : 0);
   const ball: P = [x + (moving ? 3 : 1) * down, top + (FLOOR - 14 - top) * down];
-  const wrist: P = [x - 6, Math.min(top - 15 + 11 * Math.min(1, 1.6 * down), ball[1] - 15)];
   const arm = side ? base.nearArm : base.farArm;
-  const shoulder = arm.shoulder;
+  // The ball travels on after the push. The hand can only follow it so far.
+  const shoulder = handle === 'push' ? sum(arm.shoulder, side ? 6 : 3, 0) : arm.shoulder;
+  const wrist: P = [Math.min(x - 6, shoulder[0] + 37 - 4 * down), Math.min(top - 15 + 11 * Math.min(1, 1.6 * down), ball[1] - 15)];
   // Fingers over the top of the ball, then following it down.
   const hand: Arm = { shoulder, elbow: joint(shoulder, wrist, 20.5, [side ? -1 : 0.5, 1]), wrist, hand: 'palm', aim: 14 + 24 * Math.min(1, 2 * down), layer: 'top' };
   return { ...base, ball, spin: 0.4 + down * 1.4, ...(side ? { nearArm: hand } : { farArm: hand }) };

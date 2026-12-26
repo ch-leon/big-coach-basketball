@@ -49,8 +49,13 @@ first players was that they were too far from the rugby game's; these replaced t
 They are drawn by the rugby match's own chibi painters (`src/labs/art/chibi/`, imported,
 never edited, so a merge from nrl-sim brings its improvements here): the same heads, faces
 and cuts, skin and cloth ramps, three builds, forearms and hands, outline, and the same
-reduction from a drawing at four texels to a match pixel down to two. The run is the rugby
-runner's twelve-beat stride (`carryStride`).
+reduction from a drawing at four texels to a match pixel down to two. The feet and spine use the twelve-beat stride
+(`carryStride`). Each running arm swings from its own shoulder, opposite the leading foot.
+In profile the upper arm and forearm keep the painters' lengths of 21 and 18 texels.
+The forearm follows the upper arm through the turn. From behind, the hands travel past
+the sides of the shirt. In traffic, tuck the elbow and lift the free hand. As a fast-break
+bounce runs ahead, the fingers stop short of full extension while the ball continues
+on its original path ([#217](https://github.com/ch-leon/big-coach-basketball/issues/217)).
 
 | File | What it does |
 | --- | --- |
