@@ -13,13 +13,14 @@ import { speedNow } from './fatigue';
 import { HOOPS } from './knobs';
 import { type HoopsPlayerSheet, type HoopsStats, type HoopsTeamSheet, type Rotation } from './sheets';
 import type { PlayId, Role } from './plays/book';
+import type { MatchUps } from './matchups';
 import type { Plan } from './tactics';
 import type { HoopsBall, HoopsEvent, HoopsEventKind, Job, SubReason } from './snapshot';
 
 export interface HoopsPlayer {
   id: number;
   side: Side;
-  /** 0..4: PG, SG, SF, PF, C. A defender guards the attacker in his own slot. */
+  /** 0..4: PG, SG, SF, PF, C. A defender guards the attacker in his own slot, unless told otherwise. */
   slot: number;
   /** Who is wearing the shirt: a substitution puts another man in this place on the floor. */
   man: Man;
@@ -186,6 +187,8 @@ export interface HoopsState {
   swap: [number, number] | null;
   /** What each side is running (§6). */
   plan: Record<Side, Plan>;
+  /** Who each side's coach has put on whom, or null when every man has his own (matchups.ts). */
+  matchUps: Record<Side, MatchUps | null>;
   /** How much each side's bench plays. */
   rotation: Record<Side, Rotation>;
   /** The set play called for this trip, the one each side's coach has asked for next, and how often each has been run. */
@@ -271,11 +274,13 @@ export const offenceOf = (st: HoopsState): HoopsPlayer[] => sideOf(st, st.offenc
 export const defenceOf = (st: HoopsState): HoopsPlayer[] => sideOf(st, otherSide(st.offence));
 /** The man in `side`'s `slot`. */
 export const inSlot = (st: HoopsState, side: Side, slot: number): HoopsPlayer => st.players[(side === 'home' ? 0 : 5) + slot]!;
-/** The man `p` is matched with: whoever guards him, or whom he guards. The man in his own place, unless two defenders have switched. */
+/** The man `p` is matched with: whoever guards him, or whom he guards. The man in his own place, unless his coach has said otherwise (matchups.ts) or two defenders have switched. */
 export function markOf(st: HoopsState, p: HoopsPlayer): HoopsPlayer {
   const s = st.swap;
-  const slot = !s ? p.slot : p.slot === s[0] ? s[1] : p.slot === s[1] ? s[0] : p.slot;
-  return inSlot(st, otherSide(p.side), slot);
+  const switched = (slot: number): number => (!s ? slot : slot === s[0] ? s[1] : slot === s[1] ? s[0] : slot);
+  const guards = st.matchUps[otherSide(st.offence)]?.guards;
+  if (!guards) return inSlot(st, otherSide(p.side), switched(p.slot));
+  return inSlot(st, otherSide(p.side), p.side === st.offence ? switched(guards[p.slot]!) : guards.indexOf(switched(p.slot)));
 }
 /** The offence's attacked hoop. */
 export const attackHoop = (st: HoopsState): Vec => hoopOf(st.offence);

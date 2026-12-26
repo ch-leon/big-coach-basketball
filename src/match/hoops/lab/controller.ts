@@ -161,12 +161,15 @@ export class HoopLabController extends RunControl<HoopsSnapshot> {
   }
 
   /** His plan now, and the calls he has made on this tick. */
-  plan(): Required<Omit<PlanChange, 'rotation'>> {
+  plan(): Required<Pick<PlanChange, 'offence' | 'defence'>> {
     return (this.runner.current as HoopsSim).state.plan.home;
   }
   /** What he can call from a timeout: the side's own book, or in a side without one, any of them. */
   plays(): readonly PlayId[] {
     return (this.runner.current as HoopsSim).state.teams.home.plays ?? PLAY_IDS;
+  }
+  team(): HoopsTeamSheet {
+    return (this.runner.current as HoopsSim).state.teams.home;
   }
   made(): CallInput[] {
     return this.calls.filter((c) => c.tick === this.tick);

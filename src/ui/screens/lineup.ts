@@ -17,19 +17,19 @@ import { roundLabel } from '../../systems/matchday';
 // in systems/lineup.ts. No Phaser.
 import { RAIL_QUERY, el, button, hintScroll, openScreen, openModal, closeModal, screenHead, segmented } from '../dom';
 import { matchdayTabs } from '../dockTabs';
-import { getState, type GameState, type Player, type Position } from '../../core/state';
+import { getState, type Fixture, type GameState, type Player, type Position, type RivalClub } from '../../core/state';
 import { bus } from '../../core/events';
 import { overallRating, playerStars, positionLabel } from '../../data/player';
-import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, MOST_PLAYS, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, PLAY_IDS, PLAYS, type Defence, type Offence, type PlayId } from '../../match/club/plans';
+import { BENCH, DEFENCES, DEFENCE_BLURB, DEFENCE_NAMES, MOST_PLAYS, OFFENCES, OFFENCE_BLURB, OFFENCE_NAMES, PLAY_IDS, PLAYS, guarding, OWN_MEN, putOn, type Defence, type MatchUps, type Offence, type PlayId } from '../../match/club/plans';
 import { PLAN_SHEET_CSS } from '../planSheet';
 import { nextFixture } from '../../systems/league';
 import { PLAYER_ID } from '../../systems/fixtures';
 import { knownStyle, UNKNOWN_STYLE } from '../scoutRead';
-import { playFits, sideCaptain, type PlayFit } from '../../match/club/sheets';
-import { kickoffSheet } from '../../systems/rivalRound';
+import { hoopsSides, playFits, sideCaptain, type PlayFit } from '../../match/club/sheets';
+import { kickoffSheet, rivalSheet } from '../../systems/rivalRound';
 import {
   LINEUP_SLOTS, POSITION_SHORT, autoPickKeepingPlan, commitLineup, describeFills, effectiveRating, isSelectable, lineupAverage, lineupChanges, occupant, placeAt, playerFit,
-  resolveLineup, sameSpot, setCaptain, setTactics, togglePlay, playBook, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
+  matchKey, matchUpsFor, resolveLineup, sameSpot, setCaptain, setMatchUps, setTactics, togglePlay, playBook, spotOf, learningCentre, statsAt, swapSpots, validTactics, type Spot,
 } from '../../systems/lineup';
 import { showSquadPoints, squadPointBadge, squadPointsButton } from './squad';
 import { playersWithSpendablePoints } from '../../systems/training';
@@ -269,6 +269,15 @@ const LINEUP_CSS = `
 .nrl-lineup-plays > .nrl-btn { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; min-height: 44px; padding: 2px 10px; font-size: 0.9375rem; line-height: 1.15; letter-spacing: 0.02em; text-transform: none; text-align: left; }
 .nrl-lineup-plays > .nrl-btn > small { font-size: 0.75rem; font-weight: 400; letter-spacing: 0; opacity: 0.85; }
 .nrl-lineup-plays > .nrl-btn[aria-pressed='true'] { background: var(--nrl-accent); color: var(--nrl-on-accent); }
+.nrl-matchups { flex: none; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--nrl-line-2); }
+.nrl-matchups[hidden] { display: none; }
+.nrl-matchups h3 { margin: 0; font-weight: 600; }
+.nrl-matchup-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 6px 16px; }
+.nrl-matchup-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 8px; }
+.nrl-matchup-man { min-width: 0; font: 600 .875rem/1.2 var(--nrl-f-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 16px: iOS Safari zooms the page into any smaller field it focuses. */
+.nrl-matchup-pick { min-width: 0; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 10px; background: var(--nrl-navy); box-shadow: inset 0 0 0 1px var(--nrl-line-2); color: var(--nrl-text); font: 500 16px/1.2 var(--nrl-f-body); pointer-events: auto; touch-action: manipulation; }
+.nrl-matchup-pick:focus-visible { outline: 2px solid var(--nrl-accent); }
 .nrl-lineup-plan-foot { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
 .nrl-lineup-tac-hint { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-lineup-tac-hint b { color: var(--nrl-text); font-weight: 600; }
@@ -817,6 +826,52 @@ export function shortName(name: string): string {
 
 const PLAY_FIT: Readonly<Record<PlayFit, string>> = { good: 'Suits your five', fair: 'Will do', bad: 'Not your five' };
 
+/** The Game plan's "Who guards whom" (#112): a pick for each of their five, and one for a second man. It is for the next match only. */
+function matchUpPicker(): { el: HTMLElement; show(s: GameState, opp: RivalClub | undefined, fixture: Fixture | undefined): void } {
+  let match = '';
+  const now = (): MatchUps => matchUpsFor(getState().lineup, match) ?? { guards: OWN_MEN };
+  let again = (): void => {};
+  /** A choice that was refused goes back to what is saved. */
+  const set = (m: MatchUps): void => { if (!commitLineup(setMatchUps(getState().lineup, match, m))) again(); };
+  const rows = LINEUP_SLOTS.map((pos, on) => {
+    const name = el('span', { class: 'nrl-matchup-man' });
+    const pick = el('select', { class: 'nrl-matchup-pick', attrs: { 'data-guards': pos } });
+    pick.addEventListener('change', () => set({ ...now(), guards: putOn(now().guards, Number(pick.value), on) }));
+    return { name, pick, el: el('label', { class: 'nrl-matchup-row' }, name, pick) };
+  });
+  const two = el('select', { class: 'nrl-matchup-pick', attrs: { 'data-two-on': '' } });
+  two.addEventListener('change', () => set({ guards: now().guards, ...(two.value ? { double: Number(two.value) } : {}) }));
+  const box = el('section', { class: 'nrl-matchups', attrs: { 'aria-label': 'Who guards whom' } },
+    el('h3', { class: 'nrl-lineup-plan-label', text: 'Who guards whom' }),
+    el('p', { class: 'nrl-lineup-tac-hint', text: 'The number beside your man is how well he defends that position. Your best on their star takes the shine off him, but whoever he leaves gets an easier night.' }),
+    el('div', { class: 'nrl-matchup-rows' }, ...rows.map((r) => r.el),
+      el('label', { class: 'nrl-matchup-row' }, el('span', { class: 'nrl-matchup-man', text: 'Two men on' }), two)));
+  const option = (text: string, value: string): HTMLElement => el('option', { text, attrs: { value } });
+  return {
+    el: box,
+    show(s, opp, fixture) {
+      again = () => this.show(getState(), opp, fixture);
+      const ours = opp ? kickoffSheet(s) : null;
+      box.hidden = !opp || !ours || !fixture;
+      if (!opp || !ours || !fixture) return;
+      match = matchKey(s.season, fixture);
+      // As the match lines them up, volunteers and all.
+      const { men } = hoopsSides(ours, rivalSheet(opp));
+      const five = (from: number) => men.slice(from, from + LINEUP_SLOTS.length);
+      const rate = (m: (typeof men)[number]): string => (m.entry?.stats ? ` ${Math.round(overallRating({ stats: m.entry.stats, position: m.sheet.pos }))}` : '');
+      const { guards, double } = now();
+      five(men.length / 2).forEach((m, on) => {
+        const { name, pick } = rows[on]!;
+        name.textContent = `${POSITION_SHORT[LINEUP_SLOTS[on]!]} ${m.sheet.name}${rate(m)}`;
+        pick.replaceChildren(...five(0).map((d, by) => option(`${Math.round(guarding(d.sheet, on))} · ${POSITION_SHORT[LINEUP_SLOTS[by]!]} ${d.sheet.name}`, String(by))));
+        pick.value = String(guards[on]);
+      });
+      two.replaceChildren(option('Nobody', ''), ...five(men.length / 2).map((m, on) => option(`${POSITION_SHORT[LINEUP_SLOTS[on]!]} ${m.sheet.name}`, String(on))));
+      two.value = double === undefined ? '' : String(double);
+    },
+  };
+}
+
 /**
  * MATCHDAY ▸ Game plan (N11, #342; a screen since #1377): the offence, the defence and the set plays;
  * how much the bench plays is Minutes (minutes.ts). Each pick is kept as it is tapped, and the screen follows the save
@@ -853,10 +908,12 @@ export function openPlanScreen(): HTMLElement {
   const planSub = el('span', { class: 'nrl-lineup-plan-sub' });
   const oppLine = el('span', { class: 'nrl-lineup-opp', attrs: { 'data-plan-opponent': '' } });
   const label = (text: string): HTMLElement => el('span', { class: 'nrl-lineup-plan-label', text });
+  const marks = matchUpPicker();
   const plan = el('div', { class: 'nrl-lineup nrl-lineup-plan nrl-matchday-body' },
     el('div', { class: 'nrl-lineup-plan-head' }, planSub, oppLine),
     el('div', { class: 'nrl-lineup-plan-rows' }, label('Offence'), offence.el, label('Defence'), defence.el, label('Set plays'), playRow),
     el('div', { class: 'nrl-lineup-plan-foot' }, hint),
+    marks.el,
   );
   const screen = el('div', { class: 'nrl-screen nrl-matchday-screen', attrs: { 'data-plan-screen': '' } },
     screenHead('', { lead: [matchdayTabs('plan')] }), plan);
@@ -884,6 +941,7 @@ export function openPlanScreen(): HTMLElement {
     const opp = next ? s.league.clubs.find((c) => c.id === (next.homeId === PLAYER_ID ? next.awayId : next.homeId)) : undefined;
     planSub.textContent = next && opp ? `${league?.next ? `${league.next.dateLabel} · ${league.next.stageLabel}` : roundLabel(next.round)} · v ${opp.name} · ${league?.next?.fixture.neutral ? 'neutral' : next.homeId === PLAYER_ID ? 'home' : 'away'}` : league?.choiceRequired ? 'Choose a league before the next match' : 'Before tip-off';
     oppLine.hidden = !opp;
+    marks.show(s, opp, next ?? undefined);
     if (opp) {
       const plays = knownStyle(s, opp);
       oppLine.textContent = plays ? `${opp.name} play ${plays}` : `How ${opp.name} play: ${UNKNOWN_STYLE}`;

@@ -750,6 +750,11 @@ export const LINES: Readonly<Record<string, readonly string[]>> = {
     '{player} has company. Two of them.',
     '{player} gets the double. Flattering.',
   ],
+  'call:matchup': [
+    '{team} change who guards whom.',
+    'New minder for the hot hand, courtesy of {team}.',
+    '{team} have a plan for him. Finally.',
+  ],
   'call:clear': [
     'Everyone out. This is for {player}.',
     'Stand back. {player} has this.',

@@ -5,7 +5,9 @@ import { fromBaseline, attackDir, type Side } from './court';
 import { otherSide } from './court';
 import { HOOPS } from './knobs';
 import { called, calledMan } from './calls';
-import { holder, type HoopsState } from './state';
+import { chosen } from './matchups';
+import type { PlanChange } from './sheets';
+import { holder, inSlot, type HoopsPlayer, type HoopsState } from './state';
 import type { Vec } from '../core/vec';
 
 export const OFFENCES = ['inside', 'balanced', 'perimeter', 'gun', 'motion'] as const;
@@ -34,16 +36,35 @@ export function attack(st: HoopsState): (typeof HOOPS.offence)[Offence] {
   if (called(st, side, 'clear')) return { ...a, cut: 0, screen: 0, drive: a.drive * (holder(st) === calledMan(st, side, 'clear') ? c.clear.drive : 1) };
   return a;
 }
+/** `side` turns to `to`: what it leaves out stays as it is. A rotation ends a minutes plan. */
+export function changePlan(st: HoopsState, side: Side, to: PlanChange): void {
+  st.plan[side] = { offence: to.offence ?? st.plan[side].offence, defence: to.defence ?? st.plan[side].defence };
+  if (to.rotation) {
+    st.rotation[side] = to.rotation;
+    st.minutes[side] = null;
+  }
+  if (to.matchUps) st.matchUps[side] = chosen(to.matchUps) ?? null;
+}
+
+/** The man `side` sends a second defender at, and what that does to him: by a live call, or all match by its matchups. */
+export function doubled(st: HoopsState, side: Side): { man: HoopsPlayer; is: { drive: number; post: number; reach: number } } | null {
+  const now = calledMan(st, side, 'double');
+  if (now) return { man: now, is: HOOPS.call.double };
+  const kept = st.matchUps[side]?.double;
+  return kept === undefined ? null : { man: inSlot(st, otherSide(side), kept), is: HOOPS.matchup.double };
+}
+
 /** What the side without it is running. */
 export function cover(st: HoopsState): (typeof HOOPS.cover)[Defence] {
   const side = otherSide(st.offence);
   const plan = HOOPS.cover[st.plan[side].defence];
-  if (!st.calls[side]?.active && !st.calls[st.offence]?.active) return plan;
+  if (!st.calls[side]?.active && !st.calls[st.offence]?.active && st.matchUps[side]?.double === undefined) return plan;
   const k = HOOPS.call;
   let c = called(st, side, 'press') ? HOOPS.cover.press : plan;
   if (st.ball.kind === 'held') {
     const h = holder(st);
-    if (h === calledMan(st, side, 'double')) c = { ...c, drive: c.drive + k.double.drive, post: c.post + k.double.post, reach: c.reach * k.double.reach };
+    const two = doubled(st, side);
+    if (two && h === two.man) c = { ...c, drive: c.drive + two.is.drive, post: c.post + two.is.post, reach: c.reach * two.is.reach };
     // Nobody is near enough to help on a man with the floor to himself.
     if (h === calledMan(st, st.offence, 'clear')) c = { ...c, help: c.help - k.clear.space, drive: c.drive - k.clear.edge };
   }

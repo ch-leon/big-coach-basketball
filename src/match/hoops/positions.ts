@@ -39,7 +39,12 @@ export function guardSpot(st: HoopsState, d: HoopsPlayer, ballAt: Vec, onBall = 
   const base = toward(man.body.pos, hoop, Math.min(df.offBall * c.offBall * close, dist(man.body.pos, hoop) * df.halfWay));
   const sag = Math.min(df.sagMax, df.sagPerM * dist(man.body.pos, ballAt)) * c.sag * close;
   const spot = lerp(base, hoop, sag);
-  return c.zone > 0 ? lerp(spot, zoneSpot(st.offence, d.slot, ballAt), c.zone) : spot;
+  return c.zone > 0 ? lerp(spot, zoneSpot(st.offence, placeInZone(st, d), ballAt), c.zone) : spot;
+}
+
+/** The zone has a place for each of theirs: a man told to take another's man has that place too. */
+function placeInZone(st: HoopsState, d: HoopsPlayer): number {
+  return st.matchUps[d.side]?.guards.indexOf(d.slot) ?? d.slot;
 }
 
 /** A defender boxing out: tight on his man, on the hoop side. */

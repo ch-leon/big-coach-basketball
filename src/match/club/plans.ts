@@ -4,6 +4,7 @@
 import type { CallAllowance, CallInput } from '../hoops/calls';
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../hoops/tactics';
 import { MOST_PLAYS, PLAY_IDS, PLAYS, STARTER_PLAYS, type PlayId } from '../hoops/plays/book';
+import { chosen, guarding, OWN_MEN, putOn, validMatchUps, type MatchUps } from '../hoops/matchups';
 import { ROTATIONS, type PlanChange, type Rotation } from '../hoops/sheets';
 
 /** What the coach may do each half by his Coach's Office (none is level 0); the rival's coach gets the same. */
@@ -16,8 +17,9 @@ export const officeCallsLine = (level: number): string => {
   return `${live} calls and ${timeouts} timeout${timeouts === 1 ? '' : 's'} a half`;
 };
 
+export { chosen, guarding, OWN_MEN, putOn, validMatchUps };
 export { DEFENCES, DEFENCE_NAMES, MOST_PLAYS, OFFENCES, OFFENCE_NAMES, PLAY_IDS, PLAYS, ROTATIONS, STARTER_PLAYS };
-export type { CallAllowance, CallInput, Defence, Offence, PlanChange, PlayId, Rotation };
+export type { CallAllowance, CallInput, Defence, MatchUps, Offence, PlanChange, PlayId, Rotation };
 
 /** Five on the floor, five on the bench: one to cover each position. */
 export const BENCH = { size: 5 } as const;

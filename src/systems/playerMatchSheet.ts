@@ -6,7 +6,7 @@ import type { TeamSheet } from '../sim/events';
 import { withLentGear } from './gear';
 import { withStartingLegs } from './legs';
 import { withMatchMorale } from '../data/morale';
-import { learningCentre, type LineupAvailability, type Resolved } from './lineup';
+import { learningCentre, matchKey, matchUpsFor, type LineupAvailability, type Resolved } from './lineup';
 
 /** The player's resolved five and bench. */
 export function playerMatchSheet(state: GameState, picked: Resolved, away: LineupAvailability, fixture?: Fixture): TeamSheet {
@@ -20,6 +20,8 @@ export function playerMatchSheet(state: GameState, picked: Resolved, away: Lineu
     entry?.colors ?? DEFAULT_PLAYER_COLORS,
     picked, away, adjustStats, learningCentre(state),
   );
+  const matchUps = fixture && matchUpsFor(picked.lineup, matchKey(state.season, fixture));
+  if (matchUps) sheet.matchUps = matchUps;
   // Gear lends its trait here, in club code, so the sheet carries it (Specials, #1583).
   return withStartingLegs(state, withMatchMorale(state, withLentGear(state, sheet)));
 }

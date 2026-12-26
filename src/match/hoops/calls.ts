@@ -8,6 +8,7 @@ import { lastPeriod } from './clock';
 import { otherSide, type Side } from './court';
 import { HOOPS } from './knobs';
 import { PLAY_IDS, type PlayId } from './plays/book';
+import { matchUpsText, parseMatchUps } from './matchups';
 import { overall, ROTATIONS, type PlanChange } from './sheets';
 import type { HoopsSnapshot } from './snapshot';
 import { DEFENCES, OFFENCES } from './tactics';
@@ -124,7 +125,7 @@ export const cannot = (st: HoopsState, side: Side, call: LiveCall | 'timeout', m
 /** Calls as text, for a Flag or an address: `120h.pace,3000h.double.m17,4100h.timeout.pinside-zone-.f0-1-2-8-9.rfeed`. */
 export const callsText = (calls: readonly CallInput[]): string => calls.map((c) => [
   `${c.tick}${c.side[0]}`, c.call, ...(c.man === undefined ? [] : [`m${c.man}`]),
-  ...(c.plan ? [`p${c.plan.offence ?? ''}-${c.plan.defence ?? ''}-${c.plan.rotation ?? ''}`] : []), ...(c.five ? [`f${c.five.join('-')}`] : []), ...(c.play ? [`r${c.play}`] : []),
+  ...(c.plan && (c.plan.offence || c.plan.defence || c.plan.rotation) ? [`p${c.plan.offence ?? ''}-${c.plan.defence ?? ''}-${c.plan.rotation ?? ''}`] : []), ...(c.plan?.matchUps ? [matchUpsText(c.plan.matchUps)] : []), ...(c.five ? [`f${c.five.join('-')}`] : []), ...(c.play ? [`r${c.play}`] : []),
 ].join('.')).join(',');
 
 const pick = <T extends string>(of: readonly T[], x: string | undefined): T | undefined => of.find((o) => o === x);
@@ -140,13 +141,14 @@ export function parseCalls(text: string | null | undefined): CallInput[] {
       const rest = m.slice(1);
       if (/^m\d{1,2}$/.test(m)) out.man = Number(rest);
       else if (/^f\d{1,2}(-\d{1,2}){4}$/.test(m)) out.five = rest.split('-').map(Number);
+      else if (parseMatchUps(m)) out.plan = { ...out.plan, matchUps: parseMatchUps(m)! };
       else if (m[0] === 'r') {
         const play = pick(PLAY_IDS, rest);
         if (play) out.play = play;
       } else if (m[0] === 'p') {
         const [o, d, r] = rest.split('-');
         const plan = { offence: pick(OFFENCES, o), defence: pick(DEFENCES, d), rotation: pick(ROTATIONS, r) };
-        out.plan = Object.fromEntries(Object.entries(plan).filter(([, v]) => v)) as PlanChange;
+        out.plan = { ...out.plan, ...Object.fromEntries(Object.entries(plan).filter(([, v]) => v)) } as PlanChange;
       }
     }
     return [out];

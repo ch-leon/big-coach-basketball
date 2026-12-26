@@ -567,6 +567,12 @@ export const HOOPS = {
     /** The rival coach: what makes him call. Points, and seconds left. */
     coach: { run: 8, answer: 5, lastTimeout: 30, reach: 3, foulReach: 8, foulFrom: 20, holdFrom: 18, holdBehind: 2, chase: 8, hot: 9 },
   },
+  /**
+   * Who guards whom (§6.2). A coach the match plays for answers a man with `hot` points in the half when a change is this many
+   * points `better`, `left` being the share of what is lost on the other man that he counts. `bite`: points of make % off a contested shot for each
+   * point the man put on him defends better than his own, up to `most`; in full on a man `starAt` points above his five, and in step below that. `double`: a second man on one of theirs all match, as `call.double` does it but softer.
+   */
+  matchup: { bite: 1.3, starAt: 3, most: 10, hot: 5, better: 1, left: 0.5, double: { drive: 20, post: 20, reach: 1.5 } },
   /** The zone's five places, m from the baseline and across, by position; it slides across by this share of how far the ball is from the middle. */
   zoneSpots: {
     pg: { depth: 5, across: -1.8 },

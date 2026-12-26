@@ -341,6 +341,8 @@ export interface Lineup {
   minutes?: number[];
   /** Who the coach has covering each position (bench ids, LINEUP_SLOTS order); null or absent = the best fit on the bench. */
   backups?: (string | null)[];
+  /** Who guards whom, by position, and whom two men take, for one match only (`match`, systems/lineup.ts matchKey). Absent = every man his own. */
+  matchUps?: import('../match/club/plans').MatchUps & { match: string };
 }
 
 /**

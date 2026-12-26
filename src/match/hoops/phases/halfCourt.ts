@@ -14,7 +14,7 @@ import { holds, hurries, lateTaste, runsItOut } from '../endgame';
 import { HOOPS } from '../knobs';
 import { guardSpot, send, setShape, toward } from '../positions';
 import { driveRating, passingRating } from '../sheets';
-import { attack, cover } from '../tactics';
+import { attack, cover, doubled } from '../tactics';
 import { catchFlat, defenceOf, emit, holder, markOf, nearest, offenceOf, onLast, tag, ticks, type DriveState, type HoopsPlayer, type HoopsState } from '../state';
 import { startPost, stepPost, wantsPost } from './post';
 import { callScreen, stepScreen, wantsScreen } from './screen';
@@ -72,7 +72,7 @@ export function stepHalfCourt(st: HoopsState, ballAt: Vec): void {
 
 /** Told to double him, the nearest other defender goes at him while he has the ball, and leaves his own man open. */
 function doubles(st: HoopsState, h: HoopsPlayer): void {
-  if (calledMan(st, otherSide(st.offence), 'double') !== h) return;
+  if (doubled(st, otherSide(st.offence))?.man !== h) return;
   const own = markOf(st, h);
   const second = nearest(defenceOf(st).filter((d) => d !== own), h.body.pos)!.p;
   send(second, toward(h.body.pos, second.body.pos, HOOPS.defence.onBall), HOOPS.move.guard, 'help');

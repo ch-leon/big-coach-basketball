@@ -22,7 +22,7 @@ import type { LiveMatchData } from '../../src/core/events';
 import { playerBox } from '../helpers/result';
 import { runMatch } from '../../src/match/club/match';
 import { OFFICE_CALLS } from '../../src/match/club/plans';
-import { LINEUP_SLOTS, autoPick, placeAt, resolveLineup, swapSpots } from '../../src/systems/lineup';
+import { LINEUP_SLOTS, autoPick, matchKey, placeAt, resolveLineup, setMatchUps, swapSpots } from '../../src/systems/lineup';
 import { teamSheetFromRival, teamSheetFromSquad, withRivalStyle } from '../../src/match/club/sheets';
 import { hoopsSides } from '../../src/match/club/sheets';
 import { homeEdge } from '../../src/systems/homeCourt';
@@ -516,6 +516,17 @@ describe('difficulty plays in the match: the rival’s edge (N12.2)', () => {
       return k.rival;
     });
     expect([...hosted].sort()).toEqual(['away', 'home']);
+  });
+
+  it('who guards whom reaches the match it was picked for, and no other', () => {
+    const matchUps = { guards: [2, 1, 0, 3, 4], double: 0 };
+    const pick = (which: (key: string) => string) => (): void => {
+      const f = getState().league.fixtures.find((x) => x.round === 1 && (x.homeId === PLAYER_ID || x.awayId === PLAYER_ID))!;
+      setState({ lineup: setMatchUps(getState().lineup, which(matchKey(getState().season, f)), matchUps) });
+    };
+    const mine = (k: ReturnType<typeof kickoff>) => hoopsSides(k.home, k.away)[k.rival === 'home' ? 'away' : 'home'].matchUps;
+    expect(mine(kickoff('normal', pick((key) => key)))).toEqual(matchUps);
+    expect(mine(kickoff('normal', pick(() => 'another')))).toBeUndefined();
   });
 
   it('a fast-forwarded match plays with the same edge as the one on screen', () => {

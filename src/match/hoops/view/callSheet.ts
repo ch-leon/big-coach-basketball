@@ -7,7 +7,8 @@ import type { Runner } from '../../core/engine';
 import { CALL_NAMES, cannotCall, LIVE_CALLS, lookAt, type CallInput, type LiveCall } from '../calls';
 import { otherSide, type Side } from '../court';
 import { PLAYS, type PlayId } from '../plays/book';
-import { POSITIONS, type PlanChange } from '../sheets';
+import { chosen, guarding, matchUpsText, OWN_MEN, putOn, type MatchUps } from '../matchups';
+import { POSITIONS, type HoopsTeamSheet, type PlanChange } from '../sheets';
 import type { HoopsSnapshot, ManView } from '../snapshot';
 import { DEFENCES, DEFENCE_NAMES, OFFENCES, OFFENCE_NAMES, type Defence, type Offence } from '../tactics';
 import type { HoopsLayout } from './layout';
@@ -86,6 +87,8 @@ export interface CallHost {
   readonly side: Side;
   /** What his side runs now. */
   plan(): { offence: Offence; defence: Defence };
+  /** His ten, as they were picked. */
+  team(): Pick<HoopsTeamSheet, 'players' | 'bench'>;
   /** The set plays he can call for. */
   plays(): readonly PlayId[];
   /** Calls made on this tick. */
@@ -94,6 +97,16 @@ export interface CallHost {
   make(call: Omit<CallInput, 'tick' | 'side'>): void;
   /** The match goes on from the card, if that takes more than the runner's play. */
   play?(): void;
+}
+
+/** What he has picked in a timeout so far. */
+interface Draft {
+  was: { offence: Offence; defence: Defence };
+  plan: { offence: Offence; defence: Defence };
+  five: readonly number[];
+  matchUps: MatchUps;
+  /** The set play to run next. */
+  play: PlayId | 'none';
 }
 
 export class CallSheet {
@@ -204,12 +217,12 @@ export class CallSheet {
       [button('Back', () => this.list(), { class: 'cs-btn cs-wide' })]);
   }
 
-  private timeout(): void {
+  private timeout(draft = this.draft()): void {
     const { men } = this.host.runner.cur;
     const { now, can } = fiveChoices(men, this.host.side);
-    let five = now;
-    const was = this.host.plan();
-    let plan = { ...was };
+    let { five, plan, play } = draft;
+    const { was } = draft;
+    const keep = (): Draft => ({ ...draft, five, plan, play });
     const row = <K extends string>(label: string, ids: readonly K[], names: Readonly<Record<K, string>>, on: () => K, set: (id: K) => void): HTMLElement => {
       const all = ids.map((id) => button(names[id], () => {
         set(id);
@@ -227,13 +240,13 @@ export class CallSheet {
       });
       return p;
     });
-    let play: PlayId | 'none' = 'none';
     const book = this.host.plays();
     const names = { none: 'None', ...Object.fromEntries(book.map((id) => [id, PLAYS[id].name])) } as Record<PlayId | 'none', string>;
     const show = (): void => picks.forEach((p, slot) => (p.value = String(five[slot])));
     show();
     const go = button('Call timeout', () => {
       const change: PlanChange = { ...(plan.offence === was.offence ? {} : { offence: plan.offence }), ...(plan.defence === was.defence ? {} : { defence: plan.defence }) };
+      if (matchUpsText(draft.matchUps) !== matchUpsText(this.matchUps())) change.matchUps = draft.matchUps;
       this.make({ call: 'timeout', ...(Object.keys(change).length ? { plan: change } : {}), ...(five.some((m, i) => m !== now[i]) ? { five } : {}), ...(play === 'none' ? {} : { play }) });
     }, { class: 'cs-btn cs-wide cs-go' });
     go.setAttribute('data-timeout-go', '');
@@ -242,7 +255,47 @@ export class CallSheet {
       row('Offence', OFFENCES, OFFENCE_NAMES, () => plan.offence, (offence) => (plan = { ...plan, offence })),
       row('Defence', DEFENCES, DEFENCE_NAMES, () => plan.defence, (defence) => (plan = { ...plan, defence })),
       ...picks.map((p, slot) => el('label', { class: 'cs-man' }, el('span', { text: POSITIONS[slot]! }), p)),
+      this.option('Who guards whom', chosen(draft.matchUps) ? 'You have changed it from every man his own' : 'Every man has his own', () => this.guards(keep()), { 'data-guards-open': '' }),
     ], [button('Back', () => this.list(), { class: 'cs-btn cs-wide' }), go]);
+  }
+
+  /** Who has whom now, by position. */
+  private matchUps(): MatchUps {
+    return this.host.runner.cur.matchUps[this.host.side] ?? { guards: OWN_MEN };
+  }
+  private draft(): Draft {
+    const was = this.host.plan();
+    return { was, plan: { offence: was.offence, defence: was.defence }, five: fiveChoices(this.host.runner.cur.men, this.host.side).now, matchUps: this.matchUps(), play: 'none' };
+  }
+
+  /** From the timeout: a pick for each of theirs, and one for a second man. */
+  private guards(draft: Draft): void {
+    const { men } = this.host.runner.cur;
+    const theirs = fiveChoices(men, otherSide(this.host.side)).now.map((id) => men[id]);
+    const ours = draft.five.map((id) => men[id]);
+    const team = this.host.team();
+    const ten = [...team.players, ...team.bench];
+    // How well each defends that position, as on the Game plan.
+    const rate = (o: ManView | undefined, on: number): string => (o ? `${Math.round(guarding(ten[o.id % ten.length]!, on))} · ` : '');
+    const called = (m: ManView | undefined): string => m?.name || `Number ${m?.num ?? ''}`;
+    let m = draft.matchUps;
+    const option = (text: string, value: string): HTMLElement => el('option', { text, attrs: { value } });
+    const picks = POSITIONS.map((pos, on) => {
+      const p = el('select', { attrs: { 'data-guards': pos } }, ...ours.map((o, by) => option(`${rate(o, on)}${POSITIONS[by]} ${called(o)}`, String(by))));
+      p.addEventListener('change', () => {
+        m = { ...m, guards: putOn(m.guards, Number(p.value), on) };
+        show();
+      });
+      return p;
+    });
+    const two = el('select', { attrs: { 'data-two-on': '' } }, option('Nobody', ''), ...theirs.map((o, on) => option(`${POSITIONS[on]} ${called(o)}`, String(on))));
+    two.addEventListener('change', () => (m = { guards: m.guards, ...(two.value ? { double: Number(two.value) } : {}) }));
+    const show = (): void => picks.forEach((p, on) => (p.value = String(m.guards[on])));
+    show();
+    two.value = m.double === undefined ? '' : String(m.double);
+    const row = (text: string, p: HTMLElement): HTMLElement => el('label', { class: 'cs-man cs-guards' }, el('span', { text }), p);
+    this.fill('Who guards whom', 'Theirs on the left, and your man for each, with how well he defends that position', [...picks.map((p, on) => row(`${POSITIONS[on]} ${called(theirs[on])}`, p)), row('Two men on', two)],
+      [button('Done', () => this.timeout({ ...draft, matchUps: m }), { class: 'cs-btn cs-wide cs-go' })]);
   }
 
   destroy(): void {
@@ -287,6 +340,8 @@ function ensureStyles(): void {
 .cs-card .cs-pick { flex: 1 1 auto; align-items: center; min-height: 44px; }
 .cs-man { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .cs-man span { flex: 0 0 2em; color: #c9d1ea; }
+.cs-guards span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-body > .cs-btn[data-guards-open] { grid-column: 1 / -1; }
 /* 16px: iOS Safari zooms the page into any smaller field it focuses. */
 .cs-man select { flex: 1 1 0; min-width: 0; min-height: 44px; font: inherit; font-size: 16px; border: 1px solid #3a4a7d; border-radius: 9px; background: #1b264a; color: #fff; padding: 4px 6px; }
 .cs-foot { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; margin: auto -10px calc(-10px - env(safe-area-inset-bottom, 0px)); padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); background: #0d1222; }

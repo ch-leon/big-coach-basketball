@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   FIT, LINEUP_SLOTS, POSITION_SHORT, autoPick, autoPickKeepingPlan, coverSeats, describeFills, effectiveRating, lineupAverage, lineupChanges, occupant, placeAt, placeSigning, positionFit,
-  playBook, resolveLineup, setCaptain, setRotation, signingNote, togglePlay, spotOf, statsAt, swapOnBoard, swapSpots,
+  matchUpsFor, playBook, resolveLineup, setCaptain, setMatchUps, setRotation, signingNote, togglePlay, spotOf, statsAt, swapOnBoard, swapSpots,
 } from '../../src/systems/lineup';
 import { POSITIONS, generatePlayerAround, overallRating } from '../../src/data/player';
 import { createNewGame } from '../../src/core/state';
@@ -499,6 +499,16 @@ describe('the rotation board (basketball #95)', () => {
     const again = swapOnBoard(set, board(set, men, out).today, { role: 'backup', slot: 1 }, { role: 'backup', slot: 2 }, out);
     expect(again.backups![0]).toBe(set.backups![0]);
     expect(board(again, men).cover[0]).toBe(set.backups![0]);
+  });
+
+  it('who guards whom is for one match, goes when every man has his own again, and lives through Auto pick', () => {
+    const men = squad(), l = autoPick(men), m = { guards: [2, 1, 0, 3, 4] };
+    const set = setMatchUps(l, 'a', m);
+    expect(matchUpsFor(set, 'a')).toEqual(m);
+    expect(matchUpsFor(set, 'b')).toBeUndefined();
+    expect(matchUpsFor(autoPickKeepingPlan(men, set), 'a')).toEqual(m);
+    expect(setMatchUps(set, 'a', { guards: [0, 1, 2, 3, 4] })).not.toHaveProperty('matchUps');
+    expect(setMatchUps(l, 'a', { guards: [0, 1, 2, 3, 4] })).toBe(l);
   });
 
   it('a preset clears the coach\'s minutes; Auto pick and a repair keep them', () => {
