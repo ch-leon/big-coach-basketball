@@ -14,7 +14,7 @@ import { FRAMES, GATHERED, RELEASED, type HoopsAnim, type View } from './art/hoo
 import type { Mood } from './art/crowd';
 import { NET, type NetFrame } from './art/hoop';
 import { afterwards, flopped, inFlight, ringBend, SHOW, type Show } from './show/choreo';
-import { styleOf, type DunkStyle } from './show/styles';
+import { styleOf, type DunkCast, type DunkStyle } from './show/styles';
 
 /** The view's timings and heights (seconds, m/s, metres). They move the picture only, never the match. */
 export const ANIM = {
@@ -126,7 +126,7 @@ export function emptyMoments(): Moments {
 const LOOK_BACK = Math.ceil(4 / TICK_S);
 
 /** Fill `out` from the event history: the newest make, miss, steal, rebound and block at or before `upTo`. */
-export function readMoments(history: readonly HoopsEvent[], upTo: number, out: Moments, men?: HoopsSnapshot['men']): Moments {
+export function readMoments(history: readonly HoopsEvent[], upTo: number, out: Moments, men?: HoopsSnapshot['men'], cast?: DunkCast): Moments {
   out.makeTick = out.missTick = out.flopTick = out.stealTick = out.reboundTick = out.blockTick = -Infinity;
   out.makePlayer = out.makeAssist = out.flopPlayer = out.stealPlayer = out.reboundPlayer = out.blockPlayer = out.blockOn = -1;
   out.makePoints = 0;
@@ -183,7 +183,7 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
       need--;
     } else if (e.kind === 'shot' && !shot && e.zone === 'rim') {
       shot = true;
-      out.style = styleOf(history, k, men);
+      out.style = styleOf(history, k, men, cast);
       need--;
     } else if (e.kind === 'pass' && !pass) {
       pass = true;

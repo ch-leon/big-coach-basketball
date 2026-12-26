@@ -3,11 +3,12 @@
 // picture's own choice, made from the event history so the same match shows the same dunks,
 // after a seek too, and never from the match's dice. No style comes round again until two
 // others have been seen.
+import { dunkFor } from '../../../../art/playerFigure';
 import type { HoopsEvent, HoopsSnapshot } from '../../snapshot';
 import type { HoopsAnim } from '../art/hooper/picture';
 import { hashKey } from '../art/look';
 
-export type DunkStyle = 'tomahawk' | 'hammer' | 'windmill' | 'legs' | 'twirl' | 'reverse' | 'flip' | 'star';
+export type DunkStyle = ReturnType<typeof dunkFor>;
 
 export interface StyleSpec {
   /** His pictures in the air. The last frame is the slam: the ball over the ring. */
@@ -38,16 +39,35 @@ export const STYLES: Readonly<Record<DunkStyle, StyleSpec>> = {
 };
 export const DUNK_STYLES = Object.keys(STYLES) as DunkStyle[];
 
-/** What a man goes to with someone in his way, with the floor to himself, and off a lob. */
-const POOLS = {
-  crowd: ['tomahawk', 'hammer', 'star', 'reverse', 'windmill'],
-  open: ['windmill', 'legs', 'twirl', 'flip', 'star', 'reverse', 'hammer'],
-  lob: ['hammer', 'windmill', 'twirl', 'tomahawk', 'star', 'flip'],
-} as const satisfies Record<string, readonly DunkStyle[]>;
+/** One cast per stage, indexed by the man on the sheet, never the place on court.
+ * The cache belongs to that cast, as a club and a lab can dress the same events differently. */
+export interface DunkCast {
+  preferred: readonly (DunkStyle | undefined)[];
+  chosen: WeakMap<HoopsEvent, DunkStyle>;
+}
 
-const isStyle = (v: string | undefined): v is DunkStyle => v !== undefined && v in STYLES;
+const REGULAR: readonly DunkStyle[] = ['tomahawk', 'hammer', 'star', 'reverse', 'windmill'];
+const LOB: readonly DunkStyle[] = ['hammer', 'windmill', 'tomahawk', 'star'];
 
-const chosen = new WeakMap<HoopsEvent, DunkStyle>();
+const isStyle = (v: string | undefined): v is DunkStyle => v !== undefined && Object.prototype.hasOwnProperty.call(STYLES, v);
+const extreme = (style: DunkStyle | null) => style !== null && STYLES[style].big === 3;
+
+function finish(e: HoopsEvent, favourite: DunkStyle, last: DunkStyle | null, before: DunkStyle | null): DunkStyle {
+  // A named move in the contest or reel always wins.
+  if (isStyle(e.style)) return e.style;
+  const fresh = (style: DunkStyle) => style !== last && style !== before;
+  const pool = e.oop ? LOB : REGULAR;
+  if (fresh(favourite) && pool.includes(favourite)) return favourite;
+
+  const roll = hashKey(`${e.tick}/dunk`);
+  // Only a specialist with room. Keep two ordinary finishes between big tricks.
+  const room = e.oop ? favourite !== 'legs' : e.fast || e.contest === 'open';
+  const rarity = favourite === 'flip' ? 6 : 3;
+  if (extreme(favourite) && room && !extreme(last) && !extreme(before) && roll % rarity === 0) return favourite;
+
+  const options = pool.filter(fresh);
+  return options[roll % options.length]!;
+}
 
 type Men = HoopsSnapshot['men'];
 
@@ -65,8 +85,8 @@ function wentDown(history: readonly HoopsEvent[], k: number, upTo: number, men: 
  * The dunk the shot at `history[at]` would be: not either of the last two that were seen, so
  * they are chosen in order and kept. `men` says who is big enough to have dunked those.
  */
-export function styleOf(history: readonly HoopsEvent[], at: number, men?: Men): DunkStyle {
-  const kept = chosen.get(history[at]!);
+export function styleOf(history: readonly HoopsEvent[], at: number, men?: Men, cast?: DunkCast): DunkStyle {
+  const kept = cast?.chosen.get(history[at]!);
   if (kept) return kept;
   let last: DunkStyle | null = null;
   let before: DunkStyle | null = null;
@@ -74,15 +94,11 @@ export function styleOf(history: readonly HoopsEvent[], at: number, men?: Men): 
   for (let k = 0; k <= at; k++) {
     const e = history[k]!;
     if (e.kind !== 'shot' || e.zone !== 'rim') continue;
-    let s = chosen.get(e);
+    let s = cast?.chosen.get(e);
     if (!s) {
-      if (isStyle(e.style)) s = e.style;
-      else {
-        const pool: readonly DunkStyle[] = e.oop ? POOLS.lob : e.fast || e.contest === 'open' ? POOLS.open : POOLS.crowd;
-        const fresh = pool.filter((x) => x !== last && x !== before);
-        s = fresh[hashKey(`${e.tick}|${e.side}|${e.player ?? 0}|dunk`) % fresh.length]!;
-      }
-      chosen.set(e, s);
+      const favourite = e.man === undefined ? 'tomahawk' : cast?.preferred[e.man] ?? dunkFor(men?.[e.man]?.rosterKey);
+      s = finish(e, favourite, last, before);
+      cast?.chosen.set(e, s);
     }
     style = s;
     if (k < at && wentDown(history, k, at, men)) {

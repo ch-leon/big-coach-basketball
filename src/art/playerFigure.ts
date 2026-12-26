@@ -10,6 +10,13 @@ export function shotFormFor(key?: string) {
   return key ? forms[hashString(`${key}/shot-v1`) % forms.length]! : 'standard';
 }
 
+// Use the upper bits for the eight finishes so a given action (four choices)
+// does not force a player into the same two dunks.
+const FINISHES = ['tomahawk', 'hammer', 'windmill', 'legs', 'twirl', 'star', 'reverse', 'flip'] as const;
+export function dunkFor(key?: string) {
+  return key ? FINISHES[(hashString(`${key}/dunk-v1`) >>> 16) % FINISHES.length]! : 'tomahawk';
+}
+
 // Separate, versioned choices let a player keep a low dribble and a high shot.
 // No reroll on a transfer, a new role, a growth spurt or a change of shirt.
 export function motionFor(key?: string) {
@@ -18,6 +25,7 @@ export function motionFor(key?: string) {
   return {
     stride: pick('stride', ['standard', 'glide', 'drive']),
     handle: pick('handle', ['standard', 'low', 'hang']),
+    dunk: dunkFor(key),
     action: pick('action', ['standard', 'spring', 'spark', 'power']),
   };
 }

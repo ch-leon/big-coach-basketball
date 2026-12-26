@@ -969,8 +969,8 @@ The match reads a permanent drawing key at cast time. Use the appearance key, th
 A named generated rival with neither uses the same name as the face. The lab uses its roster key.
 Missing keys use the standard motion. No age, ratings or gameplay traits change the drawing.
 
-The three choices in `motionFor` have separate versioned suffixes. A player's run, ordinary dribble
-and signature action can coexist with any shot form. Each action has one owner. For example,
+The four choices in `motionFor` have separate versioned suffixes. A player's run, ordinary dribble,
+signature action and preferred dunk can coexist with any shot form. Each action has one owner. For example,
 Red #53 has the standard stride, a hesitation, the snap release and alternating fist pumps.
 A crossover or protected dribble keeps its own hand path, even for a player with a hesitation.
 The tired run and established finishes also keep their existing timing.
@@ -992,6 +992,28 @@ world speed, shot odds or the match clock. The ordinary bounce still hits the fl
 cache already keys on the entire look. No save data or random draw is added.
 
 For comparison, open `/src/match/hoops/view/review.html?player=2&frame=3`. The player selector
-lists stride, handle, shot, then action. Compare the rows with the same player in each direction.
+lists stride, handle, shot, action and preferred dunk. Compare the rows with the same player in each direction.
 Still open in #223 are the screen variation after #212, the review of two-handed rebounding after
 #220, practice coverage beyond existing drills and physical device checks.
+
+### Signature dunks (#213, #223 and #232, 26 December 2026)
+
+The permanent drawing key with `/dunk-v1` picks one of eight finishes. A missing key gives a
+tomahawk. Use the scorer's roster identity even if they came off the bench. In normal play,
+use the favourite if it fits the play and neither of the last two made dunks used it. A miss,
+block or layup leaves that history alone. The reel and All-Star contest still name their moves.
+
+The first restrained mix is a **trial**. Only a specialist on a break, in the open or catching a
+lob can spin, flip or go through the legs. A lob rules out through the legs and the reverse.
+Leave at least two ordinary dunks between tricks. A hash of the shot tick allows a flip on
+one in six eligible attempts or a spin or through-the-legs finish on one in three. Otherwise
+pick a fresh ordinary move from the same tick. The animation, camera and call use that one
+selection. Contact and landing keep their existing timing. No new match draws, save fields,
+pauses or Highlights clips.
+
+In Red v Blue seed 7, compare #19's reverse at 2659–2671, #31's hammer at 3157–3169
+and reserve #36's tomahawk at 6472–6485. Seed 3 shows #42 through the legs at 1727–1739.
+Across Red v Blue seeds 1–100, the same 823 made dunks gave 39 tricks (previously 191),
+including 7 flips (previously 67). The longest run of tricks fell from four to one. The style
+matched the player's favourite 363 times (previously 122 by chance). No style repeated within
+the last two in either pass. Still open in #232 are device review and the final mix.
