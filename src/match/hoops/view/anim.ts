@@ -10,7 +10,7 @@ import { TICK_S } from '../../core/engine';
 import { attackDir, depthFrom, hoopOf, zoneOf, type Dir, type Side } from '../court';
 import { HOOPS } from '../knobs';
 import type { HoopsBall, HoopsEvent, HoopsSnapshot } from '../snapshot';
-import { FRAMES, GATHERED, RELEASED, type HoopsAnim, type View } from './art/hooper/picture';
+import { FRAMES, GATHERED, RELEASED, screenAction, type ScreenAnim, type HoopsAnim, type View } from './art/hooper/picture';
 import type { Mood } from './art/crowd';
 import { NET, type NetFrame } from './art/hoop';
 import { afterwards, flopped, inFlight, ringBend, SHOW, type Show } from './show/choreo';
@@ -33,6 +33,11 @@ export const ANIM = {
   slideFrom: 0.4,
   slideTo: 2.4,
   slideM: 1.5,
+  /** Close to the on-ball defender he shortens his stride. Stay low for the first steps off the pick. */
+  braceM: 2.5,
+  screenStrideM: 1.95,
+  screenTurn: 0.35,
+  screenRead: 0.65,
   /** Frames a second of the loops: breathing, hands working in a stance, celebrating. */
   breathe: 2.6,
   stance: 7,
@@ -82,6 +87,8 @@ export const ANIM = {
 
 /** The latest of each kind of moment, up to the tick on screen. Ticks are -Infinity when there has been none lately. */
 export interface Moments {
+  screenTick: number;
+  brokenTick: number;
   makeTick: number;
   makePlayer: number;
   makeSide: Side;
@@ -119,7 +126,7 @@ export interface Moments {
 }
 
 export function emptyMoments(): Moments {
-  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, makeHorn: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', flopTick: -Infinity, flopPlayer: -1, stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1, blockTick: -Infinity, blockPlayer: -1, blockOn: -1, blockRim: false, blockOop: false };
+  return { screenTick: -Infinity, brokenTick: -Infinity, makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, makeHorn: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', flopTick: -Infinity, flopPlayer: -1, stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1, blockTick: -Infinity, blockPlayer: -1, blockOn: -1, blockRim: false, blockOop: false };
 }
 
 /** How far back the moments look, ticks. */
@@ -127,6 +134,7 @@ const LOOK_BACK = Math.ceil(4 / TICK_S);
 
 /** Fill `out` from the event history: the newest make, miss, steal, rebound and block at or before `upTo`. */
 export function readMoments(history: readonly HoopsEvent[], upTo: number, out: Moments, men?: HoopsSnapshot['men']): Moments {
+  out.screenTick = out.brokenTick = -Infinity;
   out.makeTick = out.missTick = out.flopTick = out.stealTick = out.reboundTick = out.blockTick = -Infinity;
   out.makePlayer = out.makeAssist = out.flopPlayer = out.stealPlayer = out.reboundPlayer = out.blockPlayer = out.blockOn = -1;
   out.makePoints = 0;
@@ -134,7 +142,7 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
   out.makeDunk = undefined;
   out.lobTick = -Infinity;
   out.lobTo = -1;
-  let need = 7;
+  let need = 9;
   let shot = false;
   let pass = false;
   let horn = NaN;
@@ -143,7 +151,13 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
     if (e.tick > upTo) continue;
     if (e.tick < upTo - LOOK_BACK) break;
     if (e.kind === 'quarter-end') horn = e.tick;
-    if (e.kind === 'make' && out.makeTick === -Infinity) {
+    if (e.kind === 'screen' && out.screenTick === -Infinity) {
+      out.screenTick = e.tick;
+      need--;
+    } else if (e.kind === 'play' && (e.detail === 'lost' || e.detail === 'covered' || e.detail === 'late') && out.brokenTick === -Infinity) {
+      out.brokenTick = e.tick;
+      need--;
+    } else if (e.kind === 'make' && out.makeTick === -Infinity) {
       out.makeTick = e.tick;
       out.makePlayer = e.player ?? -1;
       out.makeSide = e.side;
@@ -280,6 +294,7 @@ export const cycleFrame = (anim: HoopsAnim, cycle: number): number => Math.floor
 export function cycleRate(anim: HoopsAnim, speed: number): number {
   if (anim === 'dribble') return speed > ANIM.runSpeed ? Math.max(ANIM.dribbleRate, speed / ANIM.strideM) : ANIM.dribbleRate;
   if (anim === 'run' || anim === 'trudge') return Math.max(ANIM.minCycles, speed / ANIM.strideM);
+  if (screenAction(anim)) return speed / (anim === 'roll' || anim === 'trail' ? ANIM.strideM : ANIM.screenStrideM);
   if (anim === 'defend') return speed / ANIM.slideM;
   return 0.9;
 }
@@ -393,6 +408,36 @@ export function onLane(s: HoopsSnapshot, i: number): boolean {
 export function beaten(s: HoopsSnapshot, m: Moments, i: number, time: number): boolean {
   const sb = since(time, m.blockTick);
   return i === m.blockOn && sb >= 0 && sb < ANIM.blockDown && s.phase === 'rebound' && s.ball.kind === 'loose';
+}
+
+/** Follow the four players on the ball screen. The call can precede the decision by just one tick.
+ * The scene already knows the next tick's events, so use the snapshot on screen for the assignments. */
+function atScreen(i: number, ctx: AnimContext): ScreenAnim | null {
+  const { snap: s, moments: m, time } = ctx;
+  const sc = s.screen;
+  if (!sc || (s.play && s.play.id !== 'highscreen') || (m.brokenTick >= sc.start && m.brokenTick <= time)) return null;
+  const b = s.ball;
+  const big = s.players[sc.by]!;
+  // On Up High the guard can throw the pass on the very tick the big man sets.
+  if (b.kind === 'pass' && b.t0 === m.screenTick && b.passer === sc.user && i === sc.by && big.job === 'screen') return 'brace';
+  if (b.kind !== 'held' || b.by !== sc.user) return null;
+  if (!sc.choice) {
+    if (i !== sc.by) return null;
+    const d = s.players[sc.onBall]!;
+    return Math.hypot(d.at.x - big.at.x, d.at.y - big.at.y) <= ANIM.braceM ? 'brace' : null;
+  }
+  const age = since(time, m.screenTick);
+  if (m.screenTick < sc.start || age < 0 || age >= ANIM.screenRead) return null;
+  if (i === sc.by) {
+    if (big.job === 'screen') return 'brace';
+    return big.job === 'cut' && age < ANIM.screenTurn ? 'roll' : null;
+  }
+  if (i === sc.user && !b.dribbling) return 'protect';
+  if (sc.choice === 'switch' && (i === sc.onBall || i === sc.onBig)) return 'switch';
+  if (i === sc.onBall && sc.choice === 'over') return 'trail';
+  if (i === sc.onBall && sc.choice === 'under') return 'drop';
+  if (i === sc.onBig && sc.choice === 'hedge' && s.players[i]!.job === 'help') return 'hedge';
+  return null;
 }
 
 function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPick {
@@ -565,6 +610,14 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   }
   if (b.kind === 'pass' && b.receiver === i && (t - b.t0) / b.ticks > 0.65) return set(out, 'hold', beat('hold', ANIM.breathe), 0, false);
 
+  if (s.screen) {
+    const action = atScreen(i, ctx);
+    if (action) {
+      // A slowing runner must still step through the brace, including on a seek.
+      out.moving = (s.screen.by === i ? s.screen.speed : motion.speed) > ANIM.slideFrom;
+      return set(out, action, out.moving ? cycleFrame(action, motion.cycle) : beat(action, ANIM.stance), 0, action === 'protect' || action === 'roll');
+    }
+  }
   if (b.kind === 'held' && b.by === i) {
     if (!b.dribbling) return set(out, 'hold', beat('hold', ANIM.breathe), 0, true);
     out.moving = faster(ANIM.runSpeed);
@@ -612,6 +665,15 @@ export function faceToward(dx: number, dy: number, out: Facing): Facing {
 /** The point a body looks at, for its pick: the hoop it attacks, the ball, or nothing (its own heading). */
 export function lookAt(s: HoopsSnapshot, i: number, pick: AnimPick, out: { x: number; y: number }): boolean {
   const p = s.players[i]!;
+  if (s.screen && (pick.anim === 'switch' || pick.anim === 'brace')) {
+    const sc = s.screen;
+    // On a switch the big still screens the original defender, now assigned to him.
+    const screened = sc.choice === 'switch' ? sc.onBig : sc.onBall;
+    const target = s.players[pick.anim === 'brace' ? screened : i === sc.onBall ? sc.user : sc.by]!;
+    out.x = target.at.x - p.at.x;
+    out.y = target.at.y - p.at.y;
+    return true;
+  }
   if (pick.faceHoop === true) {
     const h = hoopOf(p.side);
     out.x = h.x - p.at.x;
