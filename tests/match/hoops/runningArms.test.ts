@@ -37,9 +37,35 @@ describe.each(['lean', 'athletic', 'stocky'] as const)('%s running arms', build 
     for (const view of VIEWS) {
       const push = cycle(build, view, 'dribble', 'push');
       for (const [i, pose] of push.entries()) {
-        const { shoulder, wrist } = view === 'side' ? pose.nearArm : pose.farArm;
+        const { shoulder, wrist } = pose.farArm;
         expect(Math.hypot(wrist[0] - shoulder[0], wrist[1] - shoulder[1])).toBeLessThanOrEqual(41);
         if (i === 0 || i === 11) expect(Math.hypot(wrist[0] - pose.ball[0], wrist[1] - pose.ball[1])).toBeLessThan(19);
+      }
+    }
+  });
+
+  it('keeps the same hand pushing the ball into a crossover', () => {
+    for (const view of VIEWS) {
+      const cross = cycle(build, view, 'dribble', 'cross');
+      for (const handle of [undefined, 'push', 'shield'] as const) {
+        const from = cycle(build, view, 'dribble', handle);
+        // A turn can start through beat three, or wait until the next bounce.
+        for (let i = 0; i <= 3; i++) {
+          const last = from[(i + 11) % 12]!;
+          const next = cross[i]!;
+          expect(last.farArm.hand).toBe('palm');
+          expect(next.farArm.hand).toBe('palm');
+          for (const key of ['nearArm', 'farArm'] as const) {
+            const a = last[key];
+            const b = next[key];
+            // Late entry includes the whole body's dip into the plant.
+            const dx = b.elbow[0] - a.elbow[0];
+            const dy = b.elbow[1] - a.elbow[1];
+            const label = [view, handle, key, i].join('/');
+            expect(Math.hypot(dx, dy), label).toBeLessThan(i === 0 ? 14 : 20);
+            expect(Math.hypot(dx - (b.shoulder[0] - a.shoulder[0]), dy - (b.shoulder[1] - a.shoulder[1])), label).toBeLessThan(14);
+          }
+        }
       }
     }
   });

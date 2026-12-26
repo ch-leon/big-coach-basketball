@@ -491,26 +491,28 @@ export function bounce(beat: number): number {
 
 // Both hands ready, the free forearm guarding the bounce. Switch which hand
 // follows the ball only at the floor, while both palms are open.
-function lowHandle(base: Pose, ball: P, dir: number, beat: number, view: View): Pose {
+function lowHandle(base: Pose, ball: P, dir: number, beat: number, view: View, pushWrist?: P): Pose {
   const arm = (side: number, shoulder: P): Arm => {
     const active = side === dir;
     const reach = Math.min(1, Math.abs(ball[0] - CENTRE) / 28);
     // Keep the guard up and the elbow inside the hand. As the ball crosses
     // the chest both hands pass through the same low, relaxed ready pose.
     const profile = view === 'side' && side < 0;
-    const lift = Math.cos(beat * Math.PI / 6) * side;
+    const lift = Math.cos(beat * Math.PI / 6) * side * (pushWrist ? 1.6 : 1);
     const target: P = active
-      ? [ball[0] - 5 * side, Math.min(ball[1] - 15, base.hip[1] - 6)]
+      ? pushWrist ?? [ball[0] - 5 * side, Math.min(ball[1] - 15, base.hip[1] - 6)]
       : sum(shoulder, profile ? 5 + 4 * lift : (11 + 3 * lift) * side, 12 - 4 * lift);
     const wrist = mid([CENTRE + 16 * side, base.hip[1] - 10], target, reach);
     const guard = active ? 0 : reach;
     // A projected bend towards the ribs avoids flipping the elbow when
     // the hand passes directly below the shoulder.
     const reachX = (wrist[0] - shoulder[0]) * side;
-    const dx = side * Math.max(reachX * 0.5 - 8, reachX - 19);
-    const bend = mixNum(dx, profile ? -13 : -4 * side, guard);
+    const dx = side * Math.max(reachX * 0.4 - 7, reachX - 20);
+    const bend = mixNum(dx, profile ? -13 + lift * 3 : (lift * 2 - 4) * side, guard);
     const elbow = sum(shoulder, bend, 20 - Math.max(0, Math.abs(bend) - 4) * 0.5);
-    const aim = mixNum(side === 1 ? 30 : 150, side === 1 || profile ? 4 : 176, guard);
+    const aim = pushWrist && active
+      ? 14 + 24 * Math.min(1, 2 * bounce(beat))
+      : mixNum(side === 1 ? 30 : 150, side === 1 || profile ? 4 : 176, guard);
     return {
       shoulder, wrist, elbow, hand: active ? 'palm' : 'open',
       aim, layer: 'top',
@@ -533,7 +535,7 @@ function crossover(a: ChibiLook, view: View, base: Pose, beat: number, from: num
   return lowHandle(body, ball, beat < 6 ? from : -from, beat, view);
 }
 
-/** One hand on the bounce ahead of him, the other arm up as a guard (standing) or pumping (running). */
+/** One hand on the bounce ahead of him, the other arm guarding the bounce. */
 function dribble(a: ChibiLook, view: View, beat: number, moving: boolean, handle: HooperPicture['handle']): Pose {
   const side = view === 'side';
   const base = moving ? run(a, view, beat) : solve(a, view, {
@@ -563,10 +565,15 @@ function dribble(a: ChibiLook, view: View, beat: number, moving: boolean, handle
   const top = base.hip[1] - 5;
   const x = base.neck[0] + (side ? 32 : 40) + (handle === 'push' ? 9 + 10 * down : 0);
   const ball: P = [x + (moving ? 3 : 1) * down, top + (FLOOR - 14 - top) * down];
-  const arm = side ? base.nearArm : base.farArm;
-  // The ball travels on after the push. The hand can only follow it so far.
-  const shoulder = handle === 'push' ? sum(arm.shoulder, side ? 6 : 3, 0) : arm.shoulder;
-  const wrist: P = [Math.min(x - 6, shoulder[0] + 37 - 4 * down), Math.min(top - 15 + 11 * Math.min(1, 1.6 * down), ball[1] - 15)];
+  const wristY = Math.min(top - 15 + 11 * Math.min(1, 1.6 * down), ball[1] - 15);
+  if (moving) {
+    // Use the same hand as the start of a crossover, even in profile. Let the
+    // ball travel beyond the fingers on a push rather than stretching the arm.
+    const wrist: P = [Math.min(x - 8, base.farArm.shoulder[0] + 33), wristY];
+    return lowHandle(base, ball, 1, beat, view, wrist);
+  }
+  const shoulder = (side ? base.nearArm : base.farArm).shoulder;
+  const wrist: P = [x - 6, wristY];
   // Fingers over the top of the ball, then following it down.
   const hand: Arm = { shoulder, elbow: joint(shoulder, wrist, 20.5, [side ? -1 : 0.5, 1]), wrist, hand: 'palm', aim: 14 + 24 * Math.min(1, 2 * down), layer: 'top' };
   return { ...base, ball, spin: 0.4 + down * 1.4, ...(side ? { nearArm: hand } : { farArm: hand }) };

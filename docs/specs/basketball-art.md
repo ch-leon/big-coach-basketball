@@ -55,7 +55,7 @@ In profile the upper arm and forearm keep the painters' lengths of 21 and 18 tex
 The forearm follows the upper arm through the turn. From behind, the hands travel past
 the sides of the shirt. In traffic, tuck the elbow and lift the free hand. As a fast-break
 bounce runs ahead, the fingers stop short of full extension while the ball continues
-on its original path ([#217](https://github.com/ch-leon/big-coach-basketball/issues/217)).
+on its original path. Keep the same hand on that bounce going into a crossover, even in profile ([#217](https://github.com/ch-leon/big-coach-basketball/issues/217)).
 
 | File | What it does |
 | --- | --- |
