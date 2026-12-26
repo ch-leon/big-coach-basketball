@@ -2,7 +2,7 @@
 // one tick runs the clocks, steps the current phase (phases/) and moves every body, and
 // the snapshot is a plain-data copy. Deterministic: every roll comes from the one Rng made from the seed.
 import { TICK_S, type MatchSim } from '../core/engine';
-import type { Vec } from '../core/vec';
+import { dist, type Vec } from '../core/vec';
 import { makeRng } from '../../utils/rng';
 import { attackDir, type Side } from './court';
 import { makeClocks, runClocks } from './clock';
@@ -116,7 +116,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       if (b.t0 === st.tick) this.reboundApproach.length = 0;
       if (st.tick - b.t0 < b.ticks) {
         const at = st.players[b.chaser]!.body.pos;
-        this.reboundApproach.push(Math.hypot(b.to.x - at.x, b.to.y - at.y));
+        this.reboundApproach.push(dist(b.to, at));
       }
     } else this.reboundApproach.length = 0;
   }
