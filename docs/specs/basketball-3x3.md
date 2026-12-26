@@ -1,8 +1,8 @@
 # The Concrete Classic: 3x3 before the season
 
 Issue [#109](https://github.com/ch-leon/big-coach-basketball/issues/109), from
-[club features §8](basketball-club-features.md#8-3x3-pre-season-tournament). Not built yet. Numbers marked *(start)*
-are starting points.
+[club features §8](basketball-club-features.md#8-3x3-pre-season-tournament). **Built.** Numbers marked *(start)* are starting
+points, and live in `CLASSIC` (`src/data/classic.ts`).
 
 ## 1. What the coach decides
 
@@ -21,7 +21,7 @@ is a clear favourite. The star is also the man you can least afford to lose for 
 | Field | Your club and the other seven in your league. Each rival sends its 6th to 9th best men |
 | Format | Eight clubs, three rounds. Win and go on. Lose and you still play for a place, so you always get three scores |
 | Score | First to 21, or whoever leads after 10 minutes. Never a draw |
-| Cost | The four don't train that week, and start the club's next match 10 legs down *(start)* |
+| Cost | The four don't train that week (a mentoring lesson waits a week), and start the club's next match 10 legs down *(start)* |
 | Injury | One roll for each man for the whole day, at his ordinary chance for one match |
 | XP | 30 base XP each *(start)*, plus 10 for each win *(start)*, with the usual age and trait multipliers |
 | Winning it | 60 supporters *(start)* and a line in History |
@@ -30,8 +30,9 @@ is a clear favourite. The star is also the man you can least afford to lose for 
 Going gives up 10 XP of training, so a man who loses all three games is 20 base XP ahead, and a man who wins all three is 50
 ahead. Skills Camp gives 70 and costs a league match.
 
-The club's next match is usually the Week 4 trial, so the tired legs cost little. The real price is the injury roll. If always
-going turns out better than luck allows, the legs are the first number to move.
+The club's next match is usually the Week 4 trial (Week 3 in a Champions Series year), so the tired legs cost little, and
+a man hurt for a week or two is usually back for it. The price is small, and so is the prize. Over 600 seasons, always sending bench men finishes level with staying home, and always sending the
+best four is 0.15 ± 0.16 wins better ([measured](../status/2026-12-classic-seasons.md)).
 
 ## 3. How a game is scored
 
@@ -44,12 +45,13 @@ number is his overall rating, plus a **fit** for the style:
 | Outside | shooting and handling |
 | Fast | speed and stamina |
 
-Fit is how far those sit above or below his own overall, times 0.35 *(start)*. Height counts 1 point for each 2 cm over
+Fit is how far the four's number for that style sits above or below their average over the three styles, times
+0.35 *(start)*. Height counts 1 point for each 2 cm over
 195 cm *(start)*. So the right style depends on the four you pick, and the same style is not always best. The entry card
 shows each style's fit as Good, Fair or Poor.
 
 The margin is the gap in strength times 0.35 *(start)*, plus a bell-shaped spread of 5 points *(start)*, rounded, at
-least 1 and at most 15. The winner scores 21 if the spread was fast enough, and 13 to 20 if the clock ran out.
+least 1 and at most 15. The winner scores 21, or 13 to 20 in the three games in ten *(start)* where the clock runs out first.
 
 Its dice come from the career's seed, the season and the club through `cyrb53`, never from `rngSeed`. So entering or staying
 home leaves every later match exactly as it was, except through the men themselves.
@@ -63,13 +65,17 @@ home leaves every later match exactly as it was, except through the men themselv
   anyone hurt named first. The same report opens from Events for the rest of the season.
 - **History** gets a line for a title.
 
+Any four fit men can go. A rival without nine signed men counts as six points under its strength.
+
 ## 5. What is saved
 
-One record a season in `GameState.classics`, oldest first: season, `entered` or `home`, the four men's ids and names, the style,
-the three games, the place, who was hurt and the XP. A career without the field has never been asked. The record is
+One record a season in `GameState.classics`, oldest first: season, `entered` or `home`, and for a day out the style, the four
+men (id, name, XP and weeks hurt), the three games and the place. A season without a record was never answered, which plays the
+same as staying home. The save is refused if the place does not follow from the scores. The record is
 written in the same change as the XP, supporters and injuries, so a reload never pays twice.
 
-A player gets `classicLegs` when he goes. It is cleared for everyone after the club's next match.
+A player gets `classicLegs` when he goes. It is cleared for everyone after the next match the club plays (a forfeit does not count),
+and for a man who leaves.
 
 ## 6. Pieces
 

@@ -3,6 +3,7 @@
 import { elapsedInterval } from '../../core/season';
 import type { GameState } from '../../core/state';
 import { MINI_MISSIONS, type MiniMissionRun, type MiniMissionUnit } from '../../data/miniMissions';
+import { CLASSIC, classicMen } from '../../data/classic';
 import { BENCH } from '../../match/club/plans';
 import { sideCaptain } from '../../match/club/sheets';
 import { getCurrentFixture } from '../fixtures';
@@ -61,6 +62,8 @@ export function miniMissionSelectionView(s: GameState, run: MiniMissionRun) {
       return `${p?.name ?? missing.name} is ${reason}.`;
     }
     if (!dates.length) return 'No eligible dates left this season.';
+    const playing = unit === 'training' ? current.find(p => classicMen(s).has(p.id)) : undefined;
+    if (playing) return `${playing.name} is at the ${CLASSIC.name}. The lesson waits a week.`;
     return goals[won] === 'homeStart' ? 'Waiting for a home game.' : 'No eligible League game this week.';
   };
   const fact = !today ? undefined

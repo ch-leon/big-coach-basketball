@@ -1,3 +1,4 @@
+import { closingEventOpportunities } from '../../src/systems/eventOpportunities';
 import { EMPTY_MATCH } from '../helpers/result';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -428,7 +429,8 @@ describe('async result ownership across fresh careers', () => {
     expect(advanced).toHaveBeenCalledOnce();
     write.mockRestore();
     if (route === 'advance') {
-      const run = await advanceUntil({kind:'weeks', weeks:1});
+      const seen = new Set(closingEventOpportunities(getState(), 1).map(e => e.key));
+      const run = await advanceUntil({kind:'weeks', weeks:1}, undefined, seen);
       expect(run.weeksPlayed).toBe(1);
       expect(getState().week).toBe(3);
       expect(advanced).toHaveBeenCalledTimes(2);

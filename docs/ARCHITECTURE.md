@@ -330,7 +330,7 @@ the six initially reviewed screens were not assumed exhaustive.
 | `fx/audio.ts:414`, `:420` | persistent preference | Audio engine's volume/mute boundary; state write only, same autosave timing |
 | `fx/audio.ts:707` | gameplay / persistent preference | Gameplay toggles now use core operation; UI helper narrowed to key moments, weekly summary, team letters and text size; each retains immediate save |
 | `fx/audio.ts:812` | gameplay | Unlock opt-out moved to unlock system, preserving autosave timing |
-| `ui/tutorial.ts:265`, `:329`, `:665`; `ui/expansionIntro.ts:14` | persistent preference | Tutorial completion/seen hints/replay reset stay in their presentation boundary, preserving nested settings and existing autosave |
+| `ui/tutorial.ts:265`, `:329`, `:665`; `ui/expansionIntro.ts`; `ui/matchHint.ts` | persistent preference | Tutorial completion/seen hints/replay reset stay in their presentation boundary, preserving nested settings and existing autosave |
 | `scenes/MatchScene.ts:1217` | persistent preference | Playback speed only; state write and existing autosave, no sim speed/RNG change |
 | `main.ts:157`, `:163`, `:169`; `ui/title.ts:256` (lifecycle entry) | lifecycle | Existing load/new-career/slot flow, intentionally unchanged and outside this cleanup |
 | `labs/devCareer.ts:249`, `:255` | lifecycle | Developer preset's tutorial/playback preference and system-produced lineup result, intentionally unchanged under #519 and parallel save/lifecycle ownership |

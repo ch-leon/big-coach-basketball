@@ -1,5 +1,5 @@
 // src/ui/eventOpportunities.ts — SEASON ▸ Events (#1377, docs/specs/club-dock.md): the event
-// list (skills camp, Big Mick's contests, the Open Cup) at the top in every mode, then, with
+// list (the Concrete Classic, skills camp, the Open Cup) at the top in every mode, then, with
 // the club loop on, the Missions screen's sections (who's away, the offers, the receipts).
 // It was a pop-up from the grounds' Events chip; the chip is gone (#1378) and SEASON's dot says
 // when something is on. A mini mission on the go heads the list. The existing dialogs own
@@ -12,6 +12,9 @@ import { clubLoopOn } from '../systems/clubLoop';
 import { eventOpportunities, type ClosingOpportunity, type OpportunityId } from '../systems/eventOpportunities';
 import { backButton, button, closeModal, el, openModal, openScreen, screenHead } from './dom';
 import { seasonTabs } from './dockTabs';
+import { CLASSIC, classicOf } from '../data/classic';
+import { ordinal } from '../utils/ordinal';
+import { openClassic } from './screens/classic';
 import { openSkillsCamp } from './screens/playerAssignments';
 import { openOpenCupEntry } from './screens/openCupEntry';
 import { openAllStarEntry } from './screens/allStar';
@@ -26,13 +29,14 @@ function eventsOpener(): HTMLElement | null {
 function openEvent(id: OpportunityId): void {
   const opener = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-open-opportunity="${id}"]`) ?? eventsOpener();
   if (id === 'skills-camp') openSkillsCamp(opener);
+  else if (id === 'classic') openClassic(opener);
   else if (id === 'all-star') openAllStarEntry();
   else openOpenCupEntry(opener);
 }
 
 /** The event list's rows: each with its entry dialog. */
 function eventRows(state: GameState): HTMLElement[] {
-  return eventOpportunities(state).map(event => {
+  const rows = eventOpportunities(state).map(event => {
     const action = button(event.status === 'available' ? 'Entry details' : 'View details', () => openEvent(event.id));
     action.setAttribute('data-open-opportunity', event.id);
     action.setAttribute('aria-label', `${action.textContent}: ${event.name}`);
@@ -40,6 +44,17 @@ function eventRows(state: GameState): HTMLElement[] {
     return el('section', {class:'nrl-opportunity', attrs:{'data-opportunity':event.id}},
       el('h3', {text:event.name}), el('p', {text:event.detail}), action);
   });
+  // This season's Classic, once played, keeps its report here. It is not an entry, so the reminder and SEASON's dot leave it out.
+  const run = classicOf(state);
+  if (run?.choice === 'entered') {
+    const report = button('View report', () => openEvent('classic'));
+    report.setAttribute('data-open-opportunity', 'classic');
+    report.setAttribute('aria-label', `View report: ${CLASSIC.name}`);
+    report.setAttribute('aria-haspopup', 'dialog');
+    rows.push(el('section', {class:'nrl-opportunity', attrs:{'data-classic-played':''}},
+      el('h3', {text:CLASSIC.name}), el('p', {text: run.place === 1 ? 'Won it' : `Finished ${ordinal(run.place)}`}), report));
+  }
+  return rows;
 }
 
 /** Where SEASON ▸ Events opens: a mission picked (a mission in News), and a way back to where it came from. */

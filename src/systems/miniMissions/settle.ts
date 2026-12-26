@@ -4,6 +4,7 @@ import {
   MINI_MISSIONS, MINI_MISSION_HISTORY_LIMIT, miniMissionFixtureKey, miniMissionTickKey,
   type ConditioningRecord, type MiniMissionDraw, type MiniMissionRun, type MiniMissionSheet,
 } from '../../data/miniMissions';
+import { classicMen } from '../../data/classic';
 import { wornGear } from '../gear';
 import { leagueSeasonView } from '../leagueSeasonView';
 import { isFieldable } from '../lineup';
@@ -58,6 +59,8 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
   };
   const available = (id: string, week: number) =>
     s.squad.some(p => p.id === id && !p.junior && !p.departed && fit(p,week));
+  // The four at the Concrete Classic miss that week's training.
+  const atClassic = classicMen(s);
   const view = unit === 'league' ? leagueSeasonView(s) : null;
   if (unit === 'league' && (!view || view.instance.id !== s.competitions?.leagueCareer?.accepted?.quote.definitionInstanceId
     || view.instance.season !== s.season)) return schedule;
@@ -67,7 +70,7 @@ export function miniMissionSchedule(s: GameState, run: MiniMissionRun, fromWeek 
     const count = dates.length;
     if (fixtureDates.has(week - 1)) served++;
     if (unit === 'training') {
-      if (t.people.every(p => available(p.id, week))) dates.push({ week });
+      if (t.people.every(p => available(p.id, week) && !(week === s.week && atClassic.has(p.id)))) dates.push({ week });
       continue;
     }
     const game = games.find(f => f.slot === week);

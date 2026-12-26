@@ -13,6 +13,8 @@ import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueE
 import { commitUndo, currentOffer, undoNow } from '../../src/systems/undo';
 import { animateCardUi, cardMotionAvailable, cardSnapshot, takeCardMotion } from '../../src/ui/cardMotion';
 import { fmtMoney } from '../../src/ui/hud';
+import { effectLines, sideNeeds, signingEffect } from '../../src/systems/recruitNeeds';
+import { needsText } from '../../src/ui/recruitNeedsView';
 import { fitBarText, recruitPools } from '../../src/ui/recruitShortlist';
 import { ensureLineupStyles } from '../../src/ui/screens/lineup';
 import { openRecruitScreen, recruitMoreText, recruitRefusal } from '../../src/ui/screens/recruit';
@@ -682,5 +684,34 @@ describe('import spots (docs/specs/basketball-recruiting.md §2)', () => {
     layout('list').click();
     const row = rows().find((r) => r.attrs['data-row-player'] === him.id)!;
     expect(action(row).textContent).toBe('IMPORTS FULL');
+  });
+});
+
+describe('recruit by need (docs/specs/basketball-recruiting.md §4)', () => {
+  it('says what the side lacks over the list, and what each man changes on the sign bar and in the list', async () => {
+    await installLeagueCareer();
+    setState({ money: 1e9 });
+    openRecruitScreen();
+    const needs = sideNeeds(getState());
+    const strip = screen().querySelector('[data-recruit-needs]')!;
+    expect(strip.textContent).toBe(needsText(needs));
+    expect(strip.attrs['data-recruit-needs']).toBe(needs.map((n) => n.id).join(' '));
+    const said = (p: Player) => effectLines(signingEffect(getState(), p, needs)).map((l) => l.text);
+
+    which('all').click();
+    const man = getState().freeAgents.find((p) => p.id === cardIds()[0])!;
+    cards()[0]!.click();
+    expect(cardBar().querySelectorAll('[data-effect]').map((n) => n.textContent)).toEqual(said(man));
+
+    layout('list').click();
+    for (const row of rows()) {
+      const p = getState().freeAgents.find((a) => a.id === row.attrs['data-row-player'])!;
+      expect(row.querySelectorAll('[data-effect]').map((n) => n.textContent)).toEqual(said(p));
+    }
+  });
+
+  it('leaves the strip out with no other club to compare with', () => {
+    openRecruitScreen();
+    expect(screen().querySelector('[data-recruit-needs]')).toBeNull();
   });
 });

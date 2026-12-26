@@ -99,7 +99,8 @@ Shooting takes the place of Kicking and Hoops IQ the place of Footy IQ. Training
 potential, star ratings and the fixed player catalogue keep working on six stats.
 
 **Height** is new: a fixed number in centimetres, set when a player is made and never
-trained. It adds to rebounds, blocks, post play and finishing at the rim.
+trained. Men who arrive aged 17 to 19 may still grow until 21
+([recruiting](basketball-recruiting.md) §3). It adds to rebounds, blocks, post play and finishing at the rim.
 
 | Position | Height band (cm) |
 |---|---|

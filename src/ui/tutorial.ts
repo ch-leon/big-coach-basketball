@@ -10,8 +10,9 @@
 // when settings.tutorialDone is already true. Replay is startTutorial(true),
 // wired later from the settings popup (see REPLAY note at the bottom).
 //
-// #370: the first session is three guided taps (build a Outdoor Court, sign a
-// player, Advance Week) in place of the 11-step tour. There is one mode, the
+// #370: the first session is three guided taps in place of the 11-step tour. Since #101 the
+// match comes first: play it, build an Outdoor Court, sign a player. What he has already
+// done by himself is not asked for. There is one mode, the
 // League career (#819): these taps never offer a Classic career. What the old steps
 // explained about Lineup, News, Finance and Contracts is a one-line hint the
 // first time each screen opens (HINTS, settings.hintsSeen). DECISION (Leon).
@@ -57,7 +58,7 @@ export interface TutorialStep {
 
 /**
  * The onboarding steps, in order (BAK-202 spec; tied to their screens by #337;
- * three taps since #370). Tap 1 is two steps: CLUB's tiles open with Build framed
+ * three taps since #370, the match first since #101). Tap 2 is two steps: CLUB's tiles open with Build framed
  * (#1377: Build is CLUB's first tile), then Build with the paddock's row framed, and
  * once its placement bar is up the next step frames the bar and the grass. Anchor
  * selectors reference elements that really exist in the shipped UI:
@@ -88,16 +89,27 @@ const buildOpen = (): boolean => typeof document !== 'undefined' && !!document.q
 const RECRUIT_LIST = '[data-screen-key="recruit"] .nrl-screen-body';
 /** In Cards, a picked card puts its sign bar where the dock was: the ring moves to its Sign. */
 const RECRUIT_SIGN_BAR = '[data-screen-key="recruit"] .nrl-recruit-signbar:not([hidden])';
+/** What he is promised, asked over any of them before he signs (#96). */
+const ROLE_PICKER = '[data-role-picker]';
+const rolePickerOpen = (): boolean => typeof document !== 'undefined' && !!document.querySelector(ROLE_PICKER);
 const FREE_AGENT_PAGE = '.nrl-player-modal.nrl-player-free';
 
 export const STEPS: readonly TutorialStep[] = [
+  {
+    id: 'advance',
+    get text() { return `${coachAddress(getState())}, tap Play Week for your first match.`; },
+    anchor: '.nrl-hud-actions .nrl-btn',
+    advanceOn: 'week:advanced',
+    tap: 1,
+    alsoOn: 'commercial:demoEnded',
+  },
   {
     id: 'build',
     get text() {
       if (paddockSelected()) return `Tap Place it to take the ${PADDOCK} onto the grounds.`;
       return buildOpen()
-        ? `${coachAddress(getState())}, tap ${PADDOCK} to build one.`
-        : `${coachAddress(getState())}, tap Build to put up an ${PADDOCK}.`;
+        ? `Tap ${PADDOCK} to build one.`
+        : `Now give them somewhere to train: tap Build for an ${PADDOCK}.`;
     },
     get anchor() {
       const start = `[data-screen-key="build"] [data-facility="trainingPaddock"], ${inClub('build')}`;
@@ -107,7 +119,7 @@ export const STEPS: readonly TutorialStep[] = [
     opens: 'office',
     openedAt: '[data-screen-key="build"]',
     until: '.nrl-placebar:not([hidden])',
-    tap: 1,
+    tap: 2,
     revertOn: 'facility:removed',
   },
   {
@@ -115,28 +127,21 @@ export const STEPS: readonly TutorialStep[] = [
     text: 'Pick a green spot, then Build here.',
     anchor: `.nrl-placebar:not([hidden]), ${inClub('build')}`,
     advanceOn: 'facility:placed',
-    tap: 1,
+    tap: 2,
   },
   {
     id: 'recruit',
     // Who to sign is the coach's choice, so the ring takes the whole list, not one row; a
     // picked card's sign bar takes it next; a free agent's page opened over them is rung
-    // whole in its place (Sign is on its Deal tab).
+    // whole in its place (Sign is on its Deal tab). The promise asked before he signs is rung over them all.
     // A squad man's page has no Sign (Renew, Sell, Release), so it gets no ring.
-    text: 'Sign a player you can afford, and leave enough for the bills.',
-    anchor: `${RECRUIT_SIGN_BAR}, ${RECRUIT_LIST}, ${FREE_AGENT_PAGE}, ${inSquad('recruit')}`,
+    get text() {
+      return rolePickerOpen() ? 'Pick how much he plays, then tap Sign him.' : 'Sign a player you can afford, and leave enough for the bills.';
+    },
+    anchor: `${ROLE_PICKER}, ${RECRUIT_SIGN_BAR}, ${RECRUIT_LIST}, ${FREE_AGENT_PAGE}, ${inSquad('recruit')}`,
     advanceOn: 'player:signed',
     opens: 'recruit',
-    tap: 2,
-    revertOn: 'player:unsigned',
-  },
-  {
-    id: 'advance',
-    text: 'Tap Play Week; time for your first match.',
-    anchor: '.nrl-hud-actions .nrl-btn',
-    advanceOn: 'week:advanced',
     tap: 3,
-    alsoOn: 'commercial:demoEnded',
   },
 ] as const;
 
@@ -155,7 +160,7 @@ export const HINTS: Readonly<Record<string, string>> = {
 };
 
 /** The end of a completed run (#370): what the old wrap step said, as a club toast. */
-export const TUTORIAL_END_TEXT = "That's the weekly job done. The Guide under ⚙ has the rest when you want it.";
+export const TUTORIAL_END_TEXT = "Play, build, sign: that's the job. The Guide under ⚙ has the rest when you want it.";
 
 // ── Pure logic (unit-tested; no DOM) ───────────────────────────────────────
 
@@ -193,15 +198,24 @@ function hasPaddock(s: Pick<GameState, 'facilities'>): boolean {
   return s.facilities.some((f) => f.defId === 'trainingPaddock');
 }
 
-/** Where a run starts (#370): at tap 2 when a paddock already stands (a save written mid-run, a replay). */
-export function firstStepIndex(s: Pick<GameState, 'facilities'>): number {
-  return hasPaddock(s) ? STEPS.findIndex((st) => st.id === 'recruit') : 0;
+/** Whether the coach has done what `step` asks without being told: a match played, a paddock up, a man signed. */
+export function stepDone(step: TutorialStep, s: Pick<GameState, 'facilities' | 'week' | 'season' | 'squad'>): boolean {
+  if (step.id === 'advance') return s.season > 1 || s.week > 1;
+  if (step.id === 'recruit') return s.season > 1 || s.squad.some((p) => p.clubHistory?.spells.some((spell) => spell.arrival === 'signing' || spell.arrival === 'transfer'));
+  return hasPaddock(s);
+}
+
+/** The first step from `index` still to do; STEPS.length when he has done the lot. */
+export function nextToDo(index: number, s: Parameters<typeof stepDone>[1]): number {
+  let i = index;
+  while (i < STEPS.length && stepDone(STEPS[i]!, s)) i++;
+  return i;
 }
 
 /**
  * Whether the Undo that fired `step.revertOn` took the step's work back, so the
  * run returns to it (#370): an undone build only when no paddock stands now (an
- * undone Weights Room leaves tap 1 done); an undone signing always.
+ * undone Weights Room leaves the tap done). Signing is the last tap, so the run has ended by its Undo.
  */
 export function tapUndone(step: TutorialStep, s: Pick<GameState, 'facilities'>): boolean {
   if (step.id === 'build') return !hasPaddock(s);
@@ -292,8 +306,10 @@ export function startTutorial(force = false): void {
   if (!force && !shouldAutoStart(s.settings)) return afterGuidance();
   // #370: arm the first-visit hints (a replay brings them back). Before the DOM
   // guard so the node tests see it.
-  // Arm the first-visit hints. Keep the expansion intro, which was marked as the card opened.
-  const seen = s.settings.hintsSeen?.includes('expansion-intro') ? ['expansion-intro'] : [];
+  // Starting by itself it keeps what he has seen, since that may be a run picked up again. A replay
+  // brings them back, but for the expansion intro, which was marked as the card opened.
+  const all = s.settings.hintsSeen ?? [];
+  const seen = force ? all.filter((key) => key === 'expansion-intro') : all;
   setState({ settings: { ...s.settings, hintsSeen: seen } });
   // DOM-less environments (node unit tests): nothing to render.
   if (typeof document === 'undefined') return;
@@ -305,10 +321,10 @@ export function startTutorial(force = false): void {
     attrs: { 'data-tutorial': 'overlay' },
   });
   mount(overlay);
-  // The Local handover already built and signed. Keep manual tutorial replay intact.
-  const index = firstStepIndex(getState());
+  const index = force ? 0 : nextToDo(0, getState());
   active = { index, overlay, offEvent: null, retryTimer: null, offMatch: holdForMatch(overlay), replay: force, offToast: null, offSheet: null, offScroll: null };
-  renderStep();
+  if (index >= STEPS.length) endTutorial();
+  else renderStep();
 }
 
 /**
@@ -328,16 +344,19 @@ function holdForMatch(overlay: HTMLElement): () => void {
     clearStepBindings(active);
     renderStep();
   };
-  const off = bus.on('match:started', () => {
+  const hold = (onScreen: boolean): void => {
     overlay.hidden = true;
-    seen = false;
+    seen = onScreen;
     if (timer !== null) clearInterval(timer);
     timer = setInterval(() => {
       const on = document.body.classList.contains(MATCH_BODY_CLASS);
       if (on) seen = true;
       else if (seen) release();
     }, ANCHOR_RETRY_MS);
-  });
+  };
+  const off = bus.on('match:started', () => hold(false));
+  // Started over one: his first match, picked up after he closed the game.
+  if (document.body.classList?.contains(MATCH_BODY_CLASS)) hold(true);
   return () => {
     off();
     if (timer !== null) clearInterval(timer);
@@ -399,7 +418,9 @@ function clearStepBindings(a: ActiveTutorial): void {
 function advance(fired: keyof Events | null = null): void {
   if (!active) return;
   clearStepBindings(active);
-  const index = nextStepIndex(active.index, fired);
+  const next = nextStepIndex(active.index, fired);
+  // What he did ahead of being asked is not asked for. A replay shows every tap.
+  const index = active.replay || STEPS[next]?.tap === STEPS[active.index]!.tap ? next : nextToDo(next, getState());
   if (index >= STEPS.length) {
     endTutorial(true);
     return;
@@ -907,6 +928,11 @@ export const TUTORIAL_CSS = `
 .nrl-tutorial:not(:has(.nrl-tutorial-cutout)) { background: rgba(5, 7, 13, 0.6); }
 /* #337 U1: never over a match, live or at full time. */
 body.nrl-match-active .nrl-tutorial, .nrl-tutorial[hidden] { display: none; }
+/* A blocking dialog the step did not ask for (the Concrete Classic) has the screen to itself:
+   its background is inert, and a bubble over it would hide the buttons that take the tap. */
+#ui-root:not(:has(${ROLE_PICKER}, ${FREE_AGENT_PAGE})) > .nrl-tutorial[inert] { visibility: hidden; }
+/* Over one it did ask for, its words stay up but Skip cannot be tapped, so it is not shown. */
+.nrl-tutorial[inert] .nrl-tutorial-skip { visibility: hidden; }
 .nrl-tutorial-bubble {
   pointer-events: auto;
   position: fixed;

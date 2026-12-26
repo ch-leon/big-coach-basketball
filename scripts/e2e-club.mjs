@@ -182,21 +182,40 @@ async function newClub() {
   await page.goto(BASE, { waitUntil: 'load' });
   await tap('[data-nrl-next]', { timeout: 30_000 });
   await tap('[data-nrl-start]');
-  await tap('[data-nrl-league-confirm]:not([aria-disabled="true"])', { timeout: 60_000 });
-  await page.locator('[data-hud="advance"]').waitFor({ timeout: 30_000 });
+  // One league to start in, so nothing is asked: the next thing up is the club and its Tin Shed (#101).
+  await page.locator('[data-expansion-work]').waitFor({ timeout: 60_000 });
+}
+
+/** What the guided taps are asking for now, or null with none on screen. */
+const guide = () => read(() => document.querySelector('.nrl-tutorial:not([hidden]) [data-step]')?.getAttribute('data-step') ?? null);
+
+/** Do what the opening asks, tapping only what it rings, until `done()` (#101). */
+async function followTheRing(what, done) {
+  const until = Date.now() + 60_000;
+  while (!(await done())) {
+    noErrors();
+    if (Date.now() > until) throw new Error(`the opening never got to ${what}: at the step ${await guide()}, with ${await onTop()} on screen`);
+    const next = await reachable([
+      // A choice the coach makes inside a ring: where to build, whom to sign and as what.
+      ['the role', '[data-role-picker] [data-role-confirm]:not([disabled])'],
+      ['sign', '.nrl-recruit-signbar:not([hidden]) .nrl-recruit-sign:not([disabled])'],
+      ['build here', '.nrl-placebar:not([hidden]) .nrl-placebar-go:not([disabled])'],
+      ...(await guide() === 'recruit' ? [['a player', '[data-recruit-card]:not([data-selected])']] : []),
+    ]) ?? await read(() => {
+      const r = document.querySelector('.nrl-tutorial:not([hidden]) .nrl-tutorial-cutout')?.getBoundingClientRect();
+      return r ? { name: 'the ring', x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    });
+    if (next) {
+      await touch(next);
+      report.taps.push(`${seconds()}s ${await guide()}: ${next.name}`);
+    }
+    await page.waitForTimeout(700);
+  }
 }
 
 async function watchMatch() {
-  // The same table, less the skip: this one is watched.
-  const rows = ON_SCREEN.filter(([name]) => name !== 'skip the match');
-  const until = Date.now() + 60_000;
-  while (!(await page.locator('[data-match-panel]').count())) {
-    noErrors();
-    if (Date.now() > until) throw new Error(`no match opened, with ${await onTop()} on screen`);
-    const next = await reachable(rows);
-    if (next) await touch(next);
-    await page.waitForTimeout(300);
-  }
+  await tap('[data-expansion-work]');
+  await followTheRing('the first match', async () => (await page.locator('[data-match-panel]').count()) > 0);
   await page.locator('#game-root canvas').waitFor();
   // It opens in Highlights (#100). The scouting card's own button starts it; the last speed is the fastest.
   if (await page.locator('[data-watch="highlights"]').getAttribute('aria-pressed') !== 'true') throw new Error('the match did not open in Highlights');
@@ -207,13 +226,14 @@ async function watchMatch() {
   await tap('[data-calls]');
   await tap('[data-call="three"]:not([disabled])');
   const full = page.locator('[data-back-to-club]');
-  let stops = 0;
+  let stops = 0, hints = 0;
   for (const end = Date.now() + MATCH_MS; !(await full.count()); await page.waitForTimeout(250)) {
     noErrors();
     // The highlights stop for the coach at the breaks and on a run: he plays on.
     const on = await reachable([['play on', '[data-match-panel] [data-waiting]']]);
     if (on) {
       // The first time he closes the game instead: the match comes back at the same stop.
+      if (await page.locator('[data-match-hint]').count()) hints++;
       if (!stops) {
         await tap('[data-match-exit]');
         await page.locator('[data-match-panel]').waitFor({ state: 'detached' });
@@ -221,12 +241,16 @@ async function watchMatch() {
         // Continue goes straight back into it.
         await tap('[data-nrl-continue-1]', { timeout: 30_000 });
         await page.locator('[data-match-panel] [data-waiting]').waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(500);
+        // Mick has said it: the hint does not come back with the match.
+        if (await page.locator('[data-match-hint]').count()) hints++;
       }
       await tap('[data-match-panel] [data-waiting]');
       stops++;
     }
     if (Date.now() > end) throw new Error('the match did not reach full time');
   }
+  if (hints !== 1) throw new Error(`the word on making a call was up at ${hints} stops, not one`);
   if (stops < 3) throw new Error(`the highlights stopped ${stops} times, not at every break`);
   await tap('[data-report]');
   await page.locator('[data-box-score]').waitFor();
@@ -243,6 +267,33 @@ async function watchMatch() {
   return `full time ${box.scores.join('–')}, ${box.players} players in the box score, ${stops} stops`;
 }
 
+/** Back at the club after it: build one place and sign one player, by the ring alone. */
+async function buildAndSign() {
+  const before = await read(() => { const s = window.__nrlState(); return { places: s.facilities.length, squad: s.squad.length }; });
+  // Off the report, then off the full-time card.
+  const leave = ['close the dialog', 'back to the club'].map((name) => ON_SCREEN.find((row) => row[0] === name));
+  for (const end = Date.now() + 15_000; await page.locator('[data-match-panel], .nrl-report-modal').count(); await page.waitForTimeout(300)) {
+    if (Date.now() > end) throw new Error(`could not leave the match, with ${await onTop()} on screen`);
+    const next = await reachable(leave);
+    if (next) await touch(next);
+  }
+  // Off the path first: Week 2 has the Concrete Classic, whose buttons sit where the opening's bubble does.
+  await tap('[data-hud="advance"]');
+  await tap('[data-review-events]');
+  await tap('[data-open-opportunity="classic"]');
+  await page.locator('[data-classic-home]').waitFor();
+  const bubble = () => page.locator('.nrl-tutorial-bubble').first();
+  await bubble().waitFor({ state: 'hidden' }).catch(() => { throw new Error('the opening is drawn over the Concrete Classic'); });
+  await page.screenshot({ path: join(OUT, 'classic.png') });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-classic-home]').waitFor({ state: 'detached' });
+  await bubble().waitFor({ state: 'visible' });
+  await followTheRing('the end', () => read(() => window.__nrlState().settings.tutorialDone));
+  const after = await read(() => { const s = window.__nrlState(); return { places: s.facilities.length, squad: s.squad.length }; });
+  if (after.places !== before.places + 1 || after.squad !== before.squad + 1) throw new Error(`the opening ended with ${JSON.stringify(after)}, from ${JSON.stringify(before)}`);
+  return `the opening took ${report.taps.length} taps by the ring`;
+}
+
 async function play() {
   const executablePath = process.env.CHROMIUM_PATH ?? (existsSync(LOCAL_CHROMIUM) ? LOCAL_CHROMIUM : undefined);
   const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ['--use-gl=swiftshader'] });
@@ -255,7 +306,10 @@ async function play() {
     let frozen = false;
     try {
       await stage('new club', newClub);
-      if (!QUICK) await stage('watched match', watchMatch);
+      if (!QUICK) {
+        await stage('watched match', watchMatch);
+        await stage('build and sign', buildAndSign);
+      }
       await stage('end of the season', async () => {
         const at = await playUntil('the end of the season', (s) => s.season > 1 || s.phase === 'next-season-choice', SEASON_MS);
         // Every match since was skipped, so that is how the next one is offered.

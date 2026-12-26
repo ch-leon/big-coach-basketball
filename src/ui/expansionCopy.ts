@@ -5,11 +5,10 @@ import { coachAddress } from './coachName';
 
 export const EXPANSION_COPY = {
   title: "You're in the league",
-  admitted: (club: string): string => `${club} is in the league. You've got the first crack at coaching them.`,
+  admitted: (club: string): string => `${club} is in the league. Home is a tin shed with folding chairs and one light that works most nights.`,
   bank: (money: number): string => `There's ${fmtMoney(money)} in the tin. Cover the weekly bills before anyone starts talking about a Friday shout.`,
   objectives: (goals: readonly Objective[], address?: string): string => `${address ? `${address}, here's` : "Here's"} what the board wants in our first season in the league. ${goals.map((o) => o.text).join(' · ')}.`,
   work: "Righto, let's get to work",
-  skip: 'Skip intro',
   review: "First season in the league done. Let's see how we pulled up.",
 } as const;
 

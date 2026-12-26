@@ -11,6 +11,9 @@ What comes next is on the [roadmap](roadmap.md).
 - **A League career, start to finish.** Three leagues of eight clubs: Local, Championship and
   Premier. New clubs start in Local. A finals title opens the next league. Seasons, finals, the
   off-season and the next season all run, with saves that carry over.
+- **An opening that starts with a match.** Name the club, see the Tin Shed, tap Play Week and coach a short
+  first match at home. Mick says what a call is at the first stop, once. Then two more guided taps: build an
+  Outdoor Court and sign a player ([#101](https://github.com/ch-leon/big-coach-basketball/issues/101)).
 - **Squads of 10 to 12.** Point guard, shooting guard, small forward, power forward and centre. Every
   player has a height and six stats: Speed, Strength, Stamina, Handling, Shooting and Hoops IQ.
 - **Facilities** on the club grounds, with an Outdoor Court, Weights Room, Film Room and more, three
@@ -28,6 +31,8 @@ What comes next is on the [roadmap](roadmap.md).
 - **The Open Cup**, open to all 24 clubs. The club from the lower league hosts, so Arena sides have to visit the Tin
   Shed. Beat a club from a higher league and it is a giant-killing: 60 more supporters and the front page. Cups you
   win stand in the corner of your home court.
+- **The Concrete Classic**, a free 3x3 in Week 2. Send four men and pick Inside, Outside or Fast, or stay home. They come
+  back with XP and heavy legs, and a title brings 60 supporters.
 - **The All-Star weekend**, week 16: send a man in the league's top eight to the dunk contest or the three-point
   shootout and coach him through it.
 - **Pre-season trial games** before the league. No draws anywhere: tied games go to overtime.
@@ -62,6 +67,13 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **A 3x3 before the season.** Week 2 has the Concrete Classic: eight clubs, three quick games and a short report. It is a run for
+  the men who don't get one ([#109](https://github.com/ch-leon/big-coach-basketball/issues/109)).
+- **Recruit by need.** Recruit says the two things your side is shortest of against the clubs in your league:
+  shooting, size, ball handling, defence at the rim or depth, each with its number and its place. Every free
+  agent shows what he adds there, whose minutes he takes, any promise signing him would break, and
+  whether he suits the plan you play
+  ([#107](https://github.com/ch-leon/big-coach-basketball/issues/107)).
 - **Set plays for every club.** Take up to three of the six into a match on Matchday ▸ Game plan, where each says whether it suits
   your five. Call a timeout and you can pick the one to run next. Every rival has plays of its own
   ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
