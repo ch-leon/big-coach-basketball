@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawDrillPlayer, drillPlayerAppearance, drillPose, type DrillPlayerPose } from '../../src/art/drillPlayer';
-import { shotFormFor } from '../../src/art/playerFigure';
+import { motionFor, shotFormFor } from '../../src/art/playerFigure';
 import { buildKit } from '../../src/art/match/kit';
 import { appearanceFor } from '../../src/art/prototype/player';
 import { OPENING_CATALOGUE } from '../../src/content/career/playerCatalogue';
@@ -128,7 +128,7 @@ describe('training drill player art', () => {
     const id = 'older-squad-player';
     const prop = drillPlayerAppearance(id, { position: 'C' });
     const fullback = drillPlayerAppearance(id, { position: 'PG' });
-    expect(prop).toEqual({ ...appearanceFor(id), shotForm: shotFormFor(id), stature: 0 });
+    expect(prop).toEqual({ ...appearanceFor(id), shotForm: shotFormFor(id), motion: motionFor(id), stature: 0 });
     expect(fullback).toEqual(prop);
     expect(drillPlayerAppearance(id)).toEqual(prop);
   });

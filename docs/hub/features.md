@@ -62,6 +62,10 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Recognise a player in motion.** Look for the runner who glides up court, the guard who hangs
+  on the high bounce and the teammate who celebrates with two fist pumps. The stride follows
+  the player into training ([#223](https://github.com/ch-leon/big-coach-basketball/issues/223)).
+
 - **Set plays for every club.** Take up to three of the six into a match on Matchday ▸ Game plan, where each says whether it suits
   your five. Call a timeout and you can pick the one to run next. Every rival has plays of its own
   ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).

@@ -156,8 +156,12 @@ export function drawDrillPlayer(look: Appearance, club: Kit, pose: DrillPlayerPo
   face.blit(reduce(master, 4), 1, 2 - gaze);
   const actor = { ...look, headPixels: face };
   if (pose === 'idle' || pose === 'run' || pose === 'launch') {
+    // Use the small sprite's grounded jog and forward lean on the same six beats.
+    const stride = pose === 'run' ? look.motion?.stride : undefined;
+    const gait = stride === 'glide' ? frame % 6 + 6 : undefined;
+    const drive = pose === 'launch' || stride === 'drive';
     return { pixels: bareLegged(kit, k => drawPrototypePlayer(actor, k, pose === 'idle' ? 'idle' : 'run', frame, 'side', false,
-      undefined, 0, pose === 'launch' ? 'drive' : undefined)) };
+      gait, 0, drive ? 'drive' : undefined)) };
   }
   if (pose === 'winded') return { pixels: bareLegged(kit, k => drawMomentPlayer(actor, k, 'blowing', frame, 'side', false)) };
 
