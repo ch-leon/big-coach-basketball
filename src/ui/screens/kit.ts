@@ -13,7 +13,8 @@ import {
 } from '../../art/match/kit';
 import { kitPreviewArt } from '../../art/kitPreview';
 import { hexToInt } from '../../art/pixel';
-import { appearanceFor, drawPrototypePlayer } from '../../art/prototype/player';
+import { playerFigure } from '../../art/playerFigure';
+import { drawPrototypePlayer } from '../../art/prototype/player';
 import { encodeCanvas, portraitDataUrl } from '../../art/portrait';
 import { overallRating } from '../../data/player';
 import {
@@ -86,7 +87,7 @@ export function openKitDesigner(): HTMLElement {
   const star = selected ?? ranked[0];
   const number = selected && numbers?.get(selected.id);
   const playerKey = star?.appearanceKey ?? star?.id ?? 'kit';
-  const look = appearanceFor(playerKey, star?.position);
+  const look = playerFigure(playerKey, star?.heightCm);
 
   const preview = el('div', { class: 'nrl-kit-preview' });
   const controls = el('div', { class: 'nrl-kit-controls' });

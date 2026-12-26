@@ -3,15 +3,18 @@ import { OUTLINE, type Kit } from './match/kit';
 import { bentContactArm, fitLegs } from './match/limbs';
 import { drawMomentPlayer } from './match/moments';
 import { PixelBuffer, shade } from './pixel';
-import { drawHead } from './prototype/head';
-import { appearanceFor, CENTRE, drawPrototypePlayer, PAINT_FOOT, PAINT_H, stand, WIDTH, type Appearance, type Facing } from './prototype/player';
+import { head } from '../labs/art/chibi/head';
+import { palette } from '../labs/art/chibi/ink';
+import { reduce } from '../labs/art/chibi/scale';
+import { playerFigure } from './playerFigure';
+import { CENTRE, drawPrototypePlayer, PAINT_FOOT, PAINT_H, stand, WIDTH, type Appearance, type Facing } from './prototype/player';
 import { add, blend, blendBody, body, contactPainter, type Body, type Point } from './prototype/tackle';
 
 export type DrillPlayerPose = 'idle' | 'run' | 'launch' | 'stair' | 'winded' | 'pass' | 'catch' | 'lift' | 'liftSetup' | 'watch' | 'point' | 'bath' | 'shoot';
 export interface DrillPlayerFrame { pixels: PixelBuffer; anchor?: Point }
 
-export function drillPlayerAppearance(id: string, player?: Pick<Player, 'appearanceKey' | 'position'>): Appearance {
-  return appearanceFor(player?.appearanceKey ?? id, player?.position);
+export function drillPlayerAppearance(id: string, player?: Pick<Player, 'appearanceKey' | 'position'> & { heightCm?: number }): Appearance {
+  return playerFigure(player?.appearanceKey ?? id, player?.heightCm);
 }
 
 export interface DrillPose {
@@ -138,13 +141,21 @@ function bareLegged(kit: Kit, draw: (kit: Kit) => PixelBuffer): PixelBuffer {
  */
 export function drawDrillPlayer(look: Appearance, club: Kit, pose: DrillPlayerPose, frame: number): DrillPlayerFrame {
   const kit = onCourt(club, look);
+  const sample = drillPose(pose, frame);
+  // Keep finer cuts and accessories when the very same match head is reduced
+  // to the drill sprite's 17 × 18 mount. Paint once even for the three kit passes.
+  const face = new PixelBuffer(17, 18);
+  const master = head(look, palette(look, kit), sample?.facing ?? 'side', 0, sample?.blink);
+  const gaze = Math.round(sample?.gaze ?? 0);
+  face.blit(reduce(master, 4), 1, 2 - gaze);
+  const actor = { ...look, headPixels: face };
   if (pose === 'idle' || pose === 'run' || pose === 'launch') {
-    return { pixels: bareLegged(kit, k => drawPrototypePlayer(look, k, pose === 'idle' ? 'idle' : 'run', frame, 'side', false,
+    return { pixels: bareLegged(kit, k => drawPrototypePlayer(actor, k, pose === 'idle' ? 'idle' : 'run', frame, 'side', false,
       undefined, 0, pose === 'launch' ? 'drive' : undefined)) };
   }
-  if (pose === 'winded') return { pixels: bareLegged(kit, k => drawMomentPlayer(look, k, 'blowing', frame, 'side', false)) };
+  if (pose === 'winded') return { pixels: bareLegged(kit, k => drawMomentPlayer(actor, k, 'blowing', frame, 'side', false)) };
 
-  const sample = drillPose(pose, frame)!;
+  if (!sample) throw new Error(`Missing drill pose ${pose}`);
   const b = new PixelBuffer(WIDTH, PAINT_H);
   const brush = contactPainter(b);
   const p = fitLegs(sample.body);
@@ -155,19 +166,14 @@ export function drawDrillPlayer(look: Appearance, club: Kit, pose: DrillPlayerPo
   brush.legs(p, look, { ...kit, trim: kit.sock });
   // In side view both shoulders turn toward the crate, leaving room for a paired grip.
   arm(add(p.shoulder, sample.prop ? 0 : -4, 0), sample.far, true);
+  // The chin lifts with the gaze. Keep the neck joined to the shoulders.
+  b.fillRect(p.shoulder[0], p.shoulder[1] - 4, 3, 5, shade(look.skin, .72));
   brush.torso(p, look, kit);
-  const face = drawHead(look, kit, sample.facing ?? 'side', 0, sample.gaze ?? 0);
   const front = sample.facing === 'front';
   if (sample.effort) {
     const x = front ? 8 : 11;
-    face.fillRect(x, 13, 3, 2, 0x481e2e);
-    face.set(x + 1, 14, 0xe6756b);
-  }
-  if (sample.blink) {
-    for (const x of front ? [5, 10] : [11]) {
-      face.fillRect(x, 9, 3, 3, look.skin);
-      face.fillRect(x, 10, 3, 1, OUTLINE);
-    }
+    face.fillRect(x, 14 - gaze, 3, 2, 0x481e2e);
+    face.set(x + 1, 15 - gaze, 0xe6756b);
   }
   b.blit(face, Math.round(p.head[0]), Math.round(p.head[1]));
   arm(add(p.shoulder, 4, 0), sample.near, false);

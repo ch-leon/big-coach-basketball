@@ -29,10 +29,20 @@ export function drawBust(look: ChibiLook, kit: Kit, mouth: Mouth) {
 /** Keep the original 12:13 image ratio even in auto-height player details. */
 export function framedBust(look: ChibiLook, kit: Kit, mouth: Mouth) {
   const frame = new PixelBuffer(84, 91);
-  frame.fillRect(0, 0, 84, 91, 0x0d0b14);
+  const border = 0x0d0b14;
+  const bottom = frame.h - 3;
+  frame.fillRect(0, 0, frame.w, frame.h, border);
   frame.fillRect(2, 3, 80, 85, 0x394766);
   frame.fillRect(2, 39, 80, 49, 0x303b59);
   frame.fillRect(2, 62, 80, 26, 0x272e49);
-  frame.blit(drawBust(look, kit, mouth), 2, 8);
+  // Move the whole bust, keeping the original face and collar together.
+  // Fill the lower edge of the jersey when the taller crop exposes it.
+  const bust = drawBust(look, kit, mouth);
+  const y = 8 - look.stature;
+  frame.blit(bust, 2, y);
+  // The shorter crop extends below the picture. Keep all three border rows clear.
+  if (y + bust.h > bottom) frame.fillRect(0, bottom, frame.w, frame.h - bottom, border);
+  const stride = frame.w * 4;
+  for (let row = y + bust.h; row < bottom; row++) frame.data.copyWithin(row * stride, (row - 1) * stride, row * stride);
   return frame;
 }

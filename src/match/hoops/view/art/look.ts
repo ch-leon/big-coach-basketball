@@ -62,4 +62,7 @@ export interface Identity {
   name: string;
   num: number;
   pos: Position;
+  id?: number;
+  rosterKey?: string;
+  heightCm?: number;
 }

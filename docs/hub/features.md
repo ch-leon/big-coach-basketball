@@ -88,6 +88,9 @@ A career from the rugby league game does not open here.
   page show the count and who has the spots, and a better Scout Office lists more of them. A career already
   going gets them when its next season starts
   ([#105](https://github.com/ch-leon/big-coach-basketball/issues/105)).
+- **Recognise your players.** A guard covering centre keeps his build and shoes. A junior who grows past
+  190 or 202 cm stands taller on his card, at training and on the court. Replays use the height recorded that day
+  ([#200](https://github.com/ch-leon/big-coach-basketball/issues/200)).
 - **Juniors who might grow.** About half of the men who arrive aged 17 to 19 have height still to come, up to 10 cm.
   The card shows a range that is always true, and a better Academy narrows it. They grow between
   seasons and are done by 21. Men already in a career keep their height; new juniors can grow

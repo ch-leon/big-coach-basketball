@@ -2,7 +2,7 @@
 // scene (match/hoops/allstar/scene.ts) with the men's faces and names, the picks saved as the
 // coach makes them, and the way back to the grounds.
 import Phaser from 'phaser';
-import { appearanceFor } from '../art/prototype/player';
+import { playerFigure } from '../art/playerFigure';
 import { bus } from '../core/events';
 import { getState, setState } from '../core/state';
 import { shirtNumber, shortName } from '../match/club/sheets';
@@ -47,7 +47,7 @@ export function allStarNight(event: StarEvent): ClubNight | null {
     venue: { level: 3, fill: 0.97 },
     lookFor: (man) => {
       const m = field[man.id - FIRST];
-      return m ? appearanceFor(m.appearanceKey ?? m.id, m.position) : null;
+      return m ? playerFigure(m.appearanceKey ?? m.id, m.heightCm) : null;
     },
     muted: () => getState().settings.muted,
     toggleMute: () => {

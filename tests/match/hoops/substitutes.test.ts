@@ -22,7 +22,7 @@ function roster(home = 'red', away = 'blue'): { name: string; num: number; hoope
   const t = labSides(home, away);
   return SIDES.flatMap((side) => {
     const men = [...t[side].players, ...t[side].bench];
-    const art = hooperTeam(men.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos })));
+    const art = hooperTeam(men.map((p, i) => ({ ...p, side, rosterKey: `${t[side].id}/${i}` })));
     return men.map((p, i) => ({ name: p.name, num: p.num, hooper: art[i]! }));
   });
 }

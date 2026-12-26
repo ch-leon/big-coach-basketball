@@ -46,8 +46,7 @@ Live in the lab since 23 December 2026
 ([#7](https://github.com/ch-leon/big-coach-basketball/issues/7)). Leon's call on the lab's
 first players was that they were too far from the rugby game's; these replaced them.
 
-They are drawn by the rugby match's own chibi painters (`src/labs/art/chibi/`, imported,
-never edited, so a merge from nrl-sim brings its improvements here): the same heads, faces
+They are drawn by the rugby match's own chibi painters (`src/labs/art/chibi/`). They share the same heads, faces
 and cuts, skin and cloth ramps, three builds, forearms and hands, outline, and the same
 reduction from a drawing at four texels to a match pixel down to two. The run is the rugby
 runner's twelve-beat stride (`carryStride`).
@@ -57,9 +56,26 @@ runner's twelve-beat stride (`carryStride`).
 | `kit.ts` | What a footy player doesn't wear: singlet, bare upper arms, long shorts, crew socks, high-tops, the number (cream on a dark backing; dark on a light singlet), the ball |
 | `poses.ts` | Every action as a few key poses, solved into joints from where the hands and feet are, with frames blended between them |
 | `body.ts` | Puts one frame together, and says where the ball, hands, chest and crown are in it (`hooperAnchors`) |
-| `cast.ts` | Who looks like whom: a hash of the player's identity, one look each for all twenty (`hooperMen`), no two haircuts alike among a side's ten (the starters pick first); the rugby game's finer details (`faceDetails`: the cut within a haircut, eyes, nose, whiskers, a scar, freckles or a missing tooth); guards lean and short, bigs broad and tall |
+| `cast.ts` | One look per player for the court and bench. The club supplies each player's own figure. Generated lab teams use a roster key and give each player on a side a different cut. |
 | `picture.ts` | What a frame shows (action, frame, view, left, moving, ball), the frames in each action, when the ball leaves or reaches the hands |
 | `frames.ts` | Paints a frame when it is first asked for and keeps it in the rugby match's bounded store |
+
+**Player identity · implemented 26 December 2026 · [#200](https://github.com/ch-leon/big-coach-basketball/issues/200).**
+`src/art/playerFigure.ts` uses the permanent appearance key, falling back to the career ID, for
+face, build and shoes. The number and kit are separate. The match uses the recorded sheet,
+including centimetres, so a later growth spurt cannot change that replay. Where an old entry
+lacks an ID, keep its old named face and use the generated roster for the body. Missing height
+gives a middle figure.
+
+- **Three sizes.** Below 191 cm, 191–202 cm and 203 cm or taller. These steps put most point
+  guards and centres at opposite ends, leaving room to notice a junior cross a boundary.
+  From short to tall the crown rises nine art pixels on court and four in training. The bench
+  shows a smaller rise above a fixed seat. The card shifts the crop with the head and shoulders.
+  All three use the same measurements for game purposes as before.
+- **Repeatable examples** for #222, #223 and #226 from the opening catalogue, using
+  `profileAppearanceKey(id)` with the recorded height. Clancy Tacklebox (`v1-preset-clancy-tacklebox`,
+  186 cm) is compact, Jaxon Moengaroa (`v1-local-007`, 198 cm) stocky and Isaac Chargeworth
+  (`v1-local-010`, 207 cm) lean. For #169 the growth regression uses 190 → 192 cm at rollover.
 
 - **Not from the rugby game:** nobody wears a scrum cap, or has the swollen ear that goes
   with scrums.

@@ -27,6 +27,17 @@ describe('training drill player art', () => {
     expect(face(profiles[0])).not.toEqual(face(profiles[1]));
   });
 
+  it('keeps a topknot distinct from a ponytail in the small drill pictures', () => {
+    const appearanceKey = profileAppearanceKey('v1-preset-clancy-tacklebox');
+    const look = drillPlayerAppearance('guard', { appearanceKey, position: 'PG', heightCm: 186 });
+    expect(look.cut).toBe('topknot');
+    const { cut: _knot, ...tail } = look;
+    for (const pose of ['run', 'winded', 'shoot'] as const) {
+      const pixels = (a: typeof look) => drawDrillPlayer(a, kit, pose, 1).pixels.data;
+      expect(pixels(look)).not.toEqual(pixels(tail));
+    }
+  });
+
   it('keeps fixed-profile pixels across career IDs for all drill poses', () => {
     const poses = Object.keys(frames) as DrillPlayerPose[];
     for (const profile of profiles) {
@@ -112,13 +123,12 @@ describe('training drill player art', () => {
     }
   });
 
-  it('uses the legacy career ID and the natural position when the saved art key is absent', () => {
+  it('uses the legacy career ID even when his slot changes', () => {
     const id = 'older-squad-player';
     const prop = drillPlayerAppearance(id, { position: 'C' });
     const fullback = drillPlayerAppearance(id, { position: 'PG' });
-    expect(prop).toEqual(appearanceFor(id, 'C'));
-    expect(prop.build).toBe('stocky');
-    expect(fullback.build).toBe('lean');
-    expect(drillPlayerAppearance(id)).toEqual(appearanceFor(id));
+    expect(prop).toEqual({ ...appearanceFor(id), stature: 0 });
+    expect(fullback).toEqual(prop);
+    expect(drillPlayerAppearance(id)).toEqual(prop);
   });
 });

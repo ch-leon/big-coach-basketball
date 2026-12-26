@@ -152,6 +152,9 @@ export interface ManView {
   pos: Position;
   num: number;
   name: string;
+  /** Drawing inputs for the generated lab cast. Older pictures can lack them. */
+  rosterKey?: string;
+  heightCm?: number;
   /** Personal fouls; in foul trouble now (he would sit); fouled out. */
   fouls: number;
   trouble: boolean;

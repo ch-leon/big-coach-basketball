@@ -8,7 +8,7 @@ import { getState, setState, type Fixture } from '../core/state';
 import type { TeamSheet } from '../sim/events';
 import { facilityLevel } from '../systems/economy';
 import { matchVenue } from '../systems/homeCourt';
-import { appearanceFor } from '../art/prototype/player';
+import { sheetFigure } from '../art/playerFigure';
 import { Runner, TICK_S } from '../match/core/engine';
 import { clubEvents, clubFactory, clubResult, matchClock, type ClubSim } from '../match/club/match';
 import { matchKits } from '../match/club/kits';
@@ -116,11 +116,8 @@ export class ClubMatchScene extends HoopsScene {
     super.init({
       controller: { runner: this.runner },
       venue: matchVenue(getState(), match.fixture),
-      // The face he has on every screen at the club.
-      lookFor: (man) => {
-        const entry = this.sides.men[man.id]?.entry;
-        return entry ? appearanceFor(entry.appearanceKey ?? entry.id ?? entry.name, entry.position) : null;
-      },
+      // Draw from that day's sheet, even if a junior has grown since.
+      lookFor: (man) => sheetFigure(this.sides.men[man.id]?.entry, man.rosterKey),
       onLayout: (l) => this.place(l),
     });
   }

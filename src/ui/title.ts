@@ -27,7 +27,7 @@ import {
 } from '../config';
 import { defaultKitDesign, kitFromDesign, type Kit } from '../art/match/kit';
 import { kitPreviewArt } from '../art/kitPreview';
-import { appearanceFor } from '../art/prototype/player';
+import { playerFigure } from '../art/playerFigure';
 import { startTitleMusic, stopTitleMusic } from '../fx/titleMusic';
 import { CAPTAIN_ID, OPENING_CATALOGUE } from '../content/career/playerCatalogue';
 import { profileAppearanceKey } from '../data/playerAppearance';
@@ -937,7 +937,7 @@ export function showTitleFlow(root: HTMLElement, error?: string): Promise<TitleC
       const captain = previewArt && OPENING_CATALOGUE.find((player) => player.id === CAPTAIN_ID);
       // Use the opening captain in his natural slot to model the new kit.
       const sample = captain && {
-        look: appearanceFor(profileAppearanceKey(captain.id), captain.position),
+        look: playerFigure(profileAppearanceKey(captain.id), captain.heightCm),
         number: LINEUP_SLOTS.indexOf(captain.position) + 1,
       };
       const jerseyBack = mk('img', 'nrl-title-jersey');

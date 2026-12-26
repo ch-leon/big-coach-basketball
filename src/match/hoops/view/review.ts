@@ -43,7 +43,7 @@ const INK = '#191629';
 const sides = labSides('red', 'blue');
 const cast = (['home', 'away'] as const).flatMap((side) => {
   const five = sides[side].players;
-  return hooperTeam(five.map((p) => ({ side, name: p.name, num: p.num, pos: p.pos }))).map((hooper, i) => ({ hooper, label: `${side} ${five[i]!.pos} ${five[i]!.num} ${five[i]!.name}` }));
+  return hooperTeam(five.map((p, i) => ({ ...p, side, rosterKey: `${sides[side].id}/${i}` }))).map((hooper, i) => ({ hooper, label: `${side} ${five[i]!.pos} ${five[i]!.num} ${five[i]!.name}` }));
 });
 const frames = new HooperFrames();
 const image = new ImageData(FRAME_W, FRAME_H);

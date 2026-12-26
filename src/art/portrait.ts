@@ -4,7 +4,8 @@ import { kitFromColors, type Kit } from './match/kit';
 import { drawPortraitHead, type Mouth } from './portraitHead';
 import type { HeadLook } from './prototype/head';
 import type { Position } from '../core/state';
-import { appearanceFor, type Appearance } from './prototype/player';
+import type { Appearance } from './prototype/player';
+import { playerFigure } from './playerFigure';
 import type { PlayerAppearanceIdentity } from '../data/playerAppearance';
 export { mouthForPlayer } from './playerExpression';
 
@@ -86,7 +87,7 @@ export function encodeCanvas(buf: PixelBuffer): string {
 const cache = new Map<string, string>();
 const MAX_CACHED_PORTRAITS = 512;
 
-type PortraitPlayer = PlayerAppearanceIdentity & { position?: Position };
+type PortraitPlayer = PlayerAppearanceIdentity & { position?: Position; heightCm?: number };
 type Renderer = (look: Appearance, kit: Kit, mouth: Mouth) => PixelBuffer;
 let renderer: Renderer = buildPortrait;
 
@@ -104,7 +105,7 @@ export function setPortraitRenderer(draw: Renderer = buildPortrait): void {
 export function portraitDataUrl(player: string | PortraitPlayer, kit: Kit, encode: PortraitEncoder = encodeCanvas): string {
   const playerKey = typeof player === 'string' ? player : player.appearanceKey ?? player.id;
   const original = renderer === buildPortrait;
-  const look = appearanceFor(playerKey, original || typeof player === 'string' ? undefined : player.position);
+  const look = playerFigure(playerKey, typeof player === 'string' ? undefined : player.heightCm);
   const mouth = look.restingMouth;
   // The study also paints build-dependent cheeks and the kit's resolved shades.
   const key = original ? portraitKey(look, kit, mouth) : JSON.stringify([look, kit]);
