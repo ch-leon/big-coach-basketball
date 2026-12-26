@@ -101,6 +101,11 @@ gone. `Stage` puts the bodies and the ball in the picture; it has no Phaser in i
   spot are drawn a body apart. A jump lifts him
   off his shadow, which shrinks.
 - **Ball screens and Up High** ([#212](https://github.com/ch-leon/big-coach-basketball/issues/212), 26 December 2026).
+  In the brace the screener stacks his forearms against the ribs and shortens the last steps.
+  Stocky players sit six drawing units lower with a wider base and the shoulders behind the hips.
+  This uses the existing build for a readable silhouette (#223). It adds no contact or influence on the pick.
+  Only a stationary screen fixes both feet. In Red v Blue seed 7 compare ticks 663–665 to the
+  standing brace in the pose viewer. The live screener is still moving when he starts to roll.
   The snapshot names the handler, screener and their current defenders from `markOf`. The big shortens his step
   inside 2.5 m of the defender and tucks his elbows. His feet still step while travelling above 0.4 m/s.
   He turns to the hoop and offers a hand for the first 0.35 s if his job becomes a cut. The handler shields
