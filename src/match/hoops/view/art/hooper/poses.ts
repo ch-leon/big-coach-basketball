@@ -478,18 +478,67 @@ export function bounce(beat: number): number {
   return t < floor ? (t / floor) ** 1.35 : 1 - ((t - floor) / (1 - floor)) ** 0.72;
 }
 
+// Both hands ready, the free forearm guarding the bounce. Switch which hand
+// follows the ball only at the floor, while both palms are open.
+function lowHandle(base: Pose, ball: P, dir: number, beat: number): Pose {
+  const arm = (side: number, shoulder: P): Arm => {
+    const active = side === dir;
+    const reach = Math.min(1, Math.abs(ball[0] - CENTRE) / 28);
+    const target: P = active
+      ? [ball[0] - 5 * side, Math.min(ball[1] - 15, base.hip[1] - 6)]
+      : [CENTRE + 32 * side, base.hip[1] - 16];
+    const wrist = mid([CENTRE + 16 * side, base.hip[1] - 10], target, reach);
+    return {
+      shoulder, wrist, elbow: joint(shoulder, wrist, 20.5, [side, 0.8]),
+      hand: active ? 'palm' : 'open', aim: side === 1 ? 30 : 150, layer: 'top',
+    };
+  };
+  return { ...base, ball, spin: 0.4 + bounce(beat) * 1.4, nearArm: arm(-1, base.nearArm.shoulder), farArm: arm(1, base.farArm.shoulder) };
+}
+
+/** Load the outside foot, drop the shoulder and spring out the other side.
+ * The normal bounce still reaches the floor on beat six, in time with the sound. */
+function crossover(a: ChibiLook, view: View, base: Pose, beat: number, from: number): Pose {
+  const plant = solve(a, view, {
+    dip: 17, lean: from * (6 - beat) * 2, tilt: from * (6 - beat) * 2,
+    near: [-34, 0, -6], far: [34, 0, 6], nearArm: HANG_NEAR, farArm: HANG_FAR,
+  });
+  const body = blend(base, plant, Math.min(1, beat / 4, (12 - beat) / 4));
+  const t = Math.max(-1, Math.min(1, (6 - beat) / 4));
+  const x = CENTRE + from * t * (view === 'side' ? 32 : 42);
+  const ball: P = [x, mixNum(body.hip[1], FLOOR - 14, bounce(beat))];
+  return lowHandle(body, ball, beat < 6 ? from : -from, beat);
+}
+
 /** One hand on the bounce ahead of him, the other arm up as a guard (standing) or pumping (running). */
-function dribble(a: ChibiLook, view: View, beat: number, moving: boolean): Pose {
+function dribble(a: ChibiLook, view: View, beat: number, moving: boolean, handle: HooperPicture['handle']): Pose {
   const side = view === 'side';
   const base = moving ? run(a, view, beat) : solve(a, view, {
     dip: 11 + Math.round(2 * bounce(beat)), lean: 9, near: [-21, 0, 0], far: [22, 0, 0],
     nearArm: side ? { to: [20, 24] } : { to: [view === 'back' ? -14 : 8, view === 'back' ? 20 : 22], hand: 'open', ...(view === 'back' && { layer: 'over' as const }) },
     farArm: side ? { to: [26, 10], hand: 'open' } : { to: [16, 22] },
   });
+  if (handle === 'cross' || handle === 'reverse') return crossover(a, view, base, beat, handle === 'cross' ? 1 : -1);
+  if (handle === 'off' || handle === 'shield') {
+    const dir = handle === 'off' ? -1 : 1;
+    const x = CENTRE + dir * (side ? 32 : 39);
+    const top = base.hip[1] + 4;
+    const ball: P = [x, mixNum(top, FLOOR - 14, bounce(beat))];
+    return lowHandle(base, ball, dir, beat);
+  }
+  // Push the first two strides out into open court. Stretch the leading foot
+  // on the swing, without shifting the point at which it meets the floor.
+  if (handle === 'push') {
+    for (const leg of [base.near, base.far]) {
+      const reach = Math.max(0, leg.ankle[0] - CENTRE) * 0.24;
+      leg.ankle = sum(leg.ankle, reach, 0);
+      leg.knee = sum(leg.knee, 0.6 * reach, -0.35 * reach);
+    }
+  }
   // Waist high at the top; the hand rides it down a little way, waits, and takes it back.
   const down = bounce(beat);
   const top = base.hip[1] - 5;
-  const x = base.neck[0] + (side ? 32 : 40);
+  const x = base.neck[0] + (side ? 32 : 40) + (handle === 'push' ? 9 + 10 * down : 0);
   const ball: P = [x + (moving ? 3 : 1) * down, top + (FLOOR - 14 - top) * down];
   const wrist: P = [x - 6, Math.min(top - 15 + 11 * Math.min(1, 1.6 * down), ball[1] - 15)];
   const arm = side ? base.nearArm : base.farArm;
@@ -504,7 +553,7 @@ export function hooperPose(a: ChibiLook, p: HooperPicture): Pose {
   const f = reel(p.anim, p.frame);
   if (p.anim === 'run') return run(a, p.view, f);
   if (p.anim === 'trudge') return trudge(a, p.view, f);
-  if (p.anim === 'dribble') return dribble(a, p.view, f, p.moving);
+  if (p.anim === 'dribble') return dribble(a, p.view, f, p.moving, p.handle);
   if (p.anim === 'defend') return defend(a, p.view, f, p.moving);
   const t = TIMING[p.anim]?.[f] ?? 0;
   const k = keys(p.anim, p.view);

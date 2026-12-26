@@ -27,6 +27,8 @@ export interface HooperPicture {
   ball: boolean;
   /** Eyes shut for a moment. */
   blink?: boolean;
+  /** Which hand takes the bounce in the unmirrored picture. Plain dribbles need no variant. */
+  handle?: 'off' | 'cross' | 'reverse' | 'shield' | 'push' | undefined;
 }
 
 /**

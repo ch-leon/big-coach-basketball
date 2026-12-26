@@ -7,6 +7,7 @@
 // follow the ball through a whole match. World px throughout, unsnapped.
 //
 // It only reads the match. Nothing it does reaches the sim.
+import { Dribble } from './dribble';
 import { TICK_S } from '../../core/engine';
 import { ballPlace } from '../ball';
 import { attackDir, hoopAt, hoopOf } from '../court';
@@ -128,6 +129,7 @@ export class Stage {
   readonly bench: BenchView;
   /** The ten places on the floor. */
   readonly bodies: StageBody[];
+  private readonly dribbles: Dribble[];
   readonly ball: StageBall = { x: 0, ground: 0, height: 0, loose: true, by: -1, depth: 0 };
   readonly moments: Moments = emptyMoments();
   /** The dunk being watched, or null. */
@@ -155,6 +157,7 @@ export class Stage {
   constructor(s: HoopsSnapshot, lookFor?: LookFor) {
     this.men = hooperMen(s.men, lookFor);
     this.bench = new BenchView(s);
+    this.dribbles = s.players.map(() => new Dribble());
     this.bodies = s.players.map((p) => this.men[p.man]!).map((hooper, i) => ({
       hooper,
       motion: { speed: 0, cycle: i * 0.29, gather: -1, atRim: false, boarding: false, lift: 0, moving: false, floored: NaN },
@@ -189,11 +192,14 @@ export class Stage {
     this.settle(jumped);
     // Play picks up from the snapshot before the one a seek or a step stopped on: a tick back is a jump to the bench.
     const again = jumped || this.ctx.snap.tick < this.lastTick;
+    // The lab's single-tick button has zero elapsed play time. Keep the dribble
+    // across consecutive steps, but discard any unfinished transfer on a seek.
+    const step = jumped && dt === 0 && this.lastTick >= 0 && this.ctx.snap.tick === this.lastTick + 1;
     this.lastTick = this.ctx.snap.tick;
     this.changeOver(again);
     const { mood, beat } = crowdMood(this.ctx.snap, this.moments, this.ctx.time);
     this.bench.update(this.ctx.snap, this.ctx.time, history, dt, again, mood, beat, (place) => ({ x: this.bodies[place]!.x, y: this.bodies[place]!.ground }));
-    for (let i = 0; i < this.bodies.length; i++) this.body(i, prev, cur, alpha, dt, jumped);
+    for (let i = 0; i < this.bodies.length; i++) this.body(i, prev, cur, alpha, dt, jumped, step);
     this.placeBall(prev, cur, alpha, dt, jumped);
   }
 
@@ -248,7 +254,7 @@ export class Stage {
     return left > 0;
   }
 
-  private body(i: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, dt: number, jumped: boolean): void {
+  private body(i: number, prev: HoopsSnapshot, cur: HoopsSnapshot, alpha: number, dt: number, jumped: boolean, step: boolean): void {
     const { pick, ctx, vec } = this;
     const b = this.bodies[i]!;
     const now = ctx.snap;
@@ -278,9 +284,10 @@ export class Stage {
       b.motion.moving = false;
       b.motion.floored = NaN;
     }
+    if (step && b.picture.anim === 'dribble') b.motion.cycle += TICK_S * cycleRate('dribble', b.motion.speed);
     pickAnim(i, b.motion, ctx, pick);
     // A dribble starts in the hand (after a jump there is no telling when it started).
-    if (!jumped && pick.anim === 'dribble' && b.picture.anim !== 'dribble') {
+    if (pick.anim === 'dribble' && ((jumped && !step) || b.picture.anim !== 'dribble')) {
       b.motion.cycle = 0;
       pick.frame = 0;
     }
@@ -304,6 +311,9 @@ export class Stage {
     f.moving = pick.moving;
     f.ball = pick.ball;
     f.blink = pick.blink;
+    const dribble = this.dribbles[i]!;
+    if ((jumped && !step) || f.anim !== 'dribble') dribble.reset();
+    f.handle = f.anim === 'dribble' ? dribble.pick(now, i, f) : undefined;
     courtToWorld(mix(q.at.x, p.at.x, alpha), mix(q.at.y, p.at.y, alpha), 0, this.pt);
     const [wasX, wasGround, wasAway] = [b.x, b.ground, b.away];
     b.x = this.pt.x;
