@@ -237,6 +237,15 @@ Passing from 60 adds or takes 0.2. A pass that fails is deflected to a loose bal
 intercepted (35%) or thrown away (15%). A basket within two seconds of the catch and no
 more than one dribble credits an assist.
 
+**Receiving a live pass (#218, 26 December 2026).** Show the target hands and reach over the
+last quarter-second of flight, compressed to fit a short pass. The receiver reaches even if the
+ball will be tipped or thrown away. The ball stays in flight until the actual catch. He gives
+at the elbows, draws the ball in and sets his feet over 0.15 seconds. A new pass, dribble or
+shot takes over immediately. The view reads the passer and catch tick from the current holder's
+snapshot, so a seek into the catch works too. The tap, inbound and alley-oop keep their own
+timing. In the Red v Blue lab at seed 7, compare Stoden catching at tick 683 and passing at 686
+with Wesrett catching at 1514 and beginning his corner shot at 1517.
+
 **The alley-oop (added).** With a man cutting to the rim, or a runner on a break, and nobody waiting
 there, the passer may throw it up at the hoop instead. Tall men and good finishers are thrown it most.
 It goes over the defence but is harder to complete (−8), and the man who catches it is already on his

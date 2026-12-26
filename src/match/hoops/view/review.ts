@@ -18,6 +18,7 @@ const ROWS: readonly { name: string; anim: HoopsAnim; moving: boolean }[] = [
   { name: 'run', anim: 'run', moving: true },
   { name: 'dribble', anim: 'dribble', moving: false },
   { name: 'dribble, running', anim: 'dribble', moving: true },
+  { name: 'receive', anim: 'receive', moving: false },
   { name: 'hold', anim: 'hold', moving: false },
   { name: 'pass', anim: 'pass', moving: false },
   { name: 'jump shot', anim: 'jumpShot', moving: false },

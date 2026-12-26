@@ -165,8 +165,8 @@ describe('whole matches on the stage', () => {
   });
 
   it('and is caught: the ball in flight ends in the hands that take it', () => {
-    // Most turn to the hoop as they take it; the ball is on its way to where their hands will be.
-    const caught = jumps((a, b) => a.kind === 'pass' && a.by < 0 && b.anim === 'hold' && !b.loose);
+    // A live receiver meets the pass. A tap or inbound still goes to a standing hold.
+    const caught = jumps((a, b) => a.kind === 'pass' && a.by < 0 && (b.anim === 'hold' || b.anim === 'receive') && !b.loose);
     expect(caught.length).toBeGreaterThan(100);
     expect(mean(caught)).toBeLessThan(6.5);
     expect(Math.max(...caught)).toBeLessThan(22);
