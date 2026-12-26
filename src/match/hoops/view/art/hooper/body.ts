@@ -1,15 +1,15 @@
 // src/match/hoops/view/art/hooper/body.ts — puts a basketball player together. The same
 // order of work as the rugby match's drawCarry (labs/art/chibi/carry.ts): limbs, kit and
 // head painted at four texels to a match pixel, one ink outline round the lot, then one
-// reduction to the 88-pixel art's scale. The head, forearms, hands, ramps, outline and
+// reduction to the 88-pixel art's scale. The head, forearms, ramps, outline and
 // reduction are the rugby players' own; the kit is kit.ts and the pose is poses.ts.
 import { buildKit, type Kit } from '../../../../../art/match/kit';
 import { grasp } from '../../../../../labs/art/chibi/ball';
 import { reflected, tiltedFace } from '../../../../../labs/art/chibi/carry';
 import { head } from '../../../../../labs/art/chibi/head';
-import { ink, palette, PixelBuffer, type Colour, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
+import { ink, palette, tools, PixelBuffer, type Colour, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
 import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
-import { callingHand, distant, fist, forearm } from '../../../../../labs/art/chibi/limbs';
+import { callingHand, distant, fist, forearm, turn } from '../../../../../labs/art/chibi/limbs';
 import { reduce } from '../../../../../labs/art/chibi/scale';
 import type { Side } from '../../../court';
 import { KIT_BASE, type SideColours } from '../look';
@@ -54,10 +54,22 @@ export interface Anchors {
   crown: { x: number; y: number };
 }
 
+// A loose guard with the fingers together, seen edge-on across the jersey.
+function guardHand(b: PixelBuffer, arm: Arm, c: Colour): void {
+  const { f, g, l } = tools(b, 0, 0, turn(arm.wrist, arm.aim));
+  const s = c.skin;
+  g(s[2], s[0], -3, -3, 1, -5, 7, -6, 12, -3, 13, 1, 10, 5, 5, 5, 2, 7, -2, 4);
+  f(s[3], -2, -2, 2, -4, 7, -5, 11, -2, 10, 1, 5, 2, 1, 4, -2, 2);
+  f(s[0], 6, 0, 12, 1, 11, 3, 6, 2);
+  f(s[1], -2, 3, 4, 3, 6, 0, 7, 4, 2, 6);
+  l(s[4], 3, -3, 7, -3);
+}
+
 function lowerArm(b: PixelBuffer, arm: Arm, c: Colour, a: ChibiLook): void {
   forearm(b, arm.elbow, arm.wrist, c, a);
   // A fist and an open hand are drawn pointing up, the gripping hand pointing right.
   if (arm.hand === 'fist') fist(b, arm.wrist, arm.aim + 90, c);
+  else if (arm.hand === 'guard') guardHand(b, arm, c);
   else if (arm.hand === 'open') callingHand(b, arm.wrist, arm.aim + 90, c);
   else grasp(b, arm.wrist, c, arm.aim);
 }

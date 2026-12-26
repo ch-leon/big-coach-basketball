@@ -20,7 +20,7 @@ export const HEIGHT = 240;
 export const CENTRE = 112;
 export const FLOOR = 220;
 
-export type HandShape = 'fist' | 'palm' | 'open';
+export type HandShape = 'fist' | 'palm' | 'open' | 'guard';
 export interface Arm {
   shoulder: P;
   elbow: P;
@@ -438,9 +438,16 @@ function runningArm(shoulder: P, view: View, beat: number, near: boolean, build:
   const phase = beat * Math.PI / 6 + (near ? Math.PI : 0);
   const swing = Math.cos(phase + 0.3);
   const arc = build === 'stocky' ? 32 : build === 'lean' ? 40 : 37;
-  const upper = (-18 + arc * swing) * Math.PI / 180;
   const lower = (-4 - 31 * Math.cos(phase)) * Math.PI / 180;
-  const across = view === 'side' ? 1 : view === 'front' ? 0.78 : 0.38;
+  if (view === 'front') {
+    // Keep the trailing wrist clear of the shirt as the shoulder turns away.
+    const drive = arc * swing / 5;
+    const elbow = sum(shoulder, (near ? -5 : 5) + drive, 19 - 2 * Math.abs(swing));
+    const wrist = sum(elbow, near ? 13 + swing : 10, 13 * Math.sin(lower) - 1);
+    return { shoulder, elbow, wrist, hand: 'fist', aim: along(elbow, wrist) - (near ? 7 : 16), layer: near ? 'over' : 'behind' };
+  }
+  const upper = (-18 + arc * swing) * Math.PI / 180;
+  const across = view === 'side' ? 1 : 0.38;
   const outside = near ? -1 : 1;
   const rear = view === 'back';
   const elbow = sum(shoulder, 21 * Math.sin(upper) * across + (rear ? 8 * outside : 0), 21 * Math.cos(upper));
@@ -489,11 +496,31 @@ export function bounce(beat: number): number {
   return t < floor ? (t / floor) ** 1.35 : 1 - ((t - floor) / (1 - floor)) ** 0.72;
 }
 
+// From the front the free elbow sits outside the ribs, and the hand comes
+// back in. As the ball crosses the middle both hands lower to meet it.
+function frontHandle(shoulder: P, side: number, active: boolean, ball: P, hip: P, beat: number, pushWrist?: P): Arm {
+  const reach = Math.min(1, Math.abs(ball[0] - CENTRE) / 32);
+  const lift = Math.cos(beat * Math.PI / 6) * side;
+  const ready: P = [CENTRE + 17 * side, hip[1] - 5];
+  const target: P = active
+    ? pushWrist ?? [ball[0] - 7 * side, Math.min(ball[1] - 18, hip[1] - 5)]
+    : sum(shoulder, (1 + lift) * side, 12 - 2 * lift);
+  const wrist = mid(ready, target, reach);
+  const out = (wrist[0] - shoulder[0]) * side;
+  const bend = mixNum(12, active ? Math.max(out * 0.35 - 6, out - 20) : 14 + lift, reach);
+  // Lift the elbow as the forearm turns down through the transfer.
+  const liftElbow = active ? 4 * Math.sin(reach * Math.PI) : 0;
+  const elbow = sum(shoulder, bend * side, 20 - Math.abs(bend) * 0.23 - liftElbow);
+  const aim = 90 + side * reach * (active ? -70 + 36 * bounce(beat) : 106 + 9 * lift);
+  return { shoulder, elbow, wrist, hand: active ? 'palm' : 'guard', aim, layer: 'top' };
+}
+
 // Both hands ready, the free forearm guarding the bounce. Switch which hand
 // follows the ball only at the floor, while both palms are open.
 function lowHandle(base: Pose, ball: P, dir: number, beat: number, view: View, pushWrist?: P): Pose {
   const arm = (side: number, shoulder: P): Arm => {
     const active = side === dir;
+    if (view === 'front') return frontHandle(shoulder, side, active, ball, base.hip, beat, pushWrist);
     const reach = Math.min(1, Math.abs(ball[0] - CENTRE) / 28);
     // Keep the guard up and the elbow inside the hand. As the ball crosses
     // the chest both hands pass through the same low, relaxed ready pose.

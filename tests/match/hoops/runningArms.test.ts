@@ -90,6 +90,45 @@ describe.each(['lean', 'athletic', 'stocky'] as const)('%s running arms', build 
     }
   });
 
+  it('keeps both front running hands below the face and the trailing arm clear of the torso', () => {
+    const poses = cycle(build, 'front', 'run');
+    for (const { nearArm, farArm } of poses) {
+      for (const { shoulder, elbow, wrist } of [nearArm, farArm]) {
+        expect(wrist[1]).toBeGreaterThan(shoulder[1] + 5);
+        expect(Math.hypot(wrist[0] - elbow[0], wrist[1] - elbow[1])).toBeGreaterThan(9);
+      }
+      expect(farArm.wrist[0]).toBeGreaterThan(farArm.shoulder[0] + 6);
+    }
+    expect(poses[0]!.nearArm.elbow[0]).toBeLessThan(poses[0]!.nearArm.shoulder[0]);
+    expect(poses[6]!.farArm.elbow[0]).toBeLessThan(poses[6]!.farArm.shoulder[0]);
+  });
+
+  it('turns the front guard inward and keeps the pushing palm over the ball', () => {
+    for (const mode of [undefined, 'push', 'shield', 'off', 'cross', 'reverse'] as const) {
+      for (const moving of [false, true]) {
+        const poses = cycle(build, 'front', 'dribble', mode, moving);
+        for (const [i, pose] of poses.entries()) {
+          const [guard, palm] = pose.nearArm.hand === 'palm'
+            ? [pose.farArm, pose.nearArm] : [pose.nearArm, pose.farArm];
+          const outside = guard === pose.nearArm ? -1 : 1;
+          expect(guard.hand).toBe('guard');
+          expect(palm.hand).toBe('palm');
+          // Before and after the low exchange, the forearm folds back across the ribs.
+          if ((mode !== 'cross' && mode !== 'reverse') || i < 4 || i > 8) {
+            expect((guard.elbow[0] - guard.shoulder[0]) * outside).toBeGreaterThan(4);
+            expect((guard.elbow[0] - guard.wrist[0]) * outside).toBeGreaterThan(7);
+            expect(guard.wrist[1]).toBeLessThan(guard.elbow[1]);
+            expect(Math.cos(guard.aim * Math.PI / 180) * outside).toBeLessThan(0);
+          }
+          if (i <= 2 || i === 11) {
+            expect(pose.ball[1] - palm.wrist[1]).toBeGreaterThanOrEqual(14);
+            expect(Math.abs(palm.wrist[0] - pose.ball[0])).toBeLessThan(12);
+          }
+        }
+      }
+    }
+  });
+
   it('keeps elbows below shoulders and continuous around the loop, including the free arm and the transfer', () => {
     const handles = [undefined, 'push', 'off', 'shield', 'cross', 'reverse'] as const;
     for (const view of VIEWS) for (const mode of ['run', 'trudge', ...handles] as const) {

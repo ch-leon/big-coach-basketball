@@ -67,7 +67,7 @@ A career from the rugby league game does not open here.
   ([#123](https://github.com/ch-leon/big-coach-basketball/issues/123)).
 - **Watch the change of hand.** On a sharp turn the ball handler plants, drops a shoulder and bounces the ball
   across to the other hand. Runners swing from the shoulder in time with the opposite foot.
-  Watch for tucked elbows in traffic and longer strides on an open break
+  Watch for the free arm shielding the ball in traffic and longer strides on an open break
   ([#217](https://github.com/ch-leon/big-coach-basketball/issues/217)).
 - **The Cup has some bite.** The club from the lower league hosts, a win over a club from a higher league makes the front
   page and brings 60 more supporters, and the cups you win stand in your home court
