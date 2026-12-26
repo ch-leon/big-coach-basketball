@@ -162,6 +162,7 @@ function blend(a: Pose, b: Pose, t: number): Pose {
 /** Where each action's frames fall along its key poses. */
 const TIMING: Readonly<Partial<Record<HoopsAnim, readonly number[]>>> = {
   idle: [0, 0.5, 1, 0.5],
+  receive: [0, 0.55, 1, 2, 2.5, 3, 4],
   hold: [0, 0.5, 1, 0.5],
   pass: [0, 0.6, 1, 2, 3, 4],
   jumpShot: [0, 0.5, 1, 1.55, 2, 3, 4, 5],
@@ -207,6 +208,15 @@ function keys(anim: HoopsAnim, view: View): readonly Key[] {
       return [
         { nearArm: HANG_NEAR, farArm: HANG_FAR },
         { stretch: -2, nearArm: { ...HANG_NEAR, to: [-6, 31] }, farArm: { ...HANG_FAR, to: [9, 32] } },
+      ];
+    // Set a target, step into the pass, give at the elbows, then load both feet under the hips.
+    case 'receive':
+      return [
+        { dip: 5, lean: 4, near: [-16, 0, 0], far: [18, 6, -12], nearArm: { to: [v(0, 23, 12), 4], hand: 'open', aim: -55 }, farArm: { to: [v(12, 30, 26), -8], hand: 'open', aim: -70 } },
+        { dip: 3, lean: 11, near: [-21, 0, 12], far: [26, 0, 0], ball: [v(19, 36, 39), 6], nearArm: { ...nearBall, hand: 'open', grip: [-20, 6] }, farArm: { ...farBall, hand: 'open', grip: [19, -3] } },
+        { dip: 5, lean: 10, near: [-21, 0, 10], far: [26, 0, 0], ball: [v(18, 34, 38), 9], nearArm: nearBall, farArm: farBall },
+        { dip: 12, lean: 2, near: [-21, 0, 0], far: [26, 0, 0], ball: [v(4, 19, 29), 17], nearArm: { ...nearBall, bend: [-1, 0.6] }, farArm: farBall },
+        { dip: 15, lean: 7, near: [-19, 0, 0], far: [20, 0, 0], ball: [v(9, 26, 31), v(24, 24, 20)], nearArm: nearBall, farArm: farBall },
       ];
     case 'hold':
       return [

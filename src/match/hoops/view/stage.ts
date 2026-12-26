@@ -529,6 +529,10 @@ export class Stage {
           ends = ends * 6 + turn(f);
           this.pull(now, 1, this.inHands(to, 'lob', 1, SHOW.lob * LIFT_PX, f), near);
           this.ball.height += 4 * SHOW.lobArc * LIFT_PX * u * (1 - u);
+        } else if (flight.fate === 'complete' && flight.setup) {
+          // Meet the two reaching hands before the receiver squares to the rim.
+          ends = ends * 6 + turn(this.bodies[to]!.facing);
+          this.pull(now, 1, this.inHands(to, 'receive', GATHERED.receive!, 0), near);
         } else if (flight.fate === 'complete') {
           const f = this.onceHeld(to, now);
           ends = ends * 6 + turn(f);

@@ -196,6 +196,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       men: st.men.map((m) => this.manView(m)),
       changes: st.subs.map((c) => ({ player: c.player, on: c.on, at: { ...c.at } })),
       ball: structuredClone(st.ball),
+      ...(st.ball.kind === 'held' && st.caught && { caught: { ...st.caught } }),
       ballAt: place.at,
       ballLift: place.lift,
       score: { ...st.score },
