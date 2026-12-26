@@ -78,7 +78,9 @@ runner's twelve-beat stride (`carryStride`).
   push. Beat six is still floor contact. A pass, strip or whistle ends the action with the dribble.
   A new dribble starts away from the nearest defender within 1.45 m. With space on a break,
   stretch the first two strides and push the ball ahead. These are drawing choices only.
-  A seek starts a fresh bounce, while consecutive single steps follow the transfer.
+  On an off-hand pickup he brings the ball in low with two hands, then through the middle
+  in the first tick of his next action. The pose stops as soon as he lets go. A seek starts a
+  fresh bounce, while consecutive single steps follow the transfer.
   Compare Red v Blue at seed 7 from tick 55 (drive) and 454 (stripped), then seed 10 from
   9350 (open break). The wider crossover and low guard add poses to the same bounded store.
 - **Cost.** About half a millisecond to paint a frame and 2.5 KB to keep it. The store

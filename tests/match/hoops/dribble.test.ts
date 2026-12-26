@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { labSides } from '../../../src/match/hoops/sheets';
 import { HoopsSim } from '../../../src/match/hoops/sim';
+import { readMoments } from '../../../src/match/hoops/view/anim';
 import { Dribble } from '../../../src/match/hoops/view/dribble';
 import { hooperAnchors } from '../../../src/match/hoops/view/art/hooper/body';
 import { pictureKey } from '../../../src/match/hoops/view/art/hooper/frames';
@@ -125,6 +126,47 @@ describe('one dribble on a change of direction', () => {
     expect(stage.bodies[by]!.picture.handle).toBeUndefined();
     expect(stage.bodies.filter(b => holding(b.picture))).toHaveLength(stage.ball.loose ? 0 : 1);
   });
+
+  it.each([[7, 92, 'layup'], [7, 545, 'layup'], [10, 8936, 'pass']] as const)(
+    'brings the off-hand bounce into both hands at seed %i tick %i before a %s', (seed, tick, action) => {
+      const { home, away } = labSides('red', 'blue');
+      const sim = new HoopsSim(home, away, seed);
+      let prev = sim.snapshot();
+      const stage = new Stage(prev);
+      const history = [];
+      let owner = -1;
+      let x = 0;
+      let released = false;
+      while (prev.tick <= tick + 10) {
+        sim.step();
+        const now = sim.snapshot();
+        history.push(...now.events);
+        readMoments(history, now.tick, stage.moments, now.men);
+        for (let j = 0; j < 3; j++) {
+          stage.update(prev, now, j / 3, 1 / 60, prev.tick === 0 && j === 0);
+          if (prev.tick === tick - 1 && j === 2) {
+            owner = stage.ball.by;
+            const b = stage.bodies[owner]!;
+            expect(b.picture.handle).toBe('off');
+            x = stage.ball.x - b.x;
+          }
+          if (prev.tick < tick || released) continue;
+          const b = stage.bodies[owner]!;
+          if (prev.tick === tick && !j) expect(b.picture.anim).toBe(action);
+          if (stage.ball.by !== owner) {
+            expect(b.picture.handle).toBeUndefined();
+            released = true;
+            continue;
+          }
+          const next = stage.ball.x - b.x;
+          expect(Math.abs(next - x)).toBeLessThan(12);
+          x = next;
+        }
+        prev = now;
+      }
+      expect(released).toBe(true);
+    },
+  );
 
   it('carries a single ball through each hand, with the same floor beat in all six views', () => {
     const { s, picture } = fixture();

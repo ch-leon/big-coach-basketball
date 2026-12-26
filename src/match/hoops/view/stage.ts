@@ -312,8 +312,8 @@ export class Stage {
     f.ball = pick.ball;
     f.blink = pick.blink;
     const dribble = this.dribbles[i]!;
-    if ((jumped && !step) || f.anim !== 'dribble') dribble.reset();
-    f.handle = f.anim === 'dribble' ? dribble.pick(now, i, f) : undefined;
+    if (jumped && !step) dribble.reset();
+    f.handle = f.anim === 'dribble' ? dribble.pick(now, i, f) : dribble.collect(man, f, ctx.time, this.ball.x - b.x);
     courtToWorld(mix(q.at.x, p.at.x, alpha), mix(q.at.y, p.at.y, alpha), 0, this.pt);
     const [wasX, wasGround, wasAway] = [b.x, b.ground, b.away];
     b.x = this.pt.x;

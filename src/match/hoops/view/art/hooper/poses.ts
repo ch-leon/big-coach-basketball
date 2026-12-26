@@ -557,6 +557,15 @@ export function hooperPose(a: ChibiLook, p: HooperPicture): Pose {
   if (p.anim === 'defend') return defend(a, p.view, f, p.moving);
   const t = TIMING[p.anim]?.[f] ?? 0;
   const k = keys(p.anim, p.view);
+  if (p.handle === 'scoop' || p.handle === 'centre') {
+    const base = k[0]!;
+    const first = p.handle === 'scoop';
+    return solve(a, p.view, {
+      ...base, ball: [(first ? -19 : 12) - (base.lean ?? 3), first ? 38 : 28],
+      nearArm: { to: 'ball', grip: [-14, 1], aim: -12, layer: 'top' },
+      farArm: { to: 'ball', grip: [14, 0], aim: 175, layer: 'top' },
+    });
+  }
   const i = Math.min(k.length - 1, Math.floor(t));
   const from = solve(a, p.view, k[i]!);
   return t === i ? from : blend(from, solve(a, p.view, k[i + 1]!), t - i);

@@ -23,9 +23,32 @@ export class Dribble {
   private dx = 0;
   private dy = 0;
   private strides = 0;
+  private pickup = -Infinity;
 
   reset(): void {
     this.man = -1;
+    this.pickup = -Infinity;
+  }
+
+  /** A dribble on the far side of the next pose comes in low, through the
+   * middle, before reaching the usual gather. The pass wind can be very short. */
+  collect(man: number, f: HooperPicture, time: number, lastX: number): HooperPicture['handle'] {
+    if (man !== this.man || !f.ball || !['hold', 'pass', 'layup', 'jumpShot', 'dunk'].includes(f.anim)) {
+      this.reset();
+      return;
+    }
+    if (this.pickup === -Infinity) {
+      if ((f.left ? -lastX : lastX) >= 0) {
+        this.reset();
+        return;
+      }
+      this.pickup = time;
+    }
+    const elapsed = time - this.pickup;
+    if (elapsed < 0.5) return 'scoop';
+    if (elapsed < 1) return 'centre';
+    this.reset();
+    return;
   }
 
   pick(s: HoopsSnapshot, id: number, picture: HooperPicture): HooperPicture['handle'] {
@@ -41,9 +64,10 @@ export class Dribble {
         defender = q;
       }
     }
-    const fresh = p.man !== this.man;
+    const fresh = p.man !== this.man || this.pickup !== -Infinity;
     if (fresh) {
       this.man = p.man;
+      this.pickup = -Infinity;
       // Pick the protected side once. Moving a defender through the lane
       // must not pull the ball across the body in the middle of a bounce.
       const threat = defender && headingToScreen(defender.at.x - p.at.x, defender.at.y - p.at.y).x;
