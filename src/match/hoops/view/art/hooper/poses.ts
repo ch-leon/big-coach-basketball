@@ -530,9 +530,36 @@ function dribble(a: ChibiLook, view: View, beat: number, moving: boolean): Pose 
   return { ...base, ball, spin: 0.4 + down * 1.4, ...(side ? { nearArm: hand } : { farArm: hand }) };
 }
 
+/** A planted chest tap or an open-armed skip, on the existing eight celebration beats. */
+function cheer(a: ChibiLook, view: View, f: number): Pose {
+  const side = view === 'side';
+  const back = view === 'back';
+  if (a.motion?.action === 'power') {
+    const tap = [0, 0.25, 0.7, 1, 1, 0.65, 0.25, 0][f]!;
+    return solve(a, view, {
+      dip: 10 - 8 * tap, lean: 6 - 11 * tap, tilt: -7 * tap, head: 10 - 18 * tap,
+      near: [-25, 0, 0], far: [25, 0, 0], mouth: tap > 0.6 ? 'parted' : 'smile',
+      nearArm: {
+        to: [side ? 26 - 6 * tap : -19 + 42 * tap, 24 - 18 * tap],
+        hand: 'fist', aim: -38, bend: [-1, 1], half: 18,
+      },
+      farArm: { to: [19 + 5 * tap, 23 - 16 * tap], hand: 'fist', bend: [1, 1], layer: back ? 'over' : 'behind' },
+    });
+  }
+  const jump = [0, 0.2, 0.75, 1, 0.9, 0.5, 0.1, 0][f]!;
+  const spread = (side ? 36 : 29) + 9 * jump;
+  return solve(a, view, {
+    dip: 9 - 15 * jump, lean: 4 - 7 * jump, tilt: 6 * jump, head: -8 * jump, mouth: 'smile',
+    near: [-17 - 9 * jump, 24 * jump, 36 * jump], far: [18, 11 * jump, 18 * jump],
+    nearArm: { to: [-spread, 21 - 37 * jump], hand: 'open', bend: [-1, 1], aim: 170 + 40 * jump, layer: back ? 'over' : 'top' },
+    farArm: { to: [spread - 7 * jump, 16 - 46 * jump], hand: 'open', bend: [1, 1], aim: 10 - 70 * jump, layer: back ? 'over' : 'behind' },
+  });
+}
+
 /** The joints for a picture. A pure function: the same look and picture, the same pose. */
 export function hooperPose(a: ChibiLook, p: HooperPicture): Pose {
   const f = reel(p.anim, p.frame);
+  if (p.anim === 'celebrate' && (a.motion?.action === 'power' || a.motion?.action === 'spring')) return cheer(a, p.view, f);
   const base = basePose(a, p, f);
   if (!a.motion) return base;
   if (p.anim === 'run') return stridePose(base, a.motion.stride, p.view, f);

@@ -41,6 +41,8 @@ const ROWS: readonly { name: string; anim: HoopsAnim; moving: boolean; form?: Ho
   { name: 'contest · spring', anim: 'contest', moving: false, motion: { action: 'spring' } },
   { name: 'steal', anim: 'steal', moving: false },
   { name: 'celebrate · standard', anim: 'celebrate', moving: false, motion: {} },
+  { name: 'celebrate · chest tap', anim: 'celebrate', moving: false, motion: { action: 'power' } },
+  { name: 'celebrate · skip', anim: 'celebrate', moving: false, motion: { action: 'spring' } },
   { name: 'celebrate · spark', anim: 'celebrate', moving: false, motion: { action: 'spark' } },
   ...(['dunkOne', 'dunkTwo', 'dunkMill', 'dunkLegs', 'dunkBack', 'dunkHang', 'lob', 'cower', 'floored', 'swagger'] as const).map((anim) => ({ name: anim, anim, moving: false })),
 ];

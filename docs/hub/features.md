@@ -62,6 +62,10 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **Celebrate in character.** Look for a planted chest tap or an open-armed skip alongside the
+  fist pumps. A substitute no longer inherits the last scorer’s celebration
+  ([#223](https://github.com/ch-leon/big-coach-basketball/issues/223)).
+
 - **Recognise a player in motion.** Look for the runner who glides up court, the guard who hangs
   on the high bounce and the teammate who celebrates with two fist pumps. The stride follows
   the player into training ([#223](https://github.com/ch-leon/big-coach-basketball/issues/223)).
