@@ -28,6 +28,24 @@ describe('training drill player art', () => {
     expect(face(profiles[0])).not.toEqual(face(profiles[1]));
   });
 
+  it('shows the upright glide and high heel drive through the same six chase beats', () => {
+    const run = (frame: number, style: 'drive' | 'glide') => drillPose('run', frame, undefined, style)!;
+    expect(drillPose('run', 0, undefined, 'standard')).toBeUndefined();
+    for (let i = 0; i < 6; i++) {
+      const { body: glide } = run(i, 'glide');
+      const { body: drive } = run(i, 'drive');
+      expect(glide.shoulder[0]).toBe(glide.hip[0]);
+      expect(drive.shoulder[0]).toBeGreaterThan(drive.hip[0]);
+      if (i % 3 < 2) {
+        const planted = i < 3 ? 'foot' : 'farFoot';
+        const returning = i < 3 ? 'farFoot' : 'foot';
+        expect(glide[planted]).toEqual(drive[planted]);
+        expect(drive[returning][1]).toBeLessThan(glide[returning][1]);
+      }
+      for (const style of ['drive', 'glide'] as const) expect(run(i, style)).toEqual(run(i + 6, style));
+    }
+  });
+
   it('keeps a topknot distinct from a ponytail in the small drill pictures', () => {
     const appearanceKey = profileAppearanceKey('v1-preset-clancy-tacklebox');
     const look = drillPlayerAppearance('guard', { appearanceKey, position: 'PG', heightCm: 186 });

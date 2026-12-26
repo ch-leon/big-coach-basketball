@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 What is in the basketball game today. The rugby league game's list, up to the point the
 two games parted, is in [nrl-sim](https://github.com/ch-leon/nrl-sim/blob/main/docs/hub/features.md).
@@ -61,6 +61,10 @@ rugby league match. So did weather, draws and match specials, and rugby league's
 A career from the rugby league game does not open here.
 
 ## Recently added
+
+- **Spot a runner on the break.** Some players glide upright with their hands low. Others lean
+  forward and kick their heels up. Look for the same stride in the chase drill
+  ([#223](https://github.com/ch-leon/big-coach-basketball/issues/223)).
 
 - **Recognise a player in motion.** Look for the runner who glides up court, the guard who hangs
   on the high bounce and the teammate who celebrates with two fist pumps. The stride follows
