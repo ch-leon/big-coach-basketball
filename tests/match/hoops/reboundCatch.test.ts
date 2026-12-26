@@ -46,6 +46,36 @@ describe('two-handed rebound', () => {
     });
   }
 
+  it('reconstructs the jump decision on a fresh seek, including a chaser who arrives too late', () => {
+    const { home, away } = labSides('red', 'blue');
+    const sim = new HoopsSim(home, away, 7);
+    const history: HoopsSnapshot['events'] = [];
+    let prev = sim.snapshot();
+    const live = new Stage(prev);
+    let late = 0;
+    while (prev.tick < 1689) {
+      sim.step();
+      const s = sim.snapshot();
+      history.push(...s.events);
+      if (s.ball.kind === 'loose' && s.phase === 'rebound') {
+        readMoments(history, s.tick, live.moments, s.men);
+        live.update(prev, s, 1, TICK_S, false);
+        const replay = new Stage(s);
+        readMoments(history, s.tick, replay.moments, s.men);
+        replay.update(s, s, 1, 0, true);
+        const i = s.ball.chaser;
+        if (s.tick >= 1683) {
+          expect(live.ball.by).toBe(-1);
+          late++;
+        }
+        expect(replay.ball.by, 'tick ' + s.tick).toBe(live.ball.by);
+        expect(replay.bodies[i]!.motion.boarding).toBe(live.bodies[i]!.motion.boarding);
+      }
+      prev = s;
+    }
+    expect(late).toBeGreaterThan(0);
+  });
+
   it('seeking into a long miss on the floor leaves it loose until the actual pickup', () => {
     const sides = labSides('red', 'blue');
     const sim = new HoopsSim(sides.home, sides.away, 7);

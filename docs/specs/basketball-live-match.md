@@ -1010,3 +1010,9 @@ In Red v Blue, compare the two power recoveries after blocks in seed 3 (Red #13 
 at 3927. Check seed 2 at 1470 for a foul and seed 7 at 564–596 for Red #53 chasing the
 long miss and collecting it at 584. Compare the standard and power rows in the art viewer
 through frame indices 2–6.
+
+For a direct seek into a miss, the snapshot carries the chaser's distance from the landing point
+at each elapsed tick of the fall. The view checks the same early reach window at any playback
+speed. Getting close only after that window means chasing the loose ball on the floor. Compare
+Red v Blue seed 7, ticks 1683–1689, with the recovery at 1690. The distances are transient view
+data and do not feed the contest, the recorded rebound or the career save.
