@@ -29,7 +29,7 @@ import { ShowFx, type ShowSight } from './show/fx';
 import { callFor, isDunkMake, STYLES } from './show/styles';
 import { KIT_BASE } from './art/look';
 import { arenaMap, paintArena } from './art/arena';
-import { HOUSE, type Venue } from './art/hall';
+import { HOUSE, queueSize, type Venue } from './art/hall';
 import { HallLights } from './lights';
 import { paintRing, paintShadow } from './art/floorMarks';
 import { crowd, CROWD_HZ, fanPose, paintCourtside, standShirts, type Courtside, type Fan } from './art/crowd';
@@ -261,7 +261,7 @@ export class HoopsScene extends Phaser.Scene {
 
   /** A Flag can carry its own court (a wider arc, a deeper hoop) and every club match its own colours: when either has changed, what was painted to the old ones goes. */
   private dropStaleCourt(): void {
-    const key = JSON.stringify([HOOPS.court, KIT_BASE, this.venue.level, this.venue.signs, this.venue.cups]);
+    const key = JSON.stringify([HOOPS.court, KIT_BASE, this.venue.level, this.venue.signs, this.venue.cups, queueSize(this.venue)]);
     if (key === this.courtKey) return;
     this.courtKey = key;
     for (const k of this.textures.getTextureKeys()) if (k === ARENA_TEX || k.startsWith(COURTSIDE_TEX) || k.startsWith(HOOP_TEX) || k === CROWD_TEX.front || k === CROWD_TEX.back) this.textures.remove(k);

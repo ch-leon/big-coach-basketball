@@ -19,7 +19,7 @@ import { drawText, textWidth } from '../../../../art/match/font';
 import { HOOPS } from '../../knobs';
 import { cornerDepth, hoopAt, type Dir } from '../../court';
 import { courtToWorld, TILES_PER_M, worldToCourt } from '../layout';
-import { at, bareFloor, farWalls, HALLS, HOUSE, nearFloor, SEAT_Z, sidings, type Venue } from './hall';
+import { at, bareFloor, farWalls, HALLS, HOUSE, nearFloor, queueSize, SEAT_Z, shedSign, sidings, type Venue } from './hall';
 import { CHALK, INK, KIT_BASE, ramp, type Ramp } from './look';
 
 const L = (): number => HOOPS.court.length;
@@ -86,7 +86,23 @@ export function courtToTexel(a: ArenaMap, x: number, y: number): { i: number; j:
 export const WOOD = [0xd99a5c, 0xd29355, 0xdfa467, 0xcd8d4e] as const;
 const GRAIN = 0xc08049;
 const SEAM = 0xa86b3a;
-const APRON = 0x3c4568;
+/** Visible at playing zoom, even when the roof and the back rows are out of frame. */
+function apron(x: number, y: number, base: number): number {
+  const end = Math.max(-x, x - L());
+  const side = Math.max(-y, y - W());
+  const out = Math.max(end, side);
+  const along = side > end ? x : y;
+  if (LEVEL === 2) {
+    // The Leisure Centre's teal rubber border with a line of woven chevrons.
+    const chevron = (along + Math.abs(out - 1.2) + 4) % 2;
+    if (out > 0.65 && out < 1.75 && chevron < 0.45) return 0x529994;
+    return mix(base, out < 0.4 ? 0x7ac5be : 0x1b6064, 0.93);
+  }
+  // Arena. Two fine inlaid gold edges, a dim row of diamonds between them.
+  if (out < 0.28 || (out > 1.95 && out < 2.08)) return 0xd4aa59;
+  if (Math.max(Math.abs(out - 1.1), Math.abs((along + 6) % 3 - 1.5)) < 0.29) return 0x495475;
+  return mix(base, 0x162443, 0.94);
+}
 const WALKWAY = 0x9a92a0;
 const WALKWAY_SEAM = 0x87808f;
 /** The rugby stand's concrete under arena light. */
@@ -249,7 +265,7 @@ function floorAt(x: number, y: number, i: number, j: number): number | null {
   const inX = x >= -BOLD && x <= c.length + BOLD;
   const inY = y >= -BOLD && y <= c.width + BOLD;
   if ((inY && (Math.abs(x) < BOLD || Math.abs(x - c.length) < BOLD)) || (inX && (Math.abs(y) < BOLD || Math.abs(y - c.width) < BOLD))) return CHALK;
-  if (x < 0 || x > c.length || y < 0 || y > c.width) return mix(base, APRON, 0.78);
+  if (x < 0 || x > c.length || y < 0 || y > c.width) return apron(x, y, base);
   const midX = c.length / 2;
   const mark = emblem(x, y, 1 / 14);
   if (mark !== null) return mark;
@@ -261,7 +277,8 @@ function floorAt(x: number, y: number, i: number, j: number): number | null {
   // The key in the home colour; inside the three-point line a touch paler.
   if (depth < c.freeThrowLine && across < c.keyWidth / 2) return mix(EMBLEM.key, base, 0.18);
   const inArc = depth <= cornerDepth() ? across < c.threeCorner : Math.hypot(x - hoop.x, y - hoop.y) < c.threeArc;
-  return inArc ? mix(base, 0xfff1da, 0.13) : base;
+  const maple = inArc ? mix(base, 0xfff1da, 0.13) : base;
+  return LEVEL === 2 ? mix(maple, 0xf7edcd, 0.18) : maple;
 }
 
 function put(b: PixelBuffer, i: number, j: number, c: number): void {
@@ -338,6 +355,11 @@ function hoarding(cv: Canvas3D, x: number, y: number, len: number, dir: 1 | -1, 
   for (let u = 0; u < len; u++) {
     const p = PANELS[(Math.floor(u / px) + seed) % PANELS.length]!;
     for (let r = 0; r < HOARD_H; r++) plot(u, r, r === 0 || u % px === 0 ? FRAME : r === 1 ? mix(p.bg, 0xffffff, 0.25) : r === HOARD_H - 1 ? shade(p.bg, 0.7) : p.bg);
+    // Static LED edge lights in the Arena. Keep the five lettering rows clear.
+    if (LEVEL === 3 && u % px !== 0 && u % 3 !== 0) {
+      plot(u, 1, mix(p.bg, 0xffffff, 0.65));
+      plot(u, 8, mix(p.bg, 0xffffff, 0.42));
+    }
     plot(u, HOARD_H, 0x000000, 0.3);
     plot(u, HOARD_H + 1, 0x000000, 0.15);
   }
@@ -451,7 +473,8 @@ function trophyStand(cv: Canvas3D, cups: number): void {
 }
 
 /** The whole arena, one art px per world px: the lab's, or a club's home court at its level. */
-export function paintArena({ level, signs = [], cups = 0 }: Venue = HOUSE): { map: ArenaMap; buf: PixelBuffer } {
+export function paintArena(venue: Venue = HOUSE): { map: ArenaMap; buf: PixelBuffer } {
+  const { level, signs = [], cups = 0 } = venue;
   const map = arenaMap();
   const cv = new Canvas3D(map.x, map.y, map.w, map.h, 0);
   const hall = HALLS[level];
@@ -460,7 +483,8 @@ export function paintArena({ level, signs = [], cups = 0 }: Venue = HOUSE): { ma
   if (hall.rows > 0 && level > 1) farStands(cv, map, hall.rows, hall.standTo * place.x1);
   if (level !== 3) nearFloor(cv, level, place);
   paintFloor(map, cv.buf, level);
-  if (level !== 3) sidings(cv, level, place);
+  if (level !== 3) sidings(cv, level, place, queueSize(venue));
+  shedSign(cv, level, place.wall);
   // The signs that are paid for go up first, along the far sideline and then the far baseline. The
   // bigger halls fill the rest with the house's own; the smaller ones have no hoardings but these.
   const paid = signPanels(signs);
