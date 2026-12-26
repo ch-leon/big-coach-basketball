@@ -19,6 +19,7 @@ import { recordConditioningTraining, recordLeagueMiniMissionTick, registerTickHo
 import { elapsedInterval } from '../core/season';
 import { miniMissionTickFact } from './miniMissions/facts';
 import { isSelectable } from './lineup';
+import { classicMen } from '../data/classic';
 import { shownStats } from '../data/player';
 import { hasTrait, traitBoost, traitLevel, withTrait } from '../data/traits';
 import { LESSON_MAX_PUPIL_AGE } from '../data/miniMissions';
@@ -319,15 +320,16 @@ function lessonPupil(s: GameState, away: ReadonlySet<string>): string | undefine
 export function trainedSquad(state: GameState, away: ReadonlySet<string>, pupilId?: string): Player[] {
   const facilities = xpBonusFacilities(state);
   const manual = spendsPointsMyself(state);
+  const playing = classicMen(state);
   return state.squad.map(p => trainWeek(p, facilities, state.training?.focus ?? 'balanced', manual, {
-    skipXp: away.has(p.id) || p.id === pupilId,
+    skipXp: away.has(p.id) || playing.has(p.id) || p.id === pupilId,
     xpFactor: 1,
   }));
 }
 
 /** Weekly hook (10), before injury recovery (20). */
 export function applyTraining(state: GameState): GameState {
-  const away = awayPlayerIds(state);
+  const away = new Set([...awayPlayerIds(state), ...classicMen(state)]);
   const pupil = lessonPupil(state,away);
   const squad = trainedSquad(state,away,pupil);
   const record = state.miniMissions.conditioning?.find(c => !c.training && c.season === state.season);

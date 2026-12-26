@@ -34,7 +34,7 @@ Use the existing line's job (warn, advise, offer a choice). Change the voice, no
 | Event, Night out | Already close: "{player} wants a night out before the game. The group chat is already picking a karaoke bar." | Keep this shape. A beer or a pub is fine; don't add a bet or a pokie stop the player can fund. |
 | Expansion intro | "There is $X in the bank. Keep enough aside for the weekly bills." | "There's $X in the tin. Cover the weekly bills before anyone starts talking about a Friday shout." |
 | Coach says | "Get an Outdoor Court down." | "Get a court down, coach. The boys can't train on a promise." |
-| Tutorial end | "That is the weekly job done. The Guide in Office covers the rest." | "That's the weekly job done. The Guide in Office has the rest when you want it." |
+| Tutorial end | "That is the weekly job done. The Guide in Office covers the rest." | "Play, build, sign: that's the job. The Guide under ⚙ has the rest when you want it." |
 | Title invitation | "The Championship would like you to join us next season" | "The Championship wants you next year. Have a look before you knock it back." |
 | Unlock line | "Finance is open. First gate's in; have a look at where the money goes." | "Finance is open. First gate's in; go see where the money actually goes." |
 

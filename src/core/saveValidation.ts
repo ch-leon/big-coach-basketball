@@ -31,6 +31,7 @@ import { validAllStar, validAllStarWins } from '../data/allStar';
 import type { RunningCamp } from '../data/playerAssignments';
 import { assignmentOwnerProblem } from '../systems/assignmentEvidence';
 import { competitionInstanceId, validateCompetitions } from '../data/competition';
+import { validClassics } from '../data/classic';
 import { cupDefinition } from '../data/openCupEntry';
 import { FINANCE_TIERS, tierForRank } from '../data/financeRules';
 import { canonicalLeagueJson, validateLeagueHistory } from '../data/leagueCareer';
@@ -78,6 +79,7 @@ export function isPlayer(v: unknown): v is Player {
   if (v.unspentPoints !== undefined && !integer(v.unspentPoints)) return false;
   if (v.suspendedWeeks !== undefined && !integer(v.suspendedWeeks)) return false;
   if (v.bigGame !== undefined && !(record(v.bigGame) && integer(v.bigGame.season, 1) && integer(v.bigGame.week))) return false;
+  if (v.classicLegs !== undefined && v.classicLegs !== true) return false;
   if (v.recentMinutes !== undefined && !(Array.isArray(v.recentMinutes) && v.recentMinutes.length <= PROMISES.window && v.recentMinutes.every(n => integer(n, 0, 100)))) return false;
   if (['junior', 'departed'].some(k => v[k] !== undefined && typeof v[k] !== 'boolean')) return false;
   // The import spots (data/imports.ts) and the growth spurts (systems/growth.ts).
@@ -489,6 +491,7 @@ export function validateInput(v: Record<string, unknown>, runningCamp?: RunningC
   }
   if (clubs.size && !clubs.has('player')) return fail('player club reference');
   if (v.rivalry !== undefined && !validRivalry(v.rivalry, clubs, v.season as number)) return fail('rivalry');
+  if (v.classics !== undefined && !validClassics(v.classics, clubs, v.season as number, v.week as number)) return fail('classics');
   if (v.allStar !== undefined && !validAllStar(v.allStar, v.season as number)) return fail('All-Star weekend');
   if (v.competitions !== undefined) {
     const problem = validateCompetitions(v.competitions, { pack: 'au', season: v.season as number, week: v.week as number, clubIds: [...clubs], clubId: v.clubId as string, ...(runningCamp ? {runningCamp} : {}) });

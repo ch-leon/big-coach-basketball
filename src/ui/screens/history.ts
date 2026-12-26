@@ -18,6 +18,7 @@ import { initSeasonReview, openSeasonReview } from './seasonReview';
 import { FINANCE_LINE_LABELS, ensureFinanceStyles, fmtMoney, fmtMoneyCompact, fmtNetClosing, seasonBooks } from './finance';
 import { CONVENTIONAL_FINALS_SIZE, FINALS_ROUNDS } from '../../systems/fixtures';
 import { CHAMPIONS_SERIES_NAME, championsSeriesResult, isChampionsSeries } from '../../data/championsSeries';
+import { CLASSIC, type ClassicRun } from '../../data/classic';
 import { competitionHonours } from '../../systems/competitionRewards';
 import { LEAGUE_TITLE_REWARDS, leagueTitleRewards } from '../../systems/leagueTitleRewards';
 import { clubMinorPremiership } from '../../systems/minorPremiership';
@@ -273,7 +274,8 @@ function buildTrophies(state: GameState): HTMLElement {
     ? [{ season: h.season, result: h.league.championsSeries }] : []);
   const current = championsSeriesResult(state.competitions?.instances.find(i => i.season === state.season && isChampionsSeries(i)), state.clubId);
   if (current?.wins === 2 && !seriesTitles.some(s => s.season === state.season)) seriesTitles.push({ season: state.season, result: current });
-  if (!honours.length && trophySeason === undefined && !minorSeasons.size && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
+  const classics = (state.classics ?? []).filter((r): r is ClassicRun => r.choice === 'entered' && r.place === 1).reverse();
+  if (!honours.length && !classics.length && trophySeason === undefined && !minorSeasons.size && !seriesTitles.length) return el('p', { class: 'nrl-screen-empty nrl-history-empty', text: 'No trophies yet.' });
   const title = (kind: Parameters<typeof honourIcon>[0], name: string, detail: string, score?: string): HTMLElement =>
     el('div', { class: 'nrl-history-trophy-title' }, honourIcon(kind),
       el('div', {}, el('h2', { text: name }), el('p', { text: detail }), ...(score ? [el('strong', { text: score })] : [])));
@@ -299,7 +301,10 @@ function buildTrophies(state: GameState): HTMLElement {
       el('ul', { class: 'nrl-history-trophy-squad' }, ...honour.players.map(player => el('li', {
         text: player.name, attrs: { 'data-trophy-player-id': player.id },
       }))),
-    )));
+    )),
+    ...classics.map(run => el('article', { class: 'nrl-history-trophy', attrs: { 'data-classic-title': String(run.season) } },
+      el('h2', { text: `${CLASSIC.name} winners` }),
+      el('p', { text: `Season ${run.season} · ${run.men.map(m => m.name).join(', ')}` }))));
 }
 
 /** Open the History sheet (3l): past seasons from GameState.history, and the club's records. */

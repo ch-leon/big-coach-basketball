@@ -40,6 +40,8 @@ import { capRoomFor, releaseTerms, renewalAsk, salaryDemand, contractActionView,
 import type { Role } from '../../data/promises';
 import { moodReasons, moodText, moraleWord, promiseText, resultRun } from '../mood';
 import { rolePicker } from '../rolePicker';
+import { RECRUIT_NEEDS_CSS, effectView } from '../recruitNeedsView';
+import { signingEffect } from '../../systems/recruitNeeds';
 import { hasStaff } from '../../systems/staff';
 import { signWithUndo } from '../../systems/undo';
 import { activePack } from '../../content';
@@ -475,6 +477,7 @@ export const PLAYER_CSS = `
 .nrl-player-role-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .nrl-player-contract { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--nrl-panel); box-shadow: inset 0 0 0 1px var(--nrl-line); }
 .nrl-player-contract-ends { font-family: var(--nrl-f-display); font-size: 1.375rem; line-height: 1; text-transform: uppercase; letter-spacing: -0.02em; }
+${RECRUIT_NEEDS_CSS}
 .nrl-player-deal { font-size: 0.8125rem; line-height: 1.35; color: var(--nrl-text-2); }
 .nrl-player-expiring { color: var(--nrl-neg); }
 /* What he says about a promised run of starts (#1777), and when it ended: in the space beside the deals. */
@@ -971,6 +974,7 @@ export function openPlayerPage(player: Player, opened: PlayerContext, opts: {
         el('div', { class: `nrl-player-deal${m.contract.expiring ? ' nrl-player-expiring' : ''}`, text: ctx.kind === 'freeAgent' ? m.contract.text : `Contract: ${m.contract.text}` }),
         ...(m.promise ? [el('div', { class: 'nrl-player-deal', text: m.promise, attrs: { 'data-player-minutes': '' } })] : []),
         ...(ctx.kind === 'squad' ? [el('div', { class: `nrl-player-deal${m.morale.value < 30 ? ' nrl-player-expiring' : ''}`, text: moodText(m.morale.word, m.morale.reasons), attrs: { 'data-player-mood': '' } })] : []),
+        ...(ctx.kind === 'freeAgent' ? [effectView(signingEffect(state, p))] : []),
         ...(m.tenure ? [el('div', { class: 'nrl-player-deal', text: m.tenure })] : []));
       // What each deal costs sits under the contract; why one is shut (§3.2: disabled says why) goes
       // above the deals in the foot, so players can see it on a phone without a tooltip.

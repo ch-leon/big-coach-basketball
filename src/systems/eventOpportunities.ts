@@ -2,6 +2,8 @@
 // existing preview/commit operations; this module never chooses or saves an entry.
 import type { GameState } from '../core/state';
 import { MISSIONS, type MissionId } from '../data/missions';
+import { CLASSIC } from '../data/classic';
+import { classicOpen } from './classic';
 import { currentSkillsCamp } from './playerAssignments';
 import { closingMissionOffers } from './missionOffers';
 import { openCupRegistrationOpen } from './openCupEntry';
@@ -11,7 +13,7 @@ import { STAR_EVENTS } from '../data/allStar';
 import { EVENT_NAMES, ordinal } from '../match/hoops/allstar/words';
 import { allStarCandidates, allStarEntry, allStarWeek } from './allStar';
 
-export type OpportunityId = 'skills-camp' | 'open-cup' | 'all-star';
+export type OpportunityId = 'skills-camp' | 'open-cup' | 'classic' | 'all-star';
 export type OpportunityStatus = 'available' | 'locked' | 'registered' | 'declined';
 export interface EventOpportunity {
   id: OpportunityId;
@@ -30,6 +32,7 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
   const add = (id: OpportunityId, name: string, status: OpportunityStatus, detail: string, closesWeek: number): void => {
     rows.push({id, key: `${state.season}:${state.clubId}:${id}`, name, status, detail, closesWeek});
   };
+  if (classicOpen(state)) add('classic', CLASSIC.name, 'available', 'Closes this week · Free 3x3 for four of your squad', CLASSIC.week);
   const camp = currentSkillsCamp(state);
   if (camp) {
     const { rules, status } = camp;

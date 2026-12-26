@@ -313,7 +313,8 @@ export function openSkillsCamp(findOpener: () => HTMLElement | null): HTMLElemen
   return modal;
 }
 
-function ensureCampStyles(): void {
+/** The camp dialog's look, which the Concrete Classic's shares. */
+export function ensureCampStyles(): void {
   const id = 'nrl-camp-styles';
   if (document.getElementById(id)) return;
   const style = el('style', { text: CSS });

@@ -146,7 +146,9 @@ export function closeClubSpell(player: Player, date: CareerDate, departure: Club
   const open = history?.spells.filter(s => !s.end) ?? [];
   if (!history || open.length !== 1) throw new Error('Closing a club spell requires exactly one open spell');
   if (!validDate(date) || compareDates(open[0]!.start, date) > 0 || !departures.includes(departure)) throw new Error('Invalid club departure chronology');
-  return { ...player, clubHistory: { ...history, spells: history.spells.map(s => s === open[0] ? { ...s, end: dateOf(date), departure } : s) } };
+  // Legs left short by the Concrete Classic are for his old club's next match.
+  const { classicLegs: _legs, ...rest } = player;
+  return { ...rest, clubHistory: { ...history, spells: history.spells.map(s => s === open[0] ? { ...s, end: dateOf(date), departure } : s) } };
 }
 
 function retiredRecord(player: Player, date: CareerDate): RetiredPlayerRecord {

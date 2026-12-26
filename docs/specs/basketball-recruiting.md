@@ -1,6 +1,6 @@
 # Basketball recruiting: imports, juniors and needs
 
-**Status: imports (§2) and growing juniors (§3) are built; recruit by need (§4) is next.** Issues [#105](https://github.com/ch-leon/big-coach-basketball/issues/105),
+**Status: built. Imports (§2), growing juniors (§3) and recruit by need (§4).** Issues [#105](https://github.com/ch-leon/big-coach-basketball/issues/105),
 [#106](https://github.com/ch-leon/big-coach-basketball/issues/106) and
 [#107](https://github.com/ch-leon/big-coach-basketball/issues/107), milestone 2 of the
 [build order](https://github.com/ch-leon/big-coach-basketball/issues/129). The ideas come from
@@ -31,7 +31,7 @@ salary is the only new price.
 | In the pool | 6 unsigned ones worth listing, topped up as each season starts |
 | How good | Aimed 8 points over the free agents, or 4 over the rating your division is built around, whichever is higher |
 | Age and height | 22 to 30, in the top half of his position's heights |
-| Rivals | Open with none, one or two of their own men who fit the age and height. They sign more between seasons. With both spots full, a rival buying your import lets its weaker one go |
+| Rivals | Open with none, one or two of their own men who fit the age and height. They sign more between seasons. With both spots full, a rival that buys your import or signs a free one lets its weaker one go, and only for a better man |
 | Your opening squad | None |
 
 **Every route in respects the limit**, each with a test: your signing, a transfer to you, the unsettled rival star
@@ -82,16 +82,17 @@ Five areas, each one number you can check on the player pages:
 
 | Area | The number |
 |---|---|
-| Shooting | The five starters' average Shooting |
+| Shooting | The starters' average Shooting, the centre left out: his page does not show it |
 | Size | The five starters' average height, cm |
 | Ball handling | The two guards' average Handling |
-| Defence at the rim | The power forward's and centre's average inside defence, as the match works it out |
-| Depth | The five bench men's average rating |
+| Defence at the rim | The power forward's and centre's average of Strength and Hoops IQ |
+| Depth | The five bench men's average rating, an empty seat counting as 0 |
 
 The same five numbers are worked out for every club in your division, from the side each would field. The strip at
-the top of Recruit names the two you rank lowest in: **"You lack size: 191 cm, 8th of 8 (average 196)"**. Equal ranks go to
-the one further below the average, counted in the division's usual spread. A side that is above average everywhere
-is told so, and shown its two smallest leads.
+the top of Recruit names the two you rank lowest in: **"You lack size: 191 cm, 8th of 8 (average 196)"**. One you are not
+below the average in reads "Next, depth: ..." instead. Equal ranks go to the one further below the average, counted in the division's usual spread. A side that is below average in neither
+is told so, and shown the two it ranks lowest in. A man playing out of position counts with the stats he
+has, even one his own page leaves out.
 
 ### 4.2 What each player changes ([part 2](https://github.com/ch-leon/big-coach-basketball/issues/166))
 
@@ -100,8 +101,8 @@ Put him in the side where signing would put him, then read the difference:
 - **What he fixes:** "Size 191 → 194 cm". Only for the two areas you lack, and only when the number goes up. A man who would not
   start can fix depth and nothing else.
 - **Whose minutes:** "Takes 6:00 from J. Tran", from your own minutes plan.
-- **Promises:** "Breaks your promise to J. Tran: 55%, he would get 25%". Only promises that this signing breaks, not
-  ones already in trouble. It warns; it never blocks.
+- **Promises:** "Breaks your promise to J. Tran: 55%, he would get 25%". Only promises this signing
+  makes worse: not one already broken. It is judged with everyone fit, so a hurt man whose place is taken counts. One left within the 3 points' margin says "gets tight" instead. It warns; it never blocks.
 
 Shown on his card's sale bar, in the list and on his page. Coach's pick keeps its rule, the biggest lift today.
 
@@ -118,7 +119,8 @@ Only the plans measured in the [match spec](basketball-live-match.md) §6.2, by 
 | Zone | Strength |
 | Press | Speed and Stamina |
 
-"Suits Run and gun: Speed 71, Handling 66", when he is better in all of them than the man whose place he takes.
+"Suits Run and gun: Speed 71, Handling 66", when he is better in all of them than the man whose place he takes, and
+his page shows all of them. So only a guard can suit Run and gun or Motion, and only a centre Press.
 Balanced and Man ask for nothing special, so they show nothing. No win percentages: the measurement was of whole squads
 built for a plan, not of one man.
 
@@ -127,7 +129,7 @@ built for a plan, not of one man.
 1. Imports and growth together, #105 and #106. One pull request, because both touch how a player enters a career.
 2. Recruit by need, #107, in its three parts, once PR 151 is in.
 
-**How we know it worked:** each route has a test; 10,000 made juniors match the table within one point of share; the range
+**How we know it worked:** each route has a test; 10,000 made juniors match the table within 1.25 points of share; the range
 holds the truth for every one of them; a phone-size look at each screen; and a short season run before and after,
 which shows that rivals with imports have not moved the coach's results beyond luck. Money gets its planned check in
 [#161](https://github.com/ch-leon/big-coach-basketball/issues/161).
