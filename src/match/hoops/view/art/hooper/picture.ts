@@ -27,6 +27,8 @@ export interface HooperPicture {
   ball: boolean;
   /** Eyes shut for a moment. */
   blink?: boolean;
+  /** Which hand takes the bounce and how he draws it in before a pass or shot. */
+  handle?: 'off' | 'cross' | 'reverse' | 'shield' | 'push' | 'scoop' | 'centre' | undefined;
 }
 
 /**
