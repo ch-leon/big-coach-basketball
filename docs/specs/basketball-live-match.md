@@ -959,4 +959,39 @@ The ordinary jumper is joined by two finishes. A compact shooter loads low, drop
 
 Use one permanent drawing choice per player. The appearance key takes precedence over the career ID. A generated rival without either uses the same name as the face. The lab uses its original team and roster index. The drawing key with the suffix `/shot-v1` picks one of high, snap and standard, with standard for a missing key. This resolves competing styles once, even for a player with several traits. There is no automatic change with age, height, ability, trait level, lineup slot or club. The drawing affects no save fields. The existing frame store includes the full look in its key.
 
-In the art viewer compare all three rows for the same shooter in six directions. In Red v Blue seed 7, watch #53 Wesrett at tick 1524, #42 Ashley at 1801 and #48 Pelster at 2907. The other signature actions remain in #223.
+In the art viewer compare all three rows for the same shooter in six directions. In Red v Blue seed 7, watch #53 Wesrett at tick 1524, #42 Ashley at 1801 and #48 Pelster at 2907.
+
+
+### Player movement (#223, 26 December 2026)
+
+Leon approved individual running styles, dribble rhythms, shooting forms and signature moves.
+The match reads a permanent drawing key at cast time. Use the appearance key, then the career ID.
+A named generated rival with neither uses the same name as the face. The lab uses its roster key.
+Missing keys use the standard motion. No age, ratings or gameplay traits change the drawing.
+
+The three choices in `motionFor` have separate versioned suffixes. A player's run, ordinary dribble
+and signature action can coexist with any shot form. Each action has one owner. For example,
+Red #53 has the standard stride, a hesitation, the snap release and alternating fist pumps.
+A crossover or protected dribble keeps its own hand path, even for a player with a hesitation.
+The tired run and established finishes also keep their existing timing.
+
+| Choice | What to watch | Red v Blue example in the combined preview |
+| --- | --- | --- |
+| Glide | Reduced rise and lower heel recovery | Seed 7, #45 near tick 5469 |
+| Drive | Forward lean and a higher heel after push-off | Seed 7, #3 near tick 364 |
+| Low | Early push and a deeper shoulder drop | Seed 7, #42 near tick 3693 |
+| Hang | High hesitation and a late downward push | Seed 3, #53 near tick 1124 |
+| Power | Braced rebound load and landing, including the opening toss | Seed 3, #13 near tick 1402 |
+| Spring | Coil low before a contest | Seed 3, #3 near tick 8769 |
+| Spark | Alternate left and right fist pumps | Seed 7, #35 near tick 5440 |
+
+The existing running drill uses the same stride choice and the shooting drill keeps its shot form.
+The court uses a twelve-frame cycle and the small practice figure uses six beats. Neither changes
+world speed, shot odds or the match clock. The ordinary bounce still hits the floor at frame index
+6. Rebounds keep both wrists fixed and contests return to the base pose at contact. The frame
+cache already keys on the entire look. No save data or random draw is added.
+
+For comparison, open `/src/match/hoops/view/review.html?player=2&frame=3`. The player selector
+lists stride, handle, shot, then action. Compare the rows with the same player in each direction.
+Still open in #223 are the screen variation after #212, the review of two-handed rebounding after
+#220, practice coverage beyond existing drills and physical device checks.

@@ -28,6 +28,7 @@ export interface Appearance extends HeadLook, FaceDetails {
   restingMouth?: Mouth;
   /** Shooting motion travels with the figure, including in a training drill. */
   shotForm?: 'standard' | 'snap' | 'high';
+  motion?: ReturnType<typeof import('../playerFigure').motionFor>;
   /** Hats, glasses, piercings and face paint. */
   flair?: Flair;
   build: Build;

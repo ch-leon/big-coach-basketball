@@ -10,6 +10,18 @@ export function shotFormFor(key?: string) {
   return key ? forms[hashString(`${key}/shot-v1`) % forms.length]! : 'standard';
 }
 
+// Separate, versioned choices let a player keep a low dribble and a high shot.
+// No reroll on a transfer, a new role, a growth spurt or a change of shirt.
+export function motionFor(key?: string) {
+  const pick = <T extends string>(part: string, options: readonly T[]): T =>
+    options[key ? hashString(`${key}/${part}-v1`) % options.length : 0]!;
+  return {
+    stride: pick('stride', ['standard', 'glide', 'drive']),
+    handle: pick('handle', ['standard', 'low', 'hang']),
+    action: pick('action', ['standard', 'spring', 'spark', 'power']),
+  };
+}
+
 export function statureFor(heightCm?: number): number {
   if (heightCm === undefined || !Number.isFinite(heightCm)) return 0;
   return heightCm < 191 ? -2 : heightCm < 203 ? 0 : 2;
@@ -20,7 +32,7 @@ export const courtStature = (stature: number): number => stature < 0 ? -3 : stat
 /** Pass the permanent art key, or the career ID for a player without one.
  * Keep the original face, build and shoes for that key, at his recorded height. */
 export function playerFigure(key: string, heightCm?: number) {
-  return { ...appearanceFor(key), shotForm: shotFormFor(key), stature: statureFor(heightCm) };
+  return { ...appearanceFor(key), shotForm: shotFormFor(key), motion: motionFor(key), stature: statureFor(heightCm) };
 }
 
 /** Volunteers use the lab cast. Generated rivals without a person ID keep
