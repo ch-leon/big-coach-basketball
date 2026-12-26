@@ -86,6 +86,9 @@ export interface Moments {
   makePlayer: number;
   makeSide: Side;
   makeAssist: number;
+  /** Roster identities protect an in-flight reaction when a slot changes hands. */
+  scorerMan: number | undefined;
+  passerMan: number | undefined;
   makePoints: number;
   /** The make was at the rim, and on a fast break. */
   makeRim: boolean;
@@ -119,7 +122,7 @@ export interface Moments {
 }
 
 export function emptyMoments(): Moments {
-  return { makeTick: -Infinity, makePlayer: -1, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, makeHorn: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', flopTick: -Infinity, flopPlayer: -1, stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1, blockTick: -Infinity, blockPlayer: -1, blockOn: -1, blockRim: false, blockOop: false };
+  return { makeTick: -Infinity, makePlayer: -1, scorerMan: undefined, passerMan: undefined, makeSide: 'home', makeAssist: -1, makePoints: 0, makeRim: false, makeFast: false, makeDunk: undefined, makeOop: false, makeHorn: false, style: 'tomahawk', lobTick: -Infinity, lobTo: -1, missTick: -Infinity, missSide: 'home', flopTick: -Infinity, flopPlayer: -1, stealTick: -Infinity, stealPlayer: -1, stealSide: 'home', reboundTick: -Infinity, reboundPlayer: -1, blockTick: -Infinity, blockPlayer: -1, blockOn: -1, blockRim: false, blockOop: false };
 }
 
 /** How far back the moments look, ticks. */
@@ -129,6 +132,7 @@ const LOOK_BACK = Math.ceil(4 / TICK_S);
 export function readMoments(history: readonly HoopsEvent[], upTo: number, out: Moments, men?: HoopsSnapshot['men']): Moments {
   out.makeTick = out.missTick = out.flopTick = out.stealTick = out.reboundTick = out.blockTick = -Infinity;
   out.makePlayer = out.makeAssist = out.flopPlayer = out.stealPlayer = out.reboundPlayer = out.blockPlayer = out.blockOn = -1;
+  out.scorerMan = out.passerMan = undefined;
   out.makePoints = 0;
   out.makeRim = out.makeFast = out.makeOop = out.makeHorn = out.blockRim = out.blockOop = false;
   out.makeDunk = undefined;
@@ -146,6 +150,8 @@ export function readMoments(history: readonly HoopsEvent[], upTo: number, out: M
     if (e.kind === 'make' && out.makeTick === -Infinity) {
       out.makeTick = e.tick;
       out.makePlayer = e.player ?? -1;
+      out.scorerMan = e.man;
+      out.passerMan = e.assistMan;
       out.makeSide = e.side;
       out.makeAssist = e.assist ?? -1;
       out.makePoints = e.points ?? 2;
@@ -414,7 +420,9 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
   }
 
   const sm = since(t, m.makeTick);
-  if (sm >= 0 && sm < SHOW.back && i === m.makePlayer && !out.ball && wasDunk(s, m)) {
+  const scored = i === m.makePlayer && (m.scorerMan === undefined || p.man === m.scorerMan);
+  const assisted = i === m.makeAssist && (m.passerMan === undefined || p.man === m.passerMan);
+  if (sm >= 0 && sm < SHOW.back && scored && !out.ball && wasDunk(s, m)) {
     // On the ring, down off it, and pleased with himself.
     out.show = { part: 'after', who: i, style: m.style, oop: m.makeOop, a: 1, s: sm };
     out.faceHoop = sm < SHOW.strut ? true : null;
@@ -439,9 +447,9 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
     const f = down < 0.12 ? 0 : down > SHOW.floored - 0.16 ? 3 : 1 + (Math.floor(down * 5) % 2);
     return set(out, 'floored', f, f === 0 ? 0.25 : 0, true);
   }
-  if (sm >= 0 && sm < ANIM.celebrate && i === m.makeAssist && m.makeOop && !s.exhibition) return set(out, 'swagger', 4 + (Math.floor(sm * SHOW.strutFps) % 2));
-  if (sm >= 0 && sm < ANIM.celebrate && !s.exhibition && (i === m.makePlayer || i === m.makeAssist)) {
-    return set(out, 'celebrate', Math.floor(sm * ANIM.party + (i === m.makePlayer ? 0 : 4)) % FRAMES.celebrate);
+  if (sm >= 0 && sm < ANIM.celebrate && !s.exhibition && !out.ball && (scored || assisted)) {
+    if (assisted && m.makeOop) return set(out, 'swagger', 4 + (Math.floor(sm * SHOW.strutFps) % 2));
+    return set(out, 'celebrate', Math.floor(sm * ANIM.party + (scored ? 0 : 4)) % FRAMES.celebrate);
   }
 
   // A blocked shot: a hand gets to it on its way up, and he comes down without it.

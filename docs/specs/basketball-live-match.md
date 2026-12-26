@@ -995,3 +995,17 @@ For comparison, open `/src/match/hoops/view/review.html?player=2&frame=3`. The p
 lists stride, handle, shot, then action. Compare the rows with the same player in each direction.
 Still open in #223 are the screen variation after #212, the review of two-handed rebounding after
 #220, practice coverage beyond existing drills and physical device checks.
+
+### Personal reactions (#223, #232, 26 December 2026)
+
+Use the existing eight celebration frames. A power player stays grounded, pulls one fist to his chest
+and lifts his chin. A spring player lifts one leg and opens both palms. The standard two-arm cheer and
+the spark player's alternating pumps remain available. All four share the existing celebration window.
+In the pose viewer compare the rows on frame 3. In Red v Blue try seed 3 near tick 7195 for #13
+and seed 7 near 7790 for #3.
+
+A score can only trigger the scorer's and passer's live reactions once its make event arrives. Check
+their recorded roster identities when available so a replacement in the same slot cannot claim the
+play. A fresh ball touch wins over the routine reaction. Dunk landings, the lob passer, contest
+exhibitions and the full-time selection retain their existing treatment. No added pause, camera
+effect, result change or new career data. Crowd and mascot responses remain under #230.
