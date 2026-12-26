@@ -538,7 +538,8 @@ function act(i: number, motion: Motion, ctx: AnimContext, out: AnimPick): AnimPi
     return set(out, 'rebound', f, ANIM.rebound * arc(u - 0.15, 2 * (ANIM.reboundTake - 0.15)), false);
   }
   const sr = since(t, m.reboundTick);
-  if (sr >= 0 && sr < ANIM.reboundCatch && i === m.reboundPlayer) return set(out, 'rebound', FRAMES.rebound - 1, 0, false);
+  // A quick outlet, whistle or another action takes over as soon as he lets go.
+  if (out.ball && sr >= 0 && sr < ANIM.reboundCatch && i === m.reboundPlayer) return set(out, 'rebound', FRAMES.rebound - 1, 0, false);
   if (b.kind === 'toss' && p.job === 'jump') {
     const u = clamp01((t - b.t0) / b.ticks);
     return set(out, 'rebound', u < 0.45 ? 0 : u < 0.6 ? 1 : 2, ANIM.rebound * clamp01((u - 0.45) / 0.45), false);
@@ -616,6 +617,13 @@ export function lookAt(s: HoopsSnapshot, i: number, pick: AnimPick, out: { x: nu
     const h = hoopOf(p.side);
     out.x = h.x - p.at.x;
     out.y = h.y - p.at.y;
+    return true;
+  }
+  if (pick.anim === 'rebound' && s.ball.kind === 'loose') {
+    // Face the incoming miss throughout the jump. Its simulated path continues
+    // underneath him after the catch and can otherwise turn him in mid-air.
+    out.x = s.ball.from.x - s.ball.to.x;
+    out.y = s.ball.from.y - s.ball.to.y;
     return true;
   }
   if (pick.faceHoop === false) {

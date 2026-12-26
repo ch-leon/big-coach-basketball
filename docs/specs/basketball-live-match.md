@@ -993,5 +993,26 @@ cache already keys on the entire look. No save data or random draw is added.
 
 For comparison, open `/src/match/hoops/view/review.html?player=2&frame=3`. The player selector
 lists stride, handle, shot, then action. Compare the rows with the same player in each direction.
-Still open in #223 are the screen variation after #212, the review of two-handed rebounding after
-#220, practice coverage beyond existing drills and physical device checks.
+Still open in #223 are the screen variation after #212, practice coverage beyond existing
+drills and physical device checks.
+
+### Two-handed rebounds (#220, #223, 26 December 2026)
+
+A player close enough to jump faces the incoming miss through the landing. The open hands
+close around the existing ball anchor on frame index 3, 45% of the way through the fall.
+The winner pulls it past the cheek and plants both feet wide on frame 5 before tucking it
+on frame 6. The power variation lowers the hips while keeping both wrists and feet in place.
+The opening toss uses only the open-handed frames. A long chase stays on the floor.
+The recorded rebound tick still determines possession. A pass or whistle ends the brace.
+
+In Red v Blue, compare the two power recoveries after blocks in seed 3 (Red #13 at ticks
+1399–1411 and Blue #52 at 1530–1542). Red #19 takes an offensive board at 3920 and passes
+at 3927. Check seed 2 at 1470 for a foul and seed 7 at 564–596 for Red #53 chasing the
+long miss and collecting it at 584. Compare the standard and power rows in the art viewer
+through frame indices 2–6.
+
+For a direct seek into a miss, the snapshot carries the chaser's distance from the landing point
+at each elapsed tick of the fall. The view checks the same early reach window at any playback
+speed. Getting close only after that window means chasing the loose ball on the floor. Compare
+Red v Blue seed 7, ticks 1683–1689, with the recovery at 1690. The distances are transient view
+data and do not feed the contest, the recorded rebound or the career save.

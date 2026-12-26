@@ -214,6 +214,8 @@ export interface HoopsSnapshot {
   /** Changes on their way: the place on the floor, who is coming on (a `ManView`'s id) and where at the table the two meet. */
   changes: { player: number; on: number; at: Vec }[];
   ball: HoopsBall;
+  /** Distance in metres from the named chaser to the landing, starting at the loose ball's t0. */
+  reboundApproach?: readonly number[];
   /** Where the ball is on the floor plan, and how high, metres. */
   ballAt: Vec;
   ballLift: number;

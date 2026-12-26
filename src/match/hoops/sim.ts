@@ -2,7 +2,7 @@
 // one tick runs the clocks, steps the current phase (phases/) and moves every body, and
 // the snapshot is a plain-data copy. Deterministic: every roll comes from the one Rng made from the seed.
 import { TICK_S, type MatchSim } from '../core/engine';
-import type { Vec } from '../core/vec';
+import { dist, type Vec } from '../core/vec';
 import { makeRng } from '../../utils/rng';
 import { attackDir, type Side } from './court';
 import { makeClocks, runClocks } from './clock';
@@ -32,6 +32,9 @@ import { playView } from './plays/show';
 
 export class HoopsSim implements MatchSim<HoopsSnapshot> {
   readonly state: HoopsState;
+  // Presentation history only. A seek can skip building all the early snapshots
+  // of a miss. Keep the chaser's distance on each tick until the ball lands.
+  private readonly reboundApproach: number[] = [];
 
   /** `calls` are the coach's, in the order he made them. It is read live, so one can be added as the match is played. */
   constructor(home: HoopsTeamSheet, away: HoopsTeamSheet, seed: number, private readonly calls: readonly CallInput[] = []) {
@@ -108,6 +111,14 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
     stepFatigue(st);
     stepInjuries(st);
     stepCalls(st);
+    const b = st.ball;
+    if (st.phase.kind === 'rebound' && b.kind === 'loose') {
+      if (b.t0 === st.tick) this.reboundApproach.length = 0;
+      if (st.tick - b.t0 < b.ticks) {
+        const at = st.players[b.chaser]!.body.pos;
+        this.reboundApproach.push(dist(b.to, at));
+      }
+    } else this.reboundApproach.length = 0;
   }
 
   /** Still in the offence's hands (or loose, or between them) when the shot clock runs out. */
@@ -198,6 +209,7 @@ export class HoopsSim implements MatchSim<HoopsSnapshot> {
       men: st.men.map((m) => this.manView(m)),
       changes: st.subs.map((c) => ({ player: c.player, on: c.on, at: { ...c.at } })),
       ball: structuredClone(st.ball),
+      ...(this.reboundApproach.length && { reboundApproach: this.reboundApproach.slice() }),
       ballAt: place.at,
       ballLift: place.lift,
       score: { ...st.score },
