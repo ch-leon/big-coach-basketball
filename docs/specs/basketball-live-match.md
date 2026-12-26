@@ -995,3 +995,15 @@ For comparison, open `/src/match/hoops/view/review.html?player=2&frame=3`. The p
 lists stride, handle, shot, then action. Compare the rows with the same player in each direction.
 Still open in #223 are the screen variation after #212, the review of two-handed rebounding after
 #220, practice coverage beyond existing drills and physical device checks.
+
+### Off-ball stride contrast (#223, 26 December 2026)
+
+Leon asked for clearer differences at match speed. Glide stays tall with level hips, low hands
+and a shallow heel lift. Drive leans into the run, dips on contact and brings the heel up before
+the knee comes through. In profile the arms swing through a wider arc on Drive. From the front
+and back, both styles keep the standard elbow bend relative to the shoulder.
+
+Both runs keep the twelve court beats and the original planted shoes. Only the free foot changes
+height and pitch. The six-beat chase drill shows the same posture, arm swing and heel recovery,
+with both styles landing together. The standard run, launch, tired run and dribble stay as drawn.
+Compare the three run rows at frames 0, 2 and 5, then play the loop at normal speed.
