@@ -21,7 +21,7 @@ describe('a stable movement signature', () => {
     const entry = { id: 'career-1', name: 'Guard', position: 'PG' as const, appearanceKey: 'red/2' };
     const look = sheetFigure(entry)!;
     expect(look.shotForm).toBe('snap');
-    expect(look.motion).toEqual({ stride: 'standard', handle: 'hang', action: 'spark' });
+    expect(look.motion).toEqual({ stride: 'standard', handle: 'hang', action: 'spark', dunk: 'windmill' });
     const moved = sheetFigure({ ...entry, id: 'career-2', position: 'C', heightCm: 210 }, 'blue/7')!;
     expect(clubLook(moved, 44).motion).toEqual(look.motion);
     expect(drillPlayerAppearance(entry.id, entry).motion).toEqual(look.motion);
@@ -30,7 +30,7 @@ describe('a stable movement signature', () => {
     expect(cast().map(h => h.look.motion)).toEqual(saved);
     const rival = { name: 'Rival', position: 'SF' as const };
     expect(sheetFigure(rival, 'red/2')!.motion).toEqual(sheetFigure(rival, 'blue/3')!.motion);
-    expect(motionFor('')).toEqual({ stride: 'standard', handle: 'standard', action: 'standard' });
+    expect(motionFor('')).toEqual({ stride: 'standard', handle: 'standard', action: 'standard', dunk: 'tomahawk' });
   });
 
   it('shows the same running choice during the chase drill', () => {

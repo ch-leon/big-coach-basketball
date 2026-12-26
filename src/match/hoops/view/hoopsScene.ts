@@ -378,7 +378,7 @@ export class HoopsScene extends Phaser.Scene {
     if (cur.tick < this.lastTick || cur.tick - this.lastTick > MOST_TICKS) for (const p of this.popups) if (p.age > 0) p.age = POPUP_MS;
     this.lastTick = cur.tick;
     this.placeCamera();
-    readMoments(r.history, cur.tick, this.stage.moments, cur.men);
+    readMoments(r.history, cur.tick, this.stage.moments, cur.men, this.stage.dunks);
     this.hallLights?.update(time, clock, r.playing);
     this.drawHoops(cur, time);
     this.drawCrowd(cur, time);

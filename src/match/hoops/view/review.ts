@@ -140,7 +140,7 @@ function controls(): void {
   };
   choose('Player', cast.map(({ label, hooper }, i) => {
     const { motion, shotForm } = hooper.look;
-    const styles = [motion?.stride, motion?.handle, shotForm, motion?.action];
+    const styles = [motion?.stride, motion?.handle, shotForm, motion?.action, motion?.dunk];
     return [String(i), label + ' · ' + styles.join(' / ')];
   }), String(player), (v) => (player = Number(v)));
   choose('Zoom', [1, 2, 3, 4].map((z) => [String(z), `${z}x`]), String(zoom), (v) => (zoom = Number(v)));

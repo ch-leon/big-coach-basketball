@@ -62,6 +62,11 @@ A career from the rugby league game does not open here.
 
 ## Recently added
 
+- **A favourite dunk.** Watch one player favour the two-handed hammer while another turns
+  for a reverse. Flips are rare in regular matches. The dunk reel and All-Star contest keep
+  all eight finishes ([#223](https://github.com/ch-leon/big-coach-basketball/issues/223),
+  [#232](https://github.com/ch-leon/big-coach-basketball/issues/232)).
+
 - **Recognise a player in motion.** Look for the runner who glides up court, the guard who hangs
   on the high bounce and the teammate who celebrates with two fist pumps. The stride follows
   the player into training ([#223](https://github.com/ch-leon/big-coach-basketball/issues/223)).

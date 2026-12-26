@@ -52,7 +52,7 @@ export class SoundBooth {
     if (!runner.playing) return this.quiet();
     this.sound(was, now, runner);
     this.live = true;
-    readMoments(runner.history, now.time, this.moments, runner.cur.men);
+    readMoments(runner.history, now.time, this.moments, runner.cur.men, stage.dunks);
     this.speaker.crowd(crowdLevel(now.snap, this.moments, now.time));
   }
 
