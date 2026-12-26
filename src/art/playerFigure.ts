@@ -2,6 +2,13 @@
 // uses its own scale, with the same three steps and the same feet on the floor.
 import type { RosterEntry } from '../sim/events';
 import { appearanceFor } from './prototype/player';
+import { hashString } from './match/kit';
+
+/** One permanent drawing choice, independent of position, ratings and the match RNG. */
+export function shotFormFor(key?: string) {
+  const forms = ['high', 'snap', 'standard'] as const;
+  return key ? forms[hashString(`${key}/shot-v1`) % forms.length]! : 'standard';
+}
 
 export function statureFor(heightCm?: number): number {
   if (heightCm === undefined || !Number.isFinite(heightCm)) return 0;
@@ -13,7 +20,7 @@ export const courtStature = (stature: number): number => stature < 0 ? -3 : stat
 /** Pass the permanent art key, or the career ID for a player without one.
  * Keep the original face, build and shoes for that key, at his recorded height. */
 export function playerFigure(key: string, heightCm?: number) {
-  return { ...appearanceFor(key), stature: statureFor(heightCm) };
+  return { ...appearanceFor(key), shotForm: shotFormFor(key), stature: statureFor(heightCm) };
 }
 
 /** Volunteers use the lab cast. Generated rivals without a person ID keep

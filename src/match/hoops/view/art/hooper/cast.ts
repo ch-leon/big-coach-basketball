@@ -4,7 +4,7 @@
 // after every seek, and it never touches the match's dice.
 import { faceDetails } from '../../../../../art/prototype/details';
 import type { ChibiLook } from '../../../../../labs/art/chibi/identity';
-import { courtStature, statureFor } from '../../../../../art/playerFigure';
+import { courtStature, shotFormFor, statureFor } from '../../../../../art/playerFigure';
 import type { ManView } from '../../../snapshot';
 import { KIT_BASE, hashKey, type Identity } from '../look';
 import { stripFor, type Hooper } from './body';
@@ -41,7 +41,7 @@ export function hooperLook(p: Identity, cut: Cut = ownCut(p)): ChibiLook {
   const look: ChibiLook = {
     skin, hair: pick(skin === SKIN[0] || skin === SKIN[1] ? FAIR_HAIR : DARK_HAIR, roll('hair')), head: cut, jaw: pick(JAW, roll('jaw')), features: pick(FEATURES, roll('features')),
     beard, restingMouth: pick(MOUTH, roll('mouth')), build: pick(BUILDS, roll('build')), tape: roll('wrist') % 3 === 0,
-    boots: pick(SHOES, roll('shoes')), stature: courtStature(statureFor(p.heightCm)), number: p.num,
+    shotForm: shotFormFor(p.rosterKey), boots: pick(SHOES, roll('shoes')), stature: courtStature(statureFor(p.heightCm)), number: p.num,
     ...(!beard && whiskers < 2 && { facialHair: whiskers === 0 ? ('moustache' as const) : ('stubble' as const) }),
     ...(band && { headwear: { kind: 'band' as const, color: KIT_BASE[p.side].trim } }),
     ...((cut === 'braids' || cut === 'ponytail') && { hairTie: KIT_BASE[p.side].trim }),

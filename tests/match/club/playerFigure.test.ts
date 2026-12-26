@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drillPlayerAppearance } from '../../../src/art/drillPlayer';
-import { playerFigure, sheetFigure, statureFor } from '../../../src/art/playerFigure';
+import { playerFigure, sheetFigure, shotFormFor, statureFor } from '../../../src/art/playerFigure';
 import { appearanceFor } from '../../../src/art/prototype/player';
 import type { Player } from '../../../src/core/state';
 import { generatePlayer, POSITIONS } from '../../../src/data/player';
@@ -48,9 +48,9 @@ describe('a club player’s own figure (#200)', () => {
     expect(reserve.id).toBeGreaterThanOrEqual(5);
     expect(covered.look).toEqual({ ...first.look, number: 39 });
     expect(reserve.look).toEqual({ ...first.look, number: 42 });
-    expect(first.look).toEqual({ ...appearanceFor(guard.appearanceKey), stature: -3, number: 7 });
+    expect(first.look).toEqual({ ...appearanceFor(guard.appearanceKey), shotForm: shotFormFor(guard.appearanceKey), stature: -3, number: 7 });
     const { appearanceKey: _key, ...legacy } = guard;
-    expect(cast(team(legacy, 4)).look).toEqual({ ...appearanceFor(legacy.id), stature: -3, number: 7 });
+    expect(cast(team(legacy, 4)).look).toEqual({ ...appearanceFor(legacy.id), shotForm: shotFormFor(legacy.id), stature: -3, number: 7 });
   });
 
   it('shows a real rollover on the next sheet and drill while replay keeps the earlier height', () => {
